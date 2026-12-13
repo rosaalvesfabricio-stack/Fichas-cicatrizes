@@ -1,25 +1,54 @@
 import { AttributeKey } from "./character";
 
+export type ItemKind = "Arma" | "Armadura" | "Escudo" | "Geral";
+
+export const WEAPON_TRAITS_LIST: string[] = [
+  "Ágil",
+  "Versátil",
+  "Pesada",
+  "2 Mãos",
+  "Arremessável",
+  "Alcance (3m)",
+  "Brutal",
+  "Contundente",
+  "Quebra-Escudos",
+  "Ocultável",
+  "Duelista",
+  "Recarga (1 Ação)",
+  "Perfura RD"
+];
+
 export interface CatalogItem {
   id: string;
   name: string;
-  category: "Combate" | "Suporte" | "Aventura" | "Relíquia";
+  itemType: ItemKind;
   subcategory: string;
   price: string;
   weight: string;
   charges: string;
   notes: string;
-  // Dados opcionais para preencher automaticamente perícia de arma/escudo ou bônus de armadura
-  weaponCraft?: {
-    type: "Arma" | "Escudo";
+  // Campos específicos de Arma
+  weaponData?: {
+    damage: string;
+    damageType: string;
+    range: string;
     attr: AttributeKey;
+    traits: string[];
   };
-  armorStats?: {
-    def?: number;
-    shieldDef?: number;
-    rd?: number;
-    initPenalty?: number;
-    movePenalty?: number;
+  // Campos específicos de Armadura
+  armorData?: {
+    defBonus: number;
+    rd: number;
+    initPenalty: number;
+    movePenalty: number;
+    stealthPenalty: number;
+  };
+  // Campos específicos de Escudo
+  shieldData?: {
+    defBonus: number;
+    blockReaction: string;
+    familyAbility: string;
+    movePenalty: number;
   };
 }
 
@@ -66,432 +95,554 @@ export const FEAT_CATEGORIES: FeatCategory[] = [
 ];
 
 export const ITEM_CATALOG: CatalogItem[] = [
-  // ARMAS CORPO A CORPO
+  // ARMAS
   {
     id: "it_adaga",
     name: "Adaga / Punhal",
-    category: "Combate",
+    itemType: "Arma",
     subcategory: "Arma Leve",
     price: "2 PO",
     weight: "0,5 kg",
     charges: "—",
-    notes: "1d4 + BD • Perfuração • Ágil, Arremessável (6m), Ocultável",
-    weaponCraft: { type: "Arma", attr: "DES" }
+    notes: "Fácil de esconder na bota ou manga.",
+    weaponData: {
+      damage: "1d4 + BD",
+      damageType: "Perfuração",
+      range: "Corpo a corpo / 6m",
+      attr: "DES",
+      traits: ["Ágil", "Arremessável", "Ocultável"]
+    }
   },
   {
     id: "it_espada_curta",
     name: "Espada Curta",
-    category: "Combate",
+    itemType: "Arma",
     subcategory: "Arma 1 Mão",
     price: "8 PO",
     weight: "1,0 kg",
     charges: "—",
-    notes: "1d6 + BD • Corte/Perfuração • Ágil",
-    weaponCraft: { type: "Arma", attr: "DES" }
+    notes: "Lâmina rápida para combate fechado.",
+    weaponData: {
+      damage: "1d6 + BD",
+      damageType: "Corte / Perfuração",
+      range: "Corpo a corpo",
+      attr: "DES",
+      traits: ["Ágil"]
+    }
   },
   {
     id: "it_espada_longa",
     name: "Espada Longa",
-    category: "Combate",
+    itemType: "Arma",
     subcategory: "Arma Versátil",
     price: "15 PO",
     weight: "1,5 kg",
     charges: "—",
-    notes: "1d8 (1 mão) / 1d10 (2 mãos) + BD • Corte • Versátil",
-    weaponCraft: { type: "Arma", attr: "FOR" }
+    notes: "1d8 em 1 mão ou 1d10 empunhada com 2 mãos.",
+    weaponData: {
+      damage: "1d8 / 1d10 + BD",
+      damageType: "Corte",
+      range: "Corpo a corpo",
+      attr: "FOR",
+      traits: ["Versátil"]
+    }
   },
   {
     id: "it_montante",
     name: "Espada Montante (Greatsword)",
-    category: "Combate",
+    itemType: "Arma",
     subcategory: "Arma Pesada (2 Mãos)",
     price: "35 PO",
     weight: "3,2 kg",
     charges: "—",
-    notes: "2d6 + BD • Corte • Pesada, 2 Mãos, Alcance amplo",
-    weaponCraft: { type: "Arma", attr: "FOR" }
+    notes: "Lâmina longa de duas mãos de alto impacto.",
+    weaponData: {
+      damage: "2d6 + BD",
+      damageType: "Corte",
+      range: "Corpo a corpo",
+      attr: "FOR",
+      traits: ["Pesada", "2 Mãos"]
+    }
   },
   {
     id: "it_machado_mao",
     name: "Machado de Mão / Machadinha",
-    category: "Combate",
+    itemType: "Arma",
     subcategory: "Arma Leve",
     price: "5 PO",
     weight: "1,0 kg",
     charges: "—",
-    notes: "1d6 + BD • Corte • Arremessável (6m)",
-    weaponCraft: { type: "Arma", attr: "FOR" }
+    notes: "Pode ser usado corpo a corpo ou arremessado.",
+    weaponData: {
+      damage: "1d6 + BD",
+      damageType: "Corte",
+      range: "Corpo a corpo / 6m",
+      attr: "FOR",
+      traits: ["Arremessável"]
+    }
   },
   {
     id: "it_machado_guerra",
     name: "Machado de Guerra",
-    category: "Combate",
-    subcategory: "Arma 1 ou 2 Mãos",
+    itemType: "Arma",
+    subcategory: "Arma Versátil",
     price: "14 PO",
     weight: "2,2 kg",
     charges: "—",
-    notes: "1d8 (1 mão) / 1d10 (2 mãos) + BD • Corte • Brutal",
-    weaponCraft: { type: "Arma", attr: "FOR" }
+    notes: "1d8 (1 mão) / 1d10 (2 mãos). Brutal no acerto crítico.",
+    weaponData: {
+      damage: "1d8 / 1d10 + BD",
+      damageType: "Corte",
+      range: "Corpo a corpo",
+      attr: "FOR",
+      traits: ["Versátil", "Brutal"]
+    }
   },
   {
     id: "it_machado_grande",
     name: "Machado Grande (Batalha)",
-    category: "Combate",
+    itemType: "Arma",
     subcategory: "Arma Pesada (2 Mãos)",
     price: "30 PO",
     weight: "3,5 kg",
     charges: "—",
-    notes: "1d12 + BD • Corte • Pesada, Brutal (+1d6 no Crítico)",
-    weaponCraft: { type: "Arma", attr: "FOR" }
+    notes: "+1d6 de dano adicional em Acertos Críticos.",
+    weaponData: {
+      damage: "1d12 + BD",
+      damageType: "Corte",
+      range: "Corpo a corpo",
+      attr: "FOR",
+      traits: ["Pesada", "2 Mãos", "Brutal"]
+    }
   },
   {
     id: "it_maca",
     name: "Maça de Armas",
-    category: "Combate",
+    itemType: "Arma",
     subcategory: "Arma 1 Mão",
     price: "10 PO",
     weight: "2,0 kg",
     charges: "—",
-    notes: "1d6 + BD • Impacto • Contundente (+1 dano vs armadura metálica)",
-    weaponCraft: { type: "Arma", attr: "FOR" }
+    notes: "+1 de dano contra inimigos vestindo armadura metálica.",
+    weaponData: {
+      damage: "1d6 + BD",
+      damageType: "Impacto",
+      range: "Corpo a corpo",
+      attr: "FOR",
+      traits: ["Contundente"]
+    }
   },
   {
     id: "it_martelo_guerra",
     name: "Martelo de Guerra",
-    category: "Combate",
+    itemType: "Arma",
     subcategory: "Arma Versátil",
     price: "16 PO",
     weight: "2,4 kg",
     charges: "—",
-    notes: "1d8 (1 mão) / 1d10 (2 mãos) + BD • Impacto • Quebra-escudos",
-    weaponCraft: { type: "Arma", attr: "FOR" }
+    notes: "1d8 (1 mão) / 1d10 (2 mãos). Eficaz contra escudos.",
+    weaponData: {
+      damage: "1d8 / 1d10 + BD",
+      damageType: "Impacto",
+      range: "Corpo a corpo",
+      attr: "FOR",
+      traits: ["Versátil", "Quebra-Escudos", "Contundente"]
+    }
   },
   {
     id: "it_lanca",
     name: "Lança Curta / Dardo",
-    category: "Combate",
+    itemType: "Arma",
     subcategory: "Haste / Arremesso",
     price: "4 PO",
     weight: "1,5 kg",
     charges: "—",
-    notes: "1d6 (1 mão) / 1d8 (2 mãos) + BD • Perfuração • Arremessável (9m)",
-    weaponCraft: { type: "Arma", attr: "FOR" }
+    notes: "1d6 (1 mão) / 1d8 (2 mãos) ou arremessada até 9m.",
+    weaponData: {
+      damage: "1d6 / 1d8 + BD",
+      damageType: "Perfuração",
+      range: "Corpo a corpo / 9m",
+      attr: "FOR",
+      traits: ["Versátil", "Arremessável"]
+    }
   },
   {
     id: "it_alabarda",
     name: "Alabarda / Pique",
-    category: "Combate",
+    itemType: "Arma",
     subcategory: "Arma de Haste (2 Mãos)",
     price: "22 PO",
     weight: "3,0 kg",
     charges: "—",
-    notes: "1d10 + BD • Corte/Perfuração • Alcance (3m), 2 Mãos",
-    weaponCraft: { type: "Arma", attr: "FOR" }
+    notes: "Mantém inimigos à distância (alcance 3m).",
+    weaponData: {
+      damage: "1d10 + BD",
+      damageType: "Corte / Perfuração",
+      range: "3 metros",
+      attr: "FOR",
+      traits: ["2 Mãos", "Alcance (3m)", "Pesada"]
+    }
   },
   {
     id: "it_rapieira",
     name: "Rapieira",
-    category: "Combate",
+    itemType: "Arma",
     subcategory: "Arma Ágil",
     price: "20 PO",
     weight: "1,0 kg",
     charges: "—",
-    notes: "1d8 + BD • Perfuração • Ágil, Duelista",
-    weaponCraft: { type: "Arma", attr: "DES" }
+    notes: "Ideal para duelos e estocadas precisas.",
+    weaponData: {
+      damage: "1d8 + BD",
+      damageType: "Perfuração",
+      range: "Corpo a corpo",
+      attr: "DES",
+      traits: ["Ágil", "Duelista"]
+    }
   },
   {
     id: "it_arco_curto",
     name: "Arco Curto",
-    category: "Combate",
+    itemType: "Arma",
     subcategory: "Distância (2 Mãos)",
     price: "12 PO",
     weight: "1,0 kg",
     charges: "20 flechas",
-    notes: "1d6 • Perfuração • Alcance 24m/48m • Recarga livre",
-    weaponCraft: { type: "Arma", attr: "DES" }
+    notes: "Recarga livre durante o disparo.",
+    weaponData: {
+      damage: "1d6",
+      damageType: "Perfuração",
+      range: "24m / 48m",
+      attr: "DES",
+      traits: ["2 Mãos"]
+    }
   },
   {
     id: "it_arco_longo",
     name: "Arco Longo",
-    category: "Combate",
+    itemType: "Arma",
     subcategory: "Distância (2 Mãos)",
     price: "28 PO",
     weight: "1,5 kg",
     charges: "20 flechas",
-    notes: "1d8 + 1/2 BD • Perfuração • Alcance 45m/90m • Requer FOR 45+",
-    weaponCraft: { type: "Arma", attr: "DES" }
+    notes: "Requer FOR 45+ para puxar sem penalidade.",
+    weaponData: {
+      damage: "1d8 + 1/2 BD",
+      damageType: "Perfuração",
+      range: "45m / 90m",
+      attr: "DES",
+      traits: ["2 Mãos", "Pesada"]
+    }
   },
   {
     id: "it_besta_leve",
     name: "Besta Leve",
-    category: "Combate",
+    itemType: "Arma",
     subcategory: "Distância",
     price: "25 PO",
     weight: "2,2 kg",
     charges: "20 virotes",
-    notes: "1d8 • Perfuração • Alcance 24m/48m • Recarga: 1 ação",
-    weaponCraft: { type: "Arma", attr: "DES" }
+    notes: "Pode ser disparada com 1 mão se já estiver engatilhada.",
+    weaponData: {
+      damage: "1d8",
+      damageType: "Perfuração",
+      range: "24m / 48m",
+      attr: "DES",
+      traits: ["Recarga (1 Ação)"]
+    }
   },
   {
     id: "it_besta_pesada",
     name: "Besta Pesada",
-    category: "Combate",
+    itemType: "Arma",
     subcategory: "Distância (2 Mãos)",
     price: "45 PO",
     weight: "4,0 kg",
     charges: "20 virotes",
-    notes: "1d10 • Perfuração • Alcance 36m/72m • Perfura 1 RD • Recarga: 1 ação",
-    weaponCraft: { type: "Arma", attr: "DES" }
+    notes: "Virote de alta penetração (ignora 1 ponto de RD).",
+    weaponData: {
+      damage: "1d10",
+      damageType: "Perfuração",
+      range: "36m / 72m",
+      attr: "DES",
+      traits: ["2 Mãos", "Pesada", "Recarga (1 Ação)", "Perfura RD"]
+    }
   },
 
-  // ARMADURAS & ESCUDOS
+  // ARMADURAS
   {
     id: "it_armadura_acolchoada",
     name: "Armadura Acolchoada / Couro Leve",
-    category: "Combate",
+    itemType: "Armadura",
     subcategory: "Armadura Leve",
     price: "10 PO",
     weight: "3,5 kg",
     charges: "—",
-    notes: "+2 Defesa • RD 1 • Sem penalidade de movimento ou furtividade",
-    armorStats: { def: 2, rd: 1, initPenalty: 0, movePenalty: 0 }
+    notes: "Proteção leve sem penalidades de movimento ou furtividade.",
+    armorData: {
+      defBonus: 2,
+      rd: 1,
+      initPenalty: 0,
+      movePenalty: 0,
+      stealthPenalty: 0
+    }
   },
   {
     id: "it_couro_batido",
     name: "Armadura de Couro Batido",
-    category: "Combate",
+    itemType: "Armadura",
     subcategory: "Armadura Leve",
     price: "25 PO",
     weight: "5,0 kg",
     charges: "—",
-    notes: "+4 Defesa • RD 1 • Penalidade Iniciativa -2",
-    armorStats: { def: 4, rd: 1, initPenalty: -2, movePenalty: 0 }
+    notes: "Couro endurecido reforçado com rebites metálicos.",
+    armorData: {
+      defBonus: 4,
+      rd: 1,
+      initPenalty: -2,
+      movePenalty: 0,
+      stealthPenalty: 0
+    }
   },
   {
     id: "it_cota_malha",
     name: "Armadura de Malha (Cota de Malha)",
-    category: "Combate",
+    itemType: "Armadura",
     subcategory: "Armadura Média",
     price: "55 PO",
     weight: "9,0 kg",
     charges: "—",
-    notes: "+6 Defesa • RD 2 • Penalidade Furtividade -10, Iniciativa -4",
-    armorStats: { def: 6, rd: 2, initPenalty: -4, movePenalty: 0 }
+    notes: "Anéis de aço entrelaçados; produz ruído ao esgueirar-se.",
+    armorData: {
+      defBonus: 6,
+      rd: 2,
+      initPenalty: -4,
+      movePenalty: 0,
+      stealthPenalty: -10
+    }
   },
   {
     id: "it_brunea",
     name: "Armadura de Escamas / Brunea",
-    category: "Combate",
+    itemType: "Armadura",
     subcategory: "Armadura Média",
     price: "65 PO",
     weight: "11,0 kg",
     charges: "—",
-    notes: "+7 Defesa • RD 3 • Penalidade Iniciativa -5, Movimento -1,5m",
-    armorStats: { def: 7, rd: 3, initPenalty: -5, movePenalty: -1.5 }
+    notes: "Escamas metálicas sobrepostas sobre gibão de couro.",
+    armorData: {
+      defBonus: 7,
+      rd: 3,
+      initPenalty: -5,
+      movePenalty: -1.5,
+      stealthPenalty: -10
+    }
   },
   {
     id: "it_meia_armadura",
     name: "Meia-Armadura de Placas",
-    category: "Combate",
+    itemType: "Armadura",
     subcategory: "Armadura Pesada",
     price: "120 PO",
     weight: "15,0 kg",
     charges: "—",
-    notes: "+9 Defesa • RD 4 • Penalidade Iniciativa -8, Movimento -1,5m, Furtividade -15",
-    armorStats: { def: 9, rd: 4, initPenalty: -8, movePenalty: -1.5 }
+    notes: "Peitoral, ombreiras e grevas articuladas.",
+    armorData: {
+      defBonus: 9,
+      rd: 4,
+      initPenalty: -8,
+      movePenalty: -1.5,
+      stealthPenalty: -15
+    }
   },
   {
     id: "it_armadura_completa",
     name: "Armadura Completa de Placas",
-    category: "Combate",
+    itemType: "Armadura",
     subcategory: "Armadura Pesada",
     price: "250 PO",
     weight: "22,0 kg",
     charges: "—",
-    notes: "+12 Defesa • RD 5 • Penalidade Iniciativa -10, Movimento -3m, Furtividade -20",
-    armorStats: { def: 12, rd: 5, initPenalty: -10, movePenalty: -3 }
+    notes: "Armadura de aço integral forjada sob medida.",
+    armorData: {
+      defBonus: 12,
+      rd: 5,
+      initPenalty: -10,
+      movePenalty: -3,
+      stealthPenalty: -20
+    }
   },
+
+  // ESCUDOS
   {
     id: "it_broquel",
     name: "Escudo Broquel",
-    category: "Combate",
+    itemType: "Escudo",
     subcategory: "Escudo Leve",
     price: "6 PO",
     weight: "1,0 kg",
     charges: "—",
-    notes: "+1 Defesa • Permite reação de bloqueio contra 1 ataque corpo a corpo",
-    weaponCraft: { type: "Escudo", attr: "DES" },
-    armorStats: { shieldDef: 1 }
+    notes: "Pequeno escudo de punho ágil para aparar golpes.",
+    shieldData: {
+      defBonus: 1,
+      blockReaction: "Reação (10%): +2 Defesa contra 1 golpe corpo a corpo",
+      familyAbility: "Habilidade (20%): Desarmar / Desviar golpe",
+      movePenalty: 0
+    }
   },
   {
     id: "it_escudo_comum",
     name: "Escudo Comum / Redondo",
-    category: "Combate",
+    itemType: "Escudo",
     subcategory: "Escudo Médio",
     price: "12 PO",
     weight: "2,8 kg",
     charges: "—",
-    notes: "+2 Defesa • Reação de Escudo (10%) e Habilidade de Família (20%)",
-    weaponCraft: { type: "Escudo", attr: "FOR" },
-    armorStats: { shieldDef: 2 }
+    notes: "Escudo padrão de madeira reforçada com borda de ferro.",
+    shieldData: {
+      defBonus: 2,
+      blockReaction: "Reação (10%): +3 Defesa contra 1 ataque",
+      familyAbility: "Habilidade (20%): Empurrão de Escudo / Cobertura",
+      movePenalty: 0
+    }
   },
   {
     id: "it_escudo_torre",
     name: "Escudo Torre / Pavês",
-    category: "Combate",
+    itemType: "Escudo",
     subcategory: "Escudo Pesado",
     price: "30 PO",
     weight: "6,0 kg",
     charges: "—",
-    notes: "+4 Defesa • Cobertura parcial contra projéteis • Movimento -1,5m",
-    weaponCraft: { type: "Escudo", attr: "FOR" },
-    armorStats: { shieldDef: 4, movePenalty: -1.5 }
+    notes: "Escudo alto de corpo inteiro para formação fechada.",
+    shieldData: {
+      defBonus: 4,
+      blockReaction: "Reação (10%): Cobertura total contra projéteis",
+      familyAbility: "Habilidade (20%): Muralha Inabalável (+2 RD ao aliado)",
+      movePenalty: -1.5
+    }
   },
 
-  // SUPORTE, ALQUIMIA & MEDICINA
+  // GERAL (SUPORTE, AVENTURA & RELÍQUIAS)
   {
     id: "it_balsamo_coagulacao",
     name: "Bálsamo de Coagulação",
-    category: "Suporte",
-    subcategory: "Medicinal",
+    itemType: "Geral",
+    subcategory: "Suporte / Medicinal",
     price: "8 PO",
     weight: "0,2 kg",
     charges: "2 doses",
-    notes: "1 ação: reduz Sangrando em 1 e estanca hemorragias leves"
+    notes: "1 ação: reduz Sangrando em 1 e estanca hemorragias leves."
   },
   {
     id: "it_pocao_cura_menor",
     name: "Elixir de Vitalidade Menor",
-    category: "Suporte",
-    subcategory: "Alquimia",
+    itemType: "Geral",
+    subcategory: "Suporte / Alquimia",
     price: "15 PO",
     weight: "0,3 kg",
     charges: "1 frasco",
-    notes: "1 ação: recupera 1d6 + 2 PV imediatamente"
+    notes: "1 ação: recupera 1d6 + 2 PV imediatamente."
   },
   {
     id: "it_kit_primeiros_socorros",
     name: "Kit de Primeiros Socorros",
-    category: "Suporte",
-    subcategory: "Medicinal",
+    itemType: "Geral",
+    subcategory: "Suporte / Medicinal",
     price: "10 PO",
     weight: "1,2 kg",
     charges: "5 usos",
-    notes: "Necessário para testes de Primeiros Socorros e estabilizar Morrendo"
+    notes: "Necessário para testes de Primeiros Socorros e estabilizar Morrendo."
   },
   {
     id: "it_kit_cirurgico",
     name: "Estojo Cirúrgico de Campo",
-    category: "Suporte",
-    subcategory: "Medicina",
+    itemType: "Geral",
+    subcategory: "Suporte / Medicina",
     price: "35 PO",
     weight: "2,0 kg",
     charges: "5 usos",
-    notes: "+10 em Medicina para tratar Cicatrizes recentes, infecções e extrair projéteis"
+    notes: "+10 em Medicina para tratar Cicatrizes recentes e extrair projéteis."
   },
   {
     id: "it_antidoto",
     name: "Antídoto Universal Simples",
-    category: "Suporte",
-    subcategory: "Alquimia",
+    itemType: "Geral",
+    subcategory: "Suporte / Alquimia",
     price: "18 PO",
     weight: "0,2 kg",
     charges: "1 dose",
-    notes: "+20 no teste para encerrar ou resistir a venenos comuns"
+    notes: "+20 no teste para encerrar ou resistir a venenos comuns."
   },
   {
     id: "it_fogo_alquimico",
     name: "Frasco de Fogo Alquímico",
-    category: "Suporte",
+    itemType: "Geral",
     subcategory: "Bomba / Arremesso",
     price: "20 PO",
     weight: "0,5 kg",
     charges: "1 frasco",
-    notes: "Arremesso (9m): 1d6 dano de fogo + aplica Queimado 1"
+    notes: "Arremesso (9m): 1d6 dano de fogo + aplica Queimado 1."
   },
-
-  // AVENTURA & FERRAMENTAS
   {
     id: "it_mochila_aventureiro",
     name: "Mochila de Mercenário",
-    category: "Aventura",
-    subcategory: "Viagem",
+    itemType: "Geral",
+    subcategory: "Aventura / Viagem",
     price: "4 PO",
     weight: "1,0 kg",
     charges: "—",
-    notes: "Comporta até 15 kg de suprimentos, cantil, pederneira e saco de dormir"
+    notes: "Comporta até 15 kg de suprimentos, cantil, pederneira e saco de dormir."
   },
   {
     id: "it_corda_canhamo",
     name: "Corda de Cânhamo (15m) + Arpéu",
-    category: "Aventura",
-    subcategory: "Exploração",
+    itemType: "Geral",
+    subcategory: "Aventura / Exploração",
     price: "3 PO",
     weight: "2,5 kg",
     charges: "—",
-    notes: "+10 em Atletismo para escalar muros e penhascos"
+    notes: "+10 em Atletismo para escalar muros e penhascos."
   },
   {
     id: "it_gazua",
     name: "Conjunto de Gazuas",
-    category: "Aventura",
-    subcategory: "Ferramenta",
+    itemType: "Geral",
+    subcategory: "Aventura / Ferramenta",
     price: "12 PO",
     weight: "0,3 kg",
     charges: "—",
-    notes: "Permite testes de Arrombamento sem penalidade"
+    notes: "Permite testes de Arrombamento sem penalidade."
   },
-  {
-    id: "it_tocha_lanterna",
-    name: "Lanterna Furta-Fogo + Óleo",
-    category: "Aventura",
-    subcategory: "Iluminação",
-    price: "7 PO",
-    weight: "1,0 kg",
-    charges: "6 horas",
-    notes: "Ilumina cone de 12m; pode ser fechada para ocultar a luz"
-  },
-  {
-    id: "it_racoes",
-    name: "Rações de Viagem (5 dias)",
-    category: "Aventura",
-    subcategory: "Suprimento",
-    price: "2 PO",
-    weight: "2,5 kg",
-    charges: "5 dias",
-    notes: "Evita penalidades de fome e exaustão em jornada"
-  },
-
-  // RELÍQUIAS & MÍSTICOS
   {
     id: "it_simbolo_sagrado",
     name: "Símbolo Sagrado Consagrado",
-    category: "Relíquia",
-    subcategory: "Foco Divino",
+    itemType: "Geral",
+    subcategory: "Relíquia / Foco Divino",
     price: "15 PO",
     weight: "0,3 kg",
     charges: "—",
-    notes: "Foco para canalizar Milagres; +5 em Religião & Cultos"
+    notes: "Foco para canalizar Milagres; +5 em Religião & Cultos."
   },
   {
     id: "it_grimorio_sigilos",
     name: "Grimório de Sigilos Encadernado",
-    category: "Relíquia",
-    subcategory: "Foco Arcano",
+    itemType: "Geral",
+    subcategory: "Relíquia / Foco Arcano",
     price: "30 PO",
     weight: "1,5 kg",
     charges: "20 páginas",
-    notes: "Armazena fórmulas arcanas escritas para estudo e preparação"
+    notes: "Armazena fórmulas arcanas escritas para estudo e preparação."
   },
   {
     id: "it_amuleto_cinzas",
     name: "Amuleto das Cinzas Antigas",
-    category: "Relíquia",
+    itemType: "Geral",
     subcategory: "Relíquia Menor",
     price: "80 PO",
     weight: "0,2 kg",
     charges: "1x/descanso",
-    notes: "+10 para resistir a corrupção, possessão ou dano profano"
+    notes: "+10 para resistir a corrupção, possessão ou dano profano."
   }
 ];
 
