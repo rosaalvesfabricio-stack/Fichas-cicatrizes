@@ -1,3 +1,5 @@
+import { ItemKind } from "./catalogs";
+
 export type AttributeKey = "FOR" | "DES" | "CON" | "INT" | "EDU" | "CAR" | "FE" | "TAM";
 export type PorteCorporal = "auto" | "Pequeno" | "Médio" | "Grande";
 
@@ -77,11 +79,32 @@ export interface MagicEntry {
 export interface ItemEntry {
   id: string;
   name: string;
-  category: "Combate" | "Suporte" | "Aventura" | "Relíquia";
+  itemType: ItemKind;
   qty: number;
   weight: string;
   charges: string;
   notes: string;
+  equipped: boolean;
+
+  // Campos exclusivos de Arma
+  damage?: string;
+  damageType?: string;
+  range?: string;
+  weaponAttr?: AttributeKey;
+  traits?: string[];
+
+  // Campos exclusivos de Armadura
+  armorDefBonus?: number;
+  armorRD?: number;
+  armorInitPenalty?: number;
+  armorMovePenalty?: number;
+  armorStealthPenalty?: number;
+
+  // Campos exclusivos de Escudo
+  shieldDefBonus?: number;
+  shieldBlockReaction?: string;
+  shieldFamilyAbility?: string;
+  shieldMovePenalty?: number;
 }
 
 export interface RollLogEntry {
@@ -372,7 +395,7 @@ export const RACE_CATALOG: RaceDefinition[] = [
     porte: "Variável",
     min: { FOR: 1, DES: 1, CON: 1, INT: 1, EDU: 1, CAR: 1, FE: 0, TAM: 1 },
     max: { FOR: 100, DES: 100, CON: 100, INT: 100, EDU: 100, CAR: 100, FE: 100, TAM: 100 },
-    basePassives: "",
+    basePassives: "Bônus definidos pelo Mestre da mesa.",
     subraces: []
   }
 ];
@@ -434,6 +457,8 @@ export function enforceRaceMinimums(char: CicatrizesCharacter): void {
   const profile = getEffectiveRaceProfile(char.race, char.subrace);
   char.race = profile.raceName;
   char.subrace = profile.subraceName;
+  // Bônus raciais sempre sincronizados e bloqueados conforme a raça/sub-raça escolhida
+  char.racialPassives = profile.passives;
   for (const { key } of ATTRIBUTE_META) {
     const minVal = profile.min[key];
     if ((char.attributes[key] ?? 0) < minVal) {
@@ -611,7 +636,7 @@ export function createExampleCharacter(): CicatrizesCharacter {
   base.armorDef = 6;
   base.shieldDef = 2;
   base.armorRD = 2;
-  base.armorPenalties = "Cota de Anéis: Furtividade -5";
+  base.armorInitPenalty = -4;
   base.gracePoints = 12;
   base.graceMax = 12;
 
@@ -637,7 +662,7 @@ export function createExampleCharacter(): CicatrizesCharacter {
       attr: "FOR",
       points: 35,
       bonus: 0,
-      notes: "1d8 (1 mão) / 1d10 (2 mãos) + BD • Corte • Brutal"
+      notes: "1d8 / 1d10 + BD • Corte"
     },
     {
       id: "cr_2",
@@ -646,7 +671,7 @@ export function createExampleCharacter(): CicatrizesCharacter {
       attr: "FOR",
       points: 20,
       bonus: 0,
-      notes: "+2 Defesa • Reação de Escudo (10%) e Habilidade de Família (20%)"
+      notes: "+2 Defesa"
     }
   ];
 
@@ -672,20 +697,46 @@ export function createExampleCharacter(): CicatrizesCharacter {
     {
       id: "it_1",
       name: "Machado de Guerra",
-      category: "Combate",
+      itemType: "Arma",
       qty: 1,
       weight: "2,2 kg",
       charges: "—",
-      notes: "1d8 (1 mão) / 1d10 (2 mãos) + BD • Corte • Brutal"
+      notes: "1d8 (1 mão) / 1d10 (2 mãos).",
+      equipped: true,
+      damage: "1d8 / 1d10 + BD",
+      damageType: "Corte",
+      range: "Corpo a corpo",
+      weaponAttr: "FOR",
+      traits: ["Versátil", "Brutal"]
     },
     {
       id: "it_2",
-      name: "Bálsamo de Coagulação",
-      category: "Suporte",
-      qty: 2,
-      weight: "0,2 kg",
-      charges: "2 doses",
-      notes: "1 ação: reduz Sangrando em 1 e estanca hemorragias leves"
+      name: "Armadura de Malha (Cota de Malha)",
+      itemType: "Armadura",
+      qty: 1,
+      weight: "9,0 kg",
+      charges: "—",
+      notes: "Anéis de aço entrelaçados.",
+      equipped: true,
+      armorDefBonus: 6,
+      armorRD: 2,
+      armorInitPenalty: -4,
+      armorMovePenalty: 0,
+      armorStealthPenalty: -10
+    },
+    {
+      id: "it_3",
+      name: "Escudo Comum / Redondo",
+      itemType: "Escudo",
+      qty: 1,
+      weight: "2,8 kg",
+      charges: "—",
+      notes: "Madeira reforçada com aro de ferro.",
+      equipped: true,
+      shieldDefBonus: 2,
+      shieldBlockReaction: "Reação (10%): +3 Defesa contra 1 ataque",
+      shieldFamilyAbility: "Habilidade (20%): Empurrão de Escudo / Cobertura",
+      shieldMovePenalty: 0
     }
   ];
 
@@ -724,14 +775,16 @@ export function resolvePorte(char: CicatrizesCharacter): "Pequeno" | "Médio" | 
 
 export function calculateDamageBonus(forVal: number, tamVal: number, porte: "Pequeno" | "Médio" | "Grande"): string {
   const sum = (forVal || 0) + (tamVal || 0);
-  const tiers = ["-1d6", "-1d4", "-1d2", "+0", "+1d4", "+1d6", "+2d6", "+3d6"];
-  let idx = 3;
-  if (sum <= 64) idx = 1;
-  else if (sum <= 84) idx = 2;
-  else if (sum <= 124) idx = 3;
-  else if (sum <= 164) idx = 4;
-  else if (sum <= 204) idx = 5;
-  else idx = 6;
+  const tiers = ["-2", "-1d4", "-1", "-1d2", "+0", "+1", "+1d4", "+1d6", "+1d8"];
+  let idx = 0;
+  if (sum >= 183) idx = 8;
+  else if (sum >= 165) idx = 7;
+  else if (sum >= 145) idx = 6;
+  else if (sum >= 125) idx = 5;
+  else if (sum >= 105) idx = 4;
+  else if (sum >= 85) idx = 3;
+  else if (sum >= 75) idx = 2;
+  else if (sum >= 65) idx = 1;
 
   if (porte === "Pequeno") idx = Math.max(0, idx - 1);
   if (porte === "Grande") idx = Math.min(tiers.length - 1, idx + 1);
@@ -788,7 +841,9 @@ export function calculateDerivedStats(char: CicatrizesCharacter) {
   const movimento = Math.max(1.5, baseMove + desMove + (char.armorMovePenalty || 0) + (char.moveBonus || 0));
 
   const forPlusTam = a.FOR + a.TAM;
-  const bonusDano = char.dmgBonusOverride.trim() || calculateDamageBonus(a.FOR, a.TAM, porte);
+  const tamForDamageBonus =
+    a.TAM + (profile.raceName === "Povo Pedra" && profile.subraceName === "Colosso" ? 10 : 0);
+  const bonusDano = char.dmgBonusOverride.trim() || calculateDamageBonus(a.FOR, tamForDamageBonus, porte);
 
   const formulasMax = Math.max(0, a.EDU + (char.formulasMaxBonus || 0));
 
