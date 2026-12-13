@@ -1,9 +1,9 @@
 {
   "name": "Cicatrizes — Fichas RPG",
-  "version": "0.9.2",
+  "version": "0.9.4",
   "manifest_version": 1,
   "author": "rosaalvesfabricio-stack",
-  "description": "Ficha oficial do mercenário para Cicatrizes v0.9 com catálogo de itens, feitos por categoria, abas separadas de Magia, Milagres, Pactos e Encarnado, contagem a partir do mínimo racial e log de alterações para o GM.",
+  "description": "Ficha oficial do mercenário para Cicatrizes v0.9.4 com integração ao Owlbear Rodeo, regras de combate, magia, milagres e log da mesa.",
   "action": {
     "title": "Cicatrizes — Ficha & Mestre",
     "icon": "https://rosaalvesfabricio-stack.github.io/Fichas-cicatrizes/icon.svg",

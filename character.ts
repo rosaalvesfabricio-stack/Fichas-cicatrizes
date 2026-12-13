@@ -724,14 +724,16 @@ export function resolvePorte(char: CicatrizesCharacter): "Pequeno" | "Médio" | 
 
 export function calculateDamageBonus(forVal: number, tamVal: number, porte: "Pequeno" | "Médio" | "Grande"): string {
   const sum = (forVal || 0) + (tamVal || 0);
-  const tiers = ["-1d6", "-1d4", "-1d2", "+0", "+1d4", "+1d6", "+2d6", "+3d6"];
-  let idx = 3;
-  if (sum <= 64) idx = 1;
-  else if (sum <= 84) idx = 2;
-  else if (sum <= 124) idx = 3;
-  else if (sum <= 164) idx = 4;
-  else if (sum <= 204) idx = 5;
-  else idx = 6;
+  const tiers = ["-2", "-1d4", "-1", "-1d2", "+0", "+1", "+1d4", "+1d6", "+1d8"];
+  let idx = 0;
+  if (sum >= 183) idx = 8;
+  else if (sum >= 165) idx = 7;
+  else if (sum >= 145) idx = 6;
+  else if (sum >= 125) idx = 5;
+  else if (sum >= 105) idx = 4;
+  else if (sum >= 85) idx = 3;
+  else if (sum >= 75) idx = 2;
+  else if (sum >= 65) idx = 1;
 
   if (porte === "Pequeno") idx = Math.max(0, idx - 1);
   if (porte === "Grande") idx = Math.min(tiers.length - 1, idx + 1);
@@ -788,7 +790,9 @@ export function calculateDerivedStats(char: CicatrizesCharacter) {
   const movimento = Math.max(1.5, baseMove + desMove + (char.armorMovePenalty || 0) + (char.moveBonus || 0));
 
   const forPlusTam = a.FOR + a.TAM;
-  const bonusDano = char.dmgBonusOverride.trim() || calculateDamageBonus(a.FOR, a.TAM, porte);
+  const tamForDamageBonus =
+    a.TAM + (profile.raceName === "Povo Pedra" && profile.subraceName === "Colosso" ? 10 : 0);
+  const bonusDano = char.dmgBonusOverride.trim() || calculateDamageBonus(a.FOR, tamForDamageBonus, porte);
 
   const formulasMax = Math.max(0, a.EDU + (char.formulasMaxBonus || 0));
 

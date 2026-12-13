@@ -185,11 +185,12 @@ function initOwlbearSDK() {
       // fallback
     }
 
+    const iconUrl = new URL("./icon.svg", window.location.href).href;
     await OBR.contextMenu.create({
       id: `${EXT_ID}/context-menu`,
       icons: [
         {
-          icon: "/icon.svg",
+          icon: iconUrl,
           label: "Ver ficha",
           filter: {
             every: [
@@ -199,7 +200,7 @@ function initOwlbearSDK() {
           }
         },
         {
-          icon: "/icon.svg",
+          icon: iconUrl,
           label: "Adicionar ficha",
           filter: {
             every: [
