@@ -32,6 +32,11 @@ import {
   getSkillTotal,
   parseAndRollDice
 } from "./character";
+import {
+  GENERAL_WEAPON_ABILITY_OPTIONS,
+  WEAPON_CONFIGURATIONS,
+  WEAPON_TRAIT_EFFECTS
+} from "./weapon-rules";
 
 const EXT_ID = "com.rosaalvesfabricio.cicatrizes";
 const TOKEN_META_KEY = `${EXT_ID}/sheet`;
@@ -43,6 +48,7 @@ const STORAGE_LOCAL_SHEET_LEGACY = "cicatrizes_local_sheet_v092";
 const STORAGE_LOCAL_AUDIT = "cicatrizes_local_audit_v093";
 const STORAGE_LOCAL_AUDIT_LEGACY = "cicatrizes_local_audit_v092";
 const STORAGE_BACKEND_URL = "cicatrizes_discord_backend_url";
+const STORAGE_THEME = "cicatrizes_sheet_theme";
 
 type TabId =
   | "base"
@@ -90,9 +96,26 @@ let saveTimer: number | null = null;
 
 document.addEventListener("DOMContentLoaded", () => {
   bindTopbarEvents();
+  bindThemeSelector();
   renderAll();
   initOwlbearSDK();
 });
+
+function bindThemeSelector() {
+  const selector = document.getElementById("theme-selector") as HTMLSelectElement | null;
+  if (!selector) return;
+  const allowedThemes = ["ember", "forest", "steel", "parchment"];
+  const savedTheme = localStorage.getItem(STORAGE_THEME);
+  const theme = savedTheme && allowedThemes.includes(savedTheme) ? savedTheme : "ember";
+
+  document.documentElement.dataset.theme = theme;
+  selector.value = theme;
+  selector.addEventListener("change", () => {
+    if (!allowedThemes.includes(selector.value)) return;
+    document.documentElement.dataset.theme = selector.value;
+    localStorage.setItem(STORAGE_THEME, selector.value);
+  });
+}
 
 function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacter {
   const merged: CicatrizesCharacter = { ...createBlankCharacter(), ...raw };
@@ -1621,7 +1644,7 @@ function renderTabFeitos(): string {
         </div>
         <div class="field-group">
           <label>EFEITO &amp; REGRAS</label>
-          <textarea rows="2" data-feat-field="effect" data-feat-id="${ft.id}">${escapeHtml(ft.effect)}</textarea>
+          <textarea class="resizable-description" rows="4" data-feat-field="effect" data-feat-id="${ft.id}">${escapeHtml(ft.effect)}</textarea>
         </div>
       </div>
     `
@@ -1864,7 +1887,7 @@ function renderPowerListCards(
         </div>
         <div class="field-group">
           <label>EFEITO, ALCANCE &amp; TESTE</label>
-          <textarea rows="2" data-mg-field="effect" data-mg-id="${mg.id}">${escapeHtml(mg.effect)}</textarea>
+          <textarea class="resizable-description" rows="4" data-mg-field="effect" data-mg-id="${mg.id}">${escapeHtml(mg.effect)}</textarea>
         </div>
       </div>
     `
@@ -2396,6 +2419,33 @@ function bindTabEncarnadoEvents() {
 function renderItemSpecificFields(it: ItemEntry): string {
   if (it.itemType === "Arma") {
     const activeTraits = it.traits || [];
+    const catalogItem = ITEM_CATALOG.find((catalogEntry) => catalogEntry.id === it.weaponConfigId) ??
+      ITEM_CATALOG.find((catalogEntry) => catalogEntry.name === it.name);
+    const weaponConfig = WEAPON_CONFIGURATIONS[catalogItem?.id ?? ""];
+    const abilityOptions = weaponConfig?.abilities ?? GENERAL_WEAPON_ABILITY_OPTIONS;
+    const abilitySelect = (field: "weaponAbility1" | "weaponAbility2", label: string) => {
+      const selectedAbility = it[field] || "";
+      const options = abilityOptions
+        .map(
+          (option) => `
+            <option value="${escapeHtml(option.name)}" data-description="${escapeHtml(option.effect)}" ${
+              selectedAbility === option.name ? "selected" : ""
+            }>${escapeHtml(option.name)}</option>
+          `
+        )
+        .join("");
+      const selectedDescription = abilityOptions.find((option) => option.name === selectedAbility)?.effect ?? "";
+      return `
+        <div class="field-group">
+          <label>${label}</label>
+          <select data-it-field="${field}" data-it-id="${it.id}">
+            <option value="">Nenhuma habilidade selecionada</option>
+            ${options}
+          </select>
+          <p class="weapon-ability-preview" data-weapon-ability-preview="${it.id}-${field}">${escapeHtml(selectedDescription)}</p>
+        </div>
+      `;
+    };
     const traitsChecks = WEAPON_TRAITS_LIST.map((tr) => {
       const isChecked = activeTraits.includes(tr);
       return `
@@ -2436,6 +2486,36 @@ function renderItemSpecificFields(it: ItemEntry): string {
           ${traitsChecks}
         </div>
       </div>
+
+      <div class="grid-2 weapon-abilities-grid">
+        ${abilitySelect("weaponAbility1", "HABILIDADE INDIVIDUAL 1")}
+        ${abilitySelect("weaponAbility2", "HABILIDADE INDIVIDUAL 2")}
+      </div>
+
+      <div class="field-group">
+        <label>HABILIDADE DE FAMÍLIA</label>
+        <textarea class="resizable-description item-description" rows="3" data-it-field="weaponFamilyAbility" data-it-id="${it.id}" placeholder="Descreva a habilidade compartilhada pela família da arma.">${escapeHtml(
+          it.weaponFamilyAbility ?? weaponConfig?.familyAbility ?? ""
+        )}</textarea>
+      </div>
+
+      <section class="weapon-trait-help" aria-label="Descrição dos traços selecionados">
+        <h3>O QUE FAZEM OS TRAÇOS SELECIONADOS</h3>
+        ${
+          activeTraits.length
+            ? `<div class="weapon-trait-help-list">${activeTraits
+                .map(
+                  (trait) => `
+                    <p class="weapon-trait-effect">
+                      <strong>${escapeHtml(trait)}:</strong>
+                      ${escapeHtml(WEAPON_TRAIT_EFFECTS[trait] ?? "Consulte a regra específica deste traço na descrição da arma.")}
+                    </p>
+                  `
+                )
+                .join("")}</div>`
+            : `<p class="section-sub">Marque os traços acima para ver aqui a explicação de cada um.</p>`
+        }
+      </section>
     `;
   }
 
@@ -2582,7 +2662,7 @@ function renderTabItens(): string {
             </div>
             <div class="field-group">
               <label>OBSERVAÇÕES / DESCRIÇÃO</label>
-              <input type="text" data-it-field="notes" data-it-id="${it.id}" value="${escapeHtml(it.notes)}" />
+              <textarea class="resizable-description item-description" rows="3" data-it-field="notes" data-it-id="${it.id}">${escapeHtml(it.notes)}</textarea>
             </div>
           </div>
 
@@ -2706,6 +2786,8 @@ function addCatalogItemToInventory(catItem: CatalogItem) {
     newEntry.range = catItem.weaponData.range;
     newEntry.weaponAttr = catItem.weaponData.attr;
     newEntry.traits = [...catItem.weaponData.traits];
+    newEntry.weaponConfigId = catItem.id;
+    newEntry.weaponFamilyAbility = WEAPON_CONFIGURATIONS[catItem.id]?.familyAbility ?? "";
   } else if (catItem.itemType === "Armadura" && catItem.armorData) {
     newEntry.armorDefBonus = catItem.armorData.defBonus;
     newEntry.armorRD = catItem.armorData.rd;
@@ -2779,7 +2861,10 @@ function bindTabItensEvents() {
       damageType: "Corte",
       range: "Corpo a corpo",
       weaponAttr: "FOR",
-      traits: []
+      traits: [],
+      weaponAbility1: "",
+      weaponAbility2: "",
+      weaponFamilyAbility: ""
     });
     renderTabContent();
     scheduleSave();
@@ -2837,6 +2922,15 @@ function bindTabItensEvents() {
           case "weaponAttr":
             it.weaponAttr = ATTRIBUTE_META.find(({ key }) => key === val)?.key ?? it.weaponAttr;
             break;
+          case "weaponAbility1":
+            it.weaponAbility1 = val;
+            break;
+          case "weaponAbility2":
+            it.weaponAbility2 = val;
+            break;
+          case "weaponFamilyAbility":
+            it.weaponFamilyAbility = val;
+            break;
           case "shieldBlockReaction":
             it.shieldBlockReaction = val;
             break;
@@ -2860,6 +2954,13 @@ function bindTabItensEvents() {
         }
       }
       scheduleSave();
+      if (field === "weaponAbility1" || field === "weaponAbility2") {
+        const preview = document.querySelector<HTMLElement>(
+          `[data-weapon-ability-preview="${it.id}-${field}"]`
+        );
+        const option = (el as HTMLSelectElement).selectedOptions[0];
+        if (preview) preview.textContent = option?.dataset.description ?? "";
+      }
     };
 
     if (el.tagName === "SELECT") {

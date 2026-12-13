@@ -92,6 +92,10 @@ export interface ItemEntry {
   range?: string;
   weaponAttr?: AttributeKey;
   traits?: string[];
+  weaponConfigId?: string;
+  weaponAbility1?: string;
+  weaponAbility2?: string;
+  weaponFamilyAbility?: string;
 
   // Campos exclusivos de Armadura
   armorDefBonus?: number;
