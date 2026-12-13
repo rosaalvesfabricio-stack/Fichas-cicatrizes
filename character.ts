@@ -1,5 +1,3 @@
-import { ItemKind } from "./catalogs";
-
 export type AttributeKey = "FOR" | "DES" | "CON" | "INT" | "EDU" | "CAR" | "FE" | "TAM";
 export type PorteCorporal = "auto" | "Pequeno" | "Médio" | "Grande";
 
@@ -79,32 +77,11 @@ export interface MagicEntry {
 export interface ItemEntry {
   id: string;
   name: string;
-  itemType: ItemKind;
+  category: "Combate" | "Suporte" | "Aventura" | "Relíquia";
   qty: number;
   weight: string;
   charges: string;
   notes: string;
-  equipped: boolean;
-
-  // Campos exclusivos de Arma
-  damage?: string;
-  damageType?: string;
-  range?: string;
-  weaponAttr?: AttributeKey;
-  traits?: string[];
-
-  // Campos exclusivos de Armadura
-  armorDefBonus?: number;
-  armorRD?: number;
-  armorInitPenalty?: number;
-  armorMovePenalty?: number;
-  armorStealthPenalty?: number;
-
-  // Campos exclusivos de Escudo
-  shieldDefBonus?: number;
-  shieldBlockReaction?: string;
-  shieldFamilyAbility?: string;
-  shieldMovePenalty?: number;
 }
 
 export interface RollLogEntry {
@@ -395,7 +372,7 @@ export const RACE_CATALOG: RaceDefinition[] = [
     porte: "Variável",
     min: { FOR: 1, DES: 1, CON: 1, INT: 1, EDU: 1, CAR: 1, FE: 0, TAM: 1 },
     max: { FOR: 100, DES: 100, CON: 100, INT: 100, EDU: 100, CAR: 100, FE: 100, TAM: 100 },
-    basePassives: "Bônus definidos pelo Mestre da mesa.",
+    basePassives: "",
     subraces: []
   }
 ];
@@ -457,8 +434,6 @@ export function enforceRaceMinimums(char: CicatrizesCharacter): void {
   const profile = getEffectiveRaceProfile(char.race, char.subrace);
   char.race = profile.raceName;
   char.subrace = profile.subraceName;
-  // Bônus raciais sempre sincronizados e bloqueados conforme a raça/sub-raça escolhida
-  char.racialPassives = profile.passives;
   for (const { key } of ATTRIBUTE_META) {
     const minVal = profile.min[key];
     if ((char.attributes[key] ?? 0) < minVal) {
@@ -636,7 +611,7 @@ export function createExampleCharacter(): CicatrizesCharacter {
   base.armorDef = 6;
   base.shieldDef = 2;
   base.armorRD = 2;
-  base.armorInitPenalty = -4;
+  base.armorPenalties = "Cota de Anéis: Furtividade -5";
   base.gracePoints = 12;
   base.graceMax = 12;
 
@@ -662,7 +637,7 @@ export function createExampleCharacter(): CicatrizesCharacter {
       attr: "FOR",
       points: 35,
       bonus: 0,
-      notes: "1d8 / 1d10 + BD • Corte"
+      notes: "1d8 (1 mão) / 1d10 (2 mãos) + BD • Corte • Brutal"
     },
     {
       id: "cr_2",
@@ -671,7 +646,7 @@ export function createExampleCharacter(): CicatrizesCharacter {
       attr: "FOR",
       points: 20,
       bonus: 0,
-      notes: "+2 Defesa"
+      notes: "+2 Defesa • Reação de Escudo (10%) e Habilidade de Família (20%)"
     }
   ];
 
@@ -697,46 +672,20 @@ export function createExampleCharacter(): CicatrizesCharacter {
     {
       id: "it_1",
       name: "Machado de Guerra",
-      itemType: "Arma",
+      category: "Combate",
       qty: 1,
       weight: "2,2 kg",
       charges: "—",
-      notes: "1d8 (1 mão) / 1d10 (2 mãos).",
-      equipped: true,
-      damage: "1d8 / 1d10 + BD",
-      damageType: "Corte",
-      range: "Corpo a corpo",
-      weaponAttr: "FOR",
-      traits: ["Versátil", "Brutal"]
+      notes: "1d8 (1 mão) / 1d10 (2 mãos) + BD • Corte • Brutal"
     },
     {
       id: "it_2",
-      name: "Armadura de Malha (Cota de Malha)",
-      itemType: "Armadura",
-      qty: 1,
-      weight: "9,0 kg",
-      charges: "—",
-      notes: "Anéis de aço entrelaçados.",
-      equipped: true,
-      armorDefBonus: 6,
-      armorRD: 2,
-      armorInitPenalty: -4,
-      armorMovePenalty: 0,
-      armorStealthPenalty: -10
-    },
-    {
-      id: "it_3",
-      name: "Escudo Comum / Redondo",
-      itemType: "Escudo",
-      qty: 1,
-      weight: "2,8 kg",
-      charges: "—",
-      notes: "Madeira reforçada com aro de ferro.",
-      equipped: true,
-      shieldDefBonus: 2,
-      shieldBlockReaction: "Reação (10%): +3 Defesa contra 1 ataque",
-      shieldFamilyAbility: "Habilidade (20%): Empurrão de Escudo / Cobertura",
-      shieldMovePenalty: 0
+      name: "Bálsamo de Coagulação",
+      category: "Suporte",
+      qty: 2,
+      weight: "0,2 kg",
+      charges: "2 doses",
+      notes: "1 ação: reduz Sangrando em 1 e estanca hemorragias leves"
     }
   ];
 

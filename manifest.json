@@ -1,13 +1,13 @@
 {
   "name": "Cicatrizes — Fichas RPG",
-  "version": "0.9.4",
+  "version": "0.9.2",
   "manifest_version": 1,
   "author": "rosaalvesfabricio-stack",
-  "description": "Ficha oficial do mercenário para Cicatrizes v0.9 com lista interativa de itens por tipo, traços marcáveis, bônus raciais bloqueados e log para o GM.",
+  "description": "Ficha oficial do mercenário para Cicatrizes v0.9 com catálogo de itens, feitos por categoria, abas separadas de Magia, Milagres, Pactos e Encarnado, contagem a partir do mínimo racial e log de alterações para o GM.",
   "action": {
     "title": "Cicatrizes — Ficha & Mestre",
-    "icon": "./icon.svg",
-    "popover": "./index.html",
+    "icon": "https://rosaalvesfabricio-stack.github.io/Fichas-cicatrizes/icon.svg",
+    "popover": "https://rosaalvesfabricio-stack.github.io/Fichas-cicatrizes/index.html",
     "height": 780,
     "width": 1220
   }
