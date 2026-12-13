@@ -1,0 +1,14 @@
+{
+  "name": "Cicatrizes — Fichas RPG",
+  "version": "0.9.4",
+  "manifest_version": 1,
+  "author": "rosaalvesfabricio-stack",
+  "description": "Ficha oficial do mercenário para Cicatrizes v0.9 com lista interativa de itens por tipo, traços marcáveis, bônus raciais bloqueados e log para o GM.",
+  "action": {
+    "title": "Cicatrizes — Ficha & Mestre",
+    "icon": "./icon.svg",
+    "popover": "./index.html",
+    "height": 780,
+    "width": 1220
+  }
+}

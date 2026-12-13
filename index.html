@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cicatrizes — Ficha Oficial do Mercenário</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <!-- BARRA SUPERIOR -->
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-emblem" aria-hidden="true">C</div>
+          <div class="brand-text">
+            <div class="brand-title-row">
+              <h1 class="brand-title">CICATRIZES</h1>
+              <span id="obr-status-pill" class="status-pill" title="Estado de conexão com Owlbear Rodeo">
+                Modo Local
+              </span>
+            </div>
+            <p class="brand-sub">FICHA OFICIAL DO MERCENÁRIO — EXTENSÃO OWLBEAR RODEO v0.9</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <select id="token-selector" class="btn-select" title="Selecionar ficha/token">
+            <option value="local">Ficha Local (Navegador)</option>
+          </select>
+
+          <button id="btn-new" class="btn btn-dark" type="button" title="Criar nova ficha em branco">
+            + Nova Ficha
+          </button>
+          <button id="btn-example" class="btn btn-dark" type="button" title="Preencher com mercenário de exemplo">
+            <span class="ico">📖</span> Exemplo
+          </button>
+          <button id="btn-export" class="btn btn-dark" type="button" title="Exportar ficha em JSON">
+            <span class="ico">↓</span> Exportar JSON
+          </button>
+          <button id="btn-import" class="btn btn-dark" type="button" title="Importar ficha de arquivo JSON">
+            <span class="ico">↑</span> Importar JSON
+          </button>
+          <input id="file-import" type="file" accept=".json,application/json" hidden />
+
+          <button id="btn-roll-d100" class="btn btn-crimson" type="button" title="Rolar 1d100 livre">
+            <span class="d100-dot">●</span> Rolar 1d100
+          </button>
+
+          <div class="icon-group">
+            <button id="btn-settings" class="btn-icon" type="button" title="Configurações Discord & Backend">
+              ⚙
+            </button>
+            <button id="btn-sync" class="btn-icon" type="button" title="Salvar no token agora">
+              ↻
+            </button>
+            <button id="btn-log-toggle" class="btn-icon" type="button" title="Histórico da Sala & Painel do Mestre">
+              🎲
+              <span id="log-badge" class="icon-badge">0</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- FAIXA DE 6 INDICADORES (KPI CARDS) -->
+      <section class="kpi-grid" aria-label="Resumo do Personagem">
+        <article class="kpi-card kpi-hp">
+          <div class="kpi-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+            </svg>
+          </div>
+          <div class="kpi-main">
+            <span class="kpi-label">VIDA (HP)</span>
+            <div class="kpi-hp-edit">
+              <input id="kpi-hp-current" type="number" class="hp-input" value="18" />
+              <span class="hp-sep">/</span>
+              <strong id="kpi-hp-max" class="kpi-value">18</strong>
+            </div>
+          </div>
+          <div class="kpi-meta">
+            <span id="kpi-cic-count">Cic: 0</span>
+            <span id="kpi-death-threshold" class="meta-danger">Morte: -6</span>
+          </div>
+        </article>
+
+        <article class="kpi-card kpi-def">
+          <div class="kpi-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+          </div>
+          <div class="kpi-main">
+            <span class="kpi-label">DEFESA TOTAL</span>
+            <strong id="kpi-def-total" class="kpi-value">10</strong>
+          </div>
+          <div class="kpi-meta">
+            <span id="kpi-def-base">Base: 2</span>
+          </div>
+        </article>
+
+        <article class="kpi-card kpi-init">
+          <div class="kpi-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9" />
+              <polyline points="12 7 12 12 15 14" />
+            </svg>
+          </div>
+          <div class="kpi-main">
+            <span class="kpi-label">INICIATIVA</span>
+            <strong id="kpi-init-val" class="kpi-value">50</strong>
+          </div>
+          <div class="kpi-meta">
+            <span id="kpi-attacks">1 atq</span>
+          </div>
+        </article>
+
+        <article class="kpi-card kpi-move">
+          <div class="kpi-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 19h16M7 19V9l4-3 3 4h4v9" />
+            </svg>
+          </div>
+          <div class="kpi-main">
+            <span class="kpi-label">MOVIMENTO</span>
+            <strong id="kpi-move-val" class="kpi-value">9 m</strong>
+          </div>
+          <div class="kpi-meta">
+            <span id="kpi-porte-label">Médio</span>
+          </div>
+        </article>
+
+        <article class="kpi-card kpi-dmg">
+          <div class="kpi-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M9.5 6.5L21 18v3h-3L6.5 9.5" />
+            </svg>
+          </div>
+          <div class="kpi-main">
+            <span class="kpi-label">BÔNUS DANO</span>
+            <strong id="kpi-dmg-val" class="kpi-value">+0</strong>
+          </div>
+          <div class="kpi-meta">
+            <span id="kpi-for-tam">F+T: 100</span>
+          </div>
+        </article>
+
+        <article class="kpi-card kpi-grace">
+          <div class="kpi-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9" />
+              <polygon points="12 4 19 16 5 16" />
+            </svg>
+          </div>
+          <div class="kpi-main">
+            <span class="kpi-label">GRAÇA / FÓRM.</span>
+            <strong id="kpi-grace-val" class="kpi-value">Gr: 12</strong>
+          </div>
+          <div class="kpi-meta">
+            <span id="kpi-form-val">Fór: 100</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- NAVEGAÇÃO DE 10 ABAS -->
+      <nav class="sheet-tabs" role="tablist">
+        <button class="tab-btn active" data-tab="base" type="button">1. BASE &amp; PERÍCIAS</button>
+        <button class="tab-btn" data-tab="combate" type="button">2. COMBATE &amp; CICATRIZES</button>
+        <button class="tab-btn" data-tab="feitos" type="button">3. FEITOS &amp; MARCOS</button>
+        <button class="tab-btn" data-tab="magia" type="button">4. MAGIA ARCANA</button>
+        <button class="tab-btn" data-tab="milagres" type="button">5. MILAGRES &amp; FÉ</button>
+        <button class="tab-btn" data-tab="pactos" type="button">6. PACTOS &amp; USURPAÇÃO</button>
+        <button class="tab-btn" data-tab="encarnado" type="button">7. MEIO-ENCARNADO</button>
+        <button class="tab-btn" data-tab="itens" type="button">8. ITENS &amp; MONTARIA</button>
+        <button class="tab-btn" data-tab="origem" type="button">9. ORIGEM &amp; NOTAS</button>
+        <button class="tab-btn tab-gm" data-tab="mesa" type="button">⚔ MESA &amp; MESTRE</button>
+      </nav>
+
+      <!-- CONTEÚDO PRINCIPAL DINÂMICO -->
+      <main id="tab-content" class="sheet-body"></main>
+
+      <!-- TOAST DE ROLAGEM FLUTUANTE -->
+      <div id="roll-toast" class="roll-toast hidden" role="status" aria-live="polite"></div>
+
+      <!-- MODAL DE CONFIGURAÇÃO DISCORD / BACKEND -->
+      <div id="settings-modal" class="modal-backdrop hidden">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h2 class="section-title">INTEGRAÇÃO DISCORD &amp; MESA</h2>
+            <button id="btn-close-settings" class="btn-icon" type="button">✕</button>
+          </div>
+          <p class="muted-desc">
+            Configure a URL do backend no Render para enviar automaticamente todas as rolagens d100 e dados livres ao canal do Discord.
+          </p>
+          <div class="field-group">
+            <label for="discord-backend-url">URL DO BACKEND (RENDER)</label>
+            <input
+              id="discord-backend-url"
+              type="url"
+              placeholder="https://fichas-cicatrizes-discord.onrender.com"
+            />
+          </div>
+          <div class="modal-actions">
+            <button id="btn-test-backend" class="btn btn-dark" type="button">Testar Conexão</button>
+            <button id="btn-save-backend" class="btn btn-amber" type="button">Salvar Endereço</button>
+          </div>
+          <p id="backend-test-result" class="muted-desc" style="margin-top: 8px;"></p>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

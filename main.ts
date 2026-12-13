@@ -1,0 +1,3153 @@
+import OBR, { Item } from "@owlbear-rodeo/sdk";
+import {
+  CatalogItem,
+  FEAT_CATALOG,
+  FEAT_CATEGORIES,
+  FeatCategory,
+  ITEM_CATALOG,
+  ItemKind,
+  POWER_CATALOG,
+  WEAPON_TRAITS_LIST
+} from "./catalogs";
+import {
+  ATTRIBUTE_META,
+  ARCHETYPES_LIST,
+  AttributeKey,
+  CicatrizesCharacter,
+  ItemEntry,
+  RACES_LIST,
+  RollLogEntry,
+  SheetAuditEntry,
+  calculateDerivedStats,
+  createBlankCharacter,
+  createExampleCharacter,
+  enforceRaceMinimums,
+  evaluateD100,
+  formatSigned,
+  getAttributeBonus,
+  getCraftTotal,
+  getEffectiveRaceProfile,
+  getRaceDefinition,
+  getSkillRaceMinimum,
+  getSkillTotal,
+  parseAndRollDice
+} from "./character";
+
+const EXT_ID = "com.rosaalvesfabricio.cicatrizes";
+const TOKEN_META_KEY = `${EXT_ID}/sheet`;
+const ROOM_LOG_KEY = `${EXT_ID}/roll-log`;
+const ROOM_AUDIT_KEY = `${EXT_ID}/sheet-audit-log`;
+const BROADCAST_CHANNEL = `${EXT_ID}/roll-event`;
+const STORAGE_LOCAL_SHEET = "cicatrizes_local_sheet_v093";
+const STORAGE_LOCAL_AUDIT = "cicatrizes_local_audit_v093";
+const STORAGE_BACKEND_URL = "cicatrizes_discord_backend_url";
+
+type TabId =
+  | "base"
+  | "combate"
+  | "feitos"
+  | "magia"
+  | "milagres"
+  | "pactos"
+  | "encarnado"
+  | "itens"
+  | "origem"
+  | "mesa";
+
+let currentTab: TabId = "base";
+let character: CicatrizesCharacter = loadLocalSheet();
+let activeTokenId: string | null = null;
+let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; sheet?: CicatrizesCharacter }> = [];
+let rollLog: RollLogEntry[] = [];
+let auditLog: SheetAuditEntry[] = loadLocalAudit();
+let obrReady = false;
+let playerRole: "GM" | "PLAYER" = "GM";
+let playerName = "Jogador";
+
+// Filtros e estados de listas abertas
+let skillSearchQuery = "";
+let skillCategoryFilter = "Todas";
+let featCategoryFilter: "Todas" | FeatCategory = "Todas";
+let featCatalogQuery = "";
+let selectedCatalogFeatId = FEAT_CATALOG[0]?.id || "";
+
+let itemPickerOpen = false;
+let itemPickerTypeFilter: "Todos" | ItemKind = "Todos";
+let itemCatalogQuery = "";
+
+let magicCatalogQuery = "";
+let selectedMagicCatalogId = "";
+let miracleCatalogQuery = "";
+let selectedMiracleCatalogId = "";
+let pactCatalogQuery = "";
+let selectedPactCatalogId = "";
+let incarnateCatalogQuery = "";
+let selectedIncarnateCatalogId = "";
+
+let saveTimer: number | null = null;
+
+document.addEventListener("DOMContentLoaded", () => {
+  bindTopbarEvents();
+  renderAll();
+  initOwlbearSDK();
+});
+
+function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacter {
+  const merged: CicatrizesCharacter = { ...createBlankCharacter(), ...raw };
+  if (Array.isArray(merged.items)) {
+    merged.items = merged.items.map((it) => ({
+      ...it,
+      itemType: it.itemType || "Geral",
+      equipped: typeof it.equipped === "boolean" ? it.equipped : false,
+      traits: Array.isArray(it.traits) ? it.traits : []
+    }));
+  }
+  enforceRaceMinimums(merged);
+  return merged;
+}
+
+function loadLocalSheet(): CicatrizesCharacter {
+  try {
+    const raw = localStorage.getItem(STORAGE_LOCAL_SHEET);
+    if (raw) {
+      return hydrateCharacter(JSON.parse(raw));
+    }
+  } catch {
+    // fallback silencioso
+  }
+  return createExampleCharacter();
+}
+
+function saveLocalSheet(char: CicatrizesCharacter) {
+  try {
+    localStorage.setItem(STORAGE_LOCAL_SHEET, JSON.stringify(char));
+  } catch {
+    // ignore quota
+  }
+}
+
+function loadLocalAudit(): SheetAuditEntry[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_LOCAL_AUDIT);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // fallback
+  }
+  return [];
+}
+
+function saveLocalAudit(list: SheetAuditEntry[]) {
+  try {
+    localStorage.setItem(STORAGE_LOCAL_AUDIT, JSON.stringify(list));
+  } catch {
+    // ignore
+  }
+}
+
+async function recordAudit(
+  actionType: SheetAuditEntry["actionType"],
+  section: string,
+  detail: string
+) {
+  const entry: SheetAuditEntry = {
+    id: `aud_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    timestamp: new Date().toLocaleTimeString("pt-BR", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
+    }),
+    actor: character.player || playerName || "Usuário",
+    characterName: character.name || "Mercenário",
+    actionType,
+    section,
+    detail
+  };
+
+  auditLog = [entry, ...auditLog].slice(0, 80);
+  saveLocalAudit(auditLog);
+
+  if (currentTab === "mesa") {
+    renderTabContent();
+  }
+
+  if (obrReady) {
+    try {
+      await OBR.room.setMetadata({ [ROOM_AUDIT_KEY]: auditLog });
+    } catch {
+      // ignore
+    }
+  }
+}
+
+/* =========================================================
+   INTEGRAÇÃO OWLBEAR RODEO 2 SDK
+========================================================= */
+function initOwlbearSDK() {
+  if (!OBR.isAvailable) return;
+
+  OBR.onReady(async () => {
+    obrReady = true;
+    const pill = document.getElementById("obr-status-pill");
+    if (pill) {
+      pill.textContent = "Owlbear Conectado";
+      pill.classList.add("connected");
+    }
+
+    try {
+      playerRole = await OBR.player.getRole();
+      playerName = await OBR.player.getName();
+    } catch {
+      // fallback
+    }
+
+    await OBR.contextMenu.create({
+      id: `${EXT_ID}/context-menu`,
+      icons: [
+        {
+          icon: "./icon.svg",
+          label: "Ver ficha",
+          filter: {
+            every: [
+              { key: "layer", value: "CHARACTER" },
+              { key: ["metadata", TOKEN_META_KEY], value: undefined, operator: "!=" }
+            ]
+          }
+        },
+        {
+          icon: "./icon.svg",
+          label: "Adicionar ficha",
+          filter: {
+            every: [
+              { key: "layer", value: "CHARACTER" },
+              { key: ["metadata", TOKEN_META_KEY], value: undefined, operator: "==" }
+            ]
+          }
+        }
+      ],
+      async onClick(context, elementId) {
+        const target = context.items[0];
+        if (!target) return;
+
+        const existing = target.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+        if (!existing) {
+          const fresh = createBlankCharacter();
+          fresh.name = target.name || "Mercenário";
+          await OBR.scene.items.updateItems([target.id], (items) => {
+            for (const item of items) {
+              item.metadata[TOKEN_META_KEY] = fresh;
+            }
+          });
+          activeTokenId = target.id;
+          character = fresh;
+          recordAudit("ADD", "Ficha", `Ficha vinculada ao token "${fresh.name}"`);
+        } else {
+          activeTokenId = target.id;
+          character = hydrateCharacter(existing);
+        }
+
+        renderAll();
+        try {
+          await OBR.popover.open({
+            id: `${EXT_ID}/sheet-popover`,
+            url: window.location.href,
+            height: 780,
+            width: 1220,
+            anchorElementId: elementId
+          });
+        } catch {
+          // Já aberto
+        }
+      }
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const paramToken = params.get("tokenId");
+    const selection = await OBR.player.getSelection();
+    if (paramToken) {
+      activeTokenId = paramToken;
+    } else if (selection && selection.length > 0) {
+      activeTokenId = selection[0];
+    }
+
+    await refreshSceneTokens();
+    OBR.scene.items.onChange(() => {
+      refreshSceneTokens();
+    });
+
+    const meta = await OBR.room.getMetadata();
+    if (Array.isArray(meta[ROOM_LOG_KEY])) {
+      rollLog = meta[ROOM_LOG_KEY] as RollLogEntry[];
+      updateLogBadge();
+    }
+    if (Array.isArray(meta[ROOM_AUDIT_KEY])) {
+      auditLog = meta[ROOM_AUDIT_KEY] as SheetAuditEntry[];
+      saveLocalAudit(auditLog);
+    }
+
+    OBR.room.onMetadataChange((newMeta) => {
+      if (Array.isArray(newMeta[ROOM_LOG_KEY])) {
+        rollLog = newMeta[ROOM_LOG_KEY] as RollLogEntry[];
+        updateLogBadge();
+        if (currentTab === "mesa") renderTabContent();
+      }
+      if (Array.isArray(newMeta[ROOM_AUDIT_KEY])) {
+        auditLog = newMeta[ROOM_AUDIT_KEY] as SheetAuditEntry[];
+        saveLocalAudit(auditLog);
+        if (currentTab === "mesa") renderTabContent();
+      }
+    });
+
+    OBR.broadcast.onMessage(BROADCAST_CHANNEL, (event) => {
+      const entry = event.data as RollLogEntry;
+      if (entry && entry.label) {
+        showRollToast(entry);
+      }
+    });
+  });
+}
+
+async function refreshSceneTokens() {
+  if (!obrReady) return;
+  try {
+    const items = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
+    sceneTokens = items.map((item) => {
+      const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+      return {
+        id: item.id,
+        name: sheet?.name || item.name || "Token sem nome",
+        hasSheet: Boolean(sheet),
+        sheet
+      };
+    });
+
+    if (activeTokenId) {
+      const found = sceneTokens.find((t) => t.id === activeTokenId);
+      if (found && found.sheet) {
+        character = hydrateCharacter(found.sheet);
+        renderAll();
+      }
+    } else {
+      const firstWithSheet = sceneTokens.find((t) => t.hasSheet);
+      if (firstWithSheet && firstWithSheet.sheet) {
+        activeTokenId = firstWithSheet.id;
+        character = hydrateCharacter(firstWithSheet.sheet);
+        renderAll();
+      }
+    }
+
+    renderTokenSelector();
+  } catch {
+    // cena ainda não carregada
+  }
+}
+
+function renderTokenSelector() {
+  const select = document.getElementById("token-selector") as HTMLSelectElement | null;
+  if (!select) return;
+
+  const options: string[] = [`<option value="local">Ficha Local (Navegador)</option>`];
+  for (const tk of sceneTokens) {
+    const tag = tk.hasSheet ? "✓" : "+";
+    const selected = activeTokenId === tk.id ? "selected" : "";
+    options.push(`<option value="${tk.id}" ${selected}>[${tag}] ${escapeHtml(tk.name)}</option>`);
+  }
+  select.innerHTML = options.join("");
+  if (!activeTokenId) select.value = "local";
+}
+
+function scheduleSave() {
+  saveLocalSheet(character);
+  if (saveTimer) window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => {
+    persistToOwlbearToken();
+  }, 450);
+}
+
+async function persistToOwlbearToken(notify = false) {
+  saveLocalSheet(character);
+  if (!obrReady || !activeTokenId) {
+    if (notify) {
+      showSimpleToast("Ficha salva localmente", "Os dados foram gravados no navegador.");
+    }
+    return;
+  }
+
+  try {
+    await OBR.scene.items.updateItems([activeTokenId], (items) => {
+      for (const item of items) {
+        item.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(character));
+      }
+    });
+    if (notify) {
+      showSimpleToast("Sincronizado com o Token", `Ficha de ${character.name || "Mercenário"} salva na cena.`);
+    }
+  } catch {
+    // erro de permissão
+  }
+}
+
+/* =========================================================
+   ROLAGENS D100, DADOS LIVRES, SALA & DISCORD
+========================================================= */
+async function triggerRoll(params: {
+  label: string;
+  formula: string;
+  rolls: number[];
+  total: number;
+  target?: number;
+  outcome?: RollLogEntry["outcome"];
+}) {
+  const entry: RollLogEntry = {
+    id: `roll_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    timestamp: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+    characterName: character.name || "Mercenário",
+    playerName: character.player || playerName,
+    label: params.label,
+    formula: params.formula,
+    total: params.total,
+    rolls: params.rolls,
+    target: params.target,
+    outcome: params.outcome
+  };
+
+  rollLog = [entry, ...rollLog].slice(0, 25);
+  updateLogBadge();
+  showRollToast(entry);
+  if (currentTab === "mesa") renderTabContent();
+
+  if (obrReady) {
+    try {
+      await OBR.broadcast.sendMessage(BROADCAST_CHANNEL, entry);
+      await OBR.room.setMetadata({ [ROOM_LOG_KEY]: rollLog });
+    } catch {
+      // ignore
+    }
+  }
+
+  const backendUrl = localStorage.getItem(STORAGE_BACKEND_URL)?.trim();
+  if (backendUrl) {
+    fetch(`${backendUrl.replace(/\/$/, "")}/api/roll`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(entry)
+    }).catch(() => {});
+  }
+}
+
+function rollD100Check(label: string, targetValue: number) {
+  const roll = Math.floor(Math.random() * 100) + 1;
+  const clampedTarget = Math.max(1, Math.min(100, targetValue));
+  const outcome = evaluateD100(roll, clampedTarget);
+  triggerRoll({
+    label,
+    formula: `1d100 (Alvo ${clampedTarget})`,
+    rolls: [roll],
+    total: roll,
+    target: clampedTarget,
+    outcome
+  });
+}
+
+function showRollToast(entry: RollLogEntry) {
+  const toast = document.getElementById("roll-toast");
+  if (!toast) return;
+
+  let outcomeClass = "outcome-ok";
+  if (entry.outcome === "CRÍTICO") outcomeClass = "outcome-crit";
+  else if (entry.outcome === "ÓTIMO") outcomeClass = "outcome-great";
+  else if (entry.outcome === "FALHA" || entry.outcome === "ERRO CRÍTICO") outcomeClass = "outcome-fail";
+
+  toast.innerHTML = `
+    <div class="toast-title">${escapeHtml(entry.characterName)} • ${escapeHtml(entry.label)}</div>
+    <div class="toast-body">
+      Resultado: <strong>${entry.total}</strong> <span style="color:var(--text-muted)">(${escapeHtml(entry.formula)})</span>
+    </div>
+    ${entry.outcome ? `<span class="toast-outcome ${outcomeClass}">${entry.outcome}</span>` : ""}
+  `;
+  toast.classList.remove("hidden");
+
+  window.setTimeout(() => {
+    toast.classList.add("hidden");
+  }, 4800);
+}
+
+function showSimpleToast(title: string, msg: string) {
+  const toast = document.getElementById("roll-toast");
+  if (!toast) return;
+  toast.innerHTML = `
+    <div class="toast-title">${escapeHtml(title)}</div>
+    <div class="toast-body">${escapeHtml(msg)}</div>
+  `;
+  toast.classList.remove("hidden");
+  window.setTimeout(() => toast.classList.add("hidden"), 3200);
+}
+
+function updateLogBadge() {
+  const badge = document.getElementById("log-badge");
+  if (badge) badge.textContent = String(rollLog.length);
+}
+
+/* =========================================================
+   EVENTOS DA BARRA SUPERIOR & ABAS
+========================================================= */
+function bindTopbarEvents() {
+  document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tab = btn.dataset.tab as TabId;
+      if (!tab) return;
+      currentTab = tab;
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderTabContent();
+    });
+  });
+
+  const tokenSelect = document.getElementById("token-selector") as HTMLSelectElement | null;
+  tokenSelect?.addEventListener("change", async () => {
+    const val = tokenSelect.value;
+    if (val === "local") {
+      activeTokenId = null;
+      character = loadLocalSheet();
+      renderAll();
+      return;
+    }
+    activeTokenId = val;
+    const found = sceneTokens.find((t) => t.id === val);
+    if (found) {
+      if (found.sheet) {
+        character = hydrateCharacter(found.sheet);
+      } else {
+        character = createBlankCharacter();
+        character.name = found.name;
+        await persistToOwlbearToken(true);
+        recordAudit("ADD", "Token", `Nova ficha criada para o token "${found.name}"`);
+      }
+      renderAll();
+    }
+  });
+
+  const hpCurInput = document.getElementById("kpi-hp-current") as HTMLInputElement | null;
+  hpCurInput?.addEventListener("change", () => {
+    const oldVal = character.hpCurrent;
+    const newVal = parseInt(hpCurInput.value, 10) || 0;
+    if (oldVal !== newVal) {
+      character.hpCurrent = newVal;
+      recordAudit("MODIFY", "Vida (HP)", `HP atual alterado de ${oldVal} para ${newVal}`);
+      scheduleSave();
+    }
+  });
+
+  document.getElementById("btn-new")?.addEventListener("click", () => {
+    character = createBlankCharacter();
+    renderAll();
+    scheduleSave();
+    recordAudit("ADD", "Ficha", "Nova ficha em branco criada");
+    showSimpleToast("Nova Ficha Criada", "Atributos iniciados nos mínimos da raça e sub-raça.");
+  });
+
+  document.getElementById("btn-example")?.addEventListener("click", () => {
+    character = createExampleCharacter();
+    renderAll();
+    scheduleSave();
+    recordAudit("MODIFY", "Ficha", "Ficha de exemplo (Kaelen de Thur) carregada");
+    showSimpleToast("Exemplo Carregado", "Ficha de Kaelen de Thur preenchida.");
+  });
+
+  document.getElementById("btn-export")?.addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(character, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const safeName = (character.name || "ficha_cicatrizes").toLowerCase().replace(/[^a-z0-9]+/g, "_");
+    a.href = url;
+    a.download = `${safeName}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  const fileInput = document.getElementById("file-import") as HTMLInputElement | null;
+  document.getElementById("btn-import")?.addEventListener("click", () => fileInput?.click());
+  fileInput?.addEventListener("change", () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        character = hydrateCharacter(parsed);
+        renderAll();
+        scheduleSave();
+        recordAudit("ADD", "Importação JSON", `Ficha "${character.name || "Sem Nome"}" importada`);
+        showSimpleToast("Ficha Importada", `${character.name || "Personagem"} carregado com sucesso.`);
+      } catch {
+        showSimpleToast("Erro na Importação", "Arquivo JSON inválido.");
+      }
+    };
+    reader.readAsText(file);
+    fileInput.value = "";
+  });
+
+  document.getElementById("btn-roll-d100")?.addEventListener("click", () => {
+    const roll = Math.floor(Math.random() * 100) + 1;
+    triggerRoll({
+      label: "Rolagem Livre 1d100",
+      formula: "1d100",
+      rolls: [roll],
+      total: roll
+    });
+  });
+
+  document.getElementById("btn-sync")?.addEventListener("click", () => {
+    persistToOwlbearToken(true);
+  });
+
+  document.getElementById("btn-log-toggle")?.addEventListener("click", () => {
+    currentTab = "mesa";
+    document.querySelectorAll(".tab-btn").forEach((b) => {
+      b.classList.toggle("active", (b as HTMLElement).dataset.tab === "mesa");
+    });
+    renderTabContent();
+  });
+
+  const modal = document.getElementById("settings-modal");
+  const urlInput = document.getElementById("discord-backend-url") as HTMLInputElement | null;
+  document.getElementById("btn-settings")?.addEventListener("click", () => {
+    if (urlInput) urlInput.value = localStorage.getItem(STORAGE_BACKEND_URL) || "";
+    modal?.classList.remove("hidden");
+  });
+  document.getElementById("btn-close-settings")?.addEventListener("click", () => {
+    modal?.classList.add("hidden");
+  });
+  document.getElementById("btn-save-backend")?.addEventListener("click", () => {
+    if (urlInput) {
+      localStorage.setItem(STORAGE_BACKEND_URL, urlInput.value.trim());
+      showSimpleToast("Integração Salva", "Endereço do backend Discord atualizado neste navegador.");
+    }
+    modal?.classList.add("hidden");
+  });
+  document.getElementById("btn-test-backend")?.addEventListener("click", async () => {
+    const resEl = document.getElementById("backend-test-result");
+    const targetUrl = (urlInput?.value || "").trim().replace(/\/$/, "");
+    if (!targetUrl) {
+      if (resEl) resEl.textContent = "Informe a URL do serviço no Render primeiro.";
+      return;
+    }
+    if (resEl) resEl.textContent = "Testando conexão com /health...";
+    try {
+      const resp = await fetch(`${targetUrl}/health`);
+      const data = await resp.json();
+      if (resEl) {
+        resEl.textContent = `Conectado! Status: ${data.status} | Discord configurado: ${data.discordConfigured ? "Sim" : "Não"}`;
+      }
+    } catch {
+      if (resEl) resEl.textContent = "Falha ao conectar. Verifique a URL ou se o servidor está ativo.";
+    }
+  });
+}
+
+/* =========================================================
+   RENDERIZAÇÃO GLOBAL & KPIs
+========================================================= */
+function renderAll() {
+  updateKPIs();
+  renderTabContent();
+}
+
+function updateKPIs() {
+  const stats = calculateDerivedStats(character);
+
+  const hpCur = document.getElementById("kpi-hp-current") as HTMLInputElement | null;
+  if (hpCur) hpCur.value = String(character.hpCurrent);
+
+  setText("kpi-hp-max", String(stats.hpMax));
+  setText("kpi-cic-count", `Cic: ${character.scars.length}`);
+  setText("kpi-death-threshold", `Morte: ${stats.deathThreshold}`);
+
+  setText("kpi-def-total", String(stats.defesaTotal));
+  setText("kpi-def-base", `Base: ${stats.defesaBase}`);
+
+  setText("kpi-init-val", String(stats.iniciativa));
+  setText("kpi-attacks", `${character.attacksPerTurn || 1} atq`);
+
+  setText("kpi-move-val", `${String(stats.movimento).replace(".", ",")} m`);
+  setText("kpi-porte-label", stats.porte);
+
+  setText("kpi-dmg-val", stats.bonusDano);
+  setText("kpi-for-tam", `F+T: ${stats.forPlusTam}`);
+
+  setText("kpi-grace-val", `Gr: ${character.gracePoints}`);
+  setText("kpi-form-val", `Fór: ${stats.formulasMax}`);
+}
+
+function setText(id: string, value: string) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = value;
+}
+
+/* =========================================================
+   RENDERIZAÇÃO DAS 10 ABAS
+========================================================= */
+function renderTabContent() {
+  const root = document.getElementById("tab-content");
+  if (!root) return;
+
+  switch (currentTab) {
+    case "base":
+      root.innerHTML = renderTabBase();
+      bindTabBaseEvents();
+      break;
+    case "combate":
+      root.innerHTML = renderTabCombate();
+      bindTabCombateEvents();
+      break;
+    case "feitos":
+      root.innerHTML = renderTabFeitos();
+      bindTabFeitosEvents();
+      break;
+    case "magia":
+      root.innerHTML = renderTabMagia();
+      bindTabMagiaEvents();
+      break;
+    case "milagres":
+      root.innerHTML = renderTabMilagres();
+      bindTabMilagresEvents();
+      break;
+    case "pactos":
+      root.innerHTML = renderTabPactos();
+      bindTabPactosEvents();
+      break;
+    case "encarnado":
+      root.innerHTML = renderTabEncarnado();
+      bindTabEncarnadoEvents();
+      break;
+    case "itens":
+      root.innerHTML = renderTabItens();
+      bindTabItensEvents();
+      break;
+    case "origem":
+      root.innerHTML = renderTabOrigem();
+      bindTabOrigemEvents();
+      break;
+    case "mesa":
+      root.innerHTML = renderTabMesa();
+      bindTabMesaEvents();
+      break;
+  }
+}
+
+/* ---------------------------------------------------------
+   ABA 1: BASE & PERÍCIAS
+--------------------------------------------------------- */
+function renderTabBase(): string {
+  const stats = calculateDerivedStats(character);
+  const raceDef = getRaceDefinition(character.race);
+  const profile = getEffectiveRaceProfile(character.race, character.subrace);
+
+  const raceOptions = RACES_LIST.map(
+    (r) => `<option value="${r}" ${profile.raceName === r ? "selected" : ""}>${r}</option>`
+  ).join("");
+
+  const hasSubraces = raceDef.subraces.length > 0;
+  const subraceOptions = hasSubraces
+    ? raceDef.subraces
+        .map(
+          (sr) =>
+            `<option value="${sr.name}" ${profile.subraceName === sr.name ? "selected" : ""}>${sr.name}</option>`
+        )
+        .join("")
+    : `<option value="">Sem sub-raças</option>`;
+
+  const archOptions = ARCHETYPES_LIST.map(
+    (a) => `<option value="${a}" ${character.archetype === a ? "selected" : ""}>${a}</option>`
+  ).join("");
+
+  const porteOptions = [
+    { val: "auto", label: `Automático pela Raça/Sub-raça (${stats.porte})` },
+    { val: "Pequeno", label: "Pequeno (01–40)" },
+    { val: "Médio", label: "Médio (41–70)" },
+    { val: "Grande", label: "Grande (71+)" }
+  ]
+    .map((p) => `<option value="${p.val}" ${character.porteMode === p.val ? "selected" : ""}>${p.label}</option>`)
+    .join("");
+
+  const attrCardsHtml = ATTRIBUTE_META.map(({ key, label }) => {
+    const val = character.attributes[key];
+    const minVal = profile.min[key];
+    const maxVal = profile.max[key];
+    const spentHere = Math.max(0, val - minVal);
+    const bonus = formatSigned(getAttributeBonus(val));
+    return `
+      <div class="attr-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+          <button type="button" class="attr-name-btn" data-roll-attr="${key}" title="Clique para rolar 1d100 em ${label}">
+            ${label}
+          </button>
+          <span class="skill-sub" title="Mínimo natural da raça/sub-raça: ${minVal}">Mín ${minVal} • +${spentHere} pts</span>
+        </div>
+        <div class="attr-controls">
+          <button type="button" class="mini-d100" data-roll-attr="${key}">🎲 d100</button>
+          <input type="number" class="attr-input" min="${minVal}" max="${maxVal}" data-attr-input="${key}" value="${val}" />
+          <span class="attr-bonus-pill" id="bonus-pill-${key}">${bonus}</span>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  const filteredSkills = character.skills.filter((s) => {
+    const matchesCat = skillCategoryFilter === "Todas" || s.category === skillCategoryFilter;
+    const matchesQuery = s.name.toLowerCase().includes(skillSearchQuery.toLowerCase());
+    return matchesCat && matchesQuery;
+  });
+
+  const skillsHtml = filteredSkills
+    .map((sk) => {
+      const attrBonus = getAttributeBonus(character.attributes[sk.attr]);
+      const raceMin = getSkillRaceMinimum(sk, character);
+      const finalVal = getSkillTotal(sk, character);
+      return `
+        <div class="skill-row">
+          <div class="skill-meta">
+            <button type="button" class="skill-name-btn" data-roll-skill="${sk.id}" title="Rolar ${sk.name} (${finalVal}%)">
+              ${escapeHtml(sk.name)}
+            </button>
+            <span class="skill-sub">${sk.attr} (${formatSigned(attrBonus)}) • Mín Raça ${raceMin}</span>
+          </div>
+          <div class="skill-nums">
+            <input
+              type="number"
+              class="skill-pts-input"
+              title="Pontos gastos acima do mínimo racial (${raceMin})"
+              min="0"
+              max="100"
+              data-skill-pts="${sk.id}"
+              value="${sk.points}"
+            />
+            <span class="skill-final" id="sk-final-${sk.id}">${finalVal}</span>
+            <button type="button" class="mini-d100" data-roll-skill="${sk.id}">d100</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  const craftsHtml = character.crafts
+    .map((cr) => {
+      const finalVal = getCraftTotal(cr, character);
+      return `
+        <div class="list-card">
+          <div class="grid-4">
+            <div class="field-group">
+              <label>ARMA / OFÍCIO / ESCUDO</label>
+              <input type="text" data-craft-field="name" data-craft-id="${cr.id}" value="${escapeHtml(cr.name)}" placeholder="Ex: Espada Longa / Ferreiro" />
+            </div>
+            <div class="field-group">
+              <label>CATEGORIA &amp; ATRIBUTO</label>
+              <div style="display:flex; gap:6px;">
+                <select data-craft-field="type" data-craft-id="${cr.id}">
+                  <option ${cr.type === "Arma" ? "selected" : ""}>Arma</option>
+                  <option ${cr.type === "Escudo" ? "selected" : ""}>Escudo</option>
+                  <option ${cr.type === "Ofício" ? "selected" : ""}>Ofício</option>
+                  <option ${cr.type === "Instrumento" ? "selected" : ""}>Instrumento</option>
+                </select>
+                <select data-craft-field="attr" data-craft-id="${cr.id}">
+                  ${ATTRIBUTE_META.map((a) => `<option value="${a.key}" ${cr.attr === a.key ? "selected" : ""}>${a.key}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+            <div class="field-group">
+              <label>PONTOS + BÔNUS = FINAL</label>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <input type="number" data-craft-field="points" data-craft-id="${cr.id}" value="${cr.points}" />
+                <input type="number" data-craft-field="bonus" data-craft-id="${cr.id}" value="${cr.bonus}" />
+                <strong style="color:var(--gold-bright); min-width:34px; text-align:center;">${finalVal}%</strong>
+                <button type="button" class="mini-d100" data-roll-craft="${cr.id}">d100</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <label>NOTAS / DANO / TRAÇOS</label>
+              <div style="display:flex; gap:6px;">
+                <input type="text" data-craft-field="notes" data-craft-id="${cr.id}" value="${escapeHtml(cr.notes)}" placeholder="Ex: 1d8 + BD • Corte" />
+                <button type="button" class="btn-danger-mini" data-del-craft="${cr.id}">✕</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  return `
+    <section class="panel-card">
+      <div class="panel-header">
+        <h2 class="section-title">IDENTIDADE DO SOBREVIVENTE</h2>
+        <span class="panel-tag">Cenário: Filly / Cicatrizes</span>
+      </div>
+
+      <div class="grid-4" style="margin-bottom: 10px;">
+        <div class="field-group">
+          <label>NOME DO PERSONAGEM</label>
+          <input id="f-name" type="text" value="${escapeHtml(character.name)}" placeholder="Ex: Kaelen de Thur" />
+        </div>
+        <div class="field-group">
+          <label>JOGADOR</label>
+          <input id="f-player" type="text" value="${escapeHtml(character.player)}" placeholder="Seu nome" />
+        </div>
+        <div class="field-group">
+          <label>RAÇA BASE</label>
+          <select id="f-race">${raceOptions}</select>
+        </div>
+        <div class="field-group">
+          <label>SUB-RAÇA / LINHAGEM (${profile.raceName.toUpperCase()})</label>
+          <select id="f-subrace" ${hasSubraces ? "" : "disabled"}>${subraceOptions}</select>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="field-group">
+          <label>ARQUÉTIPO DE ORIGEM</label>
+          <select id="f-archetype">${archOptions}</select>
+        </div>
+        <div class="field-group">
+          <label>PORTE CORPORAL</label>
+          <select id="f-porte">${porteOptions}</select>
+        </div>
+        <div class="field-group">
+          <label>DIVINDADE / PATRONO / EIXO</label>
+          <input id="f-deity" type="text" value="${escapeHtml(character.deityOrPatron)}" placeholder="Ex: Vyrneth / Infernal / Eixo das Cinzas" />
+        </div>
+        <div class="field-group">
+          <label>REGIÃO / ORIGEM</label>
+          <input id="f-origin" type="text" value="${escapeHtml(character.origin)}" placeholder="Ex: Filly, Thur, Alhaí, Amborá" />
+        </div>
+      </div>
+
+      <div class="field-group" style="margin-top: 10px;">
+        <label>BÔNUS RACIAIS &amp; DA SUB-RAÇA (DEFINIDOS PELA RAÇA SELECIONADA)</label>
+        <div class="readonly-box" title="Este campo é preenchido automaticamente ao selecionar a Raça e Sub-raça e não pode ser editado manualmente.">
+          <span>${escapeHtml(profile.passives)}</span>
+          <span class="lock-tag">🔒 Fixo pela Raça</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="split-attr-derived">
+      <div class="panel-card">
+        <div class="panel-header">
+          <div>
+            <h2 class="section-title">ATRIBUTOS BASE (MÍNIMO: ${profile.displayName.toUpperCase()})</h2>
+            <p class="section-sub">A contagem inicia no mínimo da raça (${stats.minSum} pts naturais). Clique no nome para rolar 1d100.</p>
+          </div>
+          <div class="cost-pill">
+            <span class="cost-pill-top">PONTOS GASTOS ACIMA DO MÍNIMO RACIAL</span>
+            <span id="attr-cost-summary" class="cost-pill-val">+${stats.pointsAboveMin} pts (Custo: ${stats.weightedPointsSpent})</span>
+          </div>
+        </div>
+
+        <div class="attr-grid">
+          ${attrCardsHtml}
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-header">
+          <div>
+            <h2 class="section-title">VALORES DERIVADOS &amp; BÔNUS</h2>
+            <p class="section-sub">Calculados automaticamente pelas regras do manual. Use os campos de ajuste para bônus de Feitos/Itens.</p>
+          </div>
+        </div>
+
+        <div class="derived-list">
+          <div class="derived-row">
+            <div class="derived-info">
+              <span class="derived-title">Vida Máxima (HP)</span>
+              <span class="derived-formula">(CON + TAM) / ${stats.porte === "Pequeno" ? 12 : stats.porte === "Grande" ? 8 : 10} • Gatilho Cicatriz: ${stats.scarTrigger}</span>
+            </div>
+            <div class="derived-right">
+              <label class="bonus-inline">Bônus: <input id="d-hp-bonus" type="number" value="${character.hpBonus}" /></label>
+              <span id="d-hp-total" class="derived-total val-red">${stats.hpMax}</span>
+            </div>
+          </div>
+
+          <div class="derived-row">
+            <div class="derived-info">
+              <span class="derived-title">Defesa Base / Total</span>
+              <span class="derived-formula">piso(DES/20) + Armadura (${character.armorDef}) + Escudo (${character.shieldDef}) + Bônus</span>
+            </div>
+            <div class="derived-right">
+              <label class="bonus-inline">Bônus: <input id="d-def-bonus" type="number" value="${character.defBonus}" /></label>
+              <span id="d-def-total" class="derived-total val-blue">${stats.defesaBase}/${stats.defesaTotal}</span>
+            </div>
+          </div>
+
+          <div class="derived-row">
+            <div class="derived-info">
+              <span class="derived-title">Iniciativa Fixa</span>
+              <span class="derived-formula">piso((DES + INT) / 2) + Penalidade Armadura (${character.armorInitPenalty})</span>
+            </div>
+            <div class="derived-right">
+              <label class="bonus-inline">Bônus: <input id="d-init-bonus" type="number" value="${character.initBonus}" /></label>
+              <span id="d-init-total" class="derived-total val-amber">${stats.iniciativa}</span>
+            </div>
+          </div>
+
+          <div class="derived-row">
+            <div class="derived-info">
+              <span class="derived-title">Movimento Final</span>
+              <span class="derived-formula">Porte ${stats.porte} + Bônus DES + Penalidade Armadura</span>
+            </div>
+            <div class="derived-right">
+              <label class="bonus-inline">Bônus: <input id="d-move-bonus" type="number" step="0.5" value="${character.moveBonus}" /></label>
+              <span id="d-move-total" class="derived-total val-green">${String(stats.movimento).replace(".", ",")} m</span>
+            </div>
+          </div>
+
+          <div class="derived-row">
+            <div class="derived-info">
+              <span class="derived-title">Bônus de Dano</span>
+              <span class="derived-formula">FOR + TAM: ${stats.forPlusTam} (Tabela por Porte)</span>
+            </div>
+            <div class="derived-right">
+              <label class="bonus-inline">Ajuste: <input id="d-dmg-override" type="text" style="width:54px" placeholder="Auto" value="${escapeHtml(character.dmgBonusOverride)}" /></label>
+              <span id="d-dmg-total" class="derived-total val-orange">${stats.bonusDano}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">PERÍCIAS (A PARTIR DO MÍNIMO RACIAL)</h2>
+          <p class="section-sub">Os pontos distribuídos somam acima do mínimo da raça. Clique no nome ou em d100 para rolar.</p>
+        </div>
+        <div class="skills-toolbar">
+          <span id="skills-pts-counter" class="panel-tag">Pontos Gastos (Perícias + Ofícios): ${stats.skillPointsSpent}</span>
+          <input id="skill-search" class="skills-search" type="text" placeholder="Filtrar perícia..." value="${escapeHtml(skillSearchQuery)}" />
+          <select id="skill-cat-filter" style="width:150px;">
+            ${["Todas", "Combate", "Física", "Exploração", "Mística", "Social"]
+              .map((c) => `<option value="${c}" ${skillCategoryFilter === c ? "selected" : ""}>${c}</option>`)
+              .join("")}
+          </select>
+        </div>
+      </div>
+
+      <div class="skills-grid">
+        ${skillsHtml}
+      </div>
+    </section>
+
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">PERÍCIAS DE OFÍCIO, ARMAS, ESCUDOS &amp; INSTRUMENTOS</h2>
+          <p class="section-sub">Armas treinadas, famílias de escudos e ofícios especializados (base 0% antes dos pontos gastos).</p>
+        </div>
+        <button id="btn-add-craft" type="button" class="btn btn-amber">+ Adicionar Ofício / Arma</button>
+      </div>
+
+      <div class="item-list">
+        ${craftsHtml || `<p class="section-sub">Nenhuma perícia de ofício ou arma cadastrada ainda.</p>`}
+      </div>
+    </section>
+  `;
+}
+
+function applyRaceOrSubraceChange(newRace: string, newSubrace?: string) {
+  const prevProfile = getEffectiveRaceProfile(character.race, character.subrace);
+  const nextProfile = getEffectiveRaceProfile(newRace, newSubrace);
+
+  character.race = nextProfile.raceName;
+  character.subrace = nextProfile.subraceName;
+  character.racialPassives = nextProfile.passives;
+
+  for (const { key } of ATTRIBUTE_META) {
+    if (character.attributes[key] === prevProfile.min[key] || character.attributes[key] < nextProfile.min[key]) {
+      character.attributes[key] = nextProfile.min[key];
+    }
+  }
+
+  renderAll();
+  scheduleSave();
+  recordAudit("MODIFY", "Raça / Sub-raça", `Alterado para ${nextProfile.displayName}`);
+}
+
+function bindTabBaseEvents() {
+  const bindText = (id: string, key: keyof CicatrizesCharacter, label: string) => {
+    const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null;
+    el?.addEventListener("input", () => {
+      (character[key] as string) = el.value;
+      updateKPIs();
+      scheduleSave();
+    });
+    el?.addEventListener("change", () => {
+      recordAudit("MODIFY", label, `${label} definido como "${el.value}"`);
+    });
+  };
+
+  bindText("f-name", "name", "Nome");
+  bindText("f-player", "player", "Jogador");
+  bindText("f-archetype", "archetype", "Arquétipo");
+  bindText("f-deity", "deityOrPatron", "Divindade / Patrono");
+  bindText("f-origin", "origin", "Origem");
+
+  const raceEl = document.getElementById("f-race") as HTMLSelectElement | null;
+  raceEl?.addEventListener("change", () => {
+    applyRaceOrSubraceChange(raceEl.value, undefined);
+  });
+
+  const subraceEl = document.getElementById("f-subrace") as HTMLSelectElement | null;
+  subraceEl?.addEventListener("change", () => {
+    applyRaceOrSubraceChange(character.race, subraceEl.value);
+  });
+
+  const porteEl = document.getElementById("f-porte") as HTMLSelectElement | null;
+  porteEl?.addEventListener("change", () => {
+    character.porteMode = porteEl.value as CicatrizesCharacter["porteMode"];
+    renderAll();
+    scheduleSave();
+    recordAudit("MODIFY", "Porte Corporal", `Porte alterado para "${porteEl.value}"`);
+  });
+
+  document.querySelectorAll<HTMLInputElement>("[data-attr-input]").forEach((input) => {
+    const k = input.dataset.attrInput as AttributeKey;
+    const oldVal = character.attributes[k];
+
+    const applyAttrValue = (clampToRaceMin: boolean, logChange: boolean) => {
+      const profile = getEffectiveRaceProfile(character.race, character.subrace);
+      const minVal = profile.min[k];
+      const parsed = parseInt(input.value, 10);
+      const rawVal = Number.isNaN(parsed) ? minVal : parsed;
+      const finalVal = clampToRaceMin ? Math.max(minVal, Math.min(100, rawVal)) : Math.max(0, Math.min(100, rawVal));
+
+      character.attributes[k] = finalVal;
+      if (clampToRaceMin) input.value = String(finalVal);
+
+      const bonusEl = document.getElementById(`bonus-pill-${k}`);
+      if (bonusEl) bonusEl.textContent = formatSigned(getAttributeBonus(character.attributes[k]));
+      updateKPIs();
+      const stats = calculateDerivedStats(character);
+      setText("attr-cost-summary", `+${stats.pointsAboveMin} pts (Custo: ${stats.weightedPointsSpent})`);
+      setText("d-hp-total", String(stats.hpMax));
+      setText("d-def-total", `${stats.defesaBase}/${stats.defesaTotal}`);
+      setText("d-init-total", String(stats.iniciativa));
+      setText("d-move-total", `${String(stats.movimento).replace(".", ",")} m`);
+      setText("d-dmg-total", stats.bonusDano);
+      scheduleSave();
+
+      if (logChange && oldVal !== finalVal) {
+        recordAudit("MODIFY", `Atributo ${k}`, `${k} alterado de ${oldVal} para ${finalVal} (Mín. raça: ${minVal})`);
+      }
+    };
+
+    input.addEventListener("input", () => applyAttrValue(false, false));
+    input.addEventListener("change", () => applyAttrValue(true, true));
+    input.addEventListener("blur", () => applyAttrValue(true, false));
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-roll-attr]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const k = btn.dataset.rollAttr as AttributeKey;
+      rollD100Check(`Teste de ${k}`, character.attributes[k]);
+    });
+  });
+
+  const bindNum = (id: string, key: "hpBonus" | "defBonus" | "initBonus" | "moveBonus") => {
+    const el = document.getElementById(id) as HTMLInputElement | null;
+    el?.addEventListener("input", () => {
+      character[key] = parseFloat(el.value) || 0;
+      updateKPIs();
+      const stats = calculateDerivedStats(character);
+      setText("d-hp-total", String(stats.hpMax));
+      setText("d-def-total", `${stats.defesaBase}/${stats.defesaTotal}`);
+      setText("d-init-total", String(stats.iniciativa));
+      setText("d-move-total", `${String(stats.movimento).replace(".", ",")} m`);
+      scheduleSave();
+    });
+  };
+  bindNum("d-hp-bonus", "hpBonus");
+  bindNum("d-def-bonus", "defBonus");
+  bindNum("d-init-bonus", "initBonus");
+  bindNum("d-move-bonus", "moveBonus");
+
+  const dmgOver = document.getElementById("d-dmg-override") as HTMLInputElement | null;
+  dmgOver?.addEventListener("input", () => {
+    character.dmgBonusOverride = dmgOver.value;
+    updateKPIs();
+    setText("d-dmg-total", calculateDerivedStats(character).bonusDano);
+    scheduleSave();
+  });
+
+  const searchEl = document.getElementById("skill-search") as HTMLInputElement | null;
+  searchEl?.addEventListener("input", () => {
+    skillSearchQuery = searchEl.value;
+    renderTabContent();
+  });
+  const catEl = document.getElementById("skill-cat-filter") as HTMLSelectElement | null;
+  catEl?.addEventListener("change", () => {
+    skillCategoryFilter = catEl.value;
+    renderTabContent();
+  });
+
+  document.querySelectorAll<HTMLInputElement>("[data-skill-pts]").forEach((inp) => {
+    const id = inp.dataset.skillPts!;
+    const sk = character.skills.find((s) => s.id === id);
+    const oldPts = sk ? sk.points : 0;
+
+    inp.addEventListener("input", () => {
+      if (!sk) return;
+      sk.points = Math.max(0, Math.min(100, parseInt(inp.value, 10) || 0));
+      const finalEl = document.getElementById(`sk-final-${id}`);
+      if (finalEl) finalEl.textContent = String(getSkillTotal(sk, character));
+      const stats = calculateDerivedStats(character);
+      setText("skills-pts-counter", `Pontos Gastos (Perícias + Ofícios): ${stats.skillPointsSpent}`);
+      scheduleSave();
+    });
+
+    inp.addEventListener("change", () => {
+      if (!sk || oldPts === sk.points) return;
+      recordAudit("MODIFY", `Perícia: ${sk.name}`, `Pontos gastos alterados de +${oldPts} para +${sk.points} (Total: ${getSkillTotal(sk, character)}%)`);
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-roll-skill]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.rollSkill!;
+      const sk = character.skills.find((s) => s.id === id);
+      if (!sk) return;
+      rollD100Check(`Perícia: ${sk.name}`, getSkillTotal(sk, character));
+    });
+  });
+
+  document.getElementById("btn-add-craft")?.addEventListener("click", () => {
+    character.crafts.push({
+      id: `cr_${Date.now()}`,
+      name: "",
+      type: "Arma",
+      attr: "FOR",
+      points: 10,
+      bonus: 0,
+      notes: ""
+    });
+    renderTabContent();
+    scheduleSave();
+    recordAudit("ADD", "Ofício / Arma", "Nova linha de ofício ou arma adicionada");
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-craft-field]").forEach((el) => {
+    el.addEventListener("input", () => {
+      const id = el.dataset.craftId!;
+      const field = el.dataset.craftField as "name" | "type" | "attr" | "points" | "bonus" | "notes";
+      const cr = character.crafts.find((c) => c.id === id);
+      if (!cr) return;
+      const val = (el as HTMLInputElement).value;
+      if (field === "points" || field === "bonus") {
+        cr[field] = parseInt(val, 10) || 0;
+        renderTabContent();
+      } else {
+        (cr[field] as string) = val;
+      }
+      scheduleSave();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-del-craft]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cr = character.crafts.find((c) => c.id === btn.dataset.delCraft);
+      character.crafts = character.crafts.filter((c) => c.id !== btn.dataset.delCraft);
+      renderTabContent();
+      scheduleSave();
+      recordAudit("REMOVE", "Ofício / Arma", `Removido "${cr?.name || "Sem nome"}"`);
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-roll-craft]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cr = character.crafts.find((c) => c.id === btn.dataset.rollCraft);
+      if (!cr) return;
+      rollD100Check(`${cr.type}: ${cr.name || "Ofício"}`, getCraftTotal(cr, character));
+    });
+  });
+}
+
+/* ---------------------------------------------------------
+   ABA 2: COMBATE & CICATRIZES
+--------------------------------------------------------- */
+function renderTabCombate(): string {
+  const stats = calculateDerivedStats(character);
+
+  const weaponOptions = character.crafts
+    .map((c) => `<option value="${getCraftTotal(c, character)}">${escapeHtml(c.name || "Arma")} (${getCraftTotal(c, character)}%)</option>`)
+    .join("");
+
+  const scarsHtml = character.scars
+    .map(
+      (sc) => `
+      <div class="list-card">
+        <div class="grid-3">
+          <div class="field-group">
+            <label>CICATRIZ / MUTILAÇÃO</label>
+            <input type="text" data-scar-field="title" data-scar-id="${sc.id}" value="${escapeHtml(sc.title)}" placeholder="Ex: Corte Profundo no Rosto" />
+          </div>
+          <div class="field-group">
+            <label>REGIÃO ATINGIDA</label>
+            <input type="text" data-scar-field="location" data-scar-id="${sc.id}" value="${escapeHtml(sc.location)}" placeholder="Ex: Braço Esquerdo / Torso" />
+          </div>
+          <div class="field-group">
+            <label>EFEITO MECÂNICO</label>
+            <div style="display:flex; gap:6px;">
+              <input type="text" data-scar-field="effect" data-scar-id="${sc.id}" value="${escapeHtml(sc.effect)}" placeholder="Ex: -5 testes físicos" />
+              <button type="button" class="btn-danger-mini" data-del-scar="${sc.id}">✕</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `
+    )
+    .join("");
+
+  return `
+    <div class="grid-2">
+      <section class="panel-card">
+        <div class="panel-header">
+          <div>
+            <h2 class="section-title">ROLAGEM DE ATAQUE (MANUAL v0.9)</h2>
+            <p class="section-sub">Chance Final = Perícia de Ataque − Defesa Total do alvo. Acerto Ótimo ignora RD.</p>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom: 10px;">
+          <div class="field-group">
+            <label>ARMA / PERÍCIA TREINADA</label>
+            <select id="atk-weapon-select">
+              <option value="50">Selecionar arma cadastrada...</option>
+              ${weaponOptions}
+            </select>
+          </div>
+          <div class="field-group">
+            <label>PERÍCIA DE ATAQUE (%)</label>
+            <input id="atk-skill-val" type="number" value="${character.crafts[0] ? getCraftTotal(character.crafts[0], character) : 50}" />
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom: 12px;">
+          <div class="field-group">
+            <label>DEFESA TOTAL DO ALVO</label>
+            <input id="atk-target-def" type="number" value="10" />
+          </div>
+          <div class="field-group">
+            <label>MODIFICADOR SITUACIONAL</label>
+            <input id="atk-mod" type="number" value="0" />
+          </div>
+        </div>
+
+        <button id="btn-roll-attack" type="button" class="btn btn-crimson" style="width:100%; justify-content:center;">
+          ⚔ Rolar Ataque d100
+        </button>
+      </section>
+
+      <section class="panel-card">
+        <div class="panel-header">
+          <div>
+            <h2 class="section-title">ARMADURA, ESCUDO &amp; PROTEÇÃO</h2>
+            <p class="section-sub">Defesa Total atual: ${stats.defesaTotal} • Limiar de Morte: ${stats.deathThreshold} PV</p>
+          </div>
+        </div>
+
+        <div class="grid-3" style="margin-bottom: 10px;">
+          <div class="field-group">
+            <label>DEFESA ARMADURA</label>
+            <input id="c-armor-def" type="number" value="${character.armorDef}" />
+          </div>
+          <div class="field-group">
+            <label>DEFESA ESCUDO</label>
+            <input id="c-shield-def" type="number" value="${character.shieldDef}" />
+          </div>
+          <div class="field-group">
+            <label>REDUÇÃO DE DANO (RD)</label>
+            <input id="c-armor-rd" type="number" value="${character.armorRD}" />
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field-group">
+            <label>PENALIDADE INICIATIVA</label>
+            <input id="c-armor-init" type="number" value="${character.armorInitPenalty}" />
+          </div>
+          <div class="field-group">
+            <label>PENALIDADE MOVIMENTO (m)</label>
+            <input id="c-armor-move" type="number" step="0.5" value="${character.armorMovePenalty}" />
+          </div>
+          <div class="field-group">
+            <label>ATAQUES POR TURNO</label>
+            <input id="c-attacks-turn" type="number" min="1" value="${character.attacksPerTurn}" />
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">CICATRIZES PERMANENTES &amp; CONDIÇÕES</h2>
+          <p class="section-sub">Gatilho de Cicatriz: sofrer dano único ≥ <strong>${stats.scarTrigger} PV</strong> (2/3 da Vida Máxima).</p>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button id="btn-roll-dismember" type="button" class="btn btn-dark">🎲 Tabela Desmembramento (1d6)</button>
+          <button id="btn-add-scar" type="button" class="btn btn-amber">+ Registrar Cicatriz</button>
+        </div>
+      </div>
+
+      <div class="field-group" style="margin-bottom: 12px;">
+        <label>CONDIÇÕES ATIVAS EM COMBATE (Amedrontado, Sangrando, Queimado, Exaustão, Morrendo...)</label>
+        <input id="c-conditions" type="text" value="${escapeHtml(character.conditions)}" placeholder="Ex: Sangrando 1, Amedrontado 1" />
+      </div>
+
+      <div class="item-list">
+        ${scarsHtml || `<p class="section-sub">Nenhuma cicatriz permanente registrada neste mercenário.</p>`}
+      </div>
+    </section>
+  `;
+}
+
+function bindTabCombateEvents() {
+  const wSelect = document.getElementById("atk-weapon-select") as HTMLSelectElement | null;
+  const skillInp = document.getElementById("atk-skill-val") as HTMLInputElement | null;
+  wSelect?.addEventListener("change", () => {
+    if (skillInp) skillInp.value = wSelect.value;
+  });
+
+  document.getElementById("btn-roll-attack")?.addEventListener("click", () => {
+    const atkSkill = parseInt((document.getElementById("atk-skill-val") as HTMLInputElement)?.value || "50", 10);
+    const targetDef = parseInt((document.getElementById("atk-target-def") as HTMLInputElement)?.value || "0", 10);
+    const mod = parseInt((document.getElementById("atk-mod") as HTMLInputElement)?.value || "0", 10);
+    const chanceFinal = atkSkill - targetDef + mod;
+    const roll = Math.floor(Math.random() * 100) + 1;
+
+    let outcome: RollLogEntry["outcome"] = "FALHA";
+    if (roll <= 5) outcome = "CRÍTICO";
+    else if (roll >= 95) outcome = "ERRO CRÍTICO";
+    else if (chanceFinal > 0 && roll <= Math.floor(chanceFinal / 2)) outcome = "ÓTIMO";
+    else if (chanceFinal > 0 && roll <= chanceFinal) outcome = "SUCESSO";
+
+    triggerRoll({
+      label: `Ataque (Chance ${chanceFinal}%)`,
+      formula: `1d100 vs ${atkSkill}% - Def ${targetDef}`,
+      rolls: [roll],
+      total: roll,
+      target: chanceFinal,
+      outcome
+    });
+  });
+
+  const bindCNum = (id: string, key: "armorDef" | "shieldDef" | "armorRD" | "armorInitPenalty" | "armorMovePenalty" | "attacksPerTurn") => {
+    const el = document.getElementById(id) as HTMLInputElement | null;
+    el?.addEventListener("input", () => {
+      character[key] = parseFloat(el.value) || 0;
+      updateKPIs();
+      scheduleSave();
+    });
+  };
+  bindCNum("c-armor-def", "armorDef");
+  bindCNum("c-shield-def", "shieldDef");
+  bindCNum("c-armor-rd", "armorRD");
+  bindCNum("c-armor-init", "armorInitPenalty");
+  bindCNum("c-armor-move", "armorMovePenalty");
+  bindCNum("c-attacks-turn", "attacksPerTurn");
+
+  const condEl = document.getElementById("c-conditions") as HTMLInputElement | null;
+  condEl?.addEventListener("input", () => {
+    character.conditions = condEl.value;
+    scheduleSave();
+  });
+
+  document.getElementById("btn-roll-dismember")?.addEventListener("click", () => {
+    const d6 = Math.floor(Math.random() * 6) + 1;
+    const locs = [
+      "1 — Braço esquerdo perdido",
+      "2 — Braço direito perdido",
+      "3 — Perna esquerda perdida",
+      "4 — Perna direita perdida",
+      "5 — Olho / Órgão sensorial atingido",
+      "6 — Trauma severo no tronco"
+    ];
+    triggerRoll({
+      label: `Desmembramento: ${locs[d6 - 1]}`,
+      formula: "1d6",
+      rolls: [d6],
+      total: d6
+    });
+  });
+
+  document.getElementById("btn-add-scar")?.addEventListener("click", () => {
+    character.scars.push({
+      id: `sc_${Date.now()}`,
+      title: "",
+      location: "",
+      effect: ""
+    });
+    updateKPIs();
+    renderTabContent();
+    scheduleSave();
+    recordAudit("ADD", "Cicatrizes", "Nova cicatriz permanente registrada");
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-scar-field]").forEach((el) => {
+    el.addEventListener("input", () => {
+      const sc = character.scars.find((s) => s.id === el.dataset.scarId);
+      if (!sc) return;
+      const field = el.dataset.scarField as "title" | "location" | "effect";
+      sc[field] = (el as HTMLInputElement).value;
+      scheduleSave();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-del-scar]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const sc = character.scars.find((s) => s.id === btn.dataset.delScar);
+      character.scars = character.scars.filter((s) => s.id !== btn.dataset.delScar);
+      updateKPIs();
+      renderTabContent();
+      scheduleSave();
+      recordAudit("REMOVE", "Cicatrizes", `Cicatriz removida: "${sc?.title || "Sem título"}"`);
+    });
+  });
+}
+
+/* ---------------------------------------------------------
+   ABA 3: FEITOS & MARCOS (SEPARADOS POR TIPO + CATÁLOGO)
+--------------------------------------------------------- */
+function renderTabFeitos(): string {
+  const marcoKeys = Object.keys(character.marcos) as Array<keyof CicatrizesCharacter["marcos"]>;
+  const marcosHtml = marcoKeys
+    .map(
+      (k) => `
+      <div class="field-group">
+        <label>${k === "DadosMelhoria" ? "DADOS MELHORIA (DM)" : `MARCO ${k.toUpperCase()}`}</label>
+        <input type="number" min="0" data-marco-key="${k}" value="${character.marcos[k]}" />
+      </div>
+    `
+    )
+    .join("");
+
+  const filteredCatalogFeats = FEAT_CATALOG.filter((f) => {
+    const matchesCat = featCategoryFilter === "Todas" || f.category === featCategoryFilter;
+    const q = featCatalogQuery.toLowerCase();
+    const matchesQ =
+      f.name.toLowerCase().includes(q) ||
+      f.effect.toLowerCase().includes(q) ||
+      f.prereq.toLowerCase().includes(q);
+    return matchesCat && matchesQ;
+  });
+
+  if (
+    filteredCatalogFeats.length > 0 &&
+    !filteredCatalogFeats.some((f) => f.id === selectedCatalogFeatId)
+  ) {
+    selectedCatalogFeatId = filteredCatalogFeats[0].id;
+  }
+
+  const activeCatalogFeat =
+    filteredCatalogFeats.find((f) => f.id === selectedCatalogFeatId) || filteredCatalogFeats[0];
+
+  const catalogFeatOptions =
+    filteredCatalogFeats.length > 0
+      ? filteredCatalogFeats
+          .map(
+            (f) =>
+              `<option value="${f.id}" ${activeCatalogFeat?.id === f.id ? "selected" : ""}>[${f.category}] ${escapeHtml(f.name)}</option>`
+          )
+          .join("")
+      : `<option value="">Nenhum feito encontrado</option>`;
+
+  const categoryPillsHtml = (["Todas", ...FEAT_CATEGORIES] as Array<"Todas" | FeatCategory>)
+    .map((cat) => {
+      const count =
+        cat === "Todas"
+          ? character.feats.length
+          : character.feats.filter((f) => f.category.toLowerCase() === cat.toLowerCase()).length;
+      return `
+        <button type="button" class="pill-btn ${featCategoryFilter === cat ? "active" : ""}" data-feat-cat-pill="${cat}">
+          ${cat} (${count})
+        </button>
+      `;
+    })
+    .join("");
+
+  const visibleFeats = character.feats.filter(
+    (ft) =>
+      featCategoryFilter === "Todas" ||
+      ft.category.toLowerCase() === featCategoryFilter.toLowerCase()
+  );
+
+  const featsHtml = visibleFeats
+    .map(
+      (ft) => `
+      <div class="list-card">
+        <div class="grid-3">
+          <div class="field-group">
+            <label>NOME DO FEITO</label>
+            <input type="text" data-feat-field="name" data-feat-id="${ft.id}" value="${escapeHtml(ft.name)}" placeholder="Ex: Golpe Pesado" />
+          </div>
+          <div class="field-group">
+            <label>TIPO / CATEGORIA</label>
+            <select data-feat-field="category" data-feat-id="${ft.id}">
+              ${FEAT_CATEGORIES.map(
+                (c) => `<option value="${c}" ${ft.category.toLowerCase() === c.toLowerCase() ? "selected" : ""}>${c}</option>`
+              ).join("")}
+            </select>
+          </div>
+          <div class="field-group">
+            <label>PRÉ-REQUISITOS</label>
+            <div style="display:flex; gap:6px;">
+              <input type="text" data-feat-field="prereq" data-feat-id="${ft.id}" value="${escapeHtml(ft.prereq)}" placeholder="Ex: 2 Marcos de Combatente" />
+              <button type="button" class="btn-danger-mini" data-del-feat="${ft.id}">✕</button>
+            </div>
+          </div>
+        </div>
+        <div class="field-group">
+          <label>EFEITO &amp; REGRAS</label>
+          <textarea rows="2" data-feat-field="effect" data-feat-id="${ft.id}">${escapeHtml(ft.effect)}</textarea>
+        </div>
+      </div>
+    `
+    )
+    .join("");
+
+  return `
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">MARCOS PERMANENTES &amp; SESSÃO</h2>
+          <p class="section-sub">Máx. 3 Marcos temporários por sessão; converta até 2 em permanentes ao final da sessão.</p>
+        </div>
+        <div class="field-group" style="width:170px;">
+          <label>MARCOS TEMP. SESSÃO (0–3)</label>
+          <input id="m-temp" type="number" min="0" max="3" value="${character.marcosTemp}" />
+        </div>
+      </div>
+
+      <div class="grid-4">
+        ${marcosHtml}
+      </div>
+    </section>
+
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">FEITOS ADQUIRIDOS (POR TIPO)</h2>
+          <p class="section-sub">Filtre por tipo (Iniciais, Combatente, Erudito, Arquétipo, etc.) ou adicione direto do catálogo do livro.</p>
+        </div>
+        <button id="btn-add-feat" type="button" class="btn btn-dark">+ Novo Feito Manual</button>
+      </div>
+
+      <div class="subfilter-bar">
+        ${categoryPillsHtml}
+      </div>
+
+      <div class="catalog-box">
+        <div class="catalog-header">
+          <span class="catalog-title">📖 ADICIONAR FEITO EXISTENTE DO LIVRO</span>
+          <div class="catalog-controls">
+            <input id="feat-cat-search" type="text" style="width:190px;" placeholder="Pesquisar feito..." value="${escapeHtml(featCatalogQuery)}" />
+            <select id="feat-cat-select" style="width:270px;">${catalogFeatOptions}</select>
+            <button id="btn-add-catalog-feat" type="button" class="btn btn-amber" ${activeCatalogFeat ? "" : "disabled"}>
+              + Adicionar Feito
+            </button>
+          </div>
+        </div>
+        ${
+          activeCatalogFeat
+            ? `<div class="catalog-preview">
+                <strong>${escapeHtml(activeCatalogFeat.name)}</strong> (${activeCatalogFeat.category} • Req: ${escapeHtml(activeCatalogFeat.prereq)}): ${escapeHtml(activeCatalogFeat.effect)}
+              </div>`
+            : ""
+        }
+      </div>
+
+      <div class="item-list">
+        ${featsHtml || `<p class="section-sub">Nenhum feito nesta categoria ainda.</p>`}
+      </div>
+    </section>
+  `;
+}
+
+function bindTabFeitosEvents() {
+  const mTemp = document.getElementById("m-temp") as HTMLInputElement | null;
+  mTemp?.addEventListener("input", () => {
+    character.marcosTemp = Math.max(0, Math.min(3, parseInt(mTemp.value, 10) || 0));
+    scheduleSave();
+  });
+
+  document.querySelectorAll<HTMLInputElement>("[data-marco-key]").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const k = inp.dataset.marcoKey as keyof CicatrizesCharacter["marcos"];
+      character.marcos[k] = Math.max(0, parseInt(inp.value, 10) || 0);
+      scheduleSave();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-feat-cat-pill]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      featCategoryFilter = btn.dataset.featCatPill as "Todas" | FeatCategory;
+      renderTabContent();
+    });
+  });
+
+  const featSearch = document.getElementById("feat-cat-search") as HTMLInputElement | null;
+  featSearch?.addEventListener("input", () => {
+    featCatalogQuery = featSearch.value;
+    renderTabContent();
+  });
+
+  const featSelect = document.getElementById("feat-cat-select") as HTMLSelectElement | null;
+  featSelect?.addEventListener("change", () => {
+    selectedCatalogFeatId = featSelect.value;
+    renderTabContent();
+  });
+
+  document.getElementById("btn-add-catalog-feat")?.addEventListener("click", () => {
+    const found = FEAT_CATALOG.find((f) => f.id === selectedCatalogFeatId);
+    if (!found) return;
+    character.feats.push({
+      id: `ft_${Date.now()}`,
+      name: found.name,
+      category: found.category,
+      prereq: found.prereq,
+      effect: found.effect
+    });
+    renderTabContent();
+    scheduleSave();
+    recordAudit("ADD", "Feitos", `Feito "${found.name}" (${found.category}) adicionado do livro`);
+    showSimpleToast("Feito Adicionado", `${found.name} (${found.category}) inserido na ficha.`);
+  });
+
+  document.getElementById("btn-add-feat")?.addEventListener("click", () => {
+    const defaultCat = featCategoryFilter === "Todas" ? "Geral" : featCategoryFilter;
+    character.feats.push({
+      id: `ft_${Date.now()}`,
+      name: "",
+      category: defaultCat,
+      prereq: "",
+      effect: ""
+    });
+    renderTabContent();
+    scheduleSave();
+    recordAudit("ADD", "Feitos", `Novo feito manual criado (${defaultCat})`);
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-feat-field]").forEach((el) => {
+    el.addEventListener("input", () => {
+      const ft = character.feats.find((f) => f.id === el.dataset.featId);
+      if (!ft) return;
+      const field = el.dataset.featField as "name" | "category" | "prereq" | "effect";
+      ft[field] = (el as HTMLInputElement).value;
+      scheduleSave();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-del-feat]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const ft = character.feats.find((f) => f.id === btn.dataset.delFeat);
+      character.feats = character.feats.filter((f) => f.id !== btn.dataset.delFeat);
+      renderTabContent();
+      scheduleSave();
+      recordAudit("REMOVE", "Feitos", `Feito removido: "${ft?.name || "Sem nome"}"`);
+    });
+  });
+}
+
+/* ---------------------------------------------------------
+   HELPER DE CATÁLOGO DE PODERES (MAGIA, MILAGRES, PACTOS, ENCARNADO)
+--------------------------------------------------------- */
+function renderPowerCatalogBox(params: {
+  traditions: Array<"Arcana" | "Milagre" | "Pacto" | "Usurpação" | "Encarnado">;
+  title: string;
+  searchId: string;
+  selectId: string;
+  addBtnId: string;
+  query: string;
+  selectedId: string;
+}): { html: string; resolvedSelectedId: string } {
+  const list = POWER_CATALOG.filter((p) => {
+    if (!params.traditions.includes(p.tradition)) return false;
+    const q = params.query.toLowerCase();
+    return (
+      p.name.toLowerCase().includes(q) ||
+      p.tierOrDomain.toLowerCase().includes(q) ||
+      p.effect.toLowerCase().includes(q)
+    );
+  });
+
+  const resolvedSelectedId =
+    list.find((p) => p.id === params.selectedId)?.id || list[0]?.id || "";
+  const active = list.find((p) => p.id === resolvedSelectedId);
+
+  const options =
+    list.length > 0
+      ? list
+          .map(
+            (p) =>
+              `<option value="${p.id}" ${p.id === resolvedSelectedId ? "selected" : ""}>[${p.tradition}] ${escapeHtml(p.name)} (${escapeHtml(p.cost)})</option>`
+          )
+          .join("")
+      : `<option value="">Nenhum registro encontrado</option>`;
+
+  const html = `
+    <div class="catalog-box">
+      <div class="catalog-header">
+        <span class="catalog-title">📖 ${escapeHtml(params.title)}</span>
+        <div class="catalog-controls">
+          <input id="${params.searchId}" type="text" style="width:190px;" placeholder="Pesquisar no livro..." value="${escapeHtml(params.query)}" />
+          <select id="${params.selectId}" style="width:280px;">${options}</select>
+          <button id="${params.addBtnId}" type="button" class="btn btn-amber" ${active ? "" : "disabled"}>
+            + Adicionar à Ficha
+          </button>
+        </div>
+      </div>
+      ${
+        active
+          ? `<div class="catalog-preview">
+              <strong>${escapeHtml(active.name)}</strong> (${escapeHtml(active.tierOrDomain)} • Custo: ${escapeHtml(active.cost)}): ${escapeHtml(active.effect)}
+            </div>`
+          : ""
+      }
+    </div>
+  `;
+
+  return { html, resolvedSelectedId };
+}
+
+function renderPowerListCards(
+  traditions: Array<"Arcana" | "Milagre" | "Pacto" | "Usurpação" | "Encarnado">,
+  emptyMsg: string
+): string {
+  const list = character.magics.filter((m) => traditions.includes(m.type));
+  if (list.length === 0) return `<p class="section-sub">${escapeHtml(emptyMsg)}</p>`;
+
+  return list
+    .map(
+      (mg) => `
+      <div class="list-card">
+        <div class="grid-3">
+          <div class="field-group">
+            <label>NOME</label>
+            <input type="text" data-mg-field="name" data-mg-id="${mg.id}" value="${escapeHtml(mg.name)}" />
+          </div>
+          <div class="field-group">
+            <label>CLASSIFICAÇÃO</label>
+            <select data-mg-field="type" data-mg-id="${mg.id}">
+              ${traditions.map((t) => `<option ${mg.type === t ? "selected" : ""}>${t}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field-group">
+            <label>CUSTO / SIGILOS / GRAÇA / EE</label>
+            <div style="display:flex; gap:6px;">
+              <input type="text" data-mg-field="cost" data-mg-id="${mg.id}" value="${escapeHtml(mg.cost)}" />
+              <button type="button" class="btn-danger-mini" data-del-mg="${mg.id}">✕</button>
+            </div>
+          </div>
+        </div>
+        <div class="field-group">
+          <label>EFEITO, ALCANCE &amp; TESTE</label>
+          <textarea rows="2" data-mg-field="effect" data-mg-id="${mg.id}">${escapeHtml(mg.effect)}</textarea>
+        </div>
+      </div>
+    `
+    )
+    .join("");
+}
+
+function bindCommonPowerListEvents(sectionLabel: string) {
+  document.querySelectorAll<HTMLElement>("[data-mg-field]").forEach((el) => {
+    el.addEventListener("input", () => {
+      const mg = character.magics.find((m) => m.id === el.dataset.mgId);
+      if (!mg) return;
+      const field = el.dataset.mgField as "name" | "type" | "cost" | "effect";
+      (mg[field] as string) = (el as HTMLInputElement).value;
+      scheduleSave();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-del-mg]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mg = character.magics.find((m) => m.id === btn.dataset.delMg);
+      character.magics = character.magics.filter((m) => m.id !== btn.dataset.delMg);
+      renderTabContent();
+      scheduleSave();
+      recordAudit("REMOVE", sectionLabel, `Removido "${mg?.name || "Sem nome"}"`);
+    });
+  });
+}
+
+/* ---------------------------------------------------------
+   ABA 4: MAGIA ARCANA
+--------------------------------------------------------- */
+function renderTabMagia(): string {
+  const stats = calculateDerivedStats(character);
+  const arcanoSkill = character.skills.find((s) => s.name === "Arcano");
+  const arcanoTotal = arcanoSkill ? getSkillTotal(arcanoSkill, character) : 1;
+
+  const cat = renderPowerCatalogBox({
+    traditions: ["Arcana"],
+    title: "SELECIONAR FÓRMULA ARCANA DO LIVRO",
+    searchId: "mg-cat-search",
+    selectId: "mg-cat-select",
+    addBtnId: "btn-add-cat-mg",
+    query: magicCatalogQuery,
+    selectedId: selectedMagicCatalogId
+  });
+  selectedMagicCatalogId = cat.resolvedSelectedId;
+
+  return `
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">CONJURAÇÃO ARCANA &amp; SIGILOS</h2>
+          <p class="section-sub">Fórmulas Memorizáveis = EDU (${character.attributes.EDU}) + Bônus = ${stats.formulasMax} • Perícia Arcano: ${arcanoTotal}%</p>
+        </div>
+        <button id="btn-roll-arcano" type="button" class="btn btn-crimson">🎲 Testar Arcano (${arcanoTotal}%)</button>
+      </div>
+
+      <div class="grid-4">
+        <div class="field-group">
+          <label>SIGILOS DISPONÍVEIS (ATUAL)</label>
+          <input id="mg-sigils-cur" type="number" value="${character.sigilsCurrent}" />
+        </div>
+        <div class="field-group">
+          <label>SIGILOS MÁXIMOS</label>
+          <input id="mg-sigils-max" type="number" value="${character.sigilsMax}" />
+        </div>
+        <div class="field-group">
+          <label>BÔNUS FÓRMULAS MEMORIZADAS</label>
+          <input id="mg-form-bonus" type="number" value="${character.formulasMaxBonus}" />
+        </div>
+        <div class="field-group">
+          <label>LIMITE DE FÓRMULAS ATUAL</label>
+          <input type="text" disabled value="${character.magics.filter((m) => m.type === "Arcana").length} / ${stats.formulasMax} fórmulas" />
+        </div>
+      </div>
+    </section>
+
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">GRIMÓRIO DE FÓRMULAS ARCANAS</h2>
+          <p class="section-sub">Pesquise fórmulas existentes no livro ou registre criações próprias.</p>
+        </div>
+        <button id="btn-add-mg-manual" type="button" class="btn btn-dark">+ Nova Fórmula Manual</button>
+      </div>
+
+      ${cat.html}
+
+      <div class="item-list">
+        ${renderPowerListCards(["Arcana"], "Nenhuma fórmula arcana no grimório ainda.")}
+      </div>
+    </section>
+  `;
+}
+
+function bindTabMagiaEvents() {
+  const arcanoSkill = character.skills.find((s) => s.name === "Arcano");
+  document.getElementById("btn-roll-arcano")?.addEventListener("click", () => {
+    rollD100Check("Conjuração (Arcano)", arcanoSkill ? getSkillTotal(arcanoSkill, character) : 1);
+  });
+
+  const bindNum = (id: string, key: "sigilsCurrent" | "sigilsMax" | "formulasMaxBonus") => {
+    const el = document.getElementById(id) as HTMLInputElement | null;
+    el?.addEventListener("input", () => {
+      character[key] = parseInt(el.value, 10) || 0;
+      updateKPIs();
+      scheduleSave();
+    });
+  };
+  bindNum("mg-sigils-cur", "sigilsCurrent");
+  bindNum("mg-sigils-max", "sigilsMax");
+  bindNum("mg-form-bonus", "formulasMaxBonus");
+
+  const searchEl = document.getElementById("mg-cat-search") as HTMLInputElement | null;
+  searchEl?.addEventListener("input", () => {
+    magicCatalogQuery = searchEl.value;
+    renderTabContent();
+  });
+  const selEl = document.getElementById("mg-cat-select") as HTMLSelectElement | null;
+  selEl?.addEventListener("change", () => {
+    selectedMagicCatalogId = selEl.value;
+    renderTabContent();
+  });
+
+  document.getElementById("btn-add-cat-mg")?.addEventListener("click", () => {
+    const found = POWER_CATALOG.find((p) => p.id === selectedMagicCatalogId);
+    if (!found) return;
+    character.magics.push({
+      id: `mg_${Date.now()}`,
+      name: found.name,
+      type: "Arcana",
+      cost: found.cost,
+      effect: `${found.tierOrDomain} — ${found.effect}`
+    });
+    renderTabContent();
+    scheduleSave();
+    recordAudit("ADD", "Magia Arcana", `Fórmula "${found.name}" adicionada do livro`);
+  });
+
+  document.getElementById("btn-add-mg-manual")?.addEventListener("click", () => {
+    character.magics.push({ id: `mg_${Date.now()}`, name: "", type: "Arcana", cost: "2 Sigilos", effect: "" });
+    renderTabContent();
+    scheduleSave();
+    recordAudit("ADD", "Magia Arcana", "Nova fórmula manual criada");
+  });
+
+  bindCommonPowerListEvents("Magia Arcana");
+}
+
+/* ---------------------------------------------------------
+   ABA 5: MILAGRES & FÉ
+--------------------------------------------------------- */
+function renderTabMilagres(): string {
+  const relSkill = character.skills.find((s) => s.name === "Religião & Cultos");
+  const relTotal = relSkill ? getSkillTotal(relSkill, character) : 10;
+
+  const cat = renderPowerCatalogBox({
+    traditions: ["Milagre"],
+    title: "SELECIONAR MILAGRE DO LIVRO",
+    searchId: "mir-cat-search",
+    selectId: "mir-cat-select",
+    addBtnId: "btn-add-cat-mir",
+    query: miracleCatalogQuery,
+    selectedId: selectedMiracleCatalogId
+  });
+  selectedMiracleCatalogId = cat.resolvedSelectedId;
+
+  return `
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">DEVOÇÃO, GRAÇA &amp; MILAGRES DIVINOS</h2>
+          <p class="section-sub">Atributo FÉ: ${character.attributes.FE} • Religião &amp; Cultos: ${relTotal}%</p>
+        </div>
+        <button id="btn-roll-religiao" type="button" class="btn btn-crimson">🎲 Canalizar Milagre (${relTotal}%)</button>
+      </div>
+
+      <div class="grid-3">
+        <div class="field-group">
+          <label>GRAÇA ATUAL</label>
+          <input id="mir-grace-cur" type="number" value="${character.gracePoints}" />
+        </div>
+        <div class="field-group">
+          <label>GRAÇA MÁXIMA</label>
+          <input id="mir-grace-max" type="number" value="${character.graceMax}" />
+        </div>
+        <div class="field-group">
+          <label>DIVINDADE / DOGMA PRINCIPAL</label>
+          <input id="mir-deity" type="text" value="${escapeHtml(character.deityOrPatron)}" placeholder="Ex: Vyrneth, Solaris..." />
+        </div>
+      </div>
+    </section>
+
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">MILAGRES CONCEDIDOS</h2>
+          <p class="section-sub">Pesquise milagres existentes no manual e adicione automaticamente à ficha.</p>
+        </div>
+        <button id="btn-add-mir-manual" type="button" class="btn btn-dark">+ Novo Milagre Manual</button>
+      </div>
+
+      ${cat.html}
+
+      <div class="item-list">
+        ${renderPowerListCards(["Milagre"], "Nenhum milagre registrado ainda.")}
+      </div>
+    </section>
+  `;
+}
+
+function bindTabMilagresEvents() {
+  const relSkill = character.skills.find((s) => s.name === "Religião & Cultos");
+  document.getElementById("btn-roll-religiao")?.addEventListener("click", () => {
+    rollD100Check("Canalizar Milagre (Religião)", relSkill ? getSkillTotal(relSkill, character) : 10);
+  });
+
+  const gCur = document.getElementById("mir-grace-cur") as HTMLInputElement | null;
+  gCur?.addEventListener("input", () => {
+    character.gracePoints = parseInt(gCur.value, 10) || 0;
+    updateKPIs();
+    scheduleSave();
+  });
+
+  const gMax = document.getElementById("mir-grace-max") as HTMLInputElement | null;
+  gMax?.addEventListener("input", () => {
+    character.graceMax = parseInt(gMax.value, 10) || 0;
+    scheduleSave();
+  });
+
+  const deityEl = document.getElementById("mir-deity") as HTMLInputElement | null;
+  deityEl?.addEventListener("input", () => {
+    character.deityOrPatron = deityEl.value;
+    scheduleSave();
+  });
+
+  const searchEl = document.getElementById("mir-cat-search") as HTMLInputElement | null;
+  searchEl?.addEventListener("input", () => {
+    miracleCatalogQuery = searchEl.value;
+    renderTabContent();
+  });
+  const selEl = document.getElementById("mir-cat-select") as HTMLSelectElement | null;
+  selEl?.addEventListener("change", () => {
+    selectedMiracleCatalogId = selEl.value;
+    renderTabContent();
+  });
+
+  document.getElementById("btn-add-cat-mir")?.addEventListener("click", () => {
+    const found = POWER_CATALOG.find((p) => p.id === selectedMiracleCatalogId);
+    if (!found) return;
+    character.magics.push({
+      id: `mg_${Date.now()}`,
+      name: found.name,
+      type: "Milagre",
+      cost: found.cost,
+      effect: `${found.tierOrDomain} — ${found.effect}`
+    });
+    renderTabContent();
+    scheduleSave();
+    recordAudit("ADD", "Milagres & Fé", `Milagre "${found.name}" adicionado do livro`);
+  });
+
+  document.getElementById("btn-add-mir-manual")?.addEventListener("click", () => {
+    character.magics.push({ id: `mg_${Date.now()}`, name: "", type: "Milagre", cost: "2 Graça", effect: "" });
+    renderTabContent();
+    scheduleSave();
+    recordAudit("ADD", "Milagres & Fé", "Novo milagre manual criado");
+  });
+
+  bindCommonPowerListEvents("Milagres & Fé");
+}
+
+/* ---------------------------------------------------------
+   ABA 6: PACTOS & USURPAÇÃO
+--------------------------------------------------------- */
+function renderTabPactos(): string {
+  const ocultSkill = character.skills.find((s) => s.name === "Ocultismo & Eixos");
+  const ocultTotal = ocultSkill ? getSkillTotal(ocultSkill, character) : 5;
+
+  const cat = renderPowerCatalogBox({
+    traditions: ["Pacto", "Usurpação"],
+    title: "SELECIONAR DÁDIVA DE PACTO OU USURPAÇÃO DO LIVRO",
+    searchId: "pac-cat-search",
+    selectId: "pac-cat-select",
+    addBtnId: "btn-add-cat-pac",
+    query: pactCatalogQuery,
+    selectedId: selectedPactCatalogId
+  });
+  selectedPactCatalogId = cat.resolvedSelectedId;
+
+  return `
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">PACTOS ABISSAIS, PATRONOS &amp; USURPAÇÃO</h2>
+          <p class="section-sub">Ocultismo &amp; Eixos: ${ocultTotal}% • Afinidade Ritual: ${character.pactAffinity}</p>
+        </div>
+        <button id="btn-roll-ocultismo" type="button" class="btn btn-crimson">🎲 Testar Ocultismo &amp; Eixos (${ocultTotal}%)</button>
+      </div>
+
+      <div class="grid-3">
+        <div class="field-group">
+          <label>AFINIDADE RITUAL (-5 a +10)</label>
+          <input id="pac-affinity" type="number" min="-5" max="10" value="${character.pactAffinity}" />
+        </div>
+        <div class="field-group">
+          <label>ENTIDADE / PACTO FIRMADO</label>
+          <input id="pac-title" type="text" value="${escapeHtml(character.pactTitle)}" placeholder="Ex: Pacto com o Senhor das Cinzas" />
+        </div>
+        <div class="field-group">
+          <label>PAGAMENTOS &amp; TRIBUTOS EXIGIDOS</label>
+          <input id="pac-payments" type="text" value="${escapeHtml(character.pactPayments)}" placeholder="Ex: Sacrifício de sangue, tabu lunar..." />
+        </div>
+      </div>
+    </section>
+
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">DÁDIVAS PACTUAIS &amp; RITUAIS DE USURPAÇÃO</h2>
+          <p class="section-sub">Selecione poderes de pacto ou usurpação do livro para preencher automaticamente.</p>
+        </div>
+        <button id="btn-add-pac-manual" type="button" class="btn btn-dark">+ Novo Poder Manual</button>
+      </div>
+
+      ${cat.html}
+
+      <div class="item-list">
+        ${renderPowerListCards(["Pacto", "Usurpação"], "Nenhum pacto ou usurpação cadastrado ainda.")}
+      </div>
+    </section>
+  `;
+}
+
+function bindTabPactosEvents() {
+  const ocultSkill = character.skills.find((s) => s.name === "Ocultismo & Eixos");
+  document.getElementById("btn-roll-ocultismo")?.addEventListener("click", () => {
+    rollD100Check("Ocultismo & Eixos", ocultSkill ? getSkillTotal(ocultSkill, character) : 5);
+  });
+
+  const affEl = document.getElementById("pac-affinity") as HTMLInputElement | null;
+  affEl?.addEventListener("input", () => {
+    character.pactAffinity = parseInt(affEl.value, 10) || 0;
+    scheduleSave();
+  });
+
+  const titleEl = document.getElementById("pac-title") as HTMLInputElement | null;
+  titleEl?.addEventListener("input", () => {
+    character.pactTitle = titleEl.value;
+    scheduleSave();
+  });
+
+  const payEl = document.getElementById("pac-payments") as HTMLInputElement | null;
+  payEl?.addEventListener("input", () => {
+    character.pactPayments = payEl.value;
+    scheduleSave();
+  });
+
+  const searchEl = document.getElementById("pac-cat-search") as HTMLInputElement | null;
+  searchEl?.addEventListener("input", () => {
+    pactCatalogQuery = searchEl.value;
+    renderTabContent();
+  });
+  const selEl = document.getElementById("pac-cat-select") as HTMLSelectElement | null;
+  selEl?.addEventListener("change", () => {
+    selectedPactCatalogId = selEl.value;
+    renderTabContent();
+  });
+
+  document.getElementById("btn-add-cat-pac")?.addEventListener("click", () => {
+    const found = POWER_CATALOG.find((p) => p.id === selectedPactCatalogId);
+    if (!found) return;
+    character.magics.push({
+      id: `mg_${Date.now()}`,
+      name: found.name,
+      type: found.tradition === "Usurpação" ? "Usurpação" : "Pacto",
+      cost: found.cost,
+      effect: `${found.tierOrDomain} — ${found.effect}`
+    });
+    renderTabContent();
+    scheduleSave();
+    recordAudit("ADD", "Pactos & Usurpação", `Poder "${found.name}" (${found.tradition}) adicionado do livro`);
+  });
+
+  document.getElementById("btn-add-pac-manual")?.addEventListener("click", () => {
+    character.magics.push({ id: `mg_${Date.now()}`, name: "", type: "Pacto", cost: "2 PV", effect: "" });
+    renderTabContent();
+    scheduleSave();
+    recordAudit("ADD", "Pactos & Usurpação", "Novo poder de pacto manual criado");
+  });
+
+  bindCommonPowerListEvents("Pactos & Usurpação");
+}
+
+/* ---------------------------------------------------------
+   ABA 7: MEIO-ENCARNADO & ENERGIA ELEMENTAL
+--------------------------------------------------------- */
+function renderTabEncarnado(): string {
+  const cat = renderPowerCatalogBox({
+    traditions: ["Encarnado"],
+    title: "SELECIONAR TÉCNICA DE MEIO-ENCARNADO DO LIVRO",
+    searchId: "enc-cat-search",
+    selectId: "enc-cat-select",
+    addBtnId: "btn-add-cat-enc",
+    query: incarnateCatalogQuery,
+    selectedId: selectedIncarnateCatalogId
+  });
+  selectedIncarnateCatalogId = cat.resolvedSelectedId;
+
+  return `
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">RECURSOS DE MEIO-ENCARNADO &amp; ENERGIA ELEMENTAL</h2>
+          <p class="section-sub">Controle de Energia Elemental (EE), Eixo Encarnado, Estilo de Combate e Sobrecarga.</p>
+        </div>
+        <button id="btn-roll-encarnado" type="button" class="btn btn-crimson">🎲 Testar Controle Elemental (CON ${character.attributes.CON}%)</button>
+      </div>
+
+      <div class="grid-4">
+        <div class="field-group">
+          <label>ENERGIA ELEMENTAL (EE ATUAL)</label>
+          <input id="enc-ee-cur" type="number" value="${character.elementalEnergyCurrent}" />
+        </div>
+        <div class="field-group">
+          <label>ENERGIA ELEMENTAL (EE MÁXIMA)</label>
+          <input id="enc-ee-max" type="number" value="${character.elementalEnergyMax}" />
+        </div>
+        <div class="field-group">
+          <label>EIXO / ELEMENTO ENCARNADO</label>
+          <input id="enc-axis" type="text" value="${escapeHtml(character.incarnateAxis)}" placeholder="Ex: Fogo, Tempestade, Ferro, Terra..." />
+        </div>
+        <div class="field-group">
+          <label>ESTILO ELEMENTAL / SOBRECARGA</label>
+          <div style="display:flex; gap:6px;">
+            <input id="enc-style" type="text" value="${escapeHtml(character.elementalStyle)}" placeholder="Estilo" />
+            <input id="enc-corrupt" type="number" min="0" max="10" style="width:65px;" title="Nível de Sobrecarga" value="${character.incarnateCorruption}" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">MANIFESTAÇÕES &amp; TÉCNICAS ELEMENTAIS</h2>
+          <p class="section-sub">Habilidades de meio-encarnado, revestimentos elementais e formas parciais.</p>
+        </div>
+        <button id="btn-add-enc-manual" type="button" class="btn btn-dark">+ Nova Técnica Manual</button>
+      </div>
+
+      ${cat.html}
+
+      <div class="item-list">
+        ${renderPowerListCards(["Encarnado"], "Nenhuma técnica de meio-encarnado cadastrada ainda.")}
+      </div>
+    </section>
+  `;
+}
+
+function bindTabEncarnadoEvents() {
+  document.getElementById("btn-roll-encarnado")?.addEventListener("click", () => {
+    rollD100Check("Controle Elemental (Meio-Encarnado)", character.attributes.CON);
+  });
+
+  const bindNum = (id: string, key: "elementalEnergyCurrent" | "elementalEnergyMax" | "incarnateCorruption") => {
+    const el = document.getElementById(id) as HTMLInputElement | null;
+    el?.addEventListener("input", () => {
+      character[key] = parseInt(el.value, 10) || 0;
+      scheduleSave();
+    });
+  };
+  bindNum("enc-ee-cur", "elementalEnergyCurrent");
+  bindNum("enc-ee-max", "elementalEnergyMax");
+  bindNum("enc-corrupt", "incarnateCorruption");
+
+  const axisEl = document.getElementById("enc-axis") as HTMLInputElement | null;
+  axisEl?.addEventListener("input", () => {
+    character.incarnateAxis = axisEl.value;
+    scheduleSave();
+  });
+
+  const styleEl = document.getElementById("enc-style") as HTMLInputElement | null;
+  styleEl?.addEventListener("input", () => {
+    character.elementalStyle = styleEl.value;
+    scheduleSave();
+  });
+
+  const searchEl = document.getElementById("enc-cat-search") as HTMLInputElement | null;
+  searchEl?.addEventListener("input", () => {
+    incarnateCatalogQuery = searchEl.value;
+    renderTabContent();
+  });
+  const selEl = document.getElementById("enc-cat-select") as HTMLSelectElement | null;
+  selEl?.addEventListener("change", () => {
+    selectedIncarnateCatalogId = selEl.value;
+    renderTabContent();
+  });
+
+  document.getElementById("btn-add-cat-enc")?.addEventListener("click", () => {
+    const found = POWER_CATALOG.find((p) => p.id === selectedIncarnateCatalogId);
+    if (!found) return;
+    character.magics.push({
+      id: `mg_${Date.now()}`,
+      name: found.name,
+      type: "Encarnado",
+      cost: found.cost,
+      effect: `${found.tierOrDomain} — ${found.effect}`
+    });
+    renderTabContent();
+    scheduleSave();
+    recordAudit("ADD", "Meio-Encarnado", `Técnica "${found.name}" adicionada do livro`);
+  });
+
+  document.getElementById("btn-add-enc-manual")?.addEventListener("click", () => {
+    character.magics.push({ id: `mg_${Date.now()}`, name: "", type: "Encarnado", cost: "2 EE", effect: "" });
+    renderTabContent();
+    scheduleSave();
+    recordAudit("ADD", "Meio-Encarnado", "Nova técnica elemental manual criada");
+  });
+
+  bindCommonPowerListEvents("Meio-Encarnado");
+}
+
+/* ---------------------------------------------------------
+   ABA 8: ITENS & MONTARIA (LISTA ABERTA DE ESCOLHA + CAMPOS POR TIPO)
+--------------------------------------------------------- */
+function renderItemSpecificFields(it: ItemEntry): string {
+  if (it.itemType === "Arma") {
+    const activeTraits = it.traits || [];
+    const traitsChecks = WEAPON_TRAITS_LIST.map((tr) => {
+      const isChecked = activeTraits.includes(tr);
+      return `
+        <label class="trait-check ${isChecked ? "checked" : ""}">
+          <input type="checkbox" data-it-trait="${escapeHtml(tr)}" data-it-id="${it.id}" ${isChecked ? "checked" : ""} />
+          <span>${escapeHtml(tr)}</span>
+        </label>
+      `;
+    }).join("");
+
+    return `
+      <div class="grid-4">
+        <div class="field-group">
+          <label>DANO DA ARMA</label>
+          <input type="text" data-it-field="damage" data-it-id="${it.id}" value="${escapeHtml(it.damage || "")}" placeholder="Ex: 1d8 + BD" />
+        </div>
+        <div class="field-group">
+          <label>TIPO DE DANO</label>
+          <input type="text" data-it-field="damageType" data-it-id="${it.id}" value="${escapeHtml(it.damageType || "")}" placeholder="Corte / Perfuração / Impacto" />
+        </div>
+        <div class="field-group">
+          <label>ALCANCE</label>
+          <input type="text" data-it-field="range" data-it-id="${it.id}" value="${escapeHtml(it.range || "")}" placeholder="Corpo a corpo / 24m" />
+        </div>
+        <div class="field-group">
+          <label>ATRIBUTO BASE</label>
+          <select data-it-field="weaponAttr" data-it-id="${it.id}">
+            ${(["FOR", "DES", "CON", "INT", "EDU", "CAR", "FE", "TAM"] as AttributeKey[])
+              .map((a) => `<option value="${a}" ${(it.weaponAttr || "FOR") === a ? "selected" : ""}>${a}</option>`)
+              .join("")}
+          </select>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label>HABILIDADES &amp; TRAÇOS DA ARMA (MARQUE OS APLICÁVEIS)</label>
+        <div class="traits-grid">
+          ${traitsChecks}
+        </div>
+      </div>
+    `;
+  }
+
+  if (it.itemType === "Armadura") {
+    return `
+      <div class="grid-5">
+        <div class="field-group">
+          <label>BÔNUS DE DEFESA</label>
+          <input type="number" data-it-field="armorDefBonus" data-it-id="${it.id}" value="${it.armorDefBonus ?? 0}" />
+        </div>
+        <div class="field-group">
+          <label>REDUÇÃO DE DANO (RD)</label>
+          <input type="number" data-it-field="armorRD" data-it-id="${it.id}" value="${it.armorRD ?? 0}" />
+        </div>
+        <div class="field-group">
+          <label>PENAL. INICIATIVA</label>
+          <input type="number" data-it-field="armorInitPenalty" data-it-id="${it.id}" value="${it.armorInitPenalty ?? 0}" />
+        </div>
+        <div class="field-group">
+          <label>PENAL. MOVIMENTO (m)</label>
+          <input type="number" step="0.5" data-it-field="armorMovePenalty" data-it-id="${it.id}" value="${it.armorMovePenalty ?? 0}" />
+        </div>
+        <div class="field-group">
+          <label>PENAL. FURTIVIDADE</label>
+          <input type="number" data-it-field="armorStealthPenalty" data-it-id="${it.id}" value="${it.armorStealthPenalty ?? 0}" />
+        </div>
+      </div>
+    `;
+  }
+
+  if (it.itemType === "Escudo") {
+    return `
+      <div class="grid-4">
+        <div class="field-group">
+          <label>BÔNUS DE DEFESA</label>
+          <input type="number" data-it-field="shieldDefBonus" data-it-id="${it.id}" value="${it.shieldDefBonus ?? 0}" />
+        </div>
+        <div class="field-group">
+          <label>PENAL. MOVIMENTO (m)</label>
+          <input type="number" step="0.5" data-it-field="shieldMovePenalty" data-it-id="${it.id}" value="${it.shieldMovePenalty ?? 0}" />
+        </div>
+        <div class="field-group">
+          <label>REAÇÃO DE BLOQUEIO</label>
+          <input type="text" data-it-field="shieldBlockReaction" data-it-id="${it.id}" value="${escapeHtml(it.shieldBlockReaction || "")}" placeholder="Ex: Reação (10%): +3 Defesa" />
+        </div>
+        <div class="field-group">
+          <label>HABILIDADE DA FAMÍLIA</label>
+          <input type="text" data-it-field="shieldFamilyAbility" data-it-id="${it.id}" value="${escapeHtml(it.shieldFamilyAbility || "")}" placeholder="Ex: Habilidade (20%): Empurrão" />
+        </div>
+      </div>
+    `;
+  }
+
+  return "";
+}
+
+function renderTabItens(): string {
+  const q = itemCatalogQuery.toLowerCase();
+  const filteredBookItems = ITEM_CATALOG.filter((it) => {
+    const matchesType = itemPickerTypeFilter === "Todos" || it.itemType === itemPickerTypeFilter;
+    const matchesQuery =
+      it.name.toLowerCase().includes(q) ||
+      it.subcategory.toLowerCase().includes(q) ||
+      it.notes.toLowerCase().includes(q);
+    return matchesType && matchesQuery;
+  });
+
+  const bookRowsHtml =
+    filteredBookItems.length > 0
+      ? filteredBookItems
+          .map((it) => {
+            let quickSummary = `${it.subcategory} • ${it.weight} • ${it.price}`;
+            if (it.itemType === "Arma" && it.weaponData) {
+              quickSummary = `Arma • Dano: ${it.weaponData.damage} (${it.weaponData.damageType}) • ${it.price}`;
+            } else if (it.itemType === "Armadura" && it.armorData) {
+              quickSummary = `Armadura • +${it.armorData.defBonus} Def, RD ${it.armorData.rd} • ${it.price}`;
+            } else if (it.itemType === "Escudo" && it.shieldData) {
+              quickSummary = `Escudo • +${it.shieldData.defBonus} Def • ${it.price}`;
+            }
+            return `
+              <button type="button" class="book-item-row" data-pick-book-item="${it.id}">
+                <div class="book-item-info">
+                  <span class="book-item-name">${escapeHtml(it.name)}</span>
+                  <span class="book-item-sub">${escapeHtml(quickSummary)}</span>
+                </div>
+                <span class="book-item-add-tag">+ Escolher</span>
+              </button>
+            `;
+          })
+          .join("")
+      : `<p class="section-sub">Nenhum item encontrado com esse filtro.</p>`;
+
+  const itemsHtml = character.items
+    .map((it) => {
+      const badgeClass =
+        it.itemType === "Arma"
+          ? "badge-arma"
+          : it.itemType === "Armadura"
+          ? "badge-armadura"
+          : it.itemType === "Escudo"
+          ? "badge-escudo"
+          : "badge-geral";
+
+      return `
+        <div class="list-card">
+          <div class="list-card-header">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="item-type-badge ${badgeClass}">${escapeHtml(it.itemType)}</span>
+              <strong style="font-size:0.84rem;">${escapeHtml(it.name || "Item sem nome")}</strong>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              ${
+                it.itemType === "Armadura" || it.itemType === "Escudo"
+                  ? `<button type="button" class="mini-d100" data-equip-item="${it.id}" title="Aplicar bônus de defesa/RD desta peça na aba Combate">
+                      🛡 Aplicar Defesa/RD na Ficha
+                    </button>`
+                  : ""
+              }
+              <button type="button" class="btn-danger-mini" data-del-it="${it.id}">✕ Remover</button>
+            </div>
+          </div>
+
+          <div class="grid-4">
+            <div class="field-group">
+              <label>NOME DO ITEM</label>
+              <input type="text" data-it-field="name" data-it-id="${it.id}" value="${escapeHtml(it.name)}" />
+            </div>
+            <div class="field-group">
+              <label>TIPO DE ITEM</label>
+              <select data-it-field="itemType" data-it-id="${it.id}">
+                <option value="Arma" ${it.itemType === "Arma" ? "selected" : ""}>Arma</option>
+                <option value="Armadura" ${it.itemType === "Armadura" ? "selected" : ""}>Armadura</option>
+                <option value="Escudo" ${it.itemType === "Escudo" ? "selected" : ""}>Escudo</option>
+                <option value="Geral" ${it.itemType === "Geral" ? "selected" : ""}>Geral / Suporte / Relíquia</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label>QTD / PESO / CARGAS</label>
+              <div style="display:flex; gap:6px;">
+                <input type="number" data-it-field="qty" data-it-id="${it.id}" value="${it.qty}" style="width:56px;" />
+                <input type="text" data-it-field="weight" data-it-id="${it.id}" value="${escapeHtml(it.weight)}" placeholder="Peso" />
+                <input type="text" data-it-field="charges" data-it-id="${it.id}" value="${escapeHtml(it.charges)}" placeholder="Doses" />
+              </div>
+            </div>
+            <div class="field-group">
+              <label>OBSERVAÇÕES / DESCRIÇÃO</label>
+              <input type="text" data-it-field="notes" data-it-id="${it.id}" value="${escapeHtml(it.notes)}" />
+            </div>
+          </div>
+
+          ${renderItemSpecificFields(it)}
+        </div>
+      `;
+    })
+    .join("");
+
+  return `
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">MOEDAS &amp; INVENTÁRIO DO MERCENÁRIO</h2>
+          <p class="section-sub">Abra a lista do livro e clique no item desejado para adicioná-lo com seus campos específicos (Arma, Armadura, Escudo ou Geral).</p>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+          <label class="bonus-inline">PO: <input id="coin-po" type="number" value="${character.coins.po}" /></label>
+          <label class="bonus-inline">PP: <input id="coin-pp" type="number" value="${character.coins.pp}" /></label>
+          <label class="bonus-inline">PC: <input id="coin-pc" type="number" value="${character.coins.pc}" /></label>
+          <button id="btn-toggle-item-picker" type="button" class="btn btn-amber">
+            ${itemPickerOpen ? "▲ Fechar Lista do Livro" : "📖 Escolher Item do Livro"}
+          </button>
+          <button id="btn-add-item" type="button" class="btn btn-dark">+ Criar Item Manual</button>
+        </div>
+      </div>
+
+      ${
+        itemPickerOpen
+          ? `
+        <div class="catalog-box">
+          <div class="catalog-header">
+            <span class="catalog-title">📖 CATÁLOGO DE EQUIPAMENTOS DO MANUAL — CLIQUE PARA ADICIONAR</span>
+            <div class="catalog-controls">
+              <input id="it-cat-search" type="text" style="width:210px;" placeholder="Buscar arma, armadura, poção..." value="${escapeHtml(itemCatalogQuery)}" />
+            </div>
+          </div>
+
+          <div class="subfilter-bar" style="margin-bottom:4px;">
+            ${(["Todos", "Arma", "Armadura", "Escudo", "Geral"] as Array<"Todos" | ItemKind>)
+              .map(
+                (t) =>
+                  `<button type="button" class="pill-btn ${itemPickerTypeFilter === t ? "active" : ""}" data-it-picker-type="${t}">${t}</button>`
+              )
+              .join("")}
+          </div>
+
+          <div class="book-item-list">
+            ${bookRowsHtml}
+          </div>
+        </div>
+      `
+          : ""
+      }
+
+      <div class="item-list">
+        ${itemsHtml || `<p class="section-sub">Inventário vazio. Clique em "Escolher Item do Livro" para abrir a lista e selecionar um equipamento.</p>`}
+      </div>
+    </section>
+
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">MONTARIA &amp; RESERVA DE ALFORJE</h2>
+          <p class="section-sub">Capacidade padrão: 15 kg carregados + até 45 kg na reserva de montaria/alforje.</p>
+        </div>
+      </div>
+
+      <div class="grid-3" style="margin-bottom: 10px;">
+        <div class="field-group">
+          <label>NOME DA MONTARIA</label>
+          <input id="mt-name" type="text" value="${escapeHtml(character.mount.name)}" placeholder="Ex: Trovão" />
+        </div>
+        <div class="field-group">
+          <label>ESPÉCIE / PORTE</label>
+          <input id="mt-type" type="text" value="${escapeHtml(character.mount.type)}" placeholder="Ex: Cavalo de Guerra / Mula" />
+        </div>
+        <div class="field-group">
+          <label>DESLOCAMENTO</label>
+          <input id="mt-move" type="text" value="${escapeHtml(character.mount.move)}" />
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="field-group">
+          <label>VIDA ATUAL MONTARIA</label>
+          <input id="mt-hp-cur" type="number" value="${character.mount.hpCurrent}" />
+        </div>
+        <div class="field-group">
+          <label>VIDA MÁXIMA MONTARIA</label>
+          <input id="mt-hp-max" type="number" value="${character.mount.hpMax}" />
+        </div>
+        <div class="field-group">
+          <label>RD MONTARIA</label>
+          <input id="mt-rd" type="number" value="${character.mount.rd}" />
+        </div>
+        <div class="field-group">
+          <label>CARGA NO ALFORJE (kg)</label>
+          <input id="mt-saddle" type="number" value="${character.mount.saddleReserve}" />
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function addCatalogItemToInventory(catItem: CatalogItem) {
+  const newEntry: ItemEntry = {
+    id: `it_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    name: catItem.name,
+    itemType: catItem.itemType,
+    qty: 1,
+    weight: catItem.weight,
+    charges: catItem.charges,
+    notes: catItem.notes,
+    equipped: false
+  };
+
+  if (catItem.itemType === "Arma" && catItem.weaponData) {
+    newEntry.damage = catItem.weaponData.damage;
+    newEntry.damageType = catItem.weaponData.damageType;
+    newEntry.range = catItem.weaponData.range;
+    newEntry.weaponAttr = catItem.weaponData.attr;
+    newEntry.traits = [...catItem.weaponData.traits];
+  } else if (catItem.itemType === "Armadura" && catItem.armorData) {
+    newEntry.armorDefBonus = catItem.armorData.defBonus;
+    newEntry.armorRD = catItem.armorData.rd;
+    newEntry.armorInitPenalty = catItem.armorData.initPenalty;
+    newEntry.armorMovePenalty = catItem.armorData.movePenalty;
+    newEntry.armorStealthPenalty = catItem.armorData.stealthPenalty;
+  } else if (catItem.itemType === "Escudo" && catItem.shieldData) {
+    newEntry.shieldDefBonus = catItem.shieldData.defBonus;
+    newEntry.shieldBlockReaction = catItem.shieldData.blockReaction;
+    newEntry.shieldFamilyAbility = catItem.shieldData.familyAbility;
+    newEntry.shieldMovePenalty = catItem.shieldData.movePenalty;
+  }
+
+  character.items.push(newEntry);
+  renderTabContent();
+  scheduleSave();
+  recordAudit("ADD", "Inventário", `Item "${catItem.name}" (${catItem.itemType}) escolhido e adicionado`);
+  showSimpleToast("Item Adicionado", `${catItem.name} (${catItem.itemType}) adicionado à mochila.`);
+}
+
+function bindTabItensEvents() {
+  const bindCoin = (id: string, key: "po" | "pp" | "pc") => {
+    const el = document.getElementById(id) as HTMLInputElement | null;
+    el?.addEventListener("input", () => {
+      character.coins[key] = parseInt(el.value, 10) || 0;
+      scheduleSave();
+    });
+  };
+  bindCoin("coin-po", "po");
+  bindCoin("coin-pp", "pp");
+  bindCoin("coin-pc", "pc");
+
+  document.getElementById("btn-toggle-item-picker")?.addEventListener("click", () => {
+    itemPickerOpen = !itemPickerOpen;
+    renderTabContent();
+  });
+
+  const searchEl = document.getElementById("it-cat-search") as HTMLInputElement | null;
+  searchEl?.addEventListener("input", () => {
+    itemCatalogQuery = searchEl.value;
+    renderTabContent();
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-it-picker-type]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      itemPickerTypeFilter = btn.dataset.itPickerType as "Todos" | ItemKind;
+      renderTabContent();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-pick-book-item]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const found = ITEM_CATALOG.find((i) => i.id === btn.dataset.pickBookItem);
+      if (found) {
+        addCatalogItemToInventory(found);
+      }
+    });
+  });
+
+  document.getElementById("btn-add-item")?.addEventListener("click", () => {
+    character.items.push({
+      id: `it_${Date.now()}`,
+      name: "",
+      itemType: "Arma",
+      qty: 1,
+      weight: "1 kg",
+      charges: "—",
+      notes: "",
+      equipped: false,
+      damage: "1d6 + BD",
+      damageType: "Corte",
+      range: "Corpo a corpo",
+      weaponAttr: "FOR",
+      traits: []
+    });
+    renderTabContent();
+    scheduleSave();
+    recordAudit("ADD", "Inventário", "Novo item manual criado");
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-it-field]").forEach((el) => {
+    const handler = () => {
+      const it = character.items.find((i) => i.id === el.dataset.itId);
+      if (!it) return;
+      const field = el.dataset.itField!;
+      const val = (el as HTMLInputElement).value;
+
+      if (field === "itemType") {
+        it.itemType = val as ItemKind;
+        if (it.itemType === "Arma" && !it.traits) it.traits = [];
+        renderTabContent();
+      } else if (
+        field === "qty" ||
+        field === "armorDefBonus" ||
+        field === "armorRD" ||
+        field === "armorInitPenalty" ||
+        field === "armorMovePenalty" ||
+        field === "armorStealthPenalty" ||
+        field === "shieldDefBonus" ||
+        field === "shieldMovePenalty"
+      ) {
+        (it as unknown as Record<string, unknown>)[field] = parseFloat(val) || 0;
+      } else {
+        (it as unknown as Record<string, unknown>)[field] = val;
+      }
+      scheduleSave();
+    };
+
+    if (el.tagName === "SELECT") {
+      el.addEventListener("change", handler);
+    } else {
+      el.addEventListener("input", handler);
+    }
+  });
+
+  document.querySelectorAll<HTMLInputElement>("[data-it-trait]").forEach((chk) => {
+    chk.addEventListener("change", () => {
+      const it = character.items.find((i) => i.id === chk.dataset.itId);
+      if (!it) return;
+      const trait = chk.dataset.itTrait!;
+      if (!Array.isArray(it.traits)) it.traits = [];
+      if (chk.checked) {
+        if (!it.traits.includes(trait)) it.traits.push(trait);
+      } else {
+        it.traits = it.traits.filter((t) => t !== trait);
+      }
+      renderTabContent();
+      scheduleSave();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-equip-item]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const it = character.items.find((i) => i.id === btn.dataset.equipItem);
+      if (!it) return;
+      if (it.itemType === "Armadura") {
+        character.armorDef = it.armorDefBonus ?? 0;
+        character.armorRD = it.armorRD ?? 0;
+        character.armorInitPenalty = it.armorInitPenalty ?? 0;
+        character.armorMovePenalty = it.armorMovePenalty ?? 0;
+        updateKPIs();
+        scheduleSave();
+        recordAudit("MODIFY", "Equipamento", `Armadura "${it.name}" aplicada (Def +${character.armorDef}, RD ${character.armorRD})`);
+        showSimpleToast("Armadura Equipada", `Defesa +${character.armorDef} e RD ${character.armorRD} aplicados.`);
+      } else if (it.itemType === "Escudo") {
+        character.shieldDef = it.shieldDefBonus ?? 0;
+        updateKPIs();
+        scheduleSave();
+        recordAudit("MODIFY", "Equipamento", `Escudo "${it.name}" aplicado (Def +${character.shieldDef})`);
+        showSimpleToast("Escudo Equipado", `Defesa de Escudo +${character.shieldDef} aplicada.`);
+      }
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-del-it]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const it = character.items.find((i) => i.id === btn.dataset.delIt);
+      character.items = character.items.filter((i) => i.id !== btn.dataset.delIt);
+      renderTabContent();
+      scheduleSave();
+      recordAudit("REMOVE", "Inventário", `Item removido: "${it?.name || "Sem nome"}"`);
+    });
+  });
+
+  const bindMountStr = (id: string, key: "name" | "type" | "move") => {
+    const el = document.getElementById(id) as HTMLInputElement | null;
+    el?.addEventListener("input", () => {
+      character.mount[key] = el.value;
+      scheduleSave();
+    });
+  };
+  bindMountStr("mt-name", "name");
+  bindMountStr("mt-type", "type");
+  bindMountStr("mt-move", "move");
+
+  const bindMountNum = (id: string, key: "hpCurrent" | "hpMax" | "rd" | "saddleReserve") => {
+    const el = document.getElementById(id) as HTMLInputElement | null;
+    el?.addEventListener("input", () => {
+      character.mount[key] = parseFloat(el.value) || 0;
+      scheduleSave();
+    });
+  };
+  bindMountNum("mt-hp-cur", "hpCurrent");
+  bindMountNum("mt-hp-max", "hpMax");
+  bindMountNum("mt-rd", "rd");
+  bindMountNum("mt-saddle", "saddleReserve");
+}
+
+/* ---------------------------------------------------------
+   ABA 9: ORIGEM & NOTAS
+--------------------------------------------------------- */
+function renderTabOrigem(): string {
+  return `
+    <div class="grid-2">
+      <section class="panel-card">
+        <div class="panel-header">
+          <h2 class="section-title">CONCEITO, JURAMENTOS &amp; TABUS</h2>
+        </div>
+        <div class="field-group" style="margin-bottom: 10px;">
+          <label>CONCEITO DO MERCENÁRIO &amp; MOTIVAÇÃO EM FILLY</label>
+          <textarea id="nt-concept" rows="4" placeholder="Quem é você, por que aceita contratos arriscados...">${escapeHtml(character.notes.concept)}</textarea>
+        </div>
+        <div class="field-group">
+          <label>JURAMENTOS, TABUS &amp; REGRAS DE CONDUTA</label>
+          <textarea id="nt-vows" rows="4" placeholder="Votos religiosos, cláusulas de pacto, dívidas...">${escapeHtml(character.notes.vowsAndTaboos)}</textarea>
+        </div>
+      </section>
+
+      <section class="panel-card">
+        <div class="panel-header">
+          <h2 class="section-title">CONTATOS, FACÇÕES &amp; HISTÓRICO</h2>
+        </div>
+        <div class="field-group" style="margin-bottom: 10px;">
+          <label>ALIADOS, CONTRATANTES &amp; INIMIGOS</label>
+          <textarea id="nt-contacts" rows="4" placeholder="Guildas, mercadores, nobres, inimigos jurados...">${escapeHtml(character.notes.contacts)}</textarea>
+        </div>
+        <div class="field-group">
+          <label>CRÔNICA &amp; ANOTAÇÕES DE SESSÃO</label>
+          <textarea id="nt-backstory" rows="4" placeholder="Anotações livres da campanha...">${escapeHtml(character.notes.backstory)}</textarea>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function bindTabOrigemEvents() {
+  const bindNote = (id: string, key: keyof CicatrizesCharacter["notes"]) => {
+    const el = document.getElementById(id) as HTMLTextAreaElement | null;
+    el?.addEventListener("input", () => {
+      character.notes[key] = el.value;
+      scheduleSave();
+    });
+  };
+  bindNote("nt-concept", "concept");
+  bindNote("nt-vows", "vowsAndTaboos");
+  bindNote("nt-contacts", "contacts");
+  bindNote("nt-backstory", "backstory");
+}
+
+/* ---------------------------------------------------------
+   ABA 10: MESA & PAINEL DO MESTRE
+--------------------------------------------------------- */
+function renderTabMesa(): string {
+  const isGm = !obrReady || playerRole === "GM";
+
+  const partyRows = sceneTokens
+    .filter((t) => t.hasSheet && t.sheet)
+    .map((t) => {
+      const s = t.sheet!;
+      const st = calculateDerivedStats(s);
+      return `
+        <div class="derived-row">
+          <div>
+            <span class="derived-title">${escapeHtml(s.name || t.name)} (${escapeHtml(s.race)}${s.subrace ? ` — ${escapeHtml(s.subrace)}` : ""} • ${escapeHtml(s.archetype)})</span>
+            <span class="derived-formula">Jogador: ${escapeHtml(s.player || "—")} | HP: ${s.hpCurrent}/${st.hpMax} | Def: ${st.defesaTotal} | Init: ${st.iniciativa}</span>
+          </div>
+          <button type="button" class="mini-d100" data-open-party-token="${t.id}">Abrir Ficha</button>
+        </div>
+      `;
+    })
+    .join("");
+
+  const logRows = rollLog
+    .map(
+      (r) => `
+      <div class="derived-row">
+        <div>
+          <span class="derived-title">[${r.timestamp}] ${escapeHtml(r.characterName)} — ${escapeHtml(r.label)}</span>
+          <span class="derived-formula">${escapeHtml(r.formula)} • Dados: [${r.rolls.join(", ")}]</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <strong style="font-size:1rem; color:var(--gold-bright);">${r.total}</strong>
+          ${r.outcome ? `<span class="panel-tag">${r.outcome}</span>` : ""}
+        </div>
+      </div>
+    `
+    )
+    .join("");
+
+  const auditRows = auditLog
+    .map((a) => {
+      const cls =
+        a.actionType === "ADD"
+          ? "audit-add"
+          : a.actionType === "REMOVE"
+          ? "audit-del"
+          : "audit-mod";
+      const verb =
+        a.actionType === "ADD"
+          ? "ADICIONOU"
+          : a.actionType === "REMOVE"
+          ? "REMOVEU"
+          : "ALTEROU";
+      return `
+        <div class="audit-entry ${cls}">
+          <div class="audit-top">
+            <span>[${a.timestamp}] ${escapeHtml(a.actor)} (${escapeHtml(a.characterName)}) — ${verb} em ${escapeHtml(a.section)}</span>
+          </div>
+          <div class="audit-detail">${escapeHtml(a.detail)}</div>
+        </div>
+      `;
+    })
+    .join("");
+
+  const gmAuditPanelHtml = isGm
+    ? `
+    <section class="panel-card" style="border-color: var(--border-gold);">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">👁 REGISTRO DE ALTERAÇÕES NAS FICHAS (EXCLUSIVO DO GM)</h2>
+          <p class="section-sub">Acompanhe em tempo real o que cada jogador adicionou, removeu ou modificou na ficha.</p>
+        </div>
+        <button id="btn-clear-audit" type="button" class="btn btn-dark">Limpar Log GM</button>
+      </div>
+      <div class="derived-list" style="max-height: 290px; overflow-y: auto;">
+        ${auditRows || `<p class="section-sub">Nenhuma alteração registrada ainda.</p>`}
+      </div>
+    </section>
+  `
+    : "";
+
+  return `
+    <div class="grid-2">
+      <section class="panel-card">
+        <div class="panel-header">
+          <div>
+            <h2 class="section-title">ROLADOR DE DADOS LIVRE &amp; DANO</h2>
+            <p class="section-sub">Envia o resultado para o chat da sala Owlbear e para o Discord.</p>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; margin-bottom: 10px;">
+          <input id="free-dice-expr" type="text" value="1d8+2" placeholder="Ex: 2d6+3, 1d10, 1d100" />
+          <input id="free-dice-label" type="text" value="Dano de Arma" placeholder="Descrição" />
+          <button id="btn-roll-free" type="button" class="btn btn-amber">Rolar</button>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+          ${["1d4", "1d6", "1d8", "1d10", "1d12", "2d6", "1d100"]
+            .map((d) => `<button type="button" class="mini-d100" data-quick-dice="${d}">${d}</button>`)
+            .join("")}
+        </div>
+      </section>
+
+      <section class="panel-card">
+        <div class="panel-header">
+          <div>
+            <h2 class="section-title">FICHAS NA CENA (VISÃO DO MESTRE)</h2>
+            <p class="section-sub">Tokens de personagem na cena atual com ficha vinculada.</p>
+          </div>
+          <button id="btn-refresh-party" type="button" class="btn btn-dark">↻ Atualizar</button>
+        </div>
+        <div class="derived-list">
+          ${partyRows || `<p class="section-sub">Nenhum token com ficha na cena atual (ou abra no Owlbear Rodeo).</p>`}
+        </div>
+      </section>
+    </div>
+
+    ${gmAuditPanelHtml}
+
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">HISTÓRICO DE ROLAGENS DA SALA</h2>
+          <p class="section-sub">Últimas 25 rolagens sincronizadas entre todos os jogadores e o Mestre.</p>
+        </div>
+        <button id="btn-clear-log" type="button" class="btn btn-dark">Limpar Histórico</button>
+      </div>
+      <div class="derived-list">
+        ${logRows || `<p class="section-sub">Nenhuma rolagem registrada nesta sessão ainda.</p>`}
+      </div>
+    </section>
+  `;
+}
+
+function bindTabMesaEvents() {
+  document.getElementById("btn-roll-free")?.addEventListener("click", () => {
+    const expr = (document.getElementById("free-dice-expr") as HTMLInputElement)?.value || "1d6";
+    const label = (document.getElementById("free-dice-label") as HTMLInputElement)?.value || "Rolagem Livre";
+    const res = parseAndRollDice(expr);
+    if (!res) {
+      showSimpleToast("Fórmula Inválida", "Use formatos como 1d6, 2d8+3 ou 1d100.");
+      return;
+    }
+    triggerRoll({
+      label,
+      formula: res.clean,
+      rolls: res.rolls,
+      total: res.total
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-quick-dice]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const expr = btn.dataset.quickDice!;
+      const res = parseAndRollDice(expr);
+      if (!res) return;
+      triggerRoll({
+        label: `Dado Rápido (${expr})`,
+        formula: res.clean,
+        rolls: res.rolls,
+        total: res.total
+      });
+    });
+  });
+
+  document.getElementById("btn-refresh-party")?.addEventListener("click", () => {
+    refreshSceneTokens();
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-open-party-token]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.openPartyToken!;
+      const found = sceneTokens.find((t) => t.id === id);
+      if (found && found.sheet) {
+        activeTokenId = id;
+        character = hydrateCharacter(found.sheet);
+        currentTab = "base";
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          b.classList.toggle("active", (b as HTMLElement).dataset.tab === "base");
+        });
+        renderAll();
+      }
+    });
+  });
+
+  document.getElementById("btn-clear-audit")?.addEventListener("click", async () => {
+    auditLog = [];
+    saveLocalAudit([]);
+    renderTabContent();
+    if (obrReady) {
+      try {
+        await OBR.room.setMetadata({ [ROOM_AUDIT_KEY]: [] });
+      } catch {
+        // ignore
+      }
+    }
+  });
+
+  document.getElementById("btn-clear-log")?.addEventListener("click", async () => {
+    rollLog = [];
+    updateLogBadge();
+    renderTabContent();
+    if (obrReady) {
+      try {
+        await OBR.room.setMetadata({ [ROOM_LOG_KEY]: [] });
+      } catch {
+        // ignore
+      }
+    }
+  });
+}
+
+function escapeHtml(str: string): string {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
