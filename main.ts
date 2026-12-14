@@ -78,6 +78,7 @@ let playerRole: "GM" | "PLAYER" = "PLAYER";
 let playerName = "Jogador";
 let hideHpBarsForPlayers = false;
 let lastSceneCharacterSignature = "";
+const pendingSheetTokenIds = new Set<string>();
 
 // Filtros e estados de listas abertas
 let skillSearchQuery = "";
@@ -271,17 +272,12 @@ function initOwlbearSDK() {
           return;
         }
 
-        let selectedSheet = existing ? hydrateCharacter(existing) : createBlankCharacter();
         if (!existing) {
-          selectedSheet.name = target.name || "Mercenário";
-          await OBR.scene.items.updateItems([target.id], (items) => {
-            for (const item of items) {
-              item.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(selectedSheet));
-            }
-          });
-          recordAudit("ADD", "Ficha", `Ficha vinculada ao token "${selectedSheet.name}"`);
+          showSimpleToast("Ficha sendo preparada", "A ficha em branco deste token está sendo criada. Tente abrir novamente em instantes.");
+          return;
         }
 
+        const selectedSheet = hydrateCharacter(existing);
         activeTokenId = target.id;
         character = selectedSheet;
         renderAll();
@@ -341,8 +337,13 @@ function initOwlbearSDK() {
       activeTokenId = selection[0];
     }
 
-    await refreshSceneTokens();
     OBR.scene.items.onChange((items) => {
+      // Cada token recebe sua própria ficha em branco assim que aparece na cena.
+      // O controle de pendências evita duas atualizações simultâneas para o mesmo token.
+      void ensureCharacterSheets(items).then((created) => {
+        if (created) void refreshSceneTokens();
+      });
+
       const characterItems = items.filter((item) => item.layer === "CHARACTER");
       const signature = JSON.stringify(characterItems.map((item) => {
         const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
@@ -353,6 +354,11 @@ function initOwlbearSDK() {
         void refreshSceneTokens();
       }
     });
+
+    // Também cobre tokens que já estavam na sala antes de abrir a extensão.
+    const initialTokens = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
+    await ensureCharacterSheets(initialTokens);
+    await refreshSceneTokens();
 
     const meta = await OBR.room.getMetadata();
     if (Array.isArray(meta[ROOM_LOG_KEY])) {
@@ -575,6 +581,35 @@ async function activateTokenFromContext(tokenId: string) {
     renderAll();
   } catch {
     showSimpleToast("Não foi possível abrir", "Não consegui carregar a ficha deste token.");
+  }
+}
+
+async function ensureCharacterSheets(tokens: Item[]): Promise<boolean> {
+  const missing = tokens.filter((token) =>
+    token.layer === "CHARACTER" &&
+    !token.metadata[TOKEN_META_KEY] &&
+    !pendingSheetTokenIds.has(token.id)
+  );
+
+  if (missing.length === 0) return false;
+  for (const token of missing) pendingSheetTokenIds.add(token.id);
+
+  try {
+    await OBR.scene.items.updateItems(missing, (drafts) => {
+      for (const token of drafts) {
+        // Reconfere dentro da atualização para nunca sobrescrever uma ficha já criada.
+        if (token.metadata[TOKEN_META_KEY]) continue;
+        const blankSheet = createBlankCharacter();
+        blankSheet.name = token.name || "Mercenário";
+        token.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(blankSheet));
+      }
+    });
+    return true;
+  } catch (error) {
+    console.warn("[Cicatrizes] Não foi possível criar fichas para novos tokens.", error);
+    return false;
+  } finally {
+    for (const token of missing) pendingSheetTokenIds.delete(token.id);
   }
 }
 
