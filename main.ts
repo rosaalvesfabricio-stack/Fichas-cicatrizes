@@ -778,6 +778,21 @@ function bindTopbarEvents() {
     }
   });
 
+  const rdValueInput = document.getElementById("kpi-rd-value") as HTMLInputElement | null;
+  rdValueInput?.addEventListener("change", () => {
+    character.armorRD = Math.max(0, parseInt(rdValueInput.value, 10) || 0);
+    rdValueInput.value = String(character.armorRD);
+    recordAudit("MODIFY", "Redução de Dano", `RD definida como ${character.armorRD}`);
+    scheduleSave();
+  });
+
+  const rdTypeInput = document.getElementById("kpi-rd-type") as HTMLInputElement | null;
+  rdTypeInput?.addEventListener("change", () => {
+    character.rdDamageType = rdTypeInput.value.trim();
+    recordAudit("MODIFY", "Redução de Dano", `Tipo de dano: ${character.rdDamageType || "não especificado"}`);
+    scheduleSave();
+  });
+
   document.getElementById("btn-new")?.addEventListener("click", () => {
     character = createBlankCharacter();
     renderAll();
@@ -916,8 +931,10 @@ function updateKPIs() {
   setText("kpi-dmg-val", stats.bonusDano);
   setText("kpi-for-tam", `F+T: ${stats.forPlusTam}`);
 
-  setText("kpi-grace-val", `Gr: ${character.gracePoints}`);
-  setText("kpi-form-val", `Fór: ${stats.formulasMax}`);
+  const rdValue = document.getElementById("kpi-rd-value") as HTMLInputElement | null;
+  if (rdValue) rdValue.value = String(character.armorRD ?? 0);
+  const rdType = document.getElementById("kpi-rd-type") as HTMLInputElement | null;
+  if (rdType) rdType.value = character.rdDamageType || "";
 }
 
 function setText(id: string, value: string) {
