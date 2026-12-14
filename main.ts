@@ -1358,7 +1358,7 @@ function bindTabBaseEvents() {
     character.showHpBar = showHpBarInput.checked;
     recordAudit("MODIFY", "Barra de HP", showHpBarInput.checked ? "Barra de HP ativada" : "Barra de HP desativada");
     scheduleSave();
-    renderTabContent();
+    renderBasicColumn();
   });
 
   const hideHpBarInput = document.getElementById("f-hide-hp-bar") as HTMLInputElement | null;
