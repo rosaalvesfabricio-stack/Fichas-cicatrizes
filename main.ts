@@ -288,7 +288,7 @@ function initOwlbearSDK() {
           await OBR.popover.open({
             id: `${EXT_ID}/sheet-popover`,
             url: window.location.href,
-            height: 780,
+            height: 900,
             width: 1220,
             anchorElementId: elementId
           });
@@ -687,6 +687,7 @@ function bindTopbarEvents() {
 ========================================================= */
 function renderAll() {
   updateKPIs();
+  renderBasicColumn();
   renderTabContent();
 }
 
@@ -721,6 +722,13 @@ function setText(id: string, value: string) {
   if (el) el.textContent = value;
 }
 
+function renderBasicColumn() {
+  const root = document.getElementById("basic-content");
+  if (!root) return;
+  root.innerHTML = renderTabBase();
+  bindTabBaseEvents();
+}
+
 /* =========================================================
    RENDERIZAÇÃO DAS 10 ABAS
 ========================================================= */
@@ -730,8 +738,8 @@ function renderTabContent() {
 
   switch (currentTab) {
     case "base":
-      root.innerHTML = renderTabBase();
-      bindTabBaseEvents();
+      root.innerHTML = renderTabCrafts();
+      bindTabCraftEvents();
       break;
     case "combate":
       root.innerHTML = renderTabCombate();
@@ -861,52 +869,6 @@ function renderTabBase(): string {
             />
             <span class="skill-final" id="sk-final-${sk.id}">${finalVal}</span>
             <button type="button" class="mini-d100" data-roll-skill="${sk.id}">d100</button>
-          </div>
-        </div>
-      `;
-    })
-    .join("");
-
-  const craftsHtml = character.crafts
-    .map((cr) => {
-      const finalVal = getCraftTotal(cr, character);
-      return `
-        <div class="list-card">
-          <div class="grid-4">
-            <div class="field-group">
-              <label>ARMA / OFÍCIO / ESCUDO</label>
-              <input type="text" data-craft-field="name" data-craft-id="${cr.id}" value="${escapeHtml(cr.name)}" placeholder="Ex: Espada Longa / Ferreiro" />
-            </div>
-            <div class="field-group">
-              <label>CATEGORIA &amp; ATRIBUTO</label>
-              <div style="display:flex; gap:6px;">
-                <select data-craft-field="type" data-craft-id="${cr.id}">
-                  <option ${cr.type === "Arma" ? "selected" : ""}>Arma</option>
-                  <option ${cr.type === "Escudo" ? "selected" : ""}>Escudo</option>
-                  <option ${cr.type === "Ofício" ? "selected" : ""}>Ofício</option>
-                  <option ${cr.type === "Instrumento" ? "selected" : ""}>Instrumento</option>
-                </select>
-                <select data-craft-field="attr" data-craft-id="${cr.id}">
-                  ${ATTRIBUTE_META.map((a) => `<option value="${a.key}" ${cr.attr === a.key ? "selected" : ""}>${a.key}</option>`).join("")}
-                </select>
-              </div>
-            </div>
-            <div class="field-group">
-              <label>PONTOS + BÔNUS = FINAL</label>
-              <div style="display:flex; align-items:center; gap:6px;">
-                <input type="number" data-craft-field="points" data-craft-id="${cr.id}" value="${cr.points}" />
-                <input type="number" data-craft-field="bonus" data-craft-id="${cr.id}" value="${cr.bonus}" />
-                <strong style="color:var(--gold-bright); min-width:34px; text-align:center;">${finalVal}%</strong>
-                <button type="button" class="mini-d100" data-roll-craft="${cr.id}">d100</button>
-              </div>
-            </div>
-            <div class="field-group">
-              <label>NOTAS / DANO / TRAÇOS</label>
-              <div style="display:flex; gap:6px;">
-                <input type="text" data-craft-field="notes" data-craft-id="${cr.id}" value="${escapeHtml(cr.notes)}" placeholder="Ex: 1d8 + BD • Corte" />
-                <button type="button" class="btn-danger-mini" data-del-craft="${cr.id}">✕</button>
-              </div>
-            </div>
           </div>
         </div>
       `;
@@ -1074,6 +1036,57 @@ function renderTabBase(): string {
       </div>
     </section>
 
+  `;
+}
+
+function renderTabCrafts(): string {
+  const craftsHtml = character.crafts
+    .map((cr) => {
+      const finalVal = getCraftTotal(cr, character);
+      return `
+        <div class="list-card">
+          <div class="grid-4">
+            <div class="field-group">
+              <label>ARMA / OFÍCIO / ESCUDO</label>
+              <input type="text" data-craft-field="name" data-craft-id="${cr.id}" value="${escapeHtml(cr.name)}" placeholder="Ex: Espada Longa / Ferreiro" />
+            </div>
+            <div class="field-group">
+              <label>CATEGORIA &amp; ATRIBUTO</label>
+              <div style="display:flex; gap:6px;">
+                <select data-craft-field="type" data-craft-id="${cr.id}">
+                  <option ${cr.type === "Arma" ? "selected" : ""}>Arma</option>
+                  <option ${cr.type === "Escudo" ? "selected" : ""}>Escudo</option>
+                  <option ${cr.type === "Ofício" ? "selected" : ""}>Ofício</option>
+                  <option ${cr.type === "Instrumento" ? "selected" : ""}>Instrumento</option>
+                </select>
+                <select data-craft-field="attr" data-craft-id="${cr.id}">
+                  ${ATTRIBUTE_META.map((a) => `<option value="${a.key}" ${cr.attr === a.key ? "selected" : ""}>${a.key}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+            <div class="field-group">
+              <label>PONTOS + BÔNUS = FINAL</label>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <input type="number" data-craft-field="points" data-craft-id="${cr.id}" value="${cr.points}" />
+                <input type="number" data-craft-field="bonus" data-craft-id="${cr.id}" value="${cr.bonus}" />
+                <strong style="color:var(--gold-bright); min-width:34px; text-align:center;">${finalVal}%</strong>
+                <button type="button" class="mini-d100" data-roll-craft="${cr.id}">d100</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <label>NOTAS / DANO / TRAÇOS</label>
+              <div style="display:flex; gap:6px;">
+                <input type="text" data-craft-field="notes" data-craft-id="${cr.id}" value="${escapeHtml(cr.notes)}" placeholder="Ex: 1d8 + BD • Corte" />
+                <button type="button" class="btn-danger-mini" data-del-craft="${cr.id}">✕</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  return `
     <section class="panel-card">
       <div class="panel-header">
         <div>
@@ -1082,7 +1095,6 @@ function renderTabBase(): string {
         </div>
         <button id="btn-add-craft" type="button" class="btn btn-amber">+ Adicionar Ofício / Arma</button>
       </div>
-
       <div class="item-list">
         ${craftsHtml || `<p class="section-sub">Nenhuma perícia de ofício ou arma cadastrada ainda.</p>`}
       </div>
@@ -1218,12 +1230,12 @@ function bindTabBaseEvents() {
   const searchEl = document.getElementById("skill-search") as HTMLInputElement | null;
   searchEl?.addEventListener("input", () => {
     skillSearchQuery = searchEl.value;
-    renderTabContent();
+    renderBasicColumn();
   });
   const catEl = document.getElementById("skill-cat-filter") as HTMLSelectElement | null;
   catEl?.addEventListener("change", () => {
     skillCategoryFilter = catEl.value;
-    renderTabContent();
+    renderBasicColumn();
   });
 
   document.querySelectorAll<HTMLInputElement>("[data-skill-pts]").forEach((inp) => {
@@ -1256,6 +1268,9 @@ function bindTabBaseEvents() {
     });
   });
 
+}
+
+function bindTabCraftEvents() {
   document.getElementById("btn-add-craft")?.addEventListener("click", () => {
     character.crafts.push({
       id: `cr_${Date.now()}`,
