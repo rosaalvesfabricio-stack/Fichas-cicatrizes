@@ -373,6 +373,21 @@ body.force-mobile .sheet-layout {
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* Oculta também a barra externa do documento/iframe da extensão.
+   A rolagem continua disponível por roda do mouse, touchpad e toque. */
+html,
+body {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
 /* Barras de rolagem discretas: mantém a rolagem, remove as faixas brancas.
    Aplicado apenas à extensão; a navegação externa do Owlbear não é afetada. */
 .app-shell,
@@ -516,8 +531,8 @@ body.force-mobile .sheet-layout {
 .basic-column,
 .tab-column {
   min-width: 0;
-  height: calc(100vh - 130px);
-  min-height: 510px;
+  height: calc(100vh - 90px);
+  min-height: 550px;
   overflow-y: auto;
   scrollbar-gutter: stable;
 }
