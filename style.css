@@ -306,49 +306,66 @@ body {
   place-items: center;
 }
 
-/* Menu recolhível da ficha em dispositivos móveis */
+/* Menu de controles recolhível em qualquer tamanho de tela */
 .mobile-menu-row {
+  display: flex;
+  justify-content: flex-end;
+  padding: 2px 2px 0;
+}
+
+.mobile-menu-toggle {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 0.76rem;
+  border-color: var(--border-gold);
+  color: var(--gold-bright);
+}
+
+.app-shell.mobile-topbar-open .topbar {
+  display: flex;
+  animation: mobileMenuReveal 0.16s ease-out;
+}
+
+.app-shell:not(.mobile-topbar-open) .topbar {
   display: none;
 }
 
-@media (max-width: 768px) {
-  body.force-mobile .topbar {
-    display: none;
-    padding: 10px;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-  }
+body.force-mobile .topbar {
+  padding: 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
 
-  body.force-mobile .app-shell.mobile-topbar-open .topbar {
-    display: flex;
-    animation: mobileMenuReveal 0.16s ease-out;
-  }
+body.force-mobile .topbar-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
 
-  body.force-mobile .mobile-menu-row {
-    display: flex;
-    justify-content: flex-end;
-    padding: 6px 10px 2px;
-  }
+body.force-mobile #theme-selector,
+body.force-mobile #token-selector {
+  grid-column: 1 / -1;
+  width: 100%;
+}
 
-  body.force-mobile .mobile-menu-toggle {
-    min-height: 34px;
-    padding: 6px 12px;
-    font-size: 0.76rem;
-  }
+/* O iframe do Owlbear pode ter viewport CSS maior que a tela física.
+   A classe force-mobile, definida pelo user agent, controla o layout nesses casos. */
+body.force-mobile .app-shell {
+  width: 100%;
+  max-width: none;
+  padding: 6px 7px 20px;
+  gap: 8px;
+}
 
-  body.force-mobile .topbar-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-    width: 100%;
-  }
+body.force-mobile .mobile-menu-row {
+  padding: 2px 3px 0;
+}
 
-  body.force-mobile #theme-selector,
-  body.force-mobile #token-selector {
-    grid-column: 1 / -1;
-    width: 100%;
-  }
+body.force-mobile .sheet-layout {
+  width: 100%;
+  gap: 8px;
 }
 
 @keyframes mobileMenuReveal {
