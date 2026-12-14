@@ -14,29 +14,8 @@
   </head>
   <body>
     <div id="app" class="app-shell">
-      <!-- BARRA COMPACTA MOBILE DENTRO DA FICHA (MOSTRA / OCULTA A TOPBAR) -->
-      <div class="mobile-sheet-bar">
-        <button
-          id="btn-toggle-topbar"
-          class="btn btn-dark mobile-menu-toggle"
-          type="button"
-          aria-expanded="false"
-          aria-controls="main-topbar"
-        >
-          <span id="mobile-toggle-icon">☰</span>
-          <span id="mobile-toggle-label">Menu da Ficha</span>
-        </button>
-
-        <div class="mobile-bar-right">
-          <span id="obr-status-pill-mobile" class="status-pill">Modo Local</span>
-          <button id="btn-roll-d100-mobile" class="btn btn-crimson btn-mini-roll" type="button" title="Rolar 1d100 livre">
-            <span class="d100-dot">●</span> 1d100
-          </button>
-        </div>
-      </div>
-
-      <!-- BARRA SUPERIOR (OCULTA POR PADRÃO NO MOBILE ATÉ CLICAR NO BOTÃO) -->
-      <header id="main-topbar" class="topbar">
+      <!-- BARRA SUPERIOR -->
+      <header class="topbar">
         <div class="brand">
           <div class="brand-emblem" aria-hidden="true">C</div>
           <div class="brand-text">
@@ -54,7 +33,7 @@
         </div>
 
         <div class="topbar-actions">
-          <select id="token-selector" class="btn-select" title="Selecionar ficha/token">
+          <select id="token-selector" class="btn-select" title="Selecionar sua ficha/token">
             <option value="local">Ficha Local (Navegador)</option>
           </select>
 
@@ -65,10 +44,10 @@
             <span class="ico">📖</span> <span class="btn-label">Exemplo</span>
           </button>
           <button id="btn-export" class="btn btn-dark" type="button" title="Exportar ficha em JSON">
-            <span class="ico">↓</span> <span class="btn-label">Exportar JSON</span>
+            <span class="ico">↓</span> <span class="btn-label">Exportar</span>
           </button>
           <button id="btn-import" class="btn btn-dark" type="button" title="Importar ficha de arquivo JSON">
-            <span class="ico">↑</span> <span class="btn-label">Importar JSON</span>
+            <span class="ico">↑</span> <span class="btn-label">Importar</span>
           </button>
           <input id="file-import" type="file" accept=".json,application/json" hidden />
 
@@ -96,6 +75,7 @@
 
       <!-- FAIXA DE 6 INDICADORES (KPI CARDS) -->
       <section class="kpi-grid" aria-label="Resumo do Personagem">
+        <!-- 1. VIDA (HP) -->
         <article class="kpi-card kpi-hp">
           <div class="kpi-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -116,6 +96,7 @@
           </div>
         </article>
 
+        <!-- 2. DEFESA TOTAL -->
         <article class="kpi-card kpi-def">
           <div class="kpi-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -131,6 +112,7 @@
           </div>
         </article>
 
+        <!-- 3. INICIATIVA -->
         <article class="kpi-card kpi-init">
           <div class="kpi-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -147,6 +129,7 @@
           </div>
         </article>
 
+        <!-- 4. MOVIMENTO -->
         <article class="kpi-card kpi-move">
           <div class="kpi-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -162,6 +145,7 @@
           </div>
         </article>
 
+        <!-- 5. BÔNUS DANO -->
         <article class="kpi-card kpi-dmg">
           <div class="kpi-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -177,6 +161,7 @@
           </div>
         </article>
 
+        <!-- 6. GRAÇA / FÓRM. -->
         <article class="kpi-card kpi-grace">
           <div class="kpi-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -194,18 +179,15 @@
         </article>
       </section>
 
-      <!-- NAVEGAÇÃO DE 10 ABAS -->
+      <!-- NAVEGAÇÃO DE ABAS -->
       <nav class="sheet-tabs" role="tablist">
         <button class="tab-btn active" data-tab="base" type="button">1. BASE &amp; PERÍCIAS</button>
         <button class="tab-btn" data-tab="combate" type="button">2. COMBATE &amp; CICATRIZES</button>
         <button class="tab-btn" data-tab="feitos" type="button">3. FEITOS &amp; MARCOS</button>
-        <button class="tab-btn" data-tab="magia" type="button">4. MAGIA ARCANA</button>
-        <button class="tab-btn" data-tab="milagres" type="button">5. MILAGRES &amp; FÉ</button>
-        <button class="tab-btn" data-tab="pactos" type="button">6. PACTOS &amp; USURPAÇÃO</button>
-        <button class="tab-btn" data-tab="encarnado" type="button">7. MEIO-ENCARNADO</button>
-        <button class="tab-btn" data-tab="itens" type="button">8. ITENS &amp; MONTARIA</button>
-        <button class="tab-btn" data-tab="origem" type="button">9. ORIGEM &amp; NOTAS</button>
-        <button class="tab-btn tab-gm" data-tab="mesa" type="button">⚔ MESA &amp; MESTRE</button>
+        <button class="tab-btn" data-tab="magia" type="button">4. MAGIA, FÉ &amp; PACTOS</button>
+        <button class="tab-btn" data-tab="itens" type="button">5. ITENS &amp; MONTARIA</button>
+        <button class="tab-btn" data-tab="origem" type="button">6. ORIGEM &amp; NOTAS</button>
+        <button class="tab-btn tab-gm" data-tab="mesa" type="button">⚔ MESA &amp; DADOS</button>
       </nav>
 
       <!-- CONTEÚDO PRINCIPAL DINÂMICO -->
