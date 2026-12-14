@@ -49,6 +49,7 @@ const STORAGE_LOCAL_AUDIT = "cicatrizes_local_audit_v093";
 const STORAGE_LOCAL_AUDIT_LEGACY = "cicatrizes_local_audit_v092";
 const STORAGE_BACKEND_URL = "cicatrizes_discord_backend_url";
 const STORAGE_THEME = "cicatrizes_sheet_theme";
+const STORAGE_LAYOUT_MODE = "cicatrizes_layout_mode";
 
 type TabId =
   | "base"
@@ -95,11 +96,81 @@ let selectedIncarnateCatalogId = "";
 let saveTimer: number | null = null;
 
 document.addEventListener("DOMContentLoaded", () => {
+  applySavedLayoutMode();
   bindTopbarEvents();
   bindThemeSelector();
+  setupMobileTopbarToggle();
   renderAll();
   initOwlbearSDK();
 });
+
+function applySavedLayoutMode() {
+  const appShell = document.getElementById("app");
+  const layoutBtn = document.getElementById("btn-layout-toggle");
+  const savedMode = localStorage.getItem(STORAGE_LAYOUT_MODE);
+
+  if (appShell && savedMode === "mobile") {
+    appShell.classList.add("force-mobile");
+  }
+
+  const updateLayoutBtnState = () => {
+    if (!appShell || !layoutBtn) return;
+    const isMobileForced = appShell.classList.contains("force-mobile");
+    layoutBtn.setAttribute("aria-pressed", String(isMobileForced));
+    layoutBtn.title = isMobileForced
+      ? "Voltar ao Layout Automático / PC"
+      : "Alternar Layout PC / Celular";
+  };
+
+  updateLayoutBtnState();
+
+  layoutBtn?.addEventListener("click", () => {
+    if (!appShell) return;
+    const isMobileForced = appShell.classList.toggle("force-mobile");
+    localStorage.setItem(STORAGE_LAYOUT_MODE, isMobileForced ? "mobile" : "auto");
+    updateLayoutBtnState();
+    showSimpleToast(
+      "Modo de Exibição",
+      isMobileForced ? "Layout compacto (Celular) ativado." : "Layout automático (PC/Responsivo) ativado."
+    );
+  });
+}
+
+function setupMobileTopbarToggle() {
+  const appShell = document.getElementById("app");
+  const toggleBtn = document.getElementById("btn-toggle-topbar");
+  const iconEl = document.getElementById("mobile-toggle-icon");
+  const labelEl = document.getElementById("mobile-toggle-label");
+  const mobileRollBtn = document.getElementById("btn-roll-d100-mobile");
+  const topbar = document.getElementById("main-topbar");
+
+  const setMenuOpen = (open: boolean) => {
+    if (!appShell) return;
+    appShell.classList.toggle("mobile-topbar-open", open);
+    toggleBtn?.setAttribute("aria-expanded", String(open));
+    if (iconEl) iconEl.textContent = open ? "✕" : "☰";
+    if (labelEl) labelEl.textContent = open ? "Fechar Menu" : "Menu da Ficha";
+  };
+
+  toggleBtn?.addEventListener("click", () => {
+    if (!appShell) return;
+    const isOpen = !appShell.classList.contains("mobile-topbar-open");
+    setMenuOpen(isOpen);
+  });
+
+  mobileRollBtn?.addEventListener("click", () => {
+    document.getElementById("btn-roll-d100")?.click();
+  });
+
+  topbar?.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+    const clickedButton = target.closest("button");
+    if (clickedButton && appShell?.classList.contains("mobile-topbar-open")) {
+      setMenuOpen(false);
+    }
+  });
+}
 
 function bindThemeSelector() {
   const selector = document.getElementById("theme-selector") as HTMLSelectElement | null;
@@ -230,11 +301,22 @@ function initOwlbearSDK() {
       pill.classList.add("connected");
     }
 
+    const mobilePill = document.getElementById("obr-status-pill-mobile");
+    if (mobilePill) {
+      mobilePill.textContent = "Conectado";
+      mobilePill.classList.add("connected");
+    }
+
     try {
       playerRole = await OBR.player.getRole();
       playerName = await OBR.player.getName();
     } catch {
       // fallback
+    }
+
+    const rolePill = document.getElementById("obr-role-pill");
+    if (rolePill) {
+      rolePill.textContent = playerRole === "GM" ? "Mestre (GM)" : "Jogador";
     }
 
     const iconUrl = new URL("./icon.svg", window.location.href).href;
@@ -1267,7 +1349,6 @@ function bindTabBaseEvents() {
       rollD100Check(`Perícia: ${sk.name}`, getSkillTotal(sk, character));
     });
   });
-
 }
 
 function bindTabCraftEvents() {
