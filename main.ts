@@ -44,6 +44,7 @@ const ROOM_LOG_KEY = `${EXT_ID}/roll-log`;
 const ROOM_AUDIT_KEY = `${EXT_ID}/sheet-audit-log`;
 const ROOM_HP_BAR_SETTINGS_KEY = `${EXT_ID}/hp-bar-settings`;
 const HP_BAR_META_KEY = `${EXT_ID}/hp-bar`;
+const COMBAT_META_KEY = `${EXT_ID}/combat`;
 const BROADCAST_CHANNEL = `${EXT_ID}/roll-event`;
 const STORAGE_LOCAL_SHEET = "cicatrizes_local_sheet_v093";
 const STORAGE_LOCAL_SHEET_LEGACY = "cicatrizes_local_sheet_v092";
@@ -68,7 +69,7 @@ type TabId =
 let currentTab: TabId = "base";
 let character: CicatrizesCharacter = loadLocalSheet();
 let activeTokenId: string | null = null;
-let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; sheet?: CicatrizesCharacter }> = [];
+let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; inBattle: boolean; sheet?: CicatrizesCharacter }> = [];
 let rollLog: RollLogEntry[] = [];
 let auditLog: SheetAuditEntry[] = loadLocalAudit();
 let obrReady = false;
@@ -272,11 +273,47 @@ function initOwlbearSDK() {
               { key: ["metadata", TOKEN_META_KEY], value: undefined, operator: "==" }
             ]
           }
+        },
+        {
+          icon: iconUrl,
+          label: "Adicionar à batalha",
+          filter: {
+            roles: ["GM"],
+            every: [
+              { key: "layer", value: "CHARACTER" },
+              { key: ["metadata", COMBAT_META_KEY], value: undefined, operator: "==" }
+            ]
+          }
+        },
+        {
+          icon: iconUrl,
+          label: "Retirar da batalha",
+          filter: {
+            roles: ["GM"],
+            every: [
+              { key: "layer", value: "CHARACTER" },
+              { key: ["metadata", COMBAT_META_KEY], value: undefined, operator: "!=" }
+            ]
+          }
         }
       ],
       async onClick(context, elementId) {
         const target = context.items[0];
         if (!target) return;
+
+        // O menu de batalha é exclusivo do Mestre.
+        const allOut = context.items.every(item => item.metadata[COMBAT_META_KEY] === undefined);
+        const allIn = context.items.every(item => item.metadata[COMBAT_META_KEY] !== undefined);
+        if (playerRole === "GM" && (allOut || allIn)) {
+          await OBR.scene.items.updateItems(context.items, items => {
+            for (const item of items) {
+              if (allOut) item.metadata[COMBAT_META_KEY] = { addedAt: Date.now() };
+              else delete item.metadata[COMBAT_META_KEY];
+            }
+          });
+          await refreshSceneTokens();
+          return;
+        }
 
         const existing = target.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
         if (playerRole !== "GM" && existing?.characterType === "NPC") {
@@ -327,7 +364,7 @@ function initOwlbearSDK() {
       const characterItems = items.filter((item) => item.layer === "CHARACTER");
       const signature = JSON.stringify(characterItems.map((item) => {
         const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-        return [item.id, item.position.x, item.position.y, item.scale.x, item.scale.y, item.rotation, sheet?.hpCurrent, sheet ? calculateDerivedStats(sheet).hpMax : null, sheet?.hideHpBarForPlayers, sheet?.showHpBar, sheet?.characterType];
+        return [item.id, item.position.x, item.position.y, item.scale.x, item.scale.y, item.rotation, sheet?.hpCurrent, sheet ? calculateDerivedStats(sheet).hpMax : null, sheet?.hideHpBarForPlayers, sheet?.showHpBar, sheet?.characterType, item.metadata[COMBAT_META_KEY] !== undefined];
       }).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
       if (signature !== lastSceneCharacterSignature) {
         lastSceneCharacterSignature = signature;
@@ -428,18 +465,17 @@ async function syncAllHpBars() {
       }
       const hideForPlayers = hideHpBarsForPlayers || sheet.hideHpBarForPlayers === true;
       const bounds = await OBR.scene.items.getItemBounds([token.id]);
-      // A barra ocupa exatamente a largura do token, sem ultrapassar tokens pequenos.
-      const gridDpi = await OBR.scene.grid.getDpi();
-      const barWidth = Math.max(1, Math.min(bounds.width, gridDpi));
+      // A barra fica presa ao token e usa sua largura exata, sem coordenadas absolutas.
+      const barWidth = Math.max(1, bounds.width);
       const barHeight = Math.max(2, Math.min(5, bounds.height * 0.035));
-      const barY = bounds.max.y + barHeight * 1.25;
+      const barY = bounds.height / 2 + barHeight * 1.25;
       const hpMax = Math.max(1, calculateDerivedStats(sheet).hpMax);
       const hpRatio = Math.max(0, Math.min(1, sheet.hpCurrent / hpMax));
       const fillWidth = Math.max(0.5, barWidth * hpRatio);
       const fillColor = hpRatio <= 0.25 ? "#dc2626" : hpRatio <= 0.5 ? "#ea8a24" : hpRatio <= 0.75 ? "#d6b72c" : "#36a86b";
       const layout = [
-        { part: "background", width: barWidth, x: bounds.center.x, color: "#171717" },
-        { part: "fill", width: fillWidth, x: bounds.center.x - fillWidth / 2, color: fillColor }
+        { part: "background", width: barWidth, x: 0, color: "#171717" },
+        { part: "fill", width: fillWidth, x: 0, color: fillColor }
       ];
       const shouldShowShared = !hideForPlayers;
       const shouldShowLocal = hideForPlayers && playerRole === "GM";
@@ -537,6 +573,7 @@ async function refreshSceneTokens() {
         id: item.id,
         name: sheet?.name || item.name || "Token sem nome",
         hasSheet: Boolean(sheet),
+        inBattle: item.metadata[COMBAT_META_KEY] !== undefined,
         sheet
       };
     });
@@ -3395,7 +3432,7 @@ function updateGmButtonVisibility() {
 }
 
 function renderTabMesa(): string {
-  const rows = sceneTokens.filter(t => t.hasSheet && t.sheet).map(t => {
+  const rows = sceneTokens.filter(t => t.inBattle && t.hasSheet && t.sheet).map(t => {
     const s=t.sheet!;
     const st=calculateDerivedStats(s);
     const npc=s.characterType==="NPC";
@@ -3413,7 +3450,7 @@ function renderTabMesa(): string {
     <div style="display:flex;align-items:center;gap:8px"><strong style="font-size:1rem;color:var(--gold-bright)">${r.total}</strong>${r.outcome ? `<span class="panel-tag">${r.outcome}</span>` : ""}</div></div>`).join("");
   return `
     <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">INICIATIVA DA MESA</h2><p class="section-sub">Todos veem a ordem. Vida, Defesa e RD são exibidas para fichas JOGADOR; dados de NPCs ficam restritos ao Mestre.</p></div><button id="btn-refresh-party" type="button" class="btn btn-dark">↻ Atualizar</button></div>
-    <div class="derived-list">${rows || '<p class="section-sub">Nenhum token com ficha na cena atual.</p>'}</div></section>
+    <div class="derived-list">${rows || '<p class="section-sub">Nenhum token foi adicionado à batalha. O Mestre pode adicionar tokens pelo menu de contexto do mapa.</p>'}</div></section>
     <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">ROLADOR DE DADOS LIVRE</h2><p class="section-sub">As rolagens são compartilhadas com a sala.</p></div></div>
     <div style="display:flex;gap:8px;margin-bottom:10px"><input id="free-dice-expr" type="text" value="1d8+2" placeholder="Ex: 2d6+3, 1d10, 1d100"/><input id="free-dice-label" type="text" value="Rolagem Livre" placeholder="Descrição"/><button id="btn-roll-free" type="button" class="btn btn-amber">Rolar</button></div>
     <div style="display:flex;flex-wrap:wrap;gap:6px">${["1d4","1d6","1d8","1d10","1d12","2d6","1d100"].map(d=>`<button type="button" class="mini-d100" data-quick-dice="${d}">${d}</button>`).join("")}</div></section>
