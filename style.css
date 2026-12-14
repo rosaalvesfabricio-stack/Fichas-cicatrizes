@@ -406,6 +406,42 @@ body::-webkit-scrollbar {
   display: none;
 }
 
+.hp-bar-setting {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border: 1px solid var(--border-gold);
+  border-left: 3px solid var(--amber-accent);
+  border-radius: 7px;
+  background: linear-gradient(90deg, var(--header-highlight), var(--bg-card));
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.hp-bar-setting input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  accent-color: var(--amber-accent);
+}
+
+.hp-bar-setting span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hp-bar-setting strong {
+  font-size: 0.76rem;
+  color: var(--gold-bright);
+}
+
+.hp-bar-setting small {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
 /* KPI GRID */
 .kpi-grid {
   display: grid;
