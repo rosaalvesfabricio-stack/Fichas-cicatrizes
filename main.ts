@@ -72,7 +72,7 @@ let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; sheet?: Ci
 let rollLog: RollLogEntry[] = [];
 let auditLog: SheetAuditEntry[] = loadLocalAudit();
 let obrReady = false;
-let playerRole: "GM" | "PLAYER" = "GM";
+let playerRole: "GM" | "PLAYER" = "PLAYER";
 let playerName = "Jogador";
 let hideHpBarsForPlayers = false;
 let lastSceneCharacterSignature = "";
@@ -244,6 +244,7 @@ function initOwlbearSDK() {
       playerRole = await OBR.player.getRole();
       playerName = await OBR.player.getName();
       updateGmButtonVisibility();
+      if (currentTab === "mesa" || currentTab === "mestre") renderTabContent();
     } catch {
       // fallback
     }
