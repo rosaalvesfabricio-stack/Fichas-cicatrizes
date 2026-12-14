@@ -258,38 +258,10 @@ function initOwlbearSDK() {
         {
           icon: iconUrl,
           label: "Abrir ficha Cicatrizes",
-          filter: {
-            every: [
-              { key: "layer", value: "CHARACTER" }
-            ]
-          }
-        }
-,
-[
-        {
-          icon: iconUrl,
-          label: "Adicionar à batalha",
-          filter: {
-            roles: ["GM"],
-            every: [
-              { key: "layer", value: "CHARACTER" },
-              { key: ["metadata", COMBAT_META_KEY], value: undefined, operator: "==" }
-            ]
-          }
-        },
-        {
-          icon: iconUrl,
-          label: "Retirar da batalha",
-          filter: {
-            roles: ["GM"],
-            every: [
-              { key: "layer", value: "CHARACTER" },
-              { key: ["metadata", COMBAT_META_KEY], value: undefined, operator: "!=" }
-            ]
-          }
+          filter: { every: [{ key: "layer", value: "CHARACTER" }] }
         }
       ],
-      async onClick(context, elementId) {
+      async onClick(context) {
         const target = context.items[0];
         if (!target) return;
 
@@ -298,54 +270,54 @@ function initOwlbearSDK() {
           showSimpleToast("Ficha restrita", "Fichas de NPC só podem ser abertas pelo Mestre.");
           return;
         }
+
+        let selectedSheet = existing ? hydrateCharacter(existing) : createBlankCharacter();
         if (!existing) {
-          const fresh = createBlankCharacter();
-          fresh.name = target.name || "Mercenário";
-          // Defina o token ativo antes da atualização para evitar corrida com onChange.
-          activeTokenId = target.id;
-          character = fresh;
+          selectedSheet.name = target.name || "Mercenário";
           await OBR.scene.items.updateItems([target.id], (items) => {
             for (const item of items) {
-              item.metadata[TOKEN_META_KEY] = fresh;
+              item.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(selectedSheet));
             }
           });
-          await refreshSceneTokens();
-          recordAudit("ADD", "Ficha", `Ficha vinculada ao token "${fresh.name}"`);
-        } else {
-          activeTokenId = target.id;
-          character = hydrateCharacter(existing);
+          recordAudit("ADD", "Ficha", `Ficha vinculada ao token "${selectedSheet.name}"`);
         }
 
+        activeTokenId = target.id;
+        character = selectedSheet;
         renderAll();
 
-        // A janela que recebe o menu de contexto pode ser diferente do popover
-        // já aberto. Notifique todas as instâncias para trocar a ficha sem reload.
-        try {
-          await OBR.broadcast.sendMessage(SHEET_SELECT_CHANNEL, { tokenId: target.id });
-        } catch {
-          // O estado também é atualizado localmente quando possível.
-        }
+        // O menu e o popover são contextos separados no Owlbear.
+        await OBR.broadcast.sendMessage(SHEET_SELECT_CHANNEL, { tokenId: target.id });
+        await OBR.popover.open({
+          id: `${EXT_ID}/sheet-popover`,
+          url: window.location.href,
+          height: 1080,
+          width: 1220
+        });
+      }
+    });
 
-        try {
-          await OBR.popover.open({
-            id: `${EXT_ID}/sheet-popover`,
-            url: window.location.href,
-            height: 1080,
-            width: 1220
-          });
-        } catch {
-          // O popover já está aberto; a mensagem acima atualiza a ficha existente.
+    // Um único comando de batalha alterna o estado do token selecionado.
+    // Mantê-lo separado do menu de ficha evita callbacks concorrentes.
+    await OBR.contextMenu.create({
+      id: `${EXT_ID}/battle-context-menu`,
+      icons: [
+        {
+          icon: iconUrl,
+          label: "Adicionar / retirar da batalha",
+          filter: {
+            roles: ["GM"],
+            every: [{ key: "layer", value: "CHARACTER" }]
+          }
         }
-      },
+      ],
       async onClick(context) {
         if (playerRole !== "GM" || context.items.length === 0) return;
-        const allOut = context.items.every(item => item.metadata[COMBAT_META_KEY] === undefined);
-        const allIn = context.items.every(item => item.metadata[COMBAT_META_KEY] !== undefined);
-        if (!allOut && !allIn) return;
-        await OBR.scene.items.updateItems(context.items.map(item => item.id), items => {
+        const allInBattle = context.items.every(item => item.metadata[COMBAT_META_KEY] !== undefined);
+        await OBR.scene.items.updateItems(context.items, items => {
           for (const item of items) {
-            if (allOut) item.metadata[COMBAT_META_KEY] = { addedAt: Date.now() };
-            else delete item.metadata[COMBAT_META_KEY];
+            if (allInBattle) delete item.metadata[COMBAT_META_KEY];
+            else item.metadata[COMBAT_META_KEY] = { addedAt: Date.now() };
           }
         });
         await refreshSceneTokens();
