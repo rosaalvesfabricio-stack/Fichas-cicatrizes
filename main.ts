@@ -213,7 +213,7 @@ async function recordAudit(
   auditLog = [entry, ...auditLog].slice(0, 80);
   saveLocalAudit(auditLog);
 
-  if (currentTab === "mesa") {
+  if (currentTab === "mestre") {
     renderTabContent();
   }
 
@@ -351,7 +351,7 @@ function initOwlbearSDK() {
       if (Array.isArray(newMeta[ROOM_AUDIT_KEY])) {
         auditLog = newMeta[ROOM_AUDIT_KEY] as SheetAuditEntry[];
         saveLocalAudit(auditLog);
-        if (currentTab === "mesa") renderTabContent();
+        if (currentTab === "mestre") renderTabContent();
       }
       const newHpBarSettings = newMeta[ROOM_HP_BAR_SETTINGS_KEY] as { hideForPlayers?: boolean } | undefined;
       const nextHideHpBars = newHpBarSettings?.hideForPlayers === true;
@@ -3387,7 +3387,7 @@ function renderTabMesa(): string {
       <div class="derived-row">
         <div><span class="derived-title">${escapeHtml(s.name || t.name)} <span class="panel-tag">${npc ? "NPC" : "JOGADOR"}</span></span>
         <span class="derived-formula">Iniciativa: <strong>${st.iniciativa}</strong>${canSee ? ` | Vida: ${s.hpCurrent}/${st.hpMax} | Defesa: ${st.defesaTotal} | RD: ${s.armorRD || 0}${s.rdDamageType ? ` (${escapeHtml(s.rdDamageType)})` : ""}` : " | Dados vitais ocultos"}</span></div>
-        <button type="button" class="mini-d100" data-open-party-token="${t.id}">Abrir Ficha</button>
+        ${playerRole === "GM" || !npc ? `<button type="button" class="mini-d100" data-open-party-token="${t.id}">Abrir Ficha</button>` : ""}
       </div>`};
   }).sort((a,b)=>b.initiative-a.initiative).map(x=>x.html).join("");
   const logRows=rollLog.map(r=>`
@@ -3400,7 +3400,7 @@ function renderTabMesa(): string {
     <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">ROLADOR DE DADOS LIVRE</h2><p class="section-sub">As rolagens são compartilhadas com a sala.</p></div></div>
     <div style="display:flex;gap:8px;margin-bottom:10px"><input id="free-dice-expr" type="text" value="1d8+2" placeholder="Ex: 2d6+3, 1d10, 1d100"/><input id="free-dice-label" type="text" value="Rolagem Livre" placeholder="Descrição"/><button id="btn-roll-free" type="button" class="btn btn-amber">Rolar</button></div>
     <div style="display:flex;flex-wrap:wrap;gap:6px">${["1d4","1d6","1d8","1d10","1d12","2d6","1d100"].map(d=>`<button type="button" class="mini-d100" data-quick-dice="${d}">${d}</button>`).join("")}</div></section>
-    <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">HISTÓRICO DE ROLAGENS DA SALA</h2><p class="section-sub">Últimas 25 rolagens sincronizadas entre participantes.</p></div><button id="btn-clear-log" type="button" class="btn btn-dark">Limpar Histórico</button></div>
+    <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">HISTÓRICO DE ROLAGENS DA SALA</h2><p class="section-sub">Últimas 25 rolagens sincronizadas entre participantes.</p></div>${playerRole === "GM" ? '<button id="btn-clear-log" type="button" class="btn btn-dark">Limpar Histórico</button>' : ""}</div>
     <div class="derived-list">${logRows || '<p class="section-sub">Nenhuma rolagem registrada nesta sessão ainda.</p>'}</div></section>`;
 }
 
@@ -3471,7 +3471,7 @@ function bindTabMesaEvents() {
     activeTokenId=found.id;character=hydrateCharacter(found.sheet);currentTab="base";
     document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",(b as HTMLElement).dataset.tab==="base"));renderAll();
   }));
-  document.getElementById("btn-clear-log")?.addEventListener("click",async()=>{rollLog=[];updateLogBadge();renderTabContent();if(obrReady)await OBR.room.setMetadata({[ROOM_LOG_KEY]:[]}).catch(()=>{});});
+  document.getElementById("btn-clear-log")?.addEventListener("click",async()=>{if(playerRole!=="GM")return;rollLog=[];updateLogBadge();renderTabContent();if(obrReady)await OBR.room.setMetadata({[ROOM_LOG_KEY]:[]}).catch(()=>{});});
 }
 
 function escapeHtml(str: string): string {
