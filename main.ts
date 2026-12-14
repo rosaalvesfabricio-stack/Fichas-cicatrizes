@@ -279,6 +279,10 @@ function initOwlbearSDK() {
         if (!target) return;
 
         const existing = target.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+        if (playerRole !== "GM" && existing?.characterType === "NPC") {
+          showSimpleToast("Ficha restrita", "Fichas de NPC só podem ser abertas pelo Mestre.");
+          return;
+        }
         if (!existing) {
           const fresh = createBlankCharacter();
           fresh.name = target.name || "Mercenário";
@@ -537,6 +541,12 @@ async function refreshSceneTokens() {
       };
     });
 
+    if (activeTokenId && playerRole !== "GM" && sceneTokens.find(t => t.id === activeTokenId)?.sheet?.characterType === "NPC") {
+      activeTokenId = null;
+      character = loadLocalSheet();
+      renderAll();
+    }
+
     if (activeTokenId) {
       const found = sceneTokens.find((t) => t.id === activeTokenId);
       if (found && found.sheet) {
@@ -565,6 +575,7 @@ function renderTokenSelector() {
 
   const options: string[] = [`<option value="local">Ficha Local (Navegador)</option>`];
   for (const tk of sceneTokens) {
+    if (playerRole !== "GM" && tk.sheet?.characterType === "NPC") continue;
     const tag = tk.hasSheet ? "✓" : "+";
     const selected = activeTokenId === tk.id ? "selected" : "";
     options.push(`<option value="${tk.id}" ${selected}>[${tag}] ${escapeHtml(tk.name)}</option>`);
@@ -755,8 +766,13 @@ function bindTopbarEvents() {
       renderAll();
       return;
     }
-    activeTokenId = val;
     const found = sceneTokens.find((t) => t.id === val);
+    if (found?.sheet?.characterType === "NPC" && playerRole !== "GM") {
+      tokenSelect.value = "local";
+      showSimpleToast("Ficha restrita", "Fichas de NPC só podem ser abertas pelo Mestre.");
+      return;
+    }
+    activeTokenId = val;
     if (found) {
       if (found.sheet) {
         character = hydrateCharacter(found.sheet);
