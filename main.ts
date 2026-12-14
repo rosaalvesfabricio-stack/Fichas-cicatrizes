@@ -297,7 +297,7 @@ function initOwlbearSDK() {
           await OBR.popover.open({
             id: `${EXT_ID}/sheet-popover`,
             url: window.location.href,
-            height: 900,
+            height: 1080,
             width: 1220
           });
         } catch {
