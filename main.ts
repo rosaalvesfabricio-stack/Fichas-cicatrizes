@@ -404,7 +404,8 @@ async function syncAllHpBars() {
       const hideForPlayers = hideHpBarsForPlayers || sheet.hideHpBarForPlayers === true;
       const bounds = await OBR.scene.items.getItemBounds([token.id]);
       // A barra ocupa exatamente a largura do token, sem ultrapassar tokens pequenos.
-      const barWidth = Math.max(1, bounds.width);
+      const gridDpi = await OBR.scene.grid.getDpi();
+      const barWidth = Math.max(1, Math.min(bounds.width, gridDpi));
       const barHeight = Math.max(2, Math.min(5, bounds.height * 0.035));
       const barY = bounds.max.y + barHeight * 1.25;
       const hpMax = Math.max(1, calculateDerivedStats(sheet).hpMax);
