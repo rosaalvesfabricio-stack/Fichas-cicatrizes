@@ -321,7 +321,7 @@ function initOwlbearSDK() {
       const characterItems = items.filter((item) => item.layer === "CHARACTER");
       const signature = JSON.stringify(characterItems.map((item) => {
         const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-        return [item.id, item.position.x, item.position.y, item.scale.x, item.scale.y, sheet?.hpCurrent, sheet ? calculateDerivedStats(sheet).hpMax : null];
+        return [item.id, item.position.x, item.position.y, item.scale.x, item.scale.y, item.rotation, sheet?.hpCurrent, sheet ? calculateDerivedStats(sheet).hpMax : null, sheet?.hideHpBarForPlayers];
       }).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
       if (signature !== lastSceneCharacterSignature) {
         lastSceneCharacterSignature = signature;
@@ -402,6 +402,7 @@ async function syncAllHpBars() {
 
     for (const token of tokens) {
       const sheet = hydrateCharacter(token.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
+      const hideForPlayers = hideHpBarsForPlayers || sheet.hideHpBarForPlayers === true;
       const bounds = await OBR.scene.items.getItemBounds([token.id]);
       const barWidth = Math.max(18, bounds.width * 0.82);
       const barHeight = Math.max(4, Math.min(8, bounds.height * 0.065));
@@ -414,12 +415,20 @@ async function syncAllHpBars() {
         { part: "background", width: barWidth, x: bounds.center.x, color: "#171717" },
         { part: "fill", width: fillWidth, x: bounds.min.x + (barWidth - fillWidth) / 2, color: fillColor }
       ];
-      const shouldShowShared = !hideHpBarsForPlayers;
-      const shouldShowLocal = hideHpBarsForPlayers && playerRole === "GM";
+      const shouldShowShared = !hideForPlayers;
+      const shouldShowLocal = hideForPlayers && playerRole === "GM";
 
       await upsertHpBarParts(false, token.id, layout, barHeight, barY, shouldShowShared);
       if (shouldShowLocal) {
         await upsertHpBarParts(true, token.id, layout, barHeight, barY, true);
+      } else {
+        const tokenLocalBars = await OBR.scene.local.getItems((item: Item) => {
+          const data = item.metadata[HP_BAR_META_KEY] as { tokenId?: string } | undefined;
+          return data?.tokenId === token.id;
+        });
+        if (tokenLocalBars.length) {
+          await OBR.scene.local.deleteItems(tokenLocalBars.map((bar) => bar.id));
+        }
       }
     }
   } catch (error) {
@@ -1102,6 +1111,12 @@ function renderTabBase(): string {
           <span class="lock-tag">🔒 Fixo pela Raça</span>
         </div>
       </div>
+      ${(!obrReady || playerRole === "GM") ? `
+        <label class="hp-bar-setting" style="margin-top:10px;">
+          <input id="f-hide-hp-bar" type="checkbox" ${character.hideHpBarForPlayers ? "checked" : ""} />
+          <span><strong>Ocultar barra de vida para jogadores</strong><small>A barra continuará visível para o Mestre.</small></span>
+        </label>
+      ` : ""}
     </section>
 
     <section class="split-attr-derived">
@@ -1314,6 +1329,16 @@ function bindTabBaseEvents() {
   bindText("f-archetype", "archetype", "Arquétipo");
   bindText("f-deity", "deityOrPatron", "Divindade / Patrono");
   bindText("f-origin", "origin", "Origem");
+
+  const hideHpBarInput = document.getElementById("f-hide-hp-bar") as HTMLInputElement | null;
+  hideHpBarInput?.addEventListener("change", () => {
+    if (obrReady && playerRole !== "GM") return;
+    character.hideHpBarForPlayers = hideHpBarInput.checked;
+    recordAudit("MODIFY", "Barra de Vida", hideHpBarInput.checked
+      ? "Barra de vida ocultada para jogadores"
+      : "Barra de vida visível para todos");
+    scheduleSave();
+  });
 
   const raceEl = document.getElementById("f-race") as HTMLSelectElement | null;
   raceEl?.addEventListener("change", () => {
