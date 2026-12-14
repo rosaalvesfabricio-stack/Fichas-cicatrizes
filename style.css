@@ -1490,9 +1490,21 @@ textarea.item-description {
   font-weight: 700;
 }
 .kpi-rd-type {
-  width: 92px;
+  width: 62px;
   min-width: 0;
-  padding: 3px 5px !important;
-  font-size: 0.65rem !important;
-  text-align: right;
+  height: 18px;
+  padding: 1px 3px !important;
+  border: 1px solid var(--border-subtle);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.56rem !important;
+  text-align: center;
+  opacity: 0.72;
+}
+.kpi-rd-type:focus {
+  opacity: 1;
+  border-color: var(--gold-muted);
+  color: var(--text-main);
+  outline: none;
 }
