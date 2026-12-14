@@ -2,7 +2,7 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>Cicatrizes — Ficha Oficial do Mercenário</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -14,8 +14,29 @@
   </head>
   <body>
     <div id="app" class="app-shell">
-      <!-- BARRA SUPERIOR -->
-      <header class="topbar">
+      <!-- BARRA COMPACTA MOBILE DENTRO DA FICHA (MOSTRA / OCULTA A TOPBAR) -->
+      <div class="mobile-sheet-bar">
+        <button
+          id="btn-toggle-topbar"
+          class="btn btn-dark mobile-menu-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="main-topbar"
+        >
+          <span id="mobile-toggle-icon">☰</span>
+          <span id="mobile-toggle-label">Menu da Ficha</span>
+        </button>
+
+        <div class="mobile-bar-right">
+          <span id="obr-status-pill-mobile" class="status-pill">Modo Local</span>
+          <button id="btn-roll-d100-mobile" class="btn btn-crimson btn-mini-roll" type="button" title="Rolar 1d100 livre">
+            <span class="d100-dot">●</span> 1d100
+          </button>
+        </div>
+      </div>
+
+      <!-- BARRA SUPERIOR (OCULTA POR PADRÃO NO MOBILE ATÉ CLICAR NO BOTÃO) -->
+      <header id="main-topbar" class="topbar">
         <div class="brand">
           <div class="brand-emblem" aria-hidden="true">C</div>
           <div class="brand-text">
@@ -24,34 +45,30 @@
               <span id="obr-status-pill" class="status-pill" title="Estado de conexão com Owlbear Rodeo">
                 Modo Local
               </span>
+              <span id="obr-role-pill" class="status-pill role-pill" title="Seu papel na mesa">
+                Local
+              </span>
             </div>
             <p class="brand-sub">FICHA OFICIAL DO MERCENÁRIO — EXTENSÃO OWLBEAR RODEO v0.9</p>
           </div>
         </div>
 
         <div class="topbar-actions">
-          <select id="theme-selector" class="btn-select" aria-label="Selecionar tema visual" title="Selecionar tema visual">
-            <option value="ember">🔥 Brasa</option>
-            <option value="forest">🌿 Floresta</option>
-            <option value="steel">⚙ Aço</option>
-            <option value="parchment">📜 Pergaminho</option>
-          </select>
-
           <select id="token-selector" class="btn-select" title="Selecionar ficha/token">
             <option value="local">Ficha Local (Navegador)</option>
           </select>
 
           <button id="btn-new" class="btn btn-dark" type="button" title="Criar nova ficha em branco">
-            + Nova Ficha
+            + <span class="btn-label">Nova Ficha</span>
           </button>
           <button id="btn-example" class="btn btn-dark" type="button" title="Preencher com mercenário de exemplo">
-            <span class="ico">📖</span> Exemplo
+            <span class="ico">📖</span> <span class="btn-label">Exemplo</span>
           </button>
           <button id="btn-export" class="btn btn-dark" type="button" title="Exportar ficha em JSON">
-            <span class="ico">↓</span> Exportar JSON
+            <span class="ico">↓</span> <span class="btn-label">Exportar JSON</span>
           </button>
           <button id="btn-import" class="btn btn-dark" type="button" title="Importar ficha de arquivo JSON">
-            <span class="ico">↑</span> Importar JSON
+            <span class="ico">↑</span> <span class="btn-label">Importar JSON</span>
           </button>
           <input id="file-import" type="file" accept=".json,application/json" hidden />
 
@@ -60,6 +77,9 @@
           </button>
 
           <div class="icon-group">
+            <button id="btn-layout-toggle" class="btn-icon" type="button" title="Alternar Layout PC / Celular">
+              📱
+            </button>
             <button id="btn-settings" class="btn-icon" type="button" title="Configurações Discord & Backend">
               ⚙
             </button>
@@ -74,10 +94,8 @@
         </div>
       </header>
 
-      <div class="sheet-layout">
-        <aside class="basic-column" aria-label="Informações básicas do personagem">
-          <!-- FAIXA DE 6 INDICADORES (KPI CARDS) -->
-          <section class="kpi-grid" aria-label="Resumo do Personagem">
+      <!-- FAIXA DE 6 INDICADORES (KPI CARDS) -->
+      <section class="kpi-grid" aria-label="Resumo do Personagem">
         <article class="kpi-card kpi-hp">
           <div class="kpi-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -174,29 +192,24 @@
             <span id="kpi-form-val">Fór: 100</span>
           </div>
         </article>
-          </section>
-          <div id="basic-content" class="sheet-body"></div>
-        </aside>
+      </section>
 
-        <section class="tab-column" aria-label="Outras áreas da ficha">
-          <!-- NAVEGAÇÃO DAS ABAS -->
-          <nav class="sheet-tabs" role="tablist" aria-label="Seções da ficha">
-            <button class="tab-btn active" data-tab="base" type="button">OFÍCIOS &amp; ARMAS</button>
-            <button class="tab-btn" data-tab="combate" type="button">COMBATE &amp; CICATRIZES</button>
-            <button class="tab-btn" data-tab="feitos" type="button">FEITOS &amp; MARCOS</button>
-            <button class="tab-btn" data-tab="magia" type="button">MAGIA ARCANA</button>
-            <button class="tab-btn" data-tab="milagres" type="button">MILAGRES &amp; FÉ</button>
-            <button class="tab-btn" data-tab="pactos" type="button">PACTOS &amp; USURPAÇÃO</button>
-            <button class="tab-btn" data-tab="encarnado" type="button">MEIO-ENCARNADO</button>
-            <button class="tab-btn" data-tab="itens" type="button">INVENTÁRIO &amp; MONTARIA</button>
-            <button class="tab-btn" data-tab="origem" type="button">ORIGEM &amp; NOTAS</button>
-            <button class="tab-btn tab-gm" data-tab="mesa" type="button">⚔ MESA &amp; MESTRE</button>
-          </nav>
+      <!-- NAVEGAÇÃO DE 10 ABAS -->
+      <nav class="sheet-tabs" role="tablist">
+        <button class="tab-btn active" data-tab="base" type="button">1. BASE &amp; PERÍCIAS</button>
+        <button class="tab-btn" data-tab="combate" type="button">2. COMBATE &amp; CICATRIZES</button>
+        <button class="tab-btn" data-tab="feitos" type="button">3. FEITOS &amp; MARCOS</button>
+        <button class="tab-btn" data-tab="magia" type="button">4. MAGIA ARCANA</button>
+        <button class="tab-btn" data-tab="milagres" type="button">5. MILAGRES &amp; FÉ</button>
+        <button class="tab-btn" data-tab="pactos" type="button">6. PACTOS &amp; USURPAÇÃO</button>
+        <button class="tab-btn" data-tab="encarnado" type="button">7. MEIO-ENCARNADO</button>
+        <button class="tab-btn" data-tab="itens" type="button">8. ITENS &amp; MONTARIA</button>
+        <button class="tab-btn" data-tab="origem" type="button">9. ORIGEM &amp; NOTAS</button>
+        <button class="tab-btn tab-gm" data-tab="mesa" type="button">⚔ MESA &amp; MESTRE</button>
+      </nav>
 
-          <!-- CONTEÚDO PRINCIPAL DINÂMICO -->
-          <main id="tab-content" class="sheet-body"></main>
-        </section>
-      </div>
+      <!-- CONTEÚDO PRINCIPAL DINÂMICO -->
+      <main id="tab-content" class="sheet-body"></main>
 
       <!-- TOAST DE ROLAGEM FLUTUANTE -->
       <div id="roll-toast" class="roll-toast hidden" role="status" aria-live="polite"></div>
