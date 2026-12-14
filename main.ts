@@ -274,29 +274,6 @@ function initOwlbearSDK() {
             ]
           }
         },
-        {
-          icon: iconUrl,
-          label: "Adicionar à batalha",
-          filter: {
-            roles: ["GM"],
-            every: [
-              { key: "layer", value: "CHARACTER" },
-              { key: ["metadata", COMBAT_META_KEY], value: undefined, operator: "==" }
-            ]
-          }
-        },
-        {
-          icon: iconUrl,
-          label: "Retirar da batalha",
-          filter: {
-            roles: ["GM"],
-            every: [
-              { key: "layer", value: "CHARACTER" },
-              { key: ["metadata", COMBAT_META_KEY], value: undefined, operator: "!=" }
-            ]
-          }
-        }
-      ],
       async onClick(context, elementId) {
         const target = context.items[0];
         if (!target) return;
@@ -347,6 +324,48 @@ function initOwlbearSDK() {
         } catch {
           // Já aberto
         }
+      }
+    });
+
+    // Menu de combate separado: não interfere nas ações de abrir/criar ficha.
+    await OBR.contextMenu.create({
+      id: `${EXT_ID}/battle-context-menu`,
+      icons: [
+        {
+          icon: iconUrl,
+          label: "Adicionar à batalha",
+          filter: {
+            roles: ["GM"],
+            every: [
+              { key: "layer", value: "CHARACTER" },
+              { key: ["metadata", COMBAT_META_KEY], value: undefined, operator: "==" }
+            ]
+          }
+        },
+        {
+          icon: iconUrl,
+          label: "Retirar da batalha",
+          filter: {
+            roles: ["GM"],
+            every: [
+              { key: "layer", value: "CHARACTER" },
+              { key: ["metadata", COMBAT_META_KEY], value: undefined, operator: "!=" }
+            ]
+          }
+        }
+      ],
+      async onClick(context) {
+        if (playerRole !== "GM" || context.items.length === 0) return;
+        const allOut = context.items.every(item => item.metadata[COMBAT_META_KEY] === undefined);
+        const allIn = context.items.every(item => item.metadata[COMBAT_META_KEY] !== undefined);
+        if (!allOut && !allIn) return;
+        await OBR.scene.items.updateItems(context.items, items => {
+          for (const item of items) {
+            if (allOut) item.metadata[COMBAT_META_KEY] = { addedAt: Date.now() };
+            else delete item.metadata[COMBAT_META_KEY];
+          }
+        });
+        await refreshSceneTokens();
       }
     });
 
