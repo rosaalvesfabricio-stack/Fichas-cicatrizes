@@ -327,7 +327,7 @@ function initOwlbearSDK() {
       const characterItems = items.filter((item) => item.layer === "CHARACTER");
       const signature = JSON.stringify(characterItems.map((item) => {
         const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-        return [item.id, item.position.x, item.position.y, item.scale.x, item.scale.y, item.rotation, sheet?.hpCurrent, sheet ? calculateDerivedStats(sheet).hpMax : null, sheet?.hideHpBarForPlayers, sheet?.showHpBar];
+        return [item.id, item.position.x, item.position.y, item.scale.x, item.scale.y, item.rotation, sheet?.hpCurrent, sheet ? calculateDerivedStats(sheet).hpMax : null, sheet?.hideHpBarForPlayers, sheet?.showHpBar, sheet?.characterType];
       }).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
       if (signature !== lastSceneCharacterSignature) {
         lastSceneCharacterSignature = signature;
@@ -3464,7 +3464,7 @@ function bindTabMestreEvents() {
     try{await OBR.room.setMetadata({[ROOM_HP_BAR_SETTINGS_KEY]:{hideForPlayers:hideHpBarsForPlayers}});await syncAllHpBars();}
     catch{hideHpBarsForPlayers=!globalHide.checked;globalHide.checked=hideHpBarsForPlayers;showSimpleToast("Erro ao salvar","Não foi possível atualizar as barras.");}
   });
-  document.querySelectorAll<HTMLSelectElement>("[data-character-type]").forEach(el=>el.addEventListener("change",()=>void saveGmSheetSetting(el.dataset.characterType!,{characterType:el.value as "PLAYER"|"NPC"},`Classificação alterada para ${el.value}.`)));
+  document.querySelectorAll<HTMLSelectElement>("[data-character-type]").forEach(el=>el.addEventListener("change",()=>void saveGmSheetSetting(el.dataset.characterType!,{characterType:el.value as "PLAYER"|"NPC",hideHpBarForPlayers:el.value==="NPC"},`Classificação alterada para ${el.value}.`)));
   document.querySelectorAll<HTMLInputElement>("[data-show-hp-bar]").forEach(el=>el.addEventListener("change",()=>void saveGmSheetSetting(el.dataset.showHpBar!,{showHpBar:el.checked},`Barra de vida ${el.checked?"ativada":"desativada"}.`)));
   document.querySelectorAll<HTMLInputElement>("[data-hide-hp-bar]").forEach(el=>el.addEventListener("change",()=>void saveGmSheetSetting(el.dataset.hideHpBar!,{hideHpBarForPlayers:el.checked},`Barra ocultada dos jogadores: ${el.checked?"sim":"não"}.`)));
   document.getElementById("btn-clear-audit")?.addEventListener("click",async()=>{auditLog=[];saveLocalAudit([]);if(obrReady)await OBR.room.setMetadata({[ROOM_AUDIT_KEY]:[]}).catch(()=>{});renderTabContent();});
