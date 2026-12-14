@@ -552,6 +552,9 @@ function bindTopbarEvents() {
     );
   };
 
+  // No desktop, os controles começam visíveis; no celular, começam recolhidos.
+  setMobileMenuOpen(!document.body.classList.contains("force-mobile"));
+
   mobileMenuButton?.addEventListener("click", () => {
     setMobileMenuOpen(!appShell?.classList.contains("mobile-topbar-open"));
   });
