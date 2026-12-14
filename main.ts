@@ -286,11 +286,19 @@ function initOwlbearSDK() {
         character = selectedSheet;
         renderAll();
 
-        // O menu e o popover são contextos separados no Owlbear.
-        await OBR.broadcast.sendMessage(SHEET_SELECT_CHANNEL, { tokenId: target.id });
+        // Reabre somente o popover da ficha com o token solicitado na URL.
+        // O ID fixo faz o Owlbear tratar a ficha como a mesma janela; fechar antes
+        // garante que a URL/tokenId seja atualizado mesmo quando ela já está aberta.
+        const sheetUrl = new URL(window.location.href);
+        sheetUrl.searchParams.set("tokenId", target.id);
+        try {
+          await OBR.popover.close(`${EXT_ID}/sheet-popover`);
+        } catch {
+          // A janela ainda não estava aberta.
+        }
         await OBR.popover.open({
           id: `${EXT_ID}/sheet-popover`,
-          url: window.location.href,
+          url: sheetUrl.toString(),
           height: 1080,
           width: 1220
         });
