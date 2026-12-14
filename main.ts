@@ -273,24 +273,11 @@ function initOwlbearSDK() {
               { key: ["metadata", TOKEN_META_KEY], value: undefined, operator: "==" }
             ]
           }
-        },
+        }
+      ],
       async onClick(context, elementId) {
         const target = context.items[0];
         if (!target) return;
-
-        // O menu de batalha é exclusivo do Mestre.
-        const allOut = context.items.every(item => item.metadata[COMBAT_META_KEY] === undefined);
-        const allIn = context.items.every(item => item.metadata[COMBAT_META_KEY] !== undefined);
-        if (playerRole === "GM" && (allOut || allIn)) {
-          await OBR.scene.items.updateItems(context.items, items => {
-            for (const item of items) {
-              if (allOut) item.metadata[COMBAT_META_KEY] = { addedAt: Date.now() };
-              else delete item.metadata[COMBAT_META_KEY];
-            }
-          });
-          await refreshSceneTokens();
-          return;
-        }
 
         const existing = target.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
         if (playerRole !== "GM" && existing?.characterType === "NPC") {
