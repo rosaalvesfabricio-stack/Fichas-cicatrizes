@@ -46,6 +46,7 @@ const ROOM_HP_BAR_SETTINGS_KEY = `${EXT_ID}/hp-bar-settings`;
 const HP_BAR_META_KEY = `${EXT_ID}/hp-bar`;
 const COMBAT_META_KEY = `${EXT_ID}/combat`;
 const BROADCAST_CHANNEL = `${EXT_ID}/roll-event`;
+const SHEET_SELECT_CHANNEL = `${EXT_ID}/select-sheet`;
 const STORAGE_LOCAL_SHEET = "cicatrizes_local_sheet_v093";
 const STORAGE_LOCAL_SHEET_LEGACY = "cicatrizes_local_sheet_v092";
 const STORAGE_LOCAL_AUDIT = "cicatrizes_local_audit_v093";
@@ -292,6 +293,15 @@ function initOwlbearSDK() {
         }
 
         renderAll();
+
+        // A janela que recebe o menu de contexto pode ser diferente do popover
+        // já aberto. Notifique todas as instâncias para trocar a ficha sem reload.
+        try {
+          await OBR.broadcast.sendMessage(SHEET_SELECT_CHANNEL, { tokenId: target.id });
+        } catch {
+          // O estado também é atualizado localmente quando possível.
+        }
+
         try {
           await OBR.popover.open({
             id: `${EXT_ID}/sheet-popover`,
@@ -300,7 +310,7 @@ function initOwlbearSDK() {
             width: 1220
           });
         } catch {
-          // Já aberto
+          // O popover já está aberto; a mensagem acima atualiza a ficha existente.
         }
       }
     });
@@ -406,6 +416,12 @@ function initOwlbearSDK() {
       if (entry && entry.label) {
         showRollToast(entry);
       }
+    });
+
+    // Seleção de ficha enviada pelo menu de contexto para o popover já aberto.
+    OBR.broadcast.onMessage(SHEET_SELECT_CHANNEL, (event) => {
+      const data = event.data as { tokenId?: string } | undefined;
+      if (data?.tokenId) void activateTokenFromContext(data.tokenId);
     });
   });
 }
@@ -559,6 +575,32 @@ async function upsertHpBarParts(
   }
 
   if (toAdd.length) await addItems(toAdd);
+}
+
+async function activateTokenFromContext(tokenId: string) {
+  if (!obrReady) return;
+  try {
+    const items = await OBR.scene.items.getItems((item: Item) =>
+      item.id === tokenId && item.layer === "CHARACTER"
+    );
+    const token = items[0];
+    if (!token) return;
+
+    const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+    if (playerRole !== "GM" && sheet?.characterType === "NPC") {
+      showSimpleToast("Ficha restrita", "Fichas de NPC só podem ser abertas pelo Mestre.");
+      return;
+    }
+    if (!sheet) return;
+
+    activeTokenId = token.id;
+    character = hydrateCharacter(sheet);
+    await refreshSceneTokens();
+    // refreshSceneTokens preserva activeTokenId e atualiza os seletores.
+    renderAll();
+  } catch {
+    showSimpleToast("Não foi possível abrir", "Não consegui carregar a ficha deste token.");
+  }
 }
 
 async function refreshSceneTokens() {
