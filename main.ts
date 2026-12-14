@@ -297,9 +297,8 @@ function initOwlbearSDK() {
           await OBR.popover.open({
             id: `${EXT_ID}/sheet-popover`,
             url: window.location.href,
-            height: 900,
-            width: 1220,
-            anchorElementId: elementId
+            height: (await OBR.action.getHeight()) ?? 900,
+            width: (await OBR.action.getWidth()) ?? 1220
           });
         } catch {
           // Já aberto
@@ -404,16 +403,17 @@ async function syncAllHpBars() {
       const sheet = hydrateCharacter(token.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
       const hideForPlayers = hideHpBarsForPlayers || sheet.hideHpBarForPlayers === true;
       const bounds = await OBR.scene.items.getItemBounds([token.id]);
-      const barWidth = Math.max(18, bounds.width * 0.82);
-      const barHeight = Math.max(4, Math.min(8, bounds.height * 0.065));
-      const barY = bounds.max.y + barHeight * 1.15;
+      // A barra ocupa exatamente a largura do token, sem ultrapassar tokens pequenos.
+      const barWidth = Math.max(1, bounds.width);
+      const barHeight = Math.max(2, Math.min(5, bounds.height * 0.035));
+      const barY = bounds.max.y + barHeight * 1.25;
       const hpMax = Math.max(1, calculateDerivedStats(sheet).hpMax);
       const hpRatio = Math.max(0, Math.min(1, sheet.hpCurrent / hpMax));
       const fillWidth = Math.max(0.5, barWidth * hpRatio);
       const fillColor = hpRatio <= 0.25 ? "#dc2626" : hpRatio <= 0.5 ? "#ea8a24" : hpRatio <= 0.75 ? "#d6b72c" : "#36a86b";
       const layout = [
         { part: "background", width: barWidth, x: bounds.center.x, color: "#171717" },
-        { part: "fill", width: fillWidth, x: bounds.min.x + (barWidth - fillWidth) / 2, color: fillColor }
+        { part: "fill", width: fillWidth, x: bounds.center.x - fillWidth / 2, color: fillColor }
       ];
       const shouldShowShared = !hideForPlayers;
       const shouldShowLocal = hideForPlayers && playerRole === "GM";
