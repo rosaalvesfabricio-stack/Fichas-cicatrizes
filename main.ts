@@ -1,4 +1,4 @@
-import OBR, { Item } from "@owlbear-rodeo/sdk";
+import OBR, { Item, buildShape } from "@owlbear-rodeo/sdk";
 import {
   CatalogItem,
   FEAT_CATALOG,
@@ -42,6 +42,8 @@ const EXT_ID = "com.rosaalvesfabricio.cicatrizes";
 const TOKEN_META_KEY = `${EXT_ID}/sheet`;
 const ROOM_LOG_KEY = `${EXT_ID}/roll-log`;
 const ROOM_AUDIT_KEY = `${EXT_ID}/sheet-audit-log`;
+const ROOM_HP_BAR_SETTINGS_KEY = `${EXT_ID}/hp-bar-settings`;
+const HP_BAR_META_KEY = `${EXT_ID}/hp-bar`;
 const BROADCAST_CHANNEL = `${EXT_ID}/roll-event`;
 const STORAGE_LOCAL_SHEET = "cicatrizes_local_sheet_v093";
 const STORAGE_LOCAL_SHEET_LEGACY = "cicatrizes_local_sheet_v092";
@@ -71,6 +73,8 @@ let auditLog: SheetAuditEntry[] = loadLocalAudit();
 let obrReady = false;
 let playerRole: "GM" | "PLAYER" = "GM";
 let playerName = "Jogador";
+let hideHpBarsForPlayers = false;
+let lastSceneCharacterSignature = "";
 
 // Filtros e estados de listas abertas
 let skillSearchQuery = "";
@@ -313,8 +317,16 @@ function initOwlbearSDK() {
     }
 
     await refreshSceneTokens();
-    OBR.scene.items.onChange(() => {
-      refreshSceneTokens();
+    OBR.scene.items.onChange((items) => {
+      const characterItems = items.filter((item) => item.layer === "CHARACTER");
+      const signature = JSON.stringify(characterItems.map((item) => {
+        const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+        return [item.id, item.position.x, item.position.y, item.scale.x, item.scale.y, sheet?.hpCurrent, sheet ? calculateDerivedStats(sheet).hpMax : null];
+      }).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
+      if (signature !== lastSceneCharacterSignature) {
+        lastSceneCharacterSignature = signature;
+        void refreshSceneTokens();
+      }
     });
 
     const meta = await OBR.room.getMetadata();
@@ -326,6 +338,8 @@ function initOwlbearSDK() {
       auditLog = meta[ROOM_AUDIT_KEY] as SheetAuditEntry[];
       saveLocalAudit(auditLog);
     }
+    const hpBarSettings = meta[ROOM_HP_BAR_SETTINGS_KEY] as { hideForPlayers?: boolean } | undefined;
+    hideHpBarsForPlayers = hpBarSettings?.hideForPlayers === true;
 
     OBR.room.onMetadataChange((newMeta) => {
       if (Array.isArray(newMeta[ROOM_LOG_KEY])) {
@@ -338,6 +352,13 @@ function initOwlbearSDK() {
         saveLocalAudit(auditLog);
         if (currentTab === "mesa") renderTabContent();
       }
+      const newHpBarSettings = newMeta[ROOM_HP_BAR_SETTINGS_KEY] as { hideForPlayers?: boolean } | undefined;
+      const nextHideHpBars = newHpBarSettings?.hideForPlayers === true;
+      if (nextHideHpBars !== hideHpBarsForPlayers) {
+        hideHpBarsForPlayers = nextHideHpBars;
+        void syncAllHpBars();
+        if (currentTab === "mesa") renderTabContent();
+      }
     });
 
     OBR.broadcast.onMessage(BROADCAST_CHANNEL, (event) => {
@@ -347,6 +368,128 @@ function initOwlbearSDK() {
       }
     });
   });
+}
+
+async function syncAllHpBars() {
+  if (!obrReady) return;
+  try {
+    const tokens = await OBR.scene.items.getItems((item: Item) =>
+      item.layer === "CHARACTER" && Boolean(item.metadata[TOKEN_META_KEY])
+    );
+    const sharedBars = await OBR.scene.items.getItems((item: Item) =>
+      Boolean(item.metadata[HP_BAR_META_KEY])
+    );
+    const localBars = await OBR.scene.local.getItems((item: Item) =>
+      Boolean(item.metadata[HP_BAR_META_KEY])
+    );
+
+    const validTokenIds = new Set(tokens.map((token) => token.id));
+    const staleShared = sharedBars.filter((bar) => {
+      const data = bar.metadata[HP_BAR_META_KEY] as { tokenId?: string } | undefined;
+      return !data?.tokenId || !validTokenIds.has(data.tokenId);
+    });
+    if (staleShared.length) {
+      await OBR.scene.items.deleteItems(staleShared.map((bar) => bar.id));
+    }
+
+    const staleLocal = localBars.filter((bar) => {
+      const data = bar.metadata[HP_BAR_META_KEY] as { tokenId?: string } | undefined;
+      return !hideHpBarsForPlayers || playerRole !== "GM" || !data?.tokenId || !validTokenIds.has(data.tokenId);
+    });
+    if (staleLocal.length) {
+      await OBR.scene.local.deleteItems(staleLocal.map((bar) => bar.id));
+    }
+
+    for (const token of tokens) {
+      const sheet = hydrateCharacter(token.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
+      const bounds = await OBR.scene.items.getItemBounds([token.id]);
+      const barWidth = Math.max(18, bounds.width * 0.82);
+      const barHeight = Math.max(4, Math.min(8, bounds.height * 0.065));
+      const barY = bounds.max.y + barHeight * 1.15;
+      const hpMax = Math.max(1, calculateDerivedStats(sheet).hpMax);
+      const hpRatio = Math.max(0, Math.min(1, sheet.hpCurrent / hpMax));
+      const fillWidth = Math.max(0.5, barWidth * hpRatio);
+      const fillColor = hpRatio <= 0.25 ? "#dc2626" : hpRatio <= 0.5 ? "#ea8a24" : hpRatio <= 0.75 ? "#d6b72c" : "#36a86b";
+      const layout = [
+        { part: "background", width: barWidth, x: bounds.center.x, color: "#171717" },
+        { part: "fill", width: fillWidth, x: bounds.min.x + (barWidth - fillWidth) / 2, color: fillColor }
+      ];
+      const shouldShowShared = !hideHpBarsForPlayers;
+      const shouldShowLocal = hideHpBarsForPlayers && playerRole === "GM";
+
+      await upsertHpBarParts(false, token.id, layout, barHeight, barY, shouldShowShared);
+      if (shouldShowLocal) {
+        await upsertHpBarParts(true, token.id, layout, barHeight, barY, true);
+      }
+    }
+  } catch (error) {
+    console.warn("[Cicatrizes] Não foi possível sincronizar as barras de HP.", error);
+  }
+}
+
+async function upsertHpBarParts(
+  local: boolean,
+  tokenId: string,
+  parts: Array<{ part: string; width: number; x: number; color: string }>,
+  height: number,
+  y: number,
+  visible: boolean
+) {
+  const getItems = local ? OBR.scene.local.getItems.bind(OBR.scene.local) : OBR.scene.items.getItems.bind(OBR.scene.items);
+  const updateItems = local ? OBR.scene.local.updateItems.bind(OBR.scene.local) : OBR.scene.items.updateItems.bind(OBR.scene.items);
+  const addItems = local ? OBR.scene.local.addItems.bind(OBR.scene.local) : OBR.scene.items.addItems.bind(OBR.scene.items);
+  const existing = await getItems((item: Item) => {
+    const data = item.metadata[HP_BAR_META_KEY] as { tokenId?: string } | undefined;
+    return data?.tokenId === tokenId;
+  });
+  const toAdd: Item[] = [];
+
+  for (const part of parts) {
+    const found = existing.find((item) => {
+      const data = item.metadata[HP_BAR_META_KEY] as { part?: string } | undefined;
+      return data?.part === part.part;
+    });
+    const position = { x: part.x, y };
+    if (found) {
+      await updateItems([found.id], (drafts) => {
+        for (const draft of drafts) {
+          const shape = draft as unknown as {
+            width: number;
+            height: number;
+            position: { x: number; y: number };
+            style: { fillColor: string };
+            visible: boolean;
+          };
+          shape.width = part.width;
+          shape.height = height;
+          shape.position = position;
+          shape.style.fillColor = part.color;
+          shape.visible = visible;
+        }
+      });
+    } else {
+      const shape = buildShape()
+        .shapeType("RECTANGLE")
+        .width(part.width)
+        .height(height)
+        .fillColor(part.color)
+        .fillOpacity(0.96)
+        .strokeColor("#090909")
+        .strokeOpacity(0.95)
+        .strokeWidth(1)
+        .position(position)
+        .attachedTo(tokenId)
+        .layer("ATTACHMENT")
+        .disableHit(true)
+        .disableAutoZIndex(true)
+        .visible(visible)
+        .metadata({ [HP_BAR_META_KEY]: { tokenId, part: part.part } })
+        .build();
+      toAdd.push(shape);
+    }
+  }
+
+  if (toAdd.length) await addItems(toAdd);
 }
 
 async function refreshSceneTokens() {
@@ -379,6 +522,7 @@ async function refreshSceneTokens() {
     }
 
     renderTokenSelector();
+    await syncAllHpBars();
   } catch {
     // cena ainda não carregada
   }
@@ -421,6 +565,7 @@ async function persistToOwlbearToken(notify = false) {
         item.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(character));
       }
     });
+    await syncAllHpBars();
     if (notify) {
       showSimpleToast("Sincronizado com o Token", `Ficha de ${character.name || "Mercenário"} salva na cena.`);
     }
@@ -3204,6 +3349,23 @@ function renderTabMesa(): string {
     })
     .join("");
 
+  const hpBarSettingsHtml = isGm
+    ? `
+      <section class="panel-card" style="border-color: var(--border-gold);">
+        <div class="panel-header">
+          <div>
+            <h2 class="section-title">BARRAS DE VIDA DOS TOKENS</h2>
+            <p class="section-sub">As barras acompanham o HP atual e máximo de cada ficha vinculada.</p>
+          </div>
+        </div>
+        <label class="hp-bar-setting">
+          <input id="setting-hide-hp-bars" type="checkbox" ${hideHpBarsForPlayers ? "checked" : ""} />
+          <span><strong>Ocultar barras para jogadores</strong><small>O Mestre continuará vendo as barras; os jogadores não.</small></span>
+        </label>
+      </section>
+    `
+    : "";
+
   const gmAuditPanelHtml = isGm
     ? `
     <section class="panel-card" style="border-color: var(--border-gold);">
@@ -3258,6 +3420,8 @@ function renderTabMesa(): string {
       </section>
     </div>
 
+    ${hpBarSettingsHtml}
+
     ${gmAuditPanelHtml}
 
     <section class="panel-card">
@@ -3276,6 +3440,25 @@ function renderTabMesa(): string {
 }
 
 function bindTabMesaEvents() {
+  const hideHpBarsInput = document.getElementById("setting-hide-hp-bars") as HTMLInputElement | null;
+  hideHpBarsInput?.addEventListener("change", async () => {
+    if (playerRole !== "GM" || !obrReady) return;
+    hideHpBarsForPlayers = hideHpBarsInput.checked;
+    try {
+      await OBR.room.setMetadata({
+        [ROOM_HP_BAR_SETTINGS_KEY]: { hideForPlayers: hideHpBarsForPlayers }
+      });
+      await syncAllHpBars();
+      showSimpleToast("Barras de Vida Atualizadas", hideHpBarsForPlayers
+        ? "As barras agora ficam visíveis apenas para o Mestre."
+        : "As barras agora ficam visíveis para todos.");
+    } catch {
+      hideHpBarsForPlayers = !hideHpBarsInput.checked;
+      hideHpBarsInput.checked = hideHpBarsForPlayers;
+      showSimpleToast("Erro ao salvar", "Não foi possível atualizar a configuração das barras.");
+    }
+  });
+
   document.getElementById("btn-roll-free")?.addEventListener("click", () => {
     const expr = (document.getElementById("free-dice-expr") as HTMLInputElement)?.value || "1d6";
     const label = (document.getElementById("free-dice-label") as HTMLInputElement)?.value || "Rolagem Livre";
