@@ -373,6 +373,21 @@ body.force-mobile .sheet-layout {
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* Barras de rolagem discretas: mantém a rolagem, remove as faixas brancas.
+   Aplicado apenas à extensão; a navegação externa do Owlbear não é afetada. */
+.app-shell,
+.app-shell * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.app-shell::-webkit-scrollbar,
+.app-shell *::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
 /* KPI GRID */
 .kpi-grid {
   display: grid;
