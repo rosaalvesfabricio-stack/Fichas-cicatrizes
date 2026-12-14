@@ -95,6 +95,11 @@ let selectedIncarnateCatalogId = "";
 let saveTimer: number | null = null;
 
 document.addEventListener("DOMContentLoaded", () => {
+  // O popover do Owlbear pode manter um viewport interno largo mesmo em celulares.
+  const isMobileDevice = window.matchMedia("(max-width: 768px)").matches
+    || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  if (isMobileDevice) document.body.classList.add("force-mobile");
+
   bindTopbarEvents();
   bindThemeSelector();
   renderAll();
@@ -529,6 +534,22 @@ function updateLogBadge() {
    EVENTOS DA BARRA SUPERIOR & ABAS
 ========================================================= */
 function bindTopbarEvents() {
+  const appShell = document.querySelector<HTMLElement>(".app-shell");
+  const mobileMenuButton = document.getElementById("btn-toggle-topbar") as HTMLButtonElement | null;
+  const mobileMenuIcon = document.getElementById("mobile-toggle-icon");
+  const mobileMenuLabel = document.getElementById("mobile-toggle-label");
+
+  const setMobileMenuOpen = (open: boolean) => {
+    appShell?.classList.toggle("mobile-topbar-open", open);
+    mobileMenuButton?.setAttribute("aria-expanded", String(open));
+    if (mobileMenuIcon) mobileMenuIcon.textContent = open ? "✕" : "☰";
+    if (mobileMenuLabel) mobileMenuLabel.textContent = open ? "Fechar Menu" : "Menu da Ficha";
+  };
+
+  mobileMenuButton?.addEventListener("click", () => {
+    setMobileMenuOpen(!appShell?.classList.contains("mobile-topbar-open"));
+  });
+
   document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const tab = btn.dataset.tab as TabId;
