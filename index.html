@@ -2,7 +2,7 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Cicatrizes — Ficha Oficial do Mercenário</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -24,30 +24,34 @@
               <span id="obr-status-pill" class="status-pill" title="Estado de conexão com Owlbear Rodeo">
                 Modo Local
               </span>
-              <span id="obr-role-pill" class="status-pill role-pill" title="Seu papel na mesa">
-                Local
-              </span>
             </div>
             <p class="brand-sub">FICHA OFICIAL DO MERCENÁRIO — EXTENSÃO OWLBEAR RODEO v0.9</p>
           </div>
         </div>
 
         <div class="topbar-actions">
-          <select id="token-selector" class="btn-select" title="Selecionar sua ficha/token">
+          <select id="theme-selector" class="btn-select" aria-label="Selecionar tema visual" title="Selecionar tema visual">
+            <option value="ember">🔥 Brasa</option>
+            <option value="forest">🌿 Floresta</option>
+            <option value="steel">⚙ Aço</option>
+            <option value="parchment">📜 Pergaminho</option>
+          </select>
+
+          <select id="token-selector" class="btn-select" title="Selecionar ficha/token">
             <option value="local">Ficha Local (Navegador)</option>
           </select>
 
           <button id="btn-new" class="btn btn-dark" type="button" title="Criar nova ficha em branco">
-            + <span class="btn-label">Nova Ficha</span>
+            + Nova Ficha
           </button>
           <button id="btn-example" class="btn btn-dark" type="button" title="Preencher com mercenário de exemplo">
-            <span class="ico">📖</span> <span class="btn-label">Exemplo</span>
+            <span class="ico">📖</span> Exemplo
           </button>
           <button id="btn-export" class="btn btn-dark" type="button" title="Exportar ficha em JSON">
-            <span class="ico">↓</span> <span class="btn-label">Exportar</span>
+            <span class="ico">↓</span> Exportar JSON
           </button>
           <button id="btn-import" class="btn btn-dark" type="button" title="Importar ficha de arquivo JSON">
-            <span class="ico">↑</span> <span class="btn-label">Importar</span>
+            <span class="ico">↑</span> Importar JSON
           </button>
           <input id="file-import" type="file" accept=".json,application/json" hidden />
 
@@ -56,9 +60,6 @@
           </button>
 
           <div class="icon-group">
-            <button id="btn-layout-toggle" class="btn-icon" type="button" title="Alternar Layout PC / Celular">
-              📱
-            </button>
             <button id="btn-settings" class="btn-icon" type="button" title="Configurações Discord & Backend">
               ⚙
             </button>
@@ -73,9 +74,10 @@
         </div>
       </header>
 
-      <!-- FAIXA DE 6 INDICADORES (KPI CARDS) -->
-      <section class="kpi-grid" aria-label="Resumo do Personagem">
-        <!-- 1. VIDA (HP) -->
+      <div class="sheet-layout">
+        <aside class="basic-column" aria-label="Informações básicas do personagem">
+          <!-- FAIXA DE 6 INDICADORES (KPI CARDS) -->
+          <section class="kpi-grid" aria-label="Resumo do Personagem">
         <article class="kpi-card kpi-hp">
           <div class="kpi-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -96,7 +98,6 @@
           </div>
         </article>
 
-        <!-- 2. DEFESA TOTAL -->
         <article class="kpi-card kpi-def">
           <div class="kpi-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -112,7 +113,6 @@
           </div>
         </article>
 
-        <!-- 3. INICIATIVA -->
         <article class="kpi-card kpi-init">
           <div class="kpi-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -129,7 +129,6 @@
           </div>
         </article>
 
-        <!-- 4. MOVIMENTO -->
         <article class="kpi-card kpi-move">
           <div class="kpi-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -145,7 +144,6 @@
           </div>
         </article>
 
-        <!-- 5. BÔNUS DANO -->
         <article class="kpi-card kpi-dmg">
           <div class="kpi-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -161,7 +159,6 @@
           </div>
         </article>
 
-        <!-- 6. GRAÇA / FÓRM. -->
         <article class="kpi-card kpi-grace">
           <div class="kpi-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -177,21 +174,29 @@
             <span id="kpi-form-val">Fór: 100</span>
           </div>
         </article>
-      </section>
+          </section>
+          <div id="basic-content" class="sheet-body"></div>
+        </aside>
 
-      <!-- NAVEGAÇÃO DE ABAS -->
-      <nav class="sheet-tabs" role="tablist">
-        <button class="tab-btn active" data-tab="base" type="button">1. BASE &amp; PERÍCIAS</button>
-        <button class="tab-btn" data-tab="combate" type="button">2. COMBATE &amp; CICATRIZES</button>
-        <button class="tab-btn" data-tab="feitos" type="button">3. FEITOS &amp; MARCOS</button>
-        <button class="tab-btn" data-tab="magia" type="button">4. MAGIA, FÉ &amp; PACTOS</button>
-        <button class="tab-btn" data-tab="itens" type="button">5. ITENS &amp; MONTARIA</button>
-        <button class="tab-btn" data-tab="origem" type="button">6. ORIGEM &amp; NOTAS</button>
-        <button class="tab-btn tab-gm" data-tab="mesa" type="button">⚔ MESA &amp; DADOS</button>
-      </nav>
+        <section class="tab-column" aria-label="Outras áreas da ficha">
+          <!-- NAVEGAÇÃO DAS ABAS -->
+          <nav class="sheet-tabs" role="tablist" aria-label="Seções da ficha">
+            <button class="tab-btn active" data-tab="base" type="button">OFÍCIOS &amp; ARMAS</button>
+            <button class="tab-btn" data-tab="combate" type="button">COMBATE &amp; CICATRIZES</button>
+            <button class="tab-btn" data-tab="feitos" type="button">FEITOS &amp; MARCOS</button>
+            <button class="tab-btn" data-tab="magia" type="button">MAGIA ARCANA</button>
+            <button class="tab-btn" data-tab="milagres" type="button">MILAGRES &amp; FÉ</button>
+            <button class="tab-btn" data-tab="pactos" type="button">PACTOS &amp; USURPAÇÃO</button>
+            <button class="tab-btn" data-tab="encarnado" type="button">MEIO-ENCARNADO</button>
+            <button class="tab-btn" data-tab="itens" type="button">INVENTÁRIO &amp; MONTARIA</button>
+            <button class="tab-btn" data-tab="origem" type="button">ORIGEM &amp; NOTAS</button>
+            <button class="tab-btn tab-gm" data-tab="mesa" type="button">⚔ MESA &amp; MESTRE</button>
+          </nav>
 
-      <!-- CONTEÚDO PRINCIPAL DINÂMICO -->
-      <main id="tab-content" class="sheet-body"></main>
+          <!-- CONTEÚDO PRINCIPAL DINÂMICO -->
+          <main id="tab-content" class="sheet-body"></main>
+        </section>
+      </div>
 
       <!-- TOAST DE ROLAGEM FLUTUANTE -->
       <div id="roll-toast" class="roll-toast hidden" role="status" aria-live="polite"></div>

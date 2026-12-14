@@ -95,12 +95,6 @@ let selectedIncarnateCatalogId = "";
 let saveTimer: number | null = null;
 
 document.addEventListener("DOMContentLoaded", () => {
-  // Owlbear pode reduzir visualmente o popover sem reduzir o viewport do iframe.
-  // Detectamos também navegadores móveis pelo user agent para iniciar com a barra recolhida.
-  const mobileDevice = window.matchMedia("(max-width: 768px)").matches
-    || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-  if (mobileDevice) document.body.classList.add("force-mobile");
-
   bindTopbarEvents();
   bindThemeSelector();
   renderAll();
@@ -535,41 +529,6 @@ function updateLogBadge() {
    EVENTOS DA BARRA SUPERIOR & ABAS
 ========================================================= */
 function bindTopbarEvents() {
-  const appShell = document.querySelector<HTMLElement>(".app-shell");
-  const mobileToggle = document.getElementById("btn-toggle-topbar") as HTMLButtonElement | null;
-  const mobileToggleIcon = document.getElementById("mobile-toggle-icon");
-  const mobileToggleLabel = document.getElementById("mobile-toggle-label");
-
-  const setMobileTopbarOpen = (open: boolean) => {
-    appShell?.classList.toggle("mobile-topbar-open", open);
-    mobileToggle?.setAttribute("aria-expanded", String(open));
-    if (mobileToggleIcon) mobileToggleIcon.textContent = open ? "✕" : "☰";
-    if (mobileToggleLabel) mobileToggleLabel.textContent = open ? "Fechar Menu" : "Menu da Ficha";
-  };
-
-  mobileToggle?.addEventListener("click", () => {
-    setMobileTopbarOpen(!appShell?.classList.contains("mobile-topbar-open"));
-  });
-
-  // Permite alternar manualmente o layout caso o Owlbear esteja exibindo o popover
-  // em escala reduzida, mas mantendo um viewport interno de desktop.
-  document.getElementById("btn-layout-toggle")?.addEventListener("click", () => {
-    const forceMobile = !document.body.classList.contains("force-mobile");
-    document.body.classList.toggle("force-mobile", forceMobile);
-    setMobileTopbarOpen(false);
-  });
-
-  const rollMobileButton = document.getElementById("btn-roll-d100-mobile");
-  rollMobileButton?.addEventListener("click", () => {
-    const roll = Math.floor(Math.random() * 100) + 1;
-    triggerRoll({
-      label: "Rolagem Livre 1d100",
-      formula: "1d100",
-      rolls: [roll],
-      total: roll
-    });
-  });
-
   document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const tab = btn.dataset.tab as TabId;
