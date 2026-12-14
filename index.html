@@ -15,7 +15,7 @@
   <body>
     <div id="app" class="app-shell">
       <!-- BARRA SUPERIOR -->
-      <header class="topbar">
+      <header id="topbar-controls" class="topbar">
         <div class="brand">
           <div class="brand-emblem" aria-hidden="true">C</div>
           <div class="brand-text">
@@ -73,6 +73,13 @@
           </div>
         </div>
       </header>
+
+      <div class="mobile-menu-row">
+        <button id="btn-toggle-topbar" class="btn btn-dark mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="topbar-controls">
+          <span id="mobile-toggle-icon" aria-hidden="true">☰</span>
+          <span id="mobile-toggle-label">Menu da Ficha</span>
+        </button>
+      </div>
 
       <div class="sheet-layout">
         <aside class="basic-column" aria-label="Informações básicas do personagem">
