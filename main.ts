@@ -543,7 +543,13 @@ function bindTopbarEvents() {
     appShell?.classList.toggle("mobile-topbar-open", open);
     mobileMenuButton?.setAttribute("aria-expanded", String(open));
     if (mobileMenuIcon) mobileMenuIcon.textContent = open ? "✕" : "☰";
-    if (mobileMenuLabel) mobileMenuLabel.textContent = open ? "Fechar Menu" : "Menu da Ficha";
+    if (mobileMenuLabel) {
+      mobileMenuLabel.textContent = open ? "Fechar Controles" : "Abrir Controles";
+    }
+    mobileMenuButton?.setAttribute(
+      "aria-label",
+      open ? "Fechar controles da ficha" : "Abrir controles da ficha"
+    );
   };
 
   mobileMenuButton?.addEventListener("click", () => {
