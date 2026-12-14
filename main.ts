@@ -62,7 +62,8 @@ type TabId =
   | "encarnado"
   | "itens"
   | "origem"
-  | "mesa";
+  | "mesa"
+  | "mestre";
 
 let currentTab: TabId = "base";
 let character: CicatrizesCharacter = loadLocalSheet();
@@ -242,6 +243,7 @@ function initOwlbearSDK() {
     try {
       playerRole = await OBR.player.getRole();
       playerName = await OBR.player.getName();
+      updateGmButtonVisibility();
     } catch {
       // fallback
     }
@@ -856,6 +858,13 @@ function bindTopbarEvents() {
     persistToOwlbearToken(true);
   });
 
+  document.getElementById("btn-mestre")?.addEventListener("click", () => {
+    if (obrReady && playerRole !== "GM") return;
+    currentTab = "mestre";
+    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+    renderTabContent();
+  });
+
   document.getElementById("btn-log-toggle")?.addEventListener("click", () => {
     currentTab = "mesa";
     document.querySelectorAll(".tab-btn").forEach((b) => {
@@ -996,6 +1005,10 @@ function renderTabContent() {
     case "mesa":
       root.innerHTML = renderTabMesa();
       bindTabMesaEvents();
+      break;
+    case "mestre":
+      root.innerHTML = renderTabMestre();
+      bindTabMestreEvents();
       break;
   }
 }
@@ -3360,253 +3373,105 @@ function bindTabOrigemEvents() {
 /* ---------------------------------------------------------
    ABA 10: MESA & PAINEL DO MESTRE
 --------------------------------------------------------- */
+function updateGmButtonVisibility() {
+  document.getElementById("btn-mestre")?.classList.toggle("hidden", obrReady && playerRole !== "GM");
+}
+
 function renderTabMesa(): string {
-  const isGm = !obrReady || playerRole === "GM";
-
-  const partyRows = sceneTokens
-    .filter((t) => t.hasSheet && t.sheet)
-    .map((t) => {
-      const s = t.sheet!;
-      const st = calculateDerivedStats(s);
-      return `
-        <div class="derived-row">
-          <div>
-            <span class="derived-title">${escapeHtml(s.name || t.name)} (${escapeHtml(s.race)}${s.subrace ? ` — ${escapeHtml(s.subrace)}` : ""} • ${escapeHtml(s.archetype)})</span>
-            <span class="derived-formula">Jogador: ${escapeHtml(s.player || "—")} | HP: ${s.hpCurrent}/${st.hpMax} | Def: ${st.defesaTotal} | Init: ${st.iniciativa}</span>
-          </div>
-          <button type="button" class="mini-d100" data-open-party-token="${t.id}">Abrir Ficha</button>
-        </div>
-      `;
-    })
-    .join("");
-
-  const logRows = rollLog
-    .map(
-      (r) => `
+  const rows = sceneTokens.filter(t => t.hasSheet && t.sheet).map(t => {
+    const s=t.sheet!;
+    const st=calculateDerivedStats(s);
+    const npc=s.characterType==="NPC";
+    const canSee=playerRole==="GM" || !npc;
+    return { initiative:st.iniciativa, html:`
       <div class="derived-row">
-        <div>
-          <span class="derived-title">[${r.timestamp}] ${escapeHtml(r.characterName)} — ${escapeHtml(r.label)}</span>
-          <span class="derived-formula">${escapeHtml(r.formula)} • Dados: [${r.rolls.join(", ")}]</span>
-        </div>
-        <div style="display:flex; align-items:center; gap:8px;">
-          <strong style="font-size:1rem; color:var(--gold-bright);">${r.total}</strong>
-          ${r.outcome ? `<span class="panel-tag">${r.outcome}</span>` : ""}
-        </div>
-      </div>
-    `
-    )
-    .join("");
-
-  const auditRows = auditLog
-    .map((a) => {
-      const cls =
-        a.actionType === "ADD"
-          ? "audit-add"
-          : a.actionType === "REMOVE"
-          ? "audit-del"
-          : "audit-mod";
-      const verb =
-        a.actionType === "ADD"
-          ? "ADICIONOU"
-          : a.actionType === "REMOVE"
-          ? "REMOVEU"
-          : "ALTEROU";
-      return `
-        <div class="audit-entry ${cls}">
-          <div class="audit-top">
-            <span>[${a.timestamp}] ${escapeHtml(a.actor)} (${escapeHtml(a.characterName)}) — ${verb} em ${escapeHtml(a.section)}</span>
-          </div>
-          <div class="audit-detail">${escapeHtml(a.detail)}</div>
-        </div>
-      `;
-    })
-    .join("");
-
-  const hpBarSettingsHtml = isGm
-    ? `
-      <section class="panel-card" style="border-color: var(--border-gold);">
-        <div class="panel-header">
-          <div>
-            <h2 class="section-title">BARRAS DE VIDA DOS TOKENS</h2>
-            <p class="section-sub">As barras acompanham o HP atual e máximo de cada ficha vinculada.</p>
-          </div>
-        </div>
-        <label class="hp-bar-setting">
-          <input id="setting-hide-hp-bars" type="checkbox" ${hideHpBarsForPlayers ? "checked" : ""} />
-          <span><strong>Ocultar barras para jogadores</strong><small>O Mestre continuará vendo as barras; os jogadores não.</small></span>
-        </label>
-      </section>
-    `
-    : "";
-
-  const gmAuditPanelHtml = isGm
-    ? `
-    <section class="panel-card" style="border-color: var(--border-gold);">
-      <div class="panel-header">
-        <div>
-          <h2 class="section-title">👁 REGISTRO DE ALTERAÇÕES NAS FICHAS (EXCLUSIVO DO GM)</h2>
-          <p class="section-sub">Acompanhe em tempo real o que cada jogador adicionou, removeu ou modificou na ficha.</p>
-        </div>
-        <button id="btn-clear-audit" type="button" class="btn btn-dark">Limpar Log GM</button>
-      </div>
-      <div class="derived-list" style="max-height: 290px; overflow-y: auto;">
-        ${auditRows || `<p class="section-sub">Nenhuma alteração registrada ainda.</p>`}
-      </div>
-    </section>
-  `
-    : "";
-
+        <div><span class="derived-title">${escapeHtml(s.name || t.name)} <span class="panel-tag">${npc ? "NPC" : "JOGADOR"}</span></span>
+        <span class="derived-formula">Iniciativa: <strong>${st.iniciativa}</strong>${canSee ? ` | Vida: ${s.hpCurrent}/${st.hpMax} | Defesa: ${st.defesaTotal} | RD: ${s.armorRD || 0}${s.rdDamageType ? ` (${escapeHtml(s.rdDamageType)})` : ""}` : " | Dados vitais ocultos"}</span></div>
+        <button type="button" class="mini-d100" data-open-party-token="${t.id}">Abrir Ficha</button>
+      </div>`};
+  }).sort((a,b)=>b.initiative-a.initiative).map(x=>x.html).join("");
+  const logRows=rollLog.map(r=>`
+    <div class="derived-row"><div><span class="derived-title">[${r.timestamp}] ${escapeHtml(r.characterName)} — ${escapeHtml(r.label)}</span>
+    <span class="derived-formula">${escapeHtml(r.playerName || "Jogador")} • ${escapeHtml(r.formula)} • Dados: [${r.rolls.join(", ")}]</span></div>
+    <div style="display:flex;align-items:center;gap:8px"><strong style="font-size:1rem;color:var(--gold-bright)">${r.total}</strong>${r.outcome ? `<span class="panel-tag">${r.outcome}</span>` : ""}</div></div>`).join("");
   return `
-    <div class="grid-2">
-      <section class="panel-card">
-        <div class="panel-header">
-          <div>
-            <h2 class="section-title">ROLADOR DE DADOS LIVRE &amp; DANO</h2>
-            <p class="section-sub">Envia o resultado para o chat da sala Owlbear e para o Discord.</p>
-          </div>
-        </div>
+    <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">INICIATIVA DA MESA</h2><p class="section-sub">Todos veem a ordem. Vida, Defesa e RD são exibidas para fichas JOGADOR; dados de NPCs ficam restritos ao Mestre.</p></div><button id="btn-refresh-party" type="button" class="btn btn-dark">↻ Atualizar</button></div>
+    <div class="derived-list">${rows || '<p class="section-sub">Nenhum token com ficha na cena atual.</p>'}</div></section>
+    <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">ROLADOR DE DADOS LIVRE</h2><p class="section-sub">As rolagens são compartilhadas com a sala.</p></div></div>
+    <div style="display:flex;gap:8px;margin-bottom:10px"><input id="free-dice-expr" type="text" value="1d8+2" placeholder="Ex: 2d6+3, 1d10, 1d100"/><input id="free-dice-label" type="text" value="Rolagem Livre" placeholder="Descrição"/><button id="btn-roll-free" type="button" class="btn btn-amber">Rolar</button></div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">${["1d4","1d6","1d8","1d10","1d12","2d6","1d100"].map(d=>`<button type="button" class="mini-d100" data-quick-dice="${d}">${d}</button>`).join("")}</div></section>
+    <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">HISTÓRICO DE ROLAGENS DA SALA</h2><p class="section-sub">Últimas 25 rolagens sincronizadas entre participantes.</p></div><button id="btn-clear-log" type="button" class="btn btn-dark">Limpar Histórico</button></div>
+    <div class="derived-list">${logRows || '<p class="section-sub">Nenhuma rolagem registrada nesta sessão ainda.</p>'}</div></section>`;
+}
 
-        <div style="display:flex; gap:8px; margin-bottom: 10px;">
-          <input id="free-dice-expr" type="text" value="1d8+2" placeholder="Ex: 2d6+3, 1d10, 1d100" />
-          <input id="free-dice-label" type="text" value="Dano de Arma" placeholder="Descrição" />
-          <button id="btn-roll-free" type="button" class="btn btn-amber">Rolar</button>
-        </div>
+function renderTabMestre(): string {
+  if (obrReady && playerRole!=="GM") return '<section class="panel-card"><p class="section-sub">Acesso exclusivo do Mestre.</p></section>';
+  const auditRows=auditLog.map(a=>{
+    const verb=a.actionType==="ADD"?"ADICIONOU":a.actionType==="REMOVE"?"REMOVEU":"ALTEROU";
+    return `<div class="audit-entry ${a.actionType==="ADD"?"audit-add":a.actionType==="REMOVE"?"audit-del":"audit-mod"}"><div class="audit-top"><span>[${a.timestamp}] ${escapeHtml(a.actor)} (${escapeHtml(a.characterName)}) — ${verb} em ${escapeHtml(a.section)}</span></div><div class="audit-detail">${escapeHtml(a.detail)}</div></div>`;
+  }).join("");
+  const tokenRows=sceneTokens.filter(t=>t.hasSheet&&t.sheet).map(t=>{
+    const s=t.sheet!;
+    return `<div class="derived-row"><div style="min-width:160px;flex:1"><span class="derived-title">${escapeHtml(s.name||t.name)}</span><span class="derived-formula">Vida: ${s.hpCurrent}/${calculateDerivedStats(s).hpMax}</span></div>
+      <label class="field-group" style="min-width:120px"><span>TIPO DE FICHA</span><select data-character-type="${t.id}"><option value="PLAYER" ${s.characterType!=="NPC"?"selected":""}>JOGADOR</option><option value="NPC" ${s.characterType==="NPC"?"selected":""}>NPC</option></select></label>
+      <label class="hp-bar-setting"><input type="checkbox" data-show-hp-bar="${t.id}" ${s.showHpBar?"checked":""}/><span><strong>Barra ativa</strong><small>Exibir no mapa</small></span></label>
+      <label class="hp-bar-setting"><input type="checkbox" data-hide-hp-bar="${t.id}" ${s.hideHpBarForPlayers?"checked":""}/><span><strong>Ocultar dos jogadores</strong><small>Somente Mestre vê</small></span></label></div>`;
+  }).join("");
+  return `
+    <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">CONTROLE DAS FICHAS</h2><p class="section-sub">Classifique tokens e controle a exibição das barras de vida.</p></div><button id="btn-refresh-gm" type="button" class="btn btn-dark">↻ Atualizar</button></div>
+    <div class="derived-list">${tokenRows||'<p class="section-sub">Nenhuma ficha vinculada à cena.</p>'}</div>
+    <label class="hp-bar-setting" style="margin-top:10px"><input id="setting-hide-hp-bars" type="checkbox" ${hideHpBarsForPlayers?"checked":""}/><span><strong>Ocultar todas as barras dos jogadores</strong><small>O Mestre continua vendo as barras locais.</small></span></label></section>
+    <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">REGISTRO DE ALTERAÇÕES — MESTRE</h2><p class="section-sub">Histórico de modificações nas fichas.</p></div><button id="btn-clear-audit" type="button" class="btn btn-dark">Limpar histórico</button></div>
+    <div class="derived-list" style="max-height:360px;overflow-y:auto">${auditRows||'<p class="section-sub">Nenhuma alteração registrada.</p>'}</div></section>`;
+}
 
-        <div style="display:flex; flex-wrap:wrap; gap:6px;">
-          ${["1d4", "1d6", "1d8", "1d10", "1d12", "2d6", "1d100"]
-            .map((d) => `<button type="button" class="mini-d100" data-quick-dice="${d}">${d}</button>`)
-            .join("")}
-        </div>
-      </section>
+async function saveGmSheetSetting(tokenId:string, patch:Partial<CicatrizesCharacter>, description:string) {
+  if(playerRole!=="GM"||!obrReady)return;
+  const token=sceneTokens.find(t=>t.id===tokenId);
+  if(!token?.sheet)return;
+  const updated=hydrateCharacter({...token.sheet,...patch});
+  await OBR.scene.items.updateItems([tokenId],items=>{for(const item of items)item.metadata[TOKEN_META_KEY]=JSON.parse(JSON.stringify(updated));});
+  token.sheet=updated;
+  if(activeTokenId===tokenId)character=hydrateCharacter(updated);
+  await syncAllHpBars();
+  if(description)void recordAudit("MODIFY","Configuração da ficha",description);
+  renderTabContent();
+}
 
-      <section class="panel-card">
-        <div class="panel-header">
-          <div>
-            <h2 class="section-title">FICHAS NA CENA (VISÃO DO MESTRE)</h2>
-            <p class="section-sub">Tokens de personagem na cena atual com ficha vinculada.</p>
-          </div>
-          <button id="btn-refresh-party" type="button" class="btn btn-dark">↻ Atualizar</button>
-        </div>
-        <div class="derived-list">
-          ${partyRows || `<p class="section-sub">Nenhum token com ficha na cena atual (ou abra no Owlbear Rodeo).</p>`}
-        </div>
-      </section>
-    </div>
-
-    ${hpBarSettingsHtml}
-
-    ${gmAuditPanelHtml}
-
-    <section class="panel-card">
-      <div class="panel-header">
-        <div>
-          <h2 class="section-title">HISTÓRICO DE ROLAGENS DA SALA</h2>
-          <p class="section-sub">Últimas 25 rolagens sincronizadas entre todos os jogadores e o Mestre.</p>
-        </div>
-        <button id="btn-clear-log" type="button" class="btn btn-dark">Limpar Histórico</button>
-      </div>
-      <div class="derived-list">
-        ${logRows || `<p class="section-sub">Nenhuma rolagem registrada nesta sessão ainda.</p>`}
-      </div>
-    </section>
-  `;
+function bindTabMestreEvents() {
+  if(playerRole!=="GM")return;
+  document.getElementById("btn-refresh-gm")?.addEventListener("click",()=>void refreshSceneTokens());
+  const globalHide=document.getElementById("setting-hide-hp-bars") as HTMLInputElement|null;
+  globalHide?.addEventListener("change",async()=>{
+    hideHpBarsForPlayers=globalHide.checked;
+    try{await OBR.room.setMetadata({[ROOM_HP_BAR_SETTINGS_KEY]:{hideForPlayers:hideHpBarsForPlayers}});await syncAllHpBars();}
+    catch{hideHpBarsForPlayers=!globalHide.checked;globalHide.checked=hideHpBarsForPlayers;showSimpleToast("Erro ao salvar","Não foi possível atualizar as barras.");}
+  });
+  document.querySelectorAll<HTMLSelectElement>("[data-character-type]").forEach(el=>el.addEventListener("change",()=>void saveGmSheetSetting(el.dataset.characterType!,{characterType:el.value as "PLAYER"|"NPC"},`Classificação alterada para ${el.value}.`)));
+  document.querySelectorAll<HTMLInputElement>("[data-show-hp-bar]").forEach(el=>el.addEventListener("change",()=>void saveGmSheetSetting(el.dataset.showHpBar!,{showHpBar:el.checked},`Barra de vida ${el.checked?"ativada":"desativada"}.`)));
+  document.querySelectorAll<HTMLInputElement>("[data-hide-hp-bar]").forEach(el=>el.addEventListener("change",()=>void saveGmSheetSetting(el.dataset.hideHpBar!,{hideHpBarForPlayers:el.checked},`Barra ocultada dos jogadores: ${el.checked?"sim":"não"}.`)));
+  document.getElementById("btn-clear-audit")?.addEventListener("click",async()=>{auditLog=[];saveLocalAudit([]);if(obrReady)await OBR.room.setMetadata({[ROOM_AUDIT_KEY]:[]}).catch(()=>{});renderTabContent();});
 }
 
 function bindTabMesaEvents() {
-  const hideHpBarsInput = document.getElementById("setting-hide-hp-bars") as HTMLInputElement | null;
-  hideHpBarsInput?.addEventListener("change", async () => {
-    if (playerRole !== "GM" || !obrReady) return;
-    hideHpBarsForPlayers = hideHpBarsInput.checked;
-    try {
-      await OBR.room.setMetadata({
-        [ROOM_HP_BAR_SETTINGS_KEY]: { hideForPlayers: hideHpBarsForPlayers }
-      });
-      await syncAllHpBars();
-      showSimpleToast("Barras de Vida Atualizadas", hideHpBarsForPlayers
-        ? "As barras agora ficam visíveis apenas para o Mestre."
-        : "As barras agora ficam visíveis para todos.");
-    } catch {
-      hideHpBarsForPlayers = !hideHpBarsInput.checked;
-      hideHpBarsInput.checked = hideHpBarsForPlayers;
-      showSimpleToast("Erro ao salvar", "Não foi possível atualizar a configuração das barras.");
-    }
+  document.getElementById("btn-roll-free")?.addEventListener("click",()=>{
+    const expr=(document.getElementById("free-dice-expr") as HTMLInputElement)?.value||"1d6";
+    const label=(document.getElementById("free-dice-label") as HTMLInputElement)?.value||"Rolagem Livre";
+    const res=parseAndRollDice(expr);
+    if(!res){showSimpleToast("Fórmula Inválida","Use formatos como 1d6, 2d8+3 ou 1d100.");return;}
+    triggerRoll({label,formula:res.clean,rolls:res.rolls,total:res.total});
   });
-
-  document.getElementById("btn-roll-free")?.addEventListener("click", () => {
-    const expr = (document.getElementById("free-dice-expr") as HTMLInputElement)?.value || "1d6";
-    const label = (document.getElementById("free-dice-label") as HTMLInputElement)?.value || "Rolagem Livre";
-    const res = parseAndRollDice(expr);
-    if (!res) {
-      showSimpleToast("Fórmula Inválida", "Use formatos como 1d6, 2d8+3 ou 1d100.");
-      return;
-    }
-    triggerRoll({
-      label,
-      formula: res.clean,
-      rolls: res.rolls,
-      total: res.total
-    });
-  });
-
-  document.querySelectorAll<HTMLElement>("[data-quick-dice]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const expr = btn.dataset.quickDice!;
-      const res = parseAndRollDice(expr);
-      if (!res) return;
-      triggerRoll({
-        label: `Dado Rápido (${expr})`,
-        formula: res.clean,
-        rolls: res.rolls,
-        total: res.total
-      });
-    });
-  });
-
-  document.getElementById("btn-refresh-party")?.addEventListener("click", () => {
-    refreshSceneTokens();
-  });
-
-  document.querySelectorAll<HTMLElement>("[data-open-party-token]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const id = btn.dataset.openPartyToken!;
-      const found = sceneTokens.find((t) => t.id === id);
-      if (found && found.sheet) {
-        activeTokenId = id;
-        character = hydrateCharacter(found.sheet);
-        currentTab = "base";
-        document.querySelectorAll(".tab-btn").forEach((b) => {
-          b.classList.toggle("active", (b as HTMLElement).dataset.tab === "base");
-        });
-        renderAll();
-      }
-    });
-  });
-
-  document.getElementById("btn-clear-audit")?.addEventListener("click", async () => {
-    auditLog = [];
-    saveLocalAudit([]);
-    renderTabContent();
-    if (obrReady) {
-      try {
-        await OBR.room.setMetadata({ [ROOM_AUDIT_KEY]: [] });
-      } catch {
-        // ignore
-      }
-    }
-  });
-
-  document.getElementById("btn-clear-log")?.addEventListener("click", async () => {
-    rollLog = [];
-    updateLogBadge();
-    renderTabContent();
-    if (obrReady) {
-      try {
-        await OBR.room.setMetadata({ [ROOM_LOG_KEY]: [] });
-      } catch {
-        // ignore
-      }
-    }
-  });
+  document.querySelectorAll<HTMLElement>("[data-quick-dice]").forEach(btn=>btn.addEventListener("click",()=>{
+    const expr=btn.dataset.quickDice!;const res=parseAndRollDice(expr);
+    if(res)triggerRoll({label:`Dado Rápido (${expr})`,formula:res.clean,rolls:res.rolls,total:res.total});
+  }));
+  document.getElementById("btn-refresh-party")?.addEventListener("click",()=>void refreshSceneTokens());
+  document.querySelectorAll<HTMLElement>("[data-open-party-token]").forEach(btn=>btn.addEventListener("click",()=>{
+    const found=sceneTokens.find(t=>t.id===btn.dataset.openPartyToken);if(!found?.sheet)return;
+    activeTokenId=found.id;character=hydrateCharacter(found.sheet);currentTab="base";
+    document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",(b as HTMLElement).dataset.tab==="base"));renderAll();
+  }));
+  document.getElementById("btn-clear-log")?.addEventListener("click",async()=>{rollLog=[];updateLogBadge();renderTabContent();if(obrReady)await OBR.room.setMetadata({[ROOM_LOG_KEY]:[]}).catch(()=>{});});
 }
 
 function escapeHtml(str: string): string {
