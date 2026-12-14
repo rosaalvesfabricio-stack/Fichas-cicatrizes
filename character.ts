@@ -150,6 +150,7 @@ export interface CicatrizesCharacter {
 
   hpCurrent: number;
   hpBonus: number;
+  hideHpBarForPlayers: boolean;
   defBonus: number;
   armorDef: number;
   shieldDef: number;
@@ -546,6 +547,7 @@ export function createBlankCharacter(raceName = "Humano", subraceName?: string):
 
     hpCurrent: 10,
     hpBonus: 0,
+    hideHpBarForPlayers: false,
     defBonus: 0,
     armorDef: 0,
     shieldDef: 0,
