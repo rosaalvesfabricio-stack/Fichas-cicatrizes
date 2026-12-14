@@ -485,16 +485,17 @@ async function syncAllHpBars() {
       const hideForPlayers = hideHpBarsForPlayers || sheet.hideHpBarForPlayers === true;
       const bounds = await OBR.scene.items.getItemBounds([token.id]);
       // A barra fica presa ao token e usa sua largura exata, sem coordenadas absolutas.
-      const barWidth = Math.max(1, bounds.width);
+      const gridDpi = await OBR.scene.grid.getDpi();
+      const barWidth = Math.max(1, Math.min(bounds.width, gridDpi));
       const barHeight = Math.max(2, Math.min(5, bounds.height * 0.035));
-      const barY = bounds.height / 2 + barHeight * 1.25;
+      const barY = bounds.max.y + barHeight * 1.25;
       const hpMax = Math.max(1, calculateDerivedStats(sheet).hpMax);
       const hpRatio = Math.max(0, Math.min(1, sheet.hpCurrent / hpMax));
       const fillWidth = Math.max(0.5, barWidth * hpRatio);
       const fillColor = hpRatio <= 0.25 ? "#dc2626" : hpRatio <= 0.5 ? "#ea8a24" : hpRatio <= 0.75 ? "#d6b72c" : "#36a86b";
       const layout = [
-        { part: "background", width: barWidth, x: 0, color: "#171717" },
-        { part: "fill", width: fillWidth, x: 0, color: fillColor }
+        { part: "background", width: barWidth, x: bounds.center.x, color: "#171717" },
+        { part: "fill", width: fillWidth, x: bounds.center.x, color: fillColor }
       ];
       const shouldShowShared = !hideForPlayers;
       const shouldShowLocal = hideForPlayers && playerRole === "GM";
