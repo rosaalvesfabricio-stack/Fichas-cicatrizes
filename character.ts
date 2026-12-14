@@ -156,6 +156,7 @@ export interface CicatrizesCharacter {
   armorDef: number;
   shieldDef: number;
   armorRD: number;
+  rdDamageType: string;
   armorPenalties: string;
   initBonus: number;
   armorInitPenalty: number;
@@ -554,6 +555,7 @@ export function createBlankCharacter(raceName = "Humano", subraceName?: string):
     armorDef: 0,
     shieldDef: 0,
     armorRD: 0,
+    rdDamageType: "",
     armorPenalties: "",
     initBonus: 0,
     armorInitPenalty: 0,
