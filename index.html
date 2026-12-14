@@ -74,8 +74,10 @@
         </div>
       </header>
 
-      <!-- FAIXA DE 6 INDICADORES (KPI CARDS) -->
-      <section class="kpi-grid" aria-label="Resumo do Personagem">
+      <div class="sheet-layout">
+        <aside class="basic-column" aria-label="Informações básicas do personagem">
+          <!-- FAIXA DE 6 INDICADORES (KPI CARDS) -->
+          <section class="kpi-grid" aria-label="Resumo do Personagem">
         <article class="kpi-card kpi-hp">
           <div class="kpi-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -172,24 +174,29 @@
             <span id="kpi-form-val">Fór: 100</span>
           </div>
         </article>
-      </section>
+          </section>
+          <div id="basic-content" class="sheet-body"></div>
+        </aside>
 
-      <!-- NAVEGAÇÃO DE 10 ABAS -->
-      <nav class="sheet-tabs" role="tablist">
-        <button class="tab-btn active" data-tab="base" type="button">1. BASE &amp; PERÍCIAS</button>
-        <button class="tab-btn" data-tab="combate" type="button">2. COMBATE &amp; CICATRIZES</button>
-        <button class="tab-btn" data-tab="feitos" type="button">3. FEITOS &amp; MARCOS</button>
-        <button class="tab-btn" data-tab="magia" type="button">4. MAGIA ARCANA</button>
-        <button class="tab-btn" data-tab="milagres" type="button">5. MILAGRES &amp; FÉ</button>
-        <button class="tab-btn" data-tab="pactos" type="button">6. PACTOS &amp; USURPAÇÃO</button>
-        <button class="tab-btn" data-tab="encarnado" type="button">7. MEIO-ENCARNADO</button>
-        <button class="tab-btn" data-tab="itens" type="button">8. ITENS &amp; MONTARIA</button>
-        <button class="tab-btn" data-tab="origem" type="button">9. ORIGEM &amp; NOTAS</button>
-        <button class="tab-btn tab-gm" data-tab="mesa" type="button">⚔ MESA &amp; MESTRE</button>
-      </nav>
+        <section class="tab-column" aria-label="Outras áreas da ficha">
+          <!-- NAVEGAÇÃO DAS ABAS -->
+          <nav class="sheet-tabs" role="tablist" aria-label="Seções da ficha">
+            <button class="tab-btn active" data-tab="base" type="button">OFÍCIOS &amp; ARMAS</button>
+            <button class="tab-btn" data-tab="combate" type="button">COMBATE &amp; CICATRIZES</button>
+            <button class="tab-btn" data-tab="feitos" type="button">FEITOS &amp; MARCOS</button>
+            <button class="tab-btn" data-tab="magia" type="button">MAGIA ARCANA</button>
+            <button class="tab-btn" data-tab="milagres" type="button">MILAGRES &amp; FÉ</button>
+            <button class="tab-btn" data-tab="pactos" type="button">PACTOS &amp; USURPAÇÃO</button>
+            <button class="tab-btn" data-tab="encarnado" type="button">MEIO-ENCARNADO</button>
+            <button class="tab-btn" data-tab="itens" type="button">INVENTÁRIO &amp; MONTARIA</button>
+            <button class="tab-btn" data-tab="origem" type="button">ORIGEM &amp; NOTAS</button>
+            <button class="tab-btn tab-gm" data-tab="mesa" type="button">⚔ MESA &amp; MESTRE</button>
+          </nav>
 
-      <!-- CONTEÚDO PRINCIPAL DINÂMICO -->
-      <main id="tab-content" class="sheet-body"></main>
+          <!-- CONTEÚDO PRINCIPAL DINÂMICO -->
+          <main id="tab-content" class="sheet-body"></main>
+        </section>
+      </div>
 
       <!-- TOAST DE ROLAGEM FLUTUANTE -->
       <div id="roll-toast" class="roll-toast hidden" role="status" aria-live="polite"></div>

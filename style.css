@@ -120,7 +120,7 @@ body {
 }
 
 .app-shell {
-  max-width: 1260px;
+  max-width: 1500px;
   margin: 0 auto;
   padding: 12px 14px 28px;
   display: flex;
@@ -130,6 +130,9 @@ body {
 
 /* TOPBAR */
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -421,6 +424,45 @@ body {
   padding: 5px;
 }
 
+.sheet-layout {
+  display: grid;
+  grid-template-columns: minmax(340px, 0.9fr) minmax(0, 1.8fr);
+  align-items: stretch;
+  gap: 12px;
+}
+
+.basic-column,
+.tab-column {
+  min-width: 0;
+  height: calc(100vh - 160px);
+  min-height: 480px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.basic-column .kpi-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 12px;
+}
+
+.basic-column .grid-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.basic-column .split-attr-derived {
+  grid-template-columns: 1fr;
+}
+
+.basic-column .skills-grid {
+  grid-template-columns: 1fr;
+}
+
+.tab-column .sheet-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
 .tab-btn {
   flex: 1 1 auto;
   min-width: 105px;
@@ -457,6 +499,23 @@ body {
 
 .tab-btn.tab-gm.active {
   color: #fff;
+}
+
+@media (max-width: 1050px) {
+  .sheet-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .basic-column,
+  .tab-column {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .tab-column .sheet-tabs {
+    position: static;
+  }
 }
 
 /* SUB-PILLS / FILTER BAR */
