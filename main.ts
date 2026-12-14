@@ -256,21 +256,10 @@ function initOwlbearSDK() {
       icons: [
         {
           icon: iconUrl,
-          label: "Ver ficha",
+          label: "Abrir ficha Cicatrizes",
           filter: {
             every: [
-              { key: "layer", value: "CHARACTER" },
-              { key: ["metadata", TOKEN_META_KEY], value: undefined, operator: "!=" }
-            ]
-          }
-        },
-        {
-          icon: iconUrl,
-          label: "Adicionar ficha",
-          filter: {
-            every: [
-              { key: "layer", value: "CHARACTER" },
-              { key: ["metadata", TOKEN_META_KEY], value: undefined, operator: "==" }
+              { key: "layer", value: "CHARACTER" }
             ]
           }
         }
@@ -287,13 +276,15 @@ function initOwlbearSDK() {
         if (!existing) {
           const fresh = createBlankCharacter();
           fresh.name = target.name || "Mercenário";
+          // Defina o token ativo antes da atualização para evitar corrida com onChange.
+          activeTokenId = target.id;
+          character = fresh;
           await OBR.scene.items.updateItems([target.id], (items) => {
             for (const item of items) {
               item.metadata[TOKEN_META_KEY] = fresh;
             }
           });
-          activeTokenId = target.id;
-          character = fresh;
+          await refreshSceneTokens();
           recordAudit("ADD", "Ficha", `Ficha vinculada ao token "${fresh.name}"`);
         } else {
           activeTokenId = target.id;
