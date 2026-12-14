@@ -3374,7 +3374,7 @@ function bindTabOrigemEvents() {
    ABA 10: MESA & PAINEL DO MESTRE
 --------------------------------------------------------- */
 function updateGmButtonVisibility() {
-  document.getElementById("btn-mestre")?.classList.toggle("hidden", obrReady && playerRole !== "GM");
+  document.getElementById("btn-mestre")?.classList.toggle("hidden", !obrReady || playerRole !== "GM");
 }
 
 function renderTabMesa(): string {
