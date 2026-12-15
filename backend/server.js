@@ -1,4 +1,5 @@
 import express from "express";
+import crypto from "node:crypto";
 import cors from "cors";
 import dotenv from "dotenv";
 
@@ -8,6 +9,10 @@ const app = express();
 app.set("trust proxy", 1);
 const PORT = process.env.PORT || 3000;
 const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || "";
+const GITHUB_TOKEN = process.env.GITHUB_TOKEN || "";
+const GITHUB_REPOSITORY = process.env.GITHUB_REPOSITORY || "rosaalvesfabricio-stack/Fichas-cicatrizes";
+const BESTIARY_UPLOAD_KEY = process.env.BESTIARY_UPLOAD_KEY || "";
+const BESTIARY_PATH = "public/fichas/inimigos";
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "https://rosaalvesfabricio-stack.github.io")
   .split(",").map((value) => value.trim()).filter(Boolean);
 
@@ -17,7 +22,7 @@ app.use(cors({
     return callback(new Error("Origem não permitida pelo CORS"));
   }
 }));
-app.use(express.json({ limit: "16kb" }));
+app.use(express.json({ limit: "256kb" }));
 
 const requestBuckets = new Map();
 app.use("/api/roll", (req, res, next) => {
@@ -39,7 +44,128 @@ function cleanText(value, fallback, maxLength = 180) {
 }
 
 app.get("/health", (_req, res) => {
-  res.json({ status: "ok", discordConfigured: Boolean(DISCORD_WEBHOOK_URL) });
+  res.json({ status: "ok", discordConfigured: Boolean(DISCORD_WEBHOOK_URL), bestiaryConfigured: Boolean(GITHUB_TOKEN && BESTIARY_UPLOAD_KEY) });
+});
+
+function githubHeaders() {
+  return {
+    "Accept": "application/vnd.github+json",
+    "Authorization": "Bearer " + GITHUB_TOKEN,
+    "X-GitHub-Api-Version": "2022-11-28",
+    "Content-Type": "application/json"
+  };
+}
+
+function safeBestiaryId(value) {
+  return String(value || "")
+    .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+    .slice(0, 70);
+}
+
+function hasValidUploadKey(req) {
+  const supplied = String(req.headers.authorization || "").replace(/^Bearer\\s+/i, "");
+  if (!BESTIARY_UPLOAD_KEY || !supplied || supplied.length !== BESTIARY_UPLOAD_KEY.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(BESTIARY_UPLOAD_KEY));
+}
+
+app.get("/api/bestiary", async (_req, res) => {
+  try {
+    const url = "https://api.github.com/repos/" + GITHUB_REPOSITORY + "/contents/" + BESTIARY_PATH;
+    const response = await fetch(url, { headers: GITHUB_TOKEN ? githubHeaders() : { "Accept": "application/vnd.github+json" } });
+    if (!response.ok) return res.status(502).json({ error: "Não foi possível consultar a pasta do bestiário no GitHub." });
+    const entries = await response.json();
+    const files = Array.isArray(entries) ? entries.filter(item => item.type === "file" && item.name.endsWith(".json"))
+      .map(item => ({ id: item.name.replace(/\\.json$/i, ""), name: item.name.replace(/\\.json$/i, "").replace(/[-_]/g, " "), path: item.path })) : [];
+    return res.json({ files });
+  } catch {
+    return res.status(502).json({ error: "Falha ao consultar o bestiário no GitHub." });
+  }
+});
+
+app.get("/api/bestiary/:id", async (req, res) => {
+  const id = safeBestiaryId(req.params.id);
+  if (!id || id !== req.params.id) return res.status(400).json({ error: "Identificador de ficha inválido." });
+  try {
+    const url = "https://api.github.com/repos/" + GITHUB_REPOSITORY + "/contents/" + BESTIARY_PATH + "/" + id + ".json";
+    const response = await fetch(url, { headers: GITHUB_TOKEN ? githubHeaders() : { "Accept": "application/vnd.github+json" } });
+    if (!response.ok) return res.status(response.status === 404 ? 404 : 502).json({ error: "Ficha não encontrada no bestiário." });
+    const file = await response.json();
+    const content = Buffer.from(file.content || "", "base64").toString("utf8");
+    return res.type("application/json").send(content);
+  } catch {
+    return res.status(502).json({ error: "Falha ao carregar a ficha do bestiário." });
+  }
+});
+
+app.post("/api/bestiary", async (req, res) => {
+  if (!GITHUB_TOKEN || !BESTIARY_UPLOAD_KEY) {
+    return res.status(503).json({ error: "Integração do GitHub não configurada no backend. Configure GITHUB_TOKEN e BESTIARY_UPLOAD_KEY no Render." });
+  }
+  if (!hasValidUploadKey(req)) return res.status(403).json({ error: "Chave de autorização inválida." });
+  const body = req.body || {};
+  const character = body.character;
+  const tokenName = cleanText(body.tokenName, "Inimigo", 120);
+  if (!character || typeof character !== "object" || character.characterType !== "NPC" || !character.attributes || !Array.isArray(character.feats)) {
+    return res.status(400).json({ error: "A ficha precisa ser de um NPC e conter os dados válidos do personagem." });
+  }
+  const baseId = safeBestiaryId(character.name || tokenName);
+  if (!baseId) return res.status(400).json({ error: "O nome do NPC não pode gerar um identificador válido." });
+
+  try {
+    let id = baseId;
+    let suffix = 2;
+    while (true) {
+      const checkUrl = "https://api.github.com/repos/" + GITHUB_REPOSITORY + "/contents/" + BESTIARY_PATH + "/" + id + ".json";
+      const check = await fetch(checkUrl, { headers: githubHeaders() });
+      if (check.status === 404) break;
+      if (!check.ok) return res.status(502).json({ error: "Não foi possível verificar nomes já existentes no bestiário." });
+      id = baseId + "-" + suffix++;
+      if (suffix > 100) return res.status(409).json({ error: "Muitas fichas com o mesmo nome. Renomeie o NPC antes de salvar." });
+    }
+
+    const stats = body.stats && typeof body.stats === "object" ? body.stats : {};
+    const enemy = {
+      id,
+      name: cleanText(character.name || tokenName, tokenName, 120),
+      classification: cleanText(character.origin, "Personalizada", 100),
+      defense: Number(stats.defesaTotal) || 0,
+      hp: Number(stats.hpMax) || Number(character.hpCurrent) || 1,
+      move: String(stats.movimento ?? 0) + " m",
+      rd: Number(character.armorRD) || 0,
+      size: cleanText(stats.porte, "Médio", 30),
+      calamity: cleanText(body.calamity, "Não especificada", 60),
+      attributes: character.attributes,
+      skills: Object.fromEntries((Array.isArray(character.skills) ? character.skills : []).map(skill => [String(skill.name), Number(body.skillTotals?.[skill.id] ?? skill.base) || 0])),
+      crafts: (Array.isArray(character.crafts) ? character.crafts : []).map(craft => [String(craft.name), Number(body.craftTotals?.[craft.id] ?? craft.points) || 0]),
+      passives: character.feats.filter(feat => /passiva/i.test(String(feat.prereq || feat.category))).map(feat => [String(feat.name), String(feat.effect)]),
+      actions: character.feats.filter(feat => /ação/i.test(String(feat.prereq || feat.category)) && !/reação/i.test(String(feat.prereq || feat.category))).map(feat => [String(feat.name), String(feat.effect)]),
+      reactions: character.feats.filter(feat => /reaç/i.test(String(feat.prereq || feat.category))).map(feat => [String(feat.name), String(feat.effect)])
+    };
+    const document = {
+      schemaVersion: 1,
+      source: "Ficha exportada de token — Cicatrizes",
+      enemy,
+      character,
+      sourceTokenName: tokenName,
+      savedAt: new Date().toISOString()
+    };
+    const path = BESTIARY_PATH + "/" + id + ".json";
+    const url = "https://api.github.com/repos/" + GITHUB_REPOSITORY + "/contents/" + path;
+    const response = await fetch(url, {
+      method: "PUT",
+      headers: githubHeaders(),
+      body: JSON.stringify({ message: "Adicionar " + enemy.name + " ao bestiário", content: Buffer.from(JSON.stringify(document, null, 2)).toString("base64") })
+    });
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      return res.status(502).json({ error: detail.message || "O GitHub recusou a gravação do arquivo." });
+    }
+    const result = await response.json();
+    return res.status(201).json({ ok: true, id, name: enemy.name, path, url: result.content?.html_url || "" });
+  } catch {
+    return res.status(502).json({ error: "Falha ao gravar a ficha no GitHub." });
+  }
 });
 
 app.post("/api/roll", async (req, res) => {
