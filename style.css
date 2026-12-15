@@ -120,8 +120,10 @@ body {
 }
 
 .app-shell {
+  width: 100%;
   max-width: 1500px;
-  margin: 0 auto;
+  min-height: 100vh;
+  margin-inline: auto;
   padding: 12px 14px 28px;
   display: flex;
   flex-direction: column;
