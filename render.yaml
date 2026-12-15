@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: fichas-cicatrizes-discord
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: DISCORD_WEBHOOK_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        value: https://rosaalvesfabricio-stack.github.io
