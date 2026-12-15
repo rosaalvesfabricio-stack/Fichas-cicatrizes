@@ -237,7 +237,7 @@ export interface CicatrizesCharacter {
   feats: FeatEntry[];
   magics: MagicEntry[];
 
-  coins: { po: number; pp: number; pc: number };
+  coins: { po: number; pl: number; pp: number; pc: number };
   items: ItemEntry[];
   mount: {
     name: string;
@@ -600,7 +600,7 @@ export function createBlankCharacter(raceName = "Humano", subraceName?: string):
     feats: [],
     magics: [],
 
-    coins: { po: 10, pp: 0, pc: 0 },
+    coins: { po: 10, pl: 0, pp: 0, pc: 0 },
     items: [],
     mount: {
       name: "",
