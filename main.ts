@@ -292,6 +292,51 @@ function initOwlbearSDK() {
       }
     });
 
+    // Ações de barra de vida no menu de contexto do token.
+    await OBR.contextMenu.create({
+      id: `${EXT_ID}/hp-bar-context-menu`,
+      icons: [
+        {
+          icon: iconUrl,
+          label: "Mostrar barra de vida",
+          filter: {
+            every: [
+              { key: "layer", value: "CHARACTER" },
+              { key: ["metadata", TOKEN_META_KEY, "showHpBar"], value: undefined }
+            ]
+          }
+        },
+        {
+          icon: iconUrl,
+          label: "Ocultar barra de vida",
+          filter: {
+            every: [
+              { key: "layer", value: "CHARACTER" },
+              { key: ["metadata", TOKEN_META_KEY, "showHpBar"], value: true }
+            ]
+          }
+        }
+      ],
+      async onClick(context) {
+        if (context.items.length === 0) return;
+        const allVisible = context.items.every(item => {
+          const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+          return sheet?.showHpBar === true;
+        });
+        await OBR.scene.items.updateItems(context.items, items => {
+          for (const item of items) {
+            const raw = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+            if (!raw) continue;
+            const updated = hydrateCharacter(raw);
+            updated.showHpBar = !allVisible;
+            item.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(updated));
+          }
+        });
+        await syncAllHpBars();
+        await refreshSceneTokens();
+      }
+    });
+
     const params = new URLSearchParams(window.location.search);
     const paramToken = params.get("tokenId");
     const selection = await OBR.player.getSelection();
