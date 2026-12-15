@@ -1918,8 +1918,16 @@ function renderTabCombate(): string {
   const stats = calculateDerivedStats(character);
 
   const weaponOptions = character.crafts
-    .map((c) => `<option value="${getCraftTotal(c, character)}">${escapeHtml(c.name || "Arma")} (${getCraftTotal(c, character)}%)</option>`)
+    .filter((c) => c.type === "Arma")
+    .map((c) => `<option value="${c.id}">${escapeHtml(c.name || "Arma")} (${getCraftTotal(c, character)}%)</option>`)
     .join("");
+  const targetOptions = sceneTokens
+    .filter((token) => token.inBattle && token.hasSheet && (playerRole === "GM" || token.sheet?.characterType !== "NPC"))
+    .map((token) => `<option value="${token.id}">${escapeHtml(token.name)}</option>`)
+    .join("");
+  const firstWeapon = character.crafts.find((c) => c.type === "Arma");
+  const firstWeaponItem = firstWeapon ? character.items.find((item) => item.itemType === "Arma" && item.name.trim().toLowerCase() === firstWeapon.name.trim().toLowerCase()) : undefined;
+  const firstDamageFormula = firstWeaponItem?.damage || firstWeapon?.notes || "";
 
   const scarsHtml = character.scars
     .map(
@@ -1971,20 +1979,23 @@ function renderTabCombate(): string {
           </div>
         </div>
 
-        <div class="grid-2" style="margin-bottom: 12px;">
-          <div class="field-group">
-            <label>DEFESA TOTAL DO ALVO</label>
-            <input id="atk-target-def" type="number" value="10" />
-          </div>
-          <div class="field-group">
-            <label>MODIFICADOR SITUACIONAL</label>
-            <input id="atk-mod" type="number" value="0" />
-          </div>
+        <div class="field-group" style="margin-bottom: 10px;">
+          <label>ALVO EM COMBATE (OPCIONAL)</label>
+          <select id="atk-target-token"><option value="">Sem alvo selecionado</option>${targetOptions}</select>
+          <p class="section-sub">A Defesa Total do token será usada no ataque. O dano poderá ser aplicado diretamente à ficha.</p>
         </div>
-
-        <button id="btn-roll-attack" type="button" class="btn btn-crimson" style="width:100%; justify-content:center;">
-          ⚔ Rolar Ataque d100
-        </button>
+        <div class="grid-2" style="margin-bottom: 12px;">
+          <div class="field-group"><label>DEFESA TOTAL DO ALVO</label><input id="atk-target-def" type="number" value="10" /></div>
+          <div class="field-group"><label>MODIFICADOR SITUACIONAL</label><input id="atk-mod" type="number" value="0" /></div>
+        </div>
+        <div class="field-group" style="margin-bottom: 10px;">
+          <label>DANO DA ARMA (FÓRMULA)</label>
+          <input id="atk-damage-formula" type="text" value="${escapeHtml(firstDamageFormula)}" placeholder="Ex: 1d8 BD" />
+        </div>
+        <div class="grid-2">
+          <button id="btn-roll-attack" type="button" class="btn btn-crimson" style="width:100%;justify-content:center;">⚔ Rolar Ataque d100</button>
+          <button id="btn-roll-attack-damage" type="button" class="btn btn-amber" style="width:100%;justify-content:center;" disabled>🎲 Rolar Dano / Aplicar ao Alvo</button>
+        </div>
       </section>
 
       <section class="panel-card">
@@ -2051,34 +2062,112 @@ function renderTabCombate(): string {
   `;
 }
 
+function rollWeaponDamage(expression: string, source: CicatrizesCharacter): { total: number; rolls: number[]; formula: string } | null {
+  const bd = calculateDerivedStats(source).bonusDano;
+  const formula = expression.replace(/\\bBD\\b/gi, bd).replace(/\\s+/g, "");
+  const terms = formula.match(/[+-]?[^+-]+/g);
+  if (!terms || terms.join("") !== formula || terms.some((term) => !/^[+-]?(?:\\d+d(?:2|4|6|8|10|12|20|100)|\\d+)$/.test(term))) return null;
+  let total = 0;
+  const rolls: number[] = [];
+  for (const raw of terms) {
+    const sign = raw.startsWith("-") ? -1 : 1;
+    const term = raw.replace(/^[+-]/, "");
+    const dice = term.match(/^(\\d+)d(2|4|6|8|10|12|20|100)$/);
+    if (dice) {
+      const count = Math.min(50, Math.max(1, parseInt(dice[1], 10)));
+      const sides = parseInt(dice[2], 10);
+      for (let i = 0; i < count; i++) {
+        const roll = Math.floor(Math.random() * sides) + 1;
+        rolls.push(roll);
+        total += sign * roll;
+      }
+    } else total += sign * parseInt(term, 10);
+  }
+  return { total, rolls, formula };
+}
+
 function bindTabCombateEvents() {
   const wSelect = document.getElementById("atk-weapon-select") as HTMLSelectElement | null;
   const skillInp = document.getElementById("atk-skill-val") as HTMLInputElement | null;
-  wSelect?.addEventListener("change", () => {
-    if (skillInp) skillInp.value = wSelect.value;
+  const targetSelect = document.getElementById("atk-target-token") as HTMLSelectElement | null;
+  const targetDefInput = document.getElementById("atk-target-def") as HTMLInputElement | null;
+  const damageFormulaInput = document.getElementById("atk-damage-formula") as HTMLInputElement | null;
+  const damageButton = document.getElementById("btn-roll-attack-damage") as HTMLButtonElement | null;
+  let lastAttackOutcome: RollLogEntry["outcome"] | undefined;
+  let lastAttackTargetId = "";
+
+  const syncWeapon = () => {
+    const craft = character.crafts.find((entry) => entry.id === wSelect?.value);
+    if (!craft) return;
+    if (skillInp) skillInp.value = String(getCraftTotal(craft, character));
+    const item = character.items.find((entry) => entry.itemType === "Arma" && entry.name.trim().toLowerCase() === craft.name.trim().toLowerCase());
+    if (damageFormulaInput) damageFormulaInput.value = item?.damage || craft.notes || "";
+  };
+  wSelect?.addEventListener("change", syncWeapon);
+
+  targetSelect?.addEventListener("change", () => {
+    const target = sceneTokens.find((entry) => entry.id === targetSelect.value);
+    if (!target?.sheet) return;
+    if (targetDefInput) targetDefInput.value = String(calculateDerivedStats(hydrateCharacter(target.sheet)).defesaTotal);
   });
 
   document.getElementById("btn-roll-attack")?.addEventListener("click", () => {
-    const atkSkill = parseInt((document.getElementById("atk-skill-val") as HTMLInputElement)?.value || "50", 10);
-    const targetDef = parseInt((document.getElementById("atk-target-def") as HTMLInputElement)?.value || "0", 10);
+    const atkSkill = parseInt(skillInp?.value || "50", 10);
+    const targetDef = parseInt(targetDefInput?.value || "0", 10);
     const mod = parseInt((document.getElementById("atk-mod") as HTMLInputElement)?.value || "0", 10);
     const chanceFinal = atkSkill - targetDef + mod;
     const roll = Math.floor(Math.random() * 100) + 1;
-
     let outcome: RollLogEntry["outcome"] = "FALHA";
     if (roll <= 5) outcome = "CRÍTICO";
     else if (roll >= 95) outcome = "ERRO CRÍTICO";
     else if (chanceFinal > 0 && roll <= Math.floor(chanceFinal / 2)) outcome = "ÓTIMO";
     else if (chanceFinal > 0 && roll <= chanceFinal) outcome = "SUCESSO";
-
+    lastAttackOutcome = outcome;
+    lastAttackTargetId = targetSelect?.value || "";
+    if (damageButton) damageButton.disabled = !["CRÍTICO", "ÓTIMO", "SUCESSO"].includes(outcome);
     triggerRoll({
       label: `Ataque (Chance ${chanceFinal}%)`,
-      formula: `1d100 vs ${atkSkill}% - Def ${targetDef}`,
-      rolls: [roll],
-      total: roll,
-      target: chanceFinal,
-      outcome
+      formula: `1d100 vs ${atkSkill}% - Def ${targetDef}${lastAttackTargetId ? " • Alvo: " + (sceneTokens.find((entry) => entry.id === lastAttackTargetId)?.name || "Token") : ""}`,
+      rolls: [roll], total: roll, target: chanceFinal, outcome
     });
+  });
+
+  damageButton?.addEventListener("click", async () => {
+    if (!lastAttackOutcome || !["CRÍTICO", "ÓTIMO", "SUCESSO"].includes(lastAttackOutcome)) return;
+    const formula = damageFormulaInput?.value.trim() || "";
+    const rolledDamage = rollWeaponDamage(formula, character);
+    if (!rolledDamage) {
+      showSimpleToast("Fórmula inválida", "Use uma fórmula como 1d8 BD, 1d6+2 ou 2d6.");
+      return;
+    }
+    let appliedDamage = rolledDamage.total;
+    let rd = 0;
+    let targetName = "";
+    if (lastAttackTargetId && obrReady) {
+      const [targetItem] = await OBR.scene.items.getItems([lastAttackTargetId]);
+      const raw = targetItem?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+      if (!targetItem || !raw) {
+        showSimpleToast("Alvo indisponível", "A ficha do token não foi encontrada.");
+        return;
+      }
+      const targetSheet = hydrateCharacter(raw);
+      rd = lastAttackOutcome === "ÓTIMO" ? 0 : Math.max(0, targetSheet.armorRD || 0);
+      appliedDamage = Math.max(0, rolledDamage.total - rd);
+      targetSheet.hpCurrent -= appliedDamage;
+      await OBR.scene.items.updateItems([lastAttackTargetId], (drafts) => {
+        for (const draft of drafts) draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(targetSheet));
+      });
+      targetName = targetSheet.name || targetItem.name || "Alvo";
+      await syncAllHpBars();
+      await refreshSceneTokens();
+      showSimpleToast("Dano aplicado", `${targetName}: -${appliedDamage} PV (RD ${rd})`);
+    }
+    triggerRoll({
+      label: `Dano de ataque${targetName ? " • " + targetName : ""}`,
+      formula: `${rolledDamage.formula} = ${rolledDamage.total}${lastAttackTargetId ? " - RD " + rd + " = " + appliedDamage : ""}`,
+      rolls: rolledDamage.rolls, total: rolledDamage.total
+    });
+    if (damageButton) damageButton.disabled = true;
   });
 
   const bindCNum = (id: string, key: "armorDef" | "shieldDef" | "armorRD" | "armorInitPenalty" | "armorMovePenalty" | "attacksPerTurn") => {
@@ -3250,6 +3339,7 @@ function renderTabItens(): string {
                     </button>`
                   : ""
               }
+              ${it.itemType === "Arma" ? `<button type="button" class="mini-d100" data-send-weapon-to-craft="${it.id}" title="Enviar nome e dano para Perícias">⚔ Enviar para Perícias</button>` : ""}
               <button type="button" class="btn-danger-mini" data-del-it="${it.id}">✕ Remover</button>
               <button type="button" class="mini-d100" data-toggle-item-details="${it.id}" aria-expanded="${!isCollapsed}">${isCollapsed ? "＋ Mostrar propriedades" : "－ Ocultar propriedades"}</button>
             </div>
@@ -3597,6 +3687,27 @@ function bindTabItensEvents() {
     } else {
       el.addEventListener("input", handler);
     }
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-send-weapon-to-craft]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const item = character.items.find((entry) => entry.id === btn.dataset.sendWeaponToCraft && entry.itemType === "Arma");
+      if (!item) return;
+      const existing = character.crafts.find((entry) => entry.type === "Arma" && entry.name.trim().toLowerCase() === item.name.trim().toLowerCase());
+      if (existing) {
+        existing.notes = item.damage || existing.notes || "";
+        showSimpleToast("Perícia atualizada", `${item.name}: dano sincronizado.`);
+      } else {
+        character.crafts.push({
+          id: `cr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          name: item.name, type: "Arma", attr: item.weaponAttr || "FOR",
+          points: 10, bonus: 0, notes: item.damage || ""
+        });
+        showSimpleToast("Arma enviada", `${item.name} adicionada à seção de Perícias.`);
+      }
+      scheduleSave();
+      recordAudit("ADD", "Perícias de Arma", `Arma enviada do inventário: ${item.name} • Dano: ${item.damage || "não definido"}`);
+    });
   });
 
   document.querySelectorAll<HTMLButtonElement>("[data-weapon-ability-choice]").forEach((btn) => {
