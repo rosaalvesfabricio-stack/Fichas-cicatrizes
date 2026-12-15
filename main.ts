@@ -381,15 +381,22 @@ function initOwlbearSDK() {
     try {
       playerRole = await OBR.player.getRole();
       playerName = await OBR.player.getName();
-      await OBR.player.setMetadata({ [PLAYER_META_KEY]: { name: playerName } });
-      void refreshTradeParty();
-      OBR.party.onChange(() => void refreshTradeParty());
-      OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
       updateGmButtonVisibility();
       if (currentTab === "mesa" || currentTab === "mestre") renderTabContent();
     } catch {
       // fallback
     }
+
+    // Metadados de nome tornam a lista de destinatários legível para os demais jogadores.
+    // A inscrição do canal é independente para continuar recebendo mesmo se a gravação falhar.
+    try {
+      await OBR.player.setMetadata({ [PLAYER_META_KEY]: { name: playerName } });
+    } catch (error) {
+      console.warn("[Cicatrizes] Não foi possível publicar o nome do jogador para transferências.", error);
+    }
+    void refreshTradeParty();
+    OBR.party.onChange(() => void refreshTradeParty());
+    OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
     const iconUrl = new URL("./icon.svg", window.location.href).href;
     // Um único comando de batalha alterna o estado do token selecionado.
