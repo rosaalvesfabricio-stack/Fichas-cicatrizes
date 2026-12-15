@@ -990,7 +990,7 @@ async function triggerRoll(params: {
     id: `roll_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     timestamp: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
     characterName: character.name || "Mercenário",
-    playerName: character.player || playerName,
+    playerName: playerName || "Jogador",
     label: params.label,
     formula: params.formula,
     total: params.total,
