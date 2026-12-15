@@ -1295,11 +1295,11 @@ function syncDamageAttacksToCrafts() {
     notes: string; automatic: boolean; type: CraftSkillEntry["type"];
   }> = [];
   const hasDamage = (text: string) =>
-    /(?:causa(?:m|r)?|cause|causando|inflige(?:m|ir)?|sofre(?:m)?\\s+\\d).{0,70}(?:dano|pv|vida)|(?:dano|pv)\\s*(?:de|igual a|adicional|extra)|\\b\\d+d(?:4|6|8|10|12|20)\\b/i.test(text);
+    /(?:causa(?:m|r)?|cause|causando|inflige(?:m|ir)?|sofre(?:m)?\s+\d).{0,70}(?:dano|pv|vida)|(?:dano|pv)\s*(?:de|igual a|adicional|extra)|\b\d+d(?:4|6|8|10|12|20)\b/i.test(text);
   const isArea = (text: string) =>
     /área|area|cone|linha|raio|explos(?:ão|ao)|múltiplos alvos|todos os alvos|alvos adjacentes|em volta/i.test(text);
   const damageFormula = (text: string) =>
-    text.match(/\\b\\d+d(?:4|6|8|10|12|20)(?:\\s*[+-]\\s*(?:\\d+d(?:4|6|8|10|12|20)|\\d+))?(?:\\s*\\+\\s*BD)?/i)?.[0] || "";
+    text.match(/\b\d+d(?:4|6|8|10|12|20)(?:\s*[+-]\s*(?:\d+d(?:4|6|8|10|12|20)|\d+))?(?:\s*\+\s*BD)?/i)?.[0] || "";
 
   for (const item of character.items || []) {
     if (item.itemType !== "Arma" || !item.name.trim()) continue;
@@ -1379,7 +1379,7 @@ function syncDamageAttacksToCrafts() {
       points: 0, bonus: 0, notes: source.notes,
       attackSourceKey: source.key, attackDamage: source.damage,
       attackMode: source.automatic ? "automatic" : "normal",
-      includeBD: /\\bBD\\b/i.test(source.damage)
+      includeBD: /\bBD\b/i.test(source.damage)
     });
   }
 }
@@ -2294,23 +2294,29 @@ function bindTabCombateEvents() {
   });
 
   document.getElementById("btn-roll-attack")?.addEventListener("click", () => {
+    const selectedCraft = character.crafts.find((entry) => entry.id === (wSelect?.value || ""));
+    const automaticHit = selectedCraft?.attackMode === "automatic";
     const atkSkill = parseInt(skillInp?.value || "50", 10);
     const targetDef = parseInt(targetDefInput?.value || "0", 10);
     const mod = parseInt((document.getElementById("atk-mod") as HTMLInputElement)?.value || "0", 10);
-    const chanceFinal = atkSkill - targetDef + mod;
-    const roll = Math.floor(Math.random() * 100) + 1;
-    let outcome: RollLogEntry["outcome"] = "FALHA";
-    if (roll <= 5) outcome = "CRÍTICO";
-    else if (roll >= 95) outcome = "ERRO CRÍTICO";
-    else if (chanceFinal > 0 && roll <= Math.floor(chanceFinal / 2)) outcome = "ÓTIMO";
-    else if (chanceFinal > 0 && roll <= chanceFinal) outcome = "SUCESSO";
+    const chanceFinal = automaticHit ? 100 : atkSkill - targetDef + mod;
+    const roll = automaticHit ? 0 : Math.floor(Math.random() * 100) + 1;
+    let outcome: RollLogEntry["outcome"] = automaticHit ? "SUCESSO" : "FALHA";
+    if (!automaticHit) {
+      if (roll <= 5) outcome = "CRÍTICO";
+      else if (roll >= 95) outcome = "ERRO CRÍTICO";
+      else if (chanceFinal > 0 && roll <= Math.floor(chanceFinal / 2)) outcome = "ÓTIMO";
+      else if (chanceFinal > 0 && roll <= chanceFinal) outcome = "SUCESSO";
+    }
     lastAttackOutcome = outcome;
     lastAttackTargetId = targetSelect?.value || "";
     if (damageButton) damageButton.disabled = !["CRÍTICO", "ÓTIMO", "SUCESSO"].includes(outcome);
     triggerRoll({
-      label: `Ataque (Chance ${chanceFinal}%)`,
-      formula: `1d100 vs ${atkSkill}% - Def ${targetDef}${lastAttackTargetId ? " • Alvo: " + (sceneTokens.find((entry) => entry.id === lastAttackTargetId)?.name || "Token") : ""}`,
-      rolls: [roll], total: roll, target: chanceFinal, outcome
+      label: automaticHit ? "Ataque em área (acerto automático 100%)" : `Ataque (Chance ${chanceFinal}%)`,
+      formula: automaticHit
+        ? `Acerto automático (100%)${lastAttackTargetId ? " • Alvo: " + (sceneTokens.find((entry) => entry.id === lastAttackTargetId)?.name || "Token") : ""}`
+        : `1d100 vs ${atkSkill}% - Def ${targetDef}${lastAttackTargetId ? " • Alvo: " + (sceneTokens.find((entry) => entry.id === lastAttackTargetId)?.name || "Token") : ""}`,
+      rolls: automaticHit ? [] : [roll], total: automaticHit ? 100 : roll, target: chanceFinal, outcome
     });
   });
 
