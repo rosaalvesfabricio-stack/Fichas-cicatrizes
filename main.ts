@@ -2807,7 +2807,7 @@ function bindTabMagiaEvents() {
 
   document.getElementById("btn-add-mg-manual")?.addEventListener("click", () => {
     character.magics.push({
-      id: `mg_${Date.now()}`, name: "", type: "Arcana", cost: "", effect: "",
+      id: `mg_${Date.now()}`, name: "", type: "Arcana", cost: "2 Sigilos", effect: "",
       magicClass: "", circle: "", castingTime: "", preparationTime: "", range: "", area: "",
       duration: "", targets: "", sigils: "", runes: "", elements: "", damage: "",
       difficulty: "", resistance: "", components: "", gestures: "", words: "",
