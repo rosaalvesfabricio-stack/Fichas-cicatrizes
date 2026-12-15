@@ -327,7 +327,7 @@ function initOwlbearSDK() {
     // escolhido pelo Owlbear ao carregar a extensão.
     try {
       await OBR.action.setWidth(1400);
-      await OBR.action.setHeight(1080);
+      await OBR.action.setHeight(1400);
       const [actualWidth, actualHeight] = await Promise.all([
         OBR.action.getWidth(),
         OBR.action.getHeight()
