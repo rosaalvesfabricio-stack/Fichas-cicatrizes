@@ -60,7 +60,7 @@
           </button>
 
           <div class="icon-group">
-            <button id="btn-settings" class="btn-icon" type="button" title="Configurações Discord & Cloudflare Worker">
+            <button id="btn-settings" class="btn-icon" type="button" title="Configurações Discord & Backend">
               ⚙
             </button>
             <button id="btn-sync" class="btn-icon" type="button" title="Salvar no token agora">
@@ -214,14 +214,14 @@
             <button id="btn-close-settings" class="btn-icon" type="button">✕</button>
           </div>
           <p class="muted-desc">
-            Configure a URL do Cloudflare Worker para encaminhar automaticamente as rolagens d100 e dados livres ao canal do Discord. A URL secreta do webhook fica armazenada no Worker, nunca nesta extensão.
+            Configure a URL do backend hospedado no Render. Ele encaminhará automaticamente as rolagens d100 e dados livres ao Discord; a URL secreta do webhook ficará protegida nas variáveis de ambiente do servidor.
           </p>
           <div class="field-group">
-            <label for="discord-backend-url">URL DO CLOUDFLARE WORKER</label>
+            <label for="discord-backend-url">URL DO BACKEND (RENDER)</label>
             <input
               id="discord-backend-url"
               type="url"
-              placeholder="https://cicatrizes-discord.seu-usuario.workers.dev"
+              placeholder="https://fichas-cicatrizes-discord.onrender.com"
             />
           </div>
           <div class="modal-actions">
