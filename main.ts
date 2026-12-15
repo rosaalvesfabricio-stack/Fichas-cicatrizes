@@ -14,6 +14,7 @@ import {
   ARCHETYPES_LIST,
   AttributeKey,
   CicatrizesCharacter,
+  CraftSkillEntry,
   ItemEntry,
   RACES_LIST,
   RollLogEntry,
@@ -1930,7 +1931,7 @@ function bindTabCraftEvents() {
 --------------------------------------------------------- */
 function getCraftDamageFormula(craft: CraftSkillEntry, itemFormula?: string): string {
   let formula = (itemFormula || craft.notes || "").trim();
-  formula = formula.replace(/\\s*\\+?\\s*BD\\b/gi, "").replace(/\\s*([+])\\s*$/, "").trim();
+  formula = formula.replace(/\s*\+?\s*BD\b/gi, "").replace(/\s*([+])\s*$/, "").trim();
   if (craft.includeBD) formula = formula ? `${formula} + BD` : "BD";
   return formula;
 }
