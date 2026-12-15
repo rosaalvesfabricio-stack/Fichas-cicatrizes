@@ -50,6 +50,8 @@ const HP_BAR_META_KEY = `${EXT_ID}/hp-bar`;
 const COMBAT_META_KEY = `${EXT_ID}/combat`;
 const BROADCAST_CHANNEL = `${EXT_ID}/roll-event`;
 const SHEET_SELECT_CHANNEL = `${EXT_ID}/select-sheet`;
+const TRADE_CHANNEL = `${EXT_ID}/item-trade`;
+const PLAYER_META_KEY = `${EXT_ID}/player`;
 const STORAGE_LOCAL_SHEET = "cicatrizes_local_sheet_v093";
 const STORAGE_LOCAL_SHEET_LEGACY = "cicatrizes_local_sheet_v092";
 const STORAGE_LOCAL_AUDIT = "cicatrizes_local_audit_v093";
@@ -94,6 +96,11 @@ let itemPickerOpen = false;
 let itemPickerTypeFilter: "Todos" | ItemKind = "Todos";
 let itemCatalogQuery = "";
 const collapsedItemIds = new Set<string>();
+
+type TradeCoinKey = "po" | "pl" | "pp" | "pc";
+type TradeDraft = { kind: "item"; itemId: string } | { kind: "money" };
+let tradeDraft: TradeDraft | null = null;
+let partyRoster: Array<{ id: string; name: string; role: string }> = [];
 
 let magicCatalogQuery = "";
 let selectedMagicCatalogId = "";
@@ -217,6 +224,7 @@ function bindThemeSelector() {
 
 function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacter {
   const merged: CicatrizesCharacter = { ...createBlankCharacter(), ...raw };
+  merged.coins = { po: 0, pl: 0, pp: 0, pc: 0, ...(raw.coins || {}) };
 
   // Migra fichas antigas para os 27 nomes oficiais, preservando pontos e bônus
   // sempre que o nome antigo possui correspondência direta no Manual v0.9.
@@ -373,6 +381,10 @@ function initOwlbearSDK() {
     try {
       playerRole = await OBR.player.getRole();
       playerName = await OBR.player.getName();
+      await OBR.player.setMetadata({ [PLAYER_META_KEY]: { name: playerName } });
+      void refreshTradeParty();
+      OBR.party.onChange(() => void refreshTradeParty());
+      OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
       updateGmButtonVisibility();
       if (currentTab === "mesa" || currentTab === "mestre") renderTabContent();
     } catch {
@@ -3490,6 +3502,247 @@ function renderItemSpecificFields(it: ItemEntry): string {
   return "";
 }
 
+function renderTransferPanel(): string {
+  if (!tradeDraft) return "";
+  const selectedItem = tradeDraft.kind === "item"
+    ? character.items.find((item) => item.id === tradeDraft?.itemId)
+    : undefined;
+  if (tradeDraft.kind === "item" && !selectedItem) return "";
+
+  const playerOptions = partyRoster.map((player) =>
+    `<option value="${escapeHtml(player.id)}">${escapeHtml(player.name)}${player.role === "GM" ? " • Mestre" : ""}</option>`
+  ).join("");
+
+  return `
+    <div class="catalog-box" style="margin:10px 0; border-color:var(--gold-muted);">
+      <div class="catalog-header">
+        <span class="catalog-title">↗ TRANSFERÊNCIA ENTRE JOGADORES</span>
+        <button id="btn-cancel-trade" type="button" class="btn btn-dark">Cancelar</button>
+      </div>
+      <div class="grid-3" style="align-items:end;">
+        <div class="field-group">
+          <label>ENVIAR PARA</label>
+          <select id="trade-recipient" ${partyRoster.length ? "" : "disabled"}>
+            <option value="">Selecione um jogador...</option>
+            ${playerOptions}
+          </select>
+        </div>
+        ${tradeDraft.kind === "item" ? `
+          <div class="field-group">
+            <label>ITEM</label>
+            <input type="text" value="${escapeHtml(selectedItem!.name)}" disabled />
+          </div>
+          <div class="field-group">
+            <label>QUANTIDADE (DISPONÍVEL: ${selectedItem!.qty})</label>
+            <input id="trade-quantity" type="number" min="1" max="${Math.max(1, selectedItem!.qty)}" step="1" value="1" />
+          </div>
+        ` : `
+          <div class="field-group">
+            <label>MOEDA</label>
+            <select id="trade-coin">
+              <option value="pl">PL — Peça de Platina (saldo: ${character.coins.pl ?? 0})</option>
+              <option value="po">PO — Peça de Ouro (saldo: ${character.coins.po})</option>
+              <option value="pp">PP — Peça de Prata (saldo: ${character.coins.pp})</option>
+              <option value="pc">PC — Peça de Cobre (saldo: ${character.coins.pc})</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label>QUANTIDADE</label>
+            <input id="trade-quantity" type="number" min="1" step="1" value="1" />
+          </div>
+        `}
+      </div>
+      ${partyRoster.length ? "" : '<p class="section-sub">Nenhum outro jogador foi encontrado na sala. Verifique se os participantes estão conectados e tente novamente.</p>'}
+      <div style="display:flex; justify-content:flex-end; margin-top:10px;">
+        <button id="btn-confirm-trade" type="button" class="btn btn-amber" ${partyRoster.length ? "" : "disabled"}>Enviar</button>
+      </div>
+    </div>
+  `;
+}
+
+async function refreshTradeParty(): Promise<void> {
+  if (!obrReady) return;
+  try {
+    const players = await OBR.party.getPlayers();
+    partyRoster = players
+      .filter((player) => player.id !== OBR.player.id)
+      .map((player) => {
+        const raw = player as unknown as { id: string; role: string; name?: string; metadata?: Record<string, unknown> };
+        const extensionMeta = raw.metadata?.[PLAYER_META_KEY] as { name?: string } | undefined;
+        return {
+          id: raw.id,
+          name: raw.name || extensionMeta?.name || `Jogador ${raw.id.slice(0, 6)}`,
+          role: raw.role || "PLAYER"
+        };
+      });
+    if (currentTab === "itens" && tradeDraft) renderTabContent();
+  } catch (error) {
+    console.warn("[Cicatrizes] Não foi possível atualizar os jogadores para transferência.", error);
+  }
+}
+
+function openTradePanel(draft: TradeDraft): void {
+  tradeDraft = draft;
+  void refreshTradeParty();
+  renderTabContent();
+}
+
+async function sendTrade(): Promise<void> {
+  if (!obrReady || !tradeDraft) {
+    showSimpleToast("Transferência indisponível", "Entre em uma sala do Owlbear para enviar itens ou dinheiro.");
+    return;
+  }
+
+  const recipientId = (document.getElementById("trade-recipient") as HTMLSelectElement | null)?.value || "";
+  if (!recipientId || recipientId === OBR.player.id) {
+    showSimpleToast("Escolha um jogador", "Selecione outro participante da sala.");
+    return;
+  }
+
+  const quantity = Math.floor(Number((document.getElementById("trade-quantity") as HTMLInputElement | null)?.value));
+  if (!Number.isFinite(quantity) || quantity < 1) {
+    showSimpleToast("Quantidade inválida", "Informe uma quantidade inteira maior que zero.");
+    return;
+  }
+
+  const transactionId = `trade_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const senderCharacter = character.name || "Mercenário";
+  const baseMessage = {
+    transactionId,
+    toPlayerId: recipientId,
+    fromPlayerName: playerName || character.player || "Jogador",
+    fromCharacterName: senderCharacter,
+    sentAt: new Date().toISOString()
+  };
+
+  try {
+    if (tradeDraft.kind === "item") {
+      const itemId = (tradeDraft as { kind: "item"; itemId: string }).itemId;
+      const item = character.items.find((entry) => entry.id === itemId);
+      if (!item) return;
+      if (quantity > item.qty) {
+        showSimpleToast("Quantidade indisponível", `Você possui apenas ${item.qty} unidade(s) desse item.`);
+        return;
+      }
+      const transferredItem: ItemEntry = {
+        ...item,
+        id: transactionId,
+        qty: quantity,
+        equipped: false,
+        traits: item.traits ? [...item.traits] : undefined
+      };
+      await OBR.broadcast.sendMessage(TRADE_CHANNEL, {
+        ...baseMessage,
+        kind: "item",
+        item: transferredItem
+      }, { destination: "REMOTE" });
+
+      item.qty -= quantity;
+      if (item.qty <= 0) character.items = character.items.filter((entry) => entry.id !== item.id);
+      scheduleSave();
+      recordAudit("REMOVE", "Inventário", `Enviou ${quantity}x ${item.name} para ${partyRoster.find((p) => p.id === recipientId)?.name || "jogador"}.`);
+      showSimpleToast("Item enviado", `${quantity}x ${item.name} enviado para outro jogador.`);
+    } else {
+      const coinKey = (document.getElementById("trade-coin") as HTMLSelectElement | null)?.value as TradeCoinKey;
+      if (!(["po", "pl", "pp", "pc"] as string[]).includes(coinKey)) return;
+      const balance = Number(character.coins[coinKey] ?? 0);
+      if (quantity > balance) {
+        showSimpleToast("Saldo insuficiente", `Você possui apenas ${balance} unidade(s) dessa moeda.`);
+        return;
+      }
+      await OBR.broadcast.sendMessage(TRADE_CHANNEL, {
+        ...baseMessage,
+        kind: "money",
+        coin: coinKey,
+        amount: quantity
+      }, { destination: "REMOTE" });
+      character.coins[coinKey] = balance - quantity;
+      scheduleSave();
+      const labels: Record<TradeCoinKey, string> = { po: "PO", pl: "PL", pp: "PP", pc: "PC" };
+      recordAudit("REMOVE", "Moedas", `Enviou ${quantity} ${labels[coinKey]} para ${partyRoster.find((p) => p.id === recipientId)?.name || "jogador"}.`);
+      showSimpleToast("Dinheiro enviado", `${quantity} ${labels[coinKey]} enviados para outro jogador.`);
+    }
+
+    tradeDraft = null;
+    renderTabContent();
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao enviar transferência.", error);
+    showSimpleToast("Falha na transferência", "Não foi possível enviar. Nenhum valor foi descontado.");
+  }
+}
+
+async function receiveTrade(raw: unknown): Promise<void> {
+  const message = raw as {
+    transactionId?: string;
+    toPlayerId?: string;
+    kind?: "item" | "money";
+    item?: ItemEntry;
+    coin?: TradeCoinKey;
+    amount?: number;
+    fromPlayerName?: string;
+    fromCharacterName?: string;
+  } | undefined;
+  if (!message || message.toPlayerId !== OBR.player.id || !message.transactionId) return;
+
+  try {
+    let targetTokenId: string | null = null;
+    const tokens = await OBR.scene.items.getItems((item: Item) =>
+      item.layer === "CHARACTER" && Boolean(item.metadata[TOKEN_META_KEY])
+    );
+    const owned = tokens.find((token) => {
+      const sheet = hydrateCharacter(token.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
+      return Boolean(playerName && sheet.player.trim().toLowerCase() === playerName.trim().toLowerCase());
+    });
+    if (owned) targetTokenId = owned.id;
+
+    let targetCharacter: CicatrizesCharacter;
+    if (targetTokenId) {
+      const token = tokens.find((entry) => entry.id === targetTokenId)!;
+      targetCharacter = hydrateCharacter(token.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
+    } else {
+      targetCharacter = !activeTokenId ? character : loadLocalSheet();
+    }
+
+    if (message.kind === "item" && message.item) {
+      targetCharacter.items.push({
+        ...message.item,
+        id: `${message.transactionId}_received`,
+        qty: Math.max(1, Math.floor(Number(message.item.qty) || 1)),
+        equipped: false,
+        traits: message.item.traits ? [...message.item.traits] : []
+      });
+    } else if (message.kind === "money" && message.coin && ["po", "pl", "pp", "pc"].includes(message.coin)) {
+      const amount = Math.floor(Number(message.amount));
+      if (!Number.isFinite(amount) || amount < 1) return;
+      targetCharacter.coins[message.coin] = Number(targetCharacter.coins[message.coin] || 0) + amount;
+    } else {
+      return;
+    }
+
+    if (targetTokenId) {
+      await OBR.scene.items.updateItems([targetTokenId], (items) => {
+        for (const item of items) item.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(targetCharacter));
+      });
+      if (activeTokenId === targetTokenId) character = targetCharacter;
+      await refreshSceneTokens();
+    } else {
+      saveLocalSheet(targetCharacter);
+      if (!activeTokenId) {
+        character = targetCharacter;
+        renderAll();
+      }
+    }
+
+    const detail = message.kind === "item"
+      ? `${message.item?.qty || 1}x ${message.item?.name || "item"}`
+      : `${message.amount} ${String(message.coin || "").toUpperCase()}`;
+    showSimpleToast("Transferência recebida", `${detail} recebido de ${message.fromCharacterName || message.fromPlayerName || "outro jogador"}.`);
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao receber transferência.", error);
+    showSimpleToast("Erro ao receber", "A transferência chegou, mas não foi possível atualizar a ficha. Avise o Mestre.");
+  }
+}
+
 function renderTabItens(): string {
   const q = itemCatalogQuery.toLowerCase();
   const filteredBookItems = ITEM_CATALOG.filter((it) => {
@@ -3555,6 +3808,7 @@ function renderTabItens(): string {
                   : ""
               }
               ${it.itemType === "Arma" ? `<button type="button" class="mini-d100" data-send-weapon-to-craft="${it.id}" title="Enviar nome e dano para Perícias">⚔ Enviar para Perícias</button>` : ""}
+              <button type="button" class="mini-d100" data-send-item="${it.id}" title="Enviar este item para outro jogador">↗ Enviar</button>
               <button type="button" class="btn-danger-mini" data-del-it="${it.id}">✕ Remover</button>
               <button type="button" class="mini-d100" data-toggle-item-details="${it.id}" aria-expanded="${!isCollapsed}">${isCollapsed ? "＋ Mostrar propriedades" : "－ Ocultar propriedades"}</button>
             </div>
@@ -3604,15 +3858,19 @@ function renderTabItens(): string {
           <p class="section-sub">Abra a lista do livro e clique no item desejado para adicioná-lo com seus campos específicos (Arma, Armadura, Escudo ou Geral).</p>
         </div>
         <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
-          <label class="bonus-inline">PO: <input id="coin-po" type="number" value="${character.coins.po}" /></label>
-          <label class="bonus-inline">PP: <input id="coin-pp" type="number" value="${character.coins.pp}" /></label>
-          <label class="bonus-inline">PC: <input id="coin-pc" type="number" value="${character.coins.pc}" /></label>
+          <label class="bonus-inline">PO: <input id="coin-po" type="number" min="0" value="${character.coins.po}" /></label>
+          <label class="bonus-inline">PL: <input id="coin-pl" type="number" min="0" value="${character.coins.pl ?? 0}" /></label>
+          <label class="bonus-inline">PP: <input id="coin-pp" type="number" min="0" value="${character.coins.pp}" /></label>
+          <label class="bonus-inline">PC: <input id="coin-pc" type="number" min="0" value="${character.coins.pc}" /></label>
+          <button id="btn-send-money" type="button" class="btn btn-dark" title="Enviar dinheiro para outro jogador">↗ Enviar Dinheiro</button>
           <button id="btn-toggle-item-picker" type="button" class="btn btn-amber">
             ${itemPickerOpen ? "▲ Fechar Lista do Livro" : "📖 Escolher Item do Livro"}
           </button>
           <button id="btn-add-item" type="button" class="btn btn-dark">+ Criar Item Manual</button>
         </div>
       </div>
+
+      ${renderTransferPanel()}
 
       ${
         itemPickerOpen
@@ -3733,7 +3991,7 @@ function addCatalogItemToInventory(catItem: CatalogItem) {
 }
 
 function bindTabItensEvents() {
-  const bindCoin = (id: string, key: "po" | "pp" | "pc") => {
+  const bindCoin = (id: string, key: TradeCoinKey) => {
     const el = document.getElementById(id) as HTMLInputElement | null;
     el?.addEventListener("input", () => {
       character.coins[key] = parseInt(el.value, 10) || 0;
@@ -3741,8 +3999,22 @@ function bindTabItensEvents() {
     });
   };
   bindCoin("coin-po", "po");
+  bindCoin("coin-pl", "pl");
   bindCoin("coin-pp", "pp");
   bindCoin("coin-pc", "pc");
+
+  document.getElementById("btn-send-money")?.addEventListener("click", () => openTradePanel({ kind: "money" }));
+  document.querySelectorAll<HTMLButtonElement>("[data-send-item]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const itemId = button.dataset.sendItem;
+      if (itemId) openTradePanel({ kind: "item", itemId });
+    });
+  });
+  document.getElementById("btn-cancel-trade")?.addEventListener("click", () => {
+    tradeDraft = null;
+    renderTabContent();
+  });
+  document.getElementById("btn-confirm-trade")?.addEventListener("click", () => void sendTrade());
 
   document.getElementById("btn-toggle-item-picker")?.addEventListener("click", () => {
     itemPickerOpen = !itemPickerOpen;
