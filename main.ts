@@ -5182,8 +5182,11 @@ async function importBestiaryEnemy() {
     showSimpleToast("Seleção incompleta", "Escolha uma ficha e pelo menos um token NPC.");
     return;
   }
-  const preset = ENEMY_PRESET_OPTIONS.find(([id]) => id === presetId);
-  if (!preset) return;
+  const preset = [...ENEMY_PRESET_OPTIONS, ...dynamicBestiaryOptions].find(([id]) => id === presetId);
+  if (!preset) {
+    showSimpleToast("Ficha não encontrada", "Atualize a lista do bestiário e tente novamente.");
+    return;
+  }
   const targetNames = targetIds.map(id => sceneTokens.find(token => token.id === id)?.name || "token").join(", ");
   if (!window.confirm("Importar " + preset[1] + " para " + targetIds.length + " token(s)? As fichas NPC selecionadas serão substituídas. Jogadores não são alterados.\n\nDestino: " + targetNames)) return;
   try {
