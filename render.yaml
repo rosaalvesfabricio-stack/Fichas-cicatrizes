@@ -11,3 +11,9 @@ services:
         sync: false
       - key: ALLOWED_ORIGINS
         value: https://rosaalvesfabricio-stack.github.io
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: BESTIARY_UPLOAD_KEY
+        sync: false
+      - key: GITHUB_REPOSITORY
+        value: rosaalvesfabricio-stack/Fichas-cicatrizes
