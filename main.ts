@@ -111,10 +111,17 @@ document.addEventListener("DOMContentLoaded", () => {
     initHpEditor(hpEditorParams.get("tokenId"));
     return;
   }
-  // O popover do Owlbear pode manter um viewport interno largo mesmo em celulares.
-  const isMobileDevice = window.matchMedia("(max-width: 768px)").matches
-    || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-  if (isMobileDevice) document.body.classList.add("force-mobile");
+
+  // O tamanho inicial do iframe pode ser menor que o tamanho final do popover.
+  // Reavalia o modo responsivo sempre que o Owlbear redimensionar a janela.
+  const syncResponsiveMode = () => {
+    document.body.classList.toggle(
+      "force-mobile",
+      window.matchMedia("(max-width: 768px)").matches
+    );
+  };
+  syncResponsiveMode();
+  window.addEventListener("resize", syncResponsiveMode, { passive: true });
 
   bindTopbarEvents();
   bindThemeSelector();
@@ -314,6 +321,22 @@ function initOwlbearSDK() {
 
   OBR.onReady(async () => {
     obrReady = true;
+
+    // manifest.json define limites máximos; a Action API ajusta o tamanho
+    // efetivo do popover aberto. Aplicar aqui evita depender do tamanho padrão
+    // escolhido pelo Owlbear ao carregar a extensão.
+    try {
+      await OBR.action.setWidth(1400);
+      await OBR.action.setHeight(1080);
+      const [actualWidth, actualHeight] = await Promise.all([
+        OBR.action.getWidth(),
+        OBR.action.getHeight()
+      ]);
+      console.info("[Cicatrizes] Dimensões do painel:", actualWidth, "x", actualHeight);
+    } catch (error) {
+      console.warn("[Cicatrizes] Não foi possível ajustar o tamanho do painel:", error);
+    }
+
     const pill = document.getElementById("obr-status-pill");
     if (pill) {
       pill.textContent = "Owlbear Conectado";
