@@ -1940,16 +1940,11 @@ function renderTabCombate(): string {
   const firstWeapon = weaponCrafts[0];
   const firstWeaponItem = firstWeapon ? character.items.find((item) => item.itemType === "Arma" && item.name.trim().toLowerCase() === firstWeapon.name.trim().toLowerCase()) : undefined;
   const firstIncarnateAttack = !firstWeapon ? character.incarnateAttacks?.[0] : undefined;
-  const firstIncarnateCraft = firstIncarnateAttack
-    ? character.crafts.find((entry) => entry.type === "Ofício" && entry.name.trim().toLocaleLowerCase("pt-BR") === (character.incarnateAxis || "").trim().toLocaleLowerCase("pt-BR"))
-    : undefined;
   const initialAttackSkill = firstWeapon
     ? getCraftTotal(firstWeapon, character)
-    : firstIncarnateCraft
-      ? getCraftTotal(firstIncarnateCraft, character)
-      : firstIncarnateAttack
-        ? character.attributes.CAR
-        : 50;
+    : firstIncarnateAttack
+      ? getIncarnateAttackSkillValue()
+      : 50;
   const firstIncarnateStats = firstIncarnateAttack ? getIncarnateAttackStats(firstIncarnateAttack) : undefined;
   const firstIncarnateBde = firstIncarnateAttack ? getIncarnateBde(character.elementalEnergyMax) : "";
   const firstDamageFormula = firstWeapon
@@ -2138,11 +2133,7 @@ function bindTabCombateEvents() {
     if (selected.startsWith("inc:")) {
       const attack = character.incarnateAttacks.find((entry) => entry.id === selected.slice(4));
       if (!attack) return;
-      const axis = (character.incarnateAxis || "").trim().toLocaleLowerCase("pt-BR");
-      const elementalCraft = character.crafts.find((entry) =>
-        entry.type === "Ofício" && entry.name.trim().toLocaleLowerCase("pt-BR") === axis
-      );
-      if (skillInp) skillInp.value = String(elementalCraft ? getCraftTotal(elementalCraft, character) : character.attributes.CAR);
+      if (skillInp) skillInp.value = String(getIncarnateAttackSkillValue());
       const stats = getIncarnateAttackStats(attack);
       const bde = getIncarnateBde(character.elementalEnergyMax);
       const validBde = !bde.includes("não definida") && bde !== "Sem faixa definida" ? bde : "";
@@ -3123,6 +3114,18 @@ function getIncarnateAttackStats(attack: CicatrizesCharacter["incarnateAttacks"]
   const finalDamageIndex = Math.max(0, damageIndex - damagePenalty);
   const damage = damageIndex < 0 ? "Sem dano definido" : INCARNATE_DAMAGE_BANDS[finalDamageIndex].damage;
   return { areaCost, distanceCost, totalCost, damage, damagePenalty };
+}
+
+function getIncarnateAttackSkillValue(): number {
+  const axis = (character.incarnateAxis || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const crafts = character.crafts.filter((entry) => entry.type === "Ofício");
+  const matchingCraft = crafts.find((entry) => {
+    const name = entry.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    return !!axis && (name === axis || name.includes(axis));
+  });
+  const genericCraft = crafts.find((entry) => entry.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes("pericia elemental"));
+  const elementalCraft = matchingCraft || genericCraft;
+  return elementalCraft ? getCraftTotal(elementalCraft, character) : character.attributes.CAR;
 }
 
 function renderTabEncarnado(): string {
