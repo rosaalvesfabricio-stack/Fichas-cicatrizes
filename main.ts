@@ -1456,10 +1456,10 @@ function renderTabBase(): string {
           <label>RAÇA BASE</label>
           <select id="f-race">${raceOptions}</select>
         </div>
-        <div class="field-group">
+        ${hasSubraces ? `<div class="field-group">
           <label>SUB-RAÇA / LINHAGEM (${profile.raceName.toUpperCase()})</label>
-          <select id="f-subrace" ${hasSubraces ? "" : "disabled"}>${subraceOptions}</select>
-        </div>
+          <select id="f-subrace">${subraceOptions}</select>
+        </div>` : ""}
       </div>
 
       <div class="grid-4">
