@@ -101,6 +101,25 @@ type TradeCoinKey = "po" | "pl" | "pp" | "pc";
 type TradeDraft = { kind: "item"; itemId: string } | { kind: "money" };
 let tradeDraft: TradeDraft | null = null;
 let partyRoster: Array<{ id: string; name: string; role: string }> = [];
+type EnemyPreset = {
+  id: string; name: string; classification: string; defense: number; hp: number;
+  move: string; rd: number; size: string; calamity: string;
+  attributes: Record<AttributeKey, number>; skills: Record<string, number>;
+  crafts?: Array<[string, number]>; passives: Array<[string, string]>;
+  actions: Array<[string, string]>; reactions?: Array<[string, string]>;
+};
+type EnemyCatalog = { schemaVersion: number; source: string; enemies: EnemyPreset[] };
+const ENEMY_PRESET_OPTIONS = [
+  ["lobo","Lobo"],["lobo-alfa","Lobo Alfa"],["urso","Urso"],["leao","Leão"],
+  ["wyvern","Wyvern"],["draco","Draco"],["esqueleto","Esqueleto"],
+  ["zumbi-apodrecido","Zumbi Apodrecido"],["esqueleto-soldado","Esqueleto Soldado"],
+  ["flor-parasita","Flor Parasita"],["mandibula-errante","Mandíbula Errante"],
+  ["incendiario-primevo","Incendiário Primevo"],["guardiao-verdejante","Guardião Verdejante"],
+  ["brilhalume","Brilhalume"],["cavaleiro-das-flores","Cavaleiro das Flores"],
+  ["devorador-de-carne","Devorador de Carne"],["horror-do-abismo","Horror do Abismo"],
+  ["tita-abissal","Titã Abissal"]
+] as const;
+
 
 let magicCatalogQuery = "";
 let selectedMagicCatalogId = "";
@@ -4450,11 +4469,106 @@ function renderTabMesa(): string {
     <div class="derived-list">${logRows || '<p class="section-sub">Nenhuma rolagem registrada nesta sessão ainda.</p>'}</div></section>`;
 }
 
+
+function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
+  const sheet = createBlankCharacter("Personalizada");
+  sheet.name = enemy.name;
+  sheet.player = "";
+  sheet.characterType = "NPC";
+  sheet.race = "Personalizada";
+  sheet.subrace = "";
+  sheet.origin = enemy.classification;
+  sheet.attributes = { ...enemy.attributes };
+  sheet.porteMode = enemy.size === "Pequeno" ? "Pequeno" : enemy.size === "Médio" ? "Médio" : "Grande";
+  sheet.armorRD = enemy.rd;
+  sheet.rdDamageType = "Conforme bestiário";
+  sheet.defBonus = enemy.defense - Math.floor(enemy.attributes.DES / 20);
+  const divisor = sheet.porteMode === "Pequeno" ? 12 : sheet.porteMode === "Grande" ? 8 : 10;
+  sheet.hpBonus = enemy.hp - Math.max(1, Math.floor((enemy.attributes.CON + enemy.attributes.TAM) / divisor));
+  const moveMatch = enemy.move.match(/[0-9]+(?:[,.][0-9]+)?/);
+  const targetMove = moveMatch ? Number(moveMatch[0].replace(",", ".")) : 9;
+  const baseMove = sheet.porteMode === "Pequeno" ? 7.5 : sheet.porteMode === "Grande" ? 10.5 : 9;
+  const dexMove = enemy.attributes.DES <= 20 ? -1.5 : enemy.attributes.DES <= 40 ? 0 : enemy.attributes.DES <= 60 ? 1.5 : enemy.attributes.DES <= 80 ? 3 : 4.5;
+  sheet.moveBonus = targetMove - baseMove - dexMove;
+  sheet.skills = sheet.skills.map(skill => {
+    const manualValue = enemy.skills[skill.name];
+    if (manualValue === undefined) return { ...skill, points: 0, tempBonus: 0 };
+    return { ...skill, points: manualValue - skill.base - getAttributeBonus(enemy.attributes[skill.attr]), tempBonus: 0 };
+  });
+  sheet.crafts = (enemy.crafts || []).map(([name, value], index) => ({
+    id: "enemy_craft_" + enemy.id + "_" + index, name, type: "Ofício" as const,
+    attr: "", points: value, bonus: 0, notes: "Valor transcrito do Manual dos Mercenários v0.9."
+  }));
+  const entries: CicatrizesCharacter["feats"] = [];
+  const addEntries = (category: string, list: Array<[string, string]>) => {
+    list.forEach(([name, effect], index) => entries.push({
+      id: "enemy_" + enemy.id + "_" + category.toLowerCase() + "_" + index,
+      name, category, prereq: "", effect
+    }));
+  };
+  addEntries("Passiva", enemy.passives);
+  addEntries("Ação", enemy.actions);
+  addEntries("Reação", enemy.reactions || []);
+  sheet.feats = entries;
+  sheet.hpCurrent = enemy.hp;
+  sheet.showHpBar = false;
+  sheet.hideHpBarForPlayers = true;
+  sheet.notes.concept = "Classificação: " + enemy.classification + ". Calamidade: " + enemy.calamity + ". Porte no bestiário: " + enemy.size + ".";
+  sheet.notes.backstory = "Movimento original do bestiário: " + enemy.move + ". Defesa total original: " + enemy.defense + ". RD original: " + enemy.rd + ". Fonte: Manual dos Mercenários — Cicatrizes v0.9. Características, ações e reações foram preservadas em Feitos por categoria.";
+  return hydrateCharacter(sheet);
+}
+
+async function importBestiaryEnemy() {
+  if (!obrReady || playerRole !== "GM") {
+    showSimpleToast("Acesso restrito", "Somente o Mestre pode importar fichas do bestiário.");
+    return;
+  }
+  const presetSelect = document.getElementById("gm-enemy-preset") as HTMLSelectElement | null;
+  const presetId = presetSelect?.value || "";
+  const targetIds = Array.from(document.querySelectorAll<HTMLInputElement>("[data-enemy-target]:checked"))
+    .map(input => input.dataset.enemyTarget || "").filter(Boolean);
+  if (!presetId || !targetIds.length) {
+    showSimpleToast("Seleção incompleta", "Escolha uma ficha e pelo menos um token NPC.");
+    return;
+  }
+  const preset = ENEMY_PRESET_OPTIONS.find(([id]) => id === presetId);
+  if (!preset) return;
+  const targetNames = targetIds.map(id => sceneTokens.find(token => token.id === id)?.name || "token").join(", ");
+  if (!window.confirm("Importar " + preset[1] + " para " + targetIds.length + " token(s)? As fichas NPC selecionadas serão substituídas. Jogadores não são alterados.\n\nDestino: " + targetNames)) return;
+  try {
+    const response = await fetch(import.meta.env.BASE_URL + "fichas/inimigos/catalogo.json", { cache: "no-cache" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const catalog = await response.json() as EnemyCatalog;
+    if (catalog.schemaVersion !== 1 || !Array.isArray(catalog.enemies)) throw new Error("Catálogo inválido");
+    const enemy = catalog.enemies.find(entry => entry.id === presetId);
+    if (!enemy) throw new Error("Ficha não encontrada no catálogo");
+    const sheet = createEnemyCharacter(enemy);
+    await OBR.scene.items.updateItems(targetIds, drafts => {
+      for (const draft of drafts) {
+        const current = draft.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+        if (current && current.characterType === "PLAYER") continue;
+        draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(sheet));
+      }
+    });
+    await refreshSceneTokens();
+    await syncAllHpBars();
+    void recordAudit("ADD", "Importação do bestiário", enemy.name + " importado para " + targetIds.length + " token(s) NPC.");
+    showSimpleToast("Ficha importada", enemy.name + " aplicado a " + targetIds.length + " token(s).");
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao importar ficha do bestiário:", error);
+    showSimpleToast("Erro na importação", "Não foi possível carregar o catálogo ou salvar as fichas nos tokens.");
+  }
+}
+
 function renderTabMestre(): string {
   if (obrReady && playerRole!=="GM") return '<section class="panel-card"><p class="section-sub">Acesso exclusivo do Mestre.</p></section>';
   const auditRows=auditLog.map(a=>{
     const verb=a.actionType==="ADD"?"ADICIONOU":a.actionType==="REMOVE"?"REMOVEU":"ALTEROU";
-    return `<div class="audit-entry ${a.actionType==="ADD"?"audit-add":a.actionType==="REMOVE"?"audit-del":"audit-mod"}"><div class="audit-top"><span>[${a.timestamp}] ${escapeHtml(a.actor)} (${escapeHtml(a.characterName)}) — ${verb} em ${escapeHtml(a.section)}</span></div><div class="audit-detail">${escapeHtml(a.detail)}</div></div>`;
+    const enemyOptions = ENEMY_PRESET_OPTIONS.map(([id, name]) => '<option value="' + id + '">' + name + '</option>').join("");
+  const importTargets = sceneTokens.filter(token => !token.sheet || token.sheet.characterType === "NPC").map(token =>
+    '<label class="hp-bar-setting"><input type="checkbox" data-enemy-target="' + token.id + '"/><span><strong>' + escapeHtml(token.name) + '</strong><small>' + (token.sheet ? "NPC — ficha será substituída" : "Sem ficha") + '</small></span></label>'
+  ).join("");
+  return `<div class="audit-entry ${a.actionType==="ADD"?"audit-add":a.actionType==="REMOVE"?"audit-del":"audit-mod"}"><div class="audit-top"><span>[${a.timestamp}] ${escapeHtml(a.actor)} (${escapeHtml(a.characterName)}) — ${verb} em ${escapeHtml(a.section)}</span></div><div class="audit-detail">${escapeHtml(a.detail)}</div></div>`;
   }).join("");
   const tokenRows=sceneTokens.filter(t=>t.hasSheet&&t.sheet).map(t=>{
     const s=t.sheet!;
@@ -4464,6 +4578,7 @@ function renderTabMestre(): string {
       <label class="hp-bar-setting"><input type="checkbox" data-hide-hp-bar="${t.id}" ${s.hideHpBarForPlayers?"checked":""}/><span><strong>Ocultar dos jogadores</strong><small>Somente Mestre vê</small></span></label></div>`;
   }).join("");
   return `
+    <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">IMPORTAR FICHAS DO BESTIÁRIO</h2><p class="section-sub">Importação exclusiva do Mestre. Selecione uma ficha e os tokens NPC de destino.</p></div><span class="panel-tag">18 INIMIGOS</span></div><div class="field-grid"><label class="field-group"><span>FICHA DO BESTIÁRIO</span><select id="gm-enemy-preset">${enemyOptions}</select></label></div><div class="derived-list" style="max-height:240px;overflow-y:auto;margin-top:10px">${importTargets || '<p class="section-sub">Nenhum token NPC disponível. Marque um token como NPC ou crie um novo token.</p>'}</div><div class="panel-actions" style="margin-top:12px"><button id="btn-import-bestiary" type="button" class="btn btn-amber">Importar ficha para tokens selecionados</button></div><p class="section-sub">A importação substitui fichas NPC selecionadas. Tokens marcados como Jogador nunca são sobrescritos.</p></section>
     <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">CONTROLE DAS FICHAS</h2><p class="section-sub">Classifique tokens e controle a exibição das barras de vida.</p></div><button id="btn-refresh-gm" type="button" class="btn btn-dark">↻ Atualizar</button></div>
     <div class="derived-list">${tokenRows||'<p class="section-sub">Nenhuma ficha vinculada à cena.</p>'}</div>
     <label class="hp-bar-setting" style="margin-top:10px"><input id="setting-hide-hp-bars" type="checkbox" ${hideHpBarsForPlayers?"checked":""}/><span><strong>Ocultar todas as barras dos jogadores</strong><small>O Mestre continua vendo as barras locais.</small></span></label></section>
@@ -4487,6 +4602,7 @@ async function saveGmSheetSetting(tokenId:string, patch:Partial<CicatrizesCharac
 function bindTabMestreEvents() {
   if(playerRole!=="GM")return;
   document.getElementById("btn-refresh-gm")?.addEventListener("click",()=>void refreshSceneTokens());
+  document.getElementById("btn-import-bestiary")?.addEventListener("click",()=>void importBestiaryEnemy());
   const globalHide=document.getElementById("setting-hide-hp-bars") as HTMLInputElement|null;
   globalHide?.addEventListener("change",async()=>{
     hideHpBarsForPlayers=globalHide.checked;
