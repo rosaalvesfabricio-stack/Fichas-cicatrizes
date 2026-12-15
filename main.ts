@@ -1617,8 +1617,8 @@ function renderTabCrafts(): string {
     .map((cr) => {
       const finalVal = getCraftTotal(cr, character);
       return `
-        <div class="list-card">
-          <div class="grid-4">
+        <div class="list-card craft-skill-card">
+          <div class="grid-4 craft-skill-grid">
             <div class="field-group">
               <label>ARMA / OFÍCIO / ESCUDO</label>
               <input type="text" data-craft-field="name" data-craft-id="${cr.id}" value="${escapeHtml(cr.name)}" placeholder="Ex: Espada Longa / Ferreiro" />
@@ -1640,8 +1640,8 @@ function renderTabCrafts(): string {
             <div class="field-group">
               <label>PONTOS + BÔNUS = FINAL</label>
               <div style="display:flex; align-items:center; gap:6px;">
-                <input type="number" data-craft-field="points" data-craft-id="${cr.id}" value="${cr.points}" />
-                <input type="number" data-craft-field="bonus" data-craft-id="${cr.id}" value="${cr.bonus}" />
+                <input type="number" data-craft-field="points" data-craft-id="${cr.id}" value="${cr.points}" aria-label="Pontos" />
+                <input type="number" data-craft-field="bonus" data-craft-id="${cr.id}" value="${cr.bonus}" aria-label="Bônus" />
                 <strong style="color:var(--gold-bright); min-width:34px; text-align:center;">${finalVal}%</strong>
                 <button type="button" class="mini-d100" data-roll-craft="${cr.id}">d100</button>
               </div>
@@ -1651,6 +1651,8 @@ function renderTabCrafts(): string {
               <div style="display:flex; gap:6px;">
                 <input type="text" data-craft-field="notes" data-craft-id="${cr.id}" value="${escapeHtml(cr.notes)}" placeholder="Ex: 1d8 + BD • Corte" />
                 <button type="button" class="btn-danger-mini" data-del-craft="${cr.id}">✕</button>
+              </div>
+              ${cr.type === "Arma" ? `<label class="craft-bd-toggle"><input type="checkbox" data-craft-include-bd="${cr.id}" ${cr.includeBD ? "checked" : ""} /> Somar Bônus de Dano (BD) ao dano desta arma</label>` : ""}
               </div>
             </div>
           </div>
@@ -1894,6 +1896,16 @@ function bindTabCraftEvents() {
     });
   });
 
+  document.querySelectorAll<HTMLInputElement>("[data-craft-include-bd]").forEach((input) => {
+    input.addEventListener("change", () => {
+      const craft = character.crafts.find((entry) => entry.id === input.dataset.craftIncludeBd);
+      if (!craft || craft.type !== "Arma") return;
+      craft.includeBD = input.checked;
+      scheduleSave();
+      recordAudit("MODIFY", "Perícia de Arma", `${craft.name}: soma de BD ${input.checked ? "ativada" : "desativada"}`);
+    });
+  });
+
   document.querySelectorAll<HTMLElement>("[data-del-craft]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const cr = character.crafts.find((c) => c.id === btn.dataset.delCraft);
@@ -1916,6 +1928,13 @@ function bindTabCraftEvents() {
 /* ---------------------------------------------------------
    ABA 2: COMBATE & CICATRIZES
 --------------------------------------------------------- */
+function getCraftDamageFormula(craft: CraftSkillEntry, itemFormula?: string): string {
+  let formula = (itemFormula || craft.notes || "").trim();
+  formula = formula.replace(/\\s*\\+?\\s*BD\\b/gi, "").replace(/\\s*([+])\\s*$/, "").trim();
+  if (craft.includeBD) formula = formula ? `${formula} + BD` : "BD";
+  return formula;
+}
+
 function renderTabCombate(): string {
   const stats = calculateDerivedStats(character);
 
@@ -1929,7 +1948,7 @@ function renderTabCombate(): string {
     .join("");
   const firstWeapon = character.crafts.find((c) => c.type === "Arma");
   const firstWeaponItem = firstWeapon ? character.items.find((item) => item.itemType === "Arma" && item.name.trim().toLowerCase() === firstWeapon.name.trim().toLowerCase()) : undefined;
-  const firstDamageFormula = firstWeaponItem?.damage || firstWeapon?.notes || "";
+  const firstDamageFormula = firstWeapon ? getCraftDamageFormula(firstWeapon, firstWeaponItem?.damage) : "";
 
   const scarsHtml = character.scars
     .map(
@@ -2103,7 +2122,7 @@ function bindTabCombateEvents() {
     if (!craft) return;
     if (skillInp) skillInp.value = String(getCraftTotal(craft, character));
     const item = character.items.find((entry) => entry.itemType === "Arma" && entry.name.trim().toLowerCase() === craft.name.trim().toLowerCase());
-    if (damageFormulaInput) damageFormulaInput.value = item?.damage || craft.notes || "";
+    if (damageFormulaInput) damageFormulaInput.value = getCraftDamageFormula(craft, item?.damage);
   };
   wSelect?.addEventListener("change", syncWeapon);
 
