@@ -379,7 +379,7 @@ function initOwlbearSDK() {
     // efetivo do popover aberto. Aplicar aqui evita depender do tamanho padrão
     // escolhido pelo Owlbear ao carregar a extensão.
     try {
-      await OBR.action.setWidth(1400);
+      await OBR.action.setWidth(1500);
       await OBR.action.setHeight(1400);
       const [actualWidth, actualHeight] = await Promise.all([
         OBR.action.getWidth(),
