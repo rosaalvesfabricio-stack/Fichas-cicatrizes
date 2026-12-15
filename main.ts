@@ -1925,17 +1925,28 @@ function getCraftDamageFormula(craft: CraftSkillEntry, itemFormula?: string): st
 function renderTabCombate(): string {
   const stats = calculateDerivedStats(character);
 
-  const weaponOptions = character.crafts
-    .filter((c) => c.type === "Arma")
-    .map((c) => `<option value="${c.id}">${escapeHtml(c.name || "Arma")} (${getCraftTotal(c, character)}%)</option>`)
+  const eligibleTargets = sceneTokens
+    .filter((token) => token.inBattle && token.hasSheet && (playerRole === "GM" || token.sheet?.characterType !== "NPC"));
+  const targetOptions = eligibleTargets
+    .map((token) => \`<option value="\${token.id}">\${escapeHtml(token.name)}</option>\`)
     .join("");
-  const targetOptions = sceneTokens
-    .filter((token) => token.inBattle && token.hasSheet && (playerRole === "GM" || token.sheet?.characterType !== "NPC"))
-    .map((token) => `<option value="${token.id}">${escapeHtml(token.name)}</option>`)
+  const weaponCrafts = character.crafts.filter((c) => c.type === "Arma");
+  const weaponOptions = weaponCrafts
+    .map((c) => \`<option value="\${c.id}">\${escapeHtml(c.name || "Arma")} (\${getCraftTotal(c, character)}%)</option>\`)
     .join("");
-  const firstWeapon = character.crafts.find((c) => c.type === "Arma");
+  const incarnateOptions = (character.incarnateAttacks || [])
+    .map((attack) => \`<option value="inc:\${attack.id}">\${escapeHtml(attack.name || "Ataque elemental sem nome")} — \${escapeHtml(character.incarnateAxis || "Elemento não definido")}</option>\`)
+    .join("");
+  const firstWeapon = weaponCrafts[0];
   const firstWeaponItem = firstWeapon ? character.items.find((item) => item.itemType === "Arma" && item.name.trim().toLowerCase() === firstWeapon.name.trim().toLowerCase()) : undefined;
-  const firstDamageFormula = firstWeapon ? getCraftDamageFormula(firstWeapon, firstWeaponItem?.damage) : "";
+  const firstIncarnateAttack = !firstWeapon ? character.incarnateAttacks?.[0] : undefined;
+  const firstIncarnateStats = firstIncarnateAttack ? getIncarnateAttackStats(firstIncarnateAttack) : undefined;
+  const firstIncarnateBde = firstIncarnateAttack ? getIncarnateBde(character.elementalEnergyMax) : "";
+  const firstDamageFormula = firstWeapon
+    ? getCraftDamageFormula(firstWeapon, firstWeaponItem?.damage)
+    : firstIncarnateStats && firstIncarnateStats.damage !== "Sem dano definido" && !firstIncarnateBde.includes("não definida") && firstIncarnateBde !== "Sem faixa definida"
+      ? \`\${firstIncarnateStats.damage}\${firstIncarnateBde}\`
+      : "";
 
   const scarsHtml = character.scars
     .map(
@@ -1978,7 +1989,8 @@ function renderTabCombate(): string {
             <label>ARMA / PERÍCIA TREINADA</label>
             <select id="atk-weapon-select">
               <option value="50">Selecionar arma cadastrada...</option>
-              ${weaponOptions}
+              ${weaponOptions ? `<optgroup label="Armas cadastradas">${weaponOptions}</optgroup>` : ""}
+              ${incarnateOptions ? `<optgroup label="Ataques de Meio-Encarnado">${incarnateOptions}</optgroup>` : ""}
             </select>
           </div>
           <div class="field-group">
@@ -1988,9 +2000,14 @@ function renderTabCombate(): string {
         </div>
 
         <div class="field-group" style="margin-bottom: 10px;">
-          <label>ALVO EM COMBATE (OPCIONAL)</label>
+          <label>ALVO DO TESTE DE ATAQUE (OPCIONAL)</label>
           <select id="atk-target-token"><option value="">Sem alvo selecionado</option>${targetOptions}</select>
-          <p class="section-sub">A Defesa Total do token será usada no ataque. O dano poderá ser aplicado diretamente à ficha.</p>
+          <p class="section-sub">A Defesa Total deste alvo será usada no teste de ataque.</p>
+        </div>
+        <div class="field-group" style="margin-bottom: 10px;">
+          <label>ALVOS QUE RECEBERÃO O DANO</label>
+          <select id="atk-damage-targets" multiple size="4" style="min-height:100px;">${targetOptions}</select>
+          <p class="section-sub">Selecione um ou vários inimigos. O mesmo dano rolado será aplicado a cada alvo, descontando a RD individual.</p>
         </div>
         <div class="grid-2" style="margin-bottom: 12px;">
           <div class="field-group"><label>DEFESA TOTAL DO ALVO</label><input id="atk-target-def" type="number" value="10" /></div>
