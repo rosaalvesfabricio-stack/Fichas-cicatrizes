@@ -627,10 +627,10 @@ body::-webkit-scrollbar {
 .basic-column,
 .tab-column {
   min-width: 0;
-  height: calc(100vh - 12px);
+  height: auto;
   min-height: 0;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
+  overflow: visible;
+  scrollbar-gutter: auto;
 }
 
 .basic-column .kpi-grid {
@@ -1780,10 +1780,41 @@ textarea {
 /* Rastreamento de sucessos da sessão — perícias e ofícios */
 .skill-row { display:grid;grid-template-columns:28px minmax(0,1fr) auto; }
 .session-mark-toggle { display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex:0 0 24px;cursor:pointer;color:var(--text-muted); }
-.session-mark-toggle input { position:absolute;opacity:0;width:1px;height:1px;pointer-events:none; }
-.session-mark-toggle span { display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border:1px solid var(--border-gold);border-radius:4px;background:var(--bg-card);color:transparent;font-size:.78rem;font-weight:900;transition:background .15s ease,color .15s ease,border-color .15s ease; }
-.session-mark-toggle input:checked + span { background:var(--gold-bright);border-color:var(--gold-bright);color:#17120c; }
-.session-mark-toggle input:focus-visible + span { outline:2px solid var(--gold-bright);outline-offset:2px; }
+.session-mark-toggle input {
+  position: static;
+  display: block;
+  appearance: none;
+  -webkit-appearance: none;
+  opacity: 1;
+  pointer-events: auto;
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+  margin: 0;
+  border: 1px solid var(--border-gold);
+  border-radius: 4px;
+  background: var(--bg-card);
+  cursor: pointer;
+  accent-color: var(--gold-bright);
+}
+.session-mark-toggle input:checked {
+  background: var(--gold-bright);
+  border-color: var(--gold-bright);
+}
+.session-mark-toggle input:checked::after {
+  content: "✓";
+  display: block;
+  color: #17120c;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 17px;
+  text-align: center;
+}
+.session-mark-toggle input:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+.session-mark-toggle span { display: none; }
 .craft-skill-card { position:relative;padding-left:42px; }
 .craft-session-mark { position:absolute;left:10px;top:14px; }
 .session-progress-panel { margin-top:18px;padding:14px;border:1px solid var(--border-gold);border-radius:8px;background:var(--bg-card); }
