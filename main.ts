@@ -642,6 +642,9 @@ function initOwlbearSDK() {
       activeTokenId = selection[0];
     }
     OBR.scene.items.onChange((items) => {
+      // O texto exibido sobre o token é a fonte prioritária para o nome da ficha.
+      void syncSheetNamesFromTokenText(items);
+
       // Cada token recebe sua própria ficha em branco assim que aparece na cena.
       // O controle de pendências evita duas atualizações simultâneas para o mesmo token.
       void ensureCharacterSheets(items).then((created) => {
@@ -651,7 +654,7 @@ function initOwlbearSDK() {
       const characterItems = items.filter((item) => item.layer === "CHARACTER");
       const signature = JSON.stringify(characterItems.map((item) => {
         const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-        return [item.id, item.createdUserId, item.position.x, item.position.y, item.scale.x, item.scale.y, item.rotation, sheet?.hpCurrent, sheet ? calculateDerivedStats(sheet).hpMax : null, sheet?.hideHpBarForPlayers, sheet?.showHpBar, sheet?.characterType, item.metadata[COMBAT_META_KEY] !== undefined];
+        return [item.id, item.name, getTokenText(item), item.createdUserId, item.position.x, item.position.y, item.scale.x, item.scale.y, item.rotation, sheet?.name, sheet?.hpCurrent, sheet ? calculateDerivedStats(sheet).hpMax : null, sheet?.hideHpBarForPlayers, sheet?.showHpBar, sheet?.characterType, item.metadata[COMBAT_META_KEY] !== undefined];
       }).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
       if (signature !== lastSceneCharacterSignature) {
         lastSceneCharacterSignature = signature;
@@ -919,6 +922,37 @@ async function activateTokenFromContext(tokenId: string) {
   }
 }
 
+function getTokenText(item: Item): string {
+  // Imagens usadas como tokens armazenam o rótulo em text.plainText.
+  const textContent = (item as Item & { text?: { plainText?: string } }).text;
+  return typeof textContent?.plainText === "string" ? textContent.plainText.trim() : "";
+}
+
+async function syncSheetNamesFromTokenText(tokens: Item[]): Promise<void> {
+  const updates = tokens.filter((token) => {
+    if (token.layer !== "CHARACTER") return false;
+    const label = getTokenText(token);
+    const raw = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+    return Boolean(label && raw && raw.name !== label);
+  });
+  if (!updates.length) return;
+
+  try {
+    await OBR.scene.items.updateItems(updates, (drafts) => {
+      for (const draft of drafts) {
+        const label = getTokenText(draft);
+        const raw = draft.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+        if (!label || !raw || raw.name === label) continue;
+        const updated = hydrateCharacter(raw);
+        updated.name = label;
+        draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(updated));
+      }
+    });
+  } catch (error) {
+    console.warn("[Cicatrizes] Não foi possível sincronizar o nome da ficha com o texto do token.", error);
+  }
+}
+
 async function ensureCharacterSheets(tokens: Item[]): Promise<boolean> {
   const missing = tokens.filter((token) =>
     token.layer === "CHARACTER" &&
@@ -935,7 +969,7 @@ async function ensureCharacterSheets(tokens: Item[]): Promise<boolean> {
         // Reconfere dentro da atualização para nunca sobrescrever uma ficha já criada.
         if (token.metadata[TOKEN_META_KEY]) continue;
         const blankSheet = createBlankCharacter();
-        blankSheet.name = token.name || "Mercenário";
+        blankSheet.name = getTokenText(token) || token.name || "Mercenário";
         token.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(blankSheet));
       }
     });
