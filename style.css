@@ -380,6 +380,54 @@ body.force-mobile .sheet-layout {
   gap: 8px;
 }
 
+/* Em telas estreitas, o cartão de Vida ocupa a linha inteira para não
+   comprimir o campo de HP entre o ícone e os indicadores secundários. */
+@media (max-width: 768px) {
+  body.force-mobile .basic-column .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  body.force-mobile .basic-column .kpi-hp {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  body.force-mobile .basic-column .kpi-hp .kpi-main {
+    min-width: 0;
+  }
+
+  body.force-mobile .basic-column .kpi-hp .hp-input {
+    width: 58px;
+    min-width: 58px;
+    height: 27px;
+    font-size: 1rem;
+  }
+
+  body.force-mobile .basic-column .kpi-hp .kpi-meta {
+    font-size: 0.66rem;
+  }
+
+  body.force-mobile .basic-column .kpi-card:not(.kpi-hp) {
+    min-width: 0;
+    padding: 6px 7px;
+    gap: 5px;
+  }
+
+  body.force-mobile .basic-column .kpi-card:not(.kpi-hp) .kpi-icon {
+    width: 23px;
+    height: 23px;
+  }
+
+  body.force-mobile .basic-column .kpi-card:not(.kpi-hp) .kpi-value {
+    font-size: 0.92rem;
+  }
+}
+
 @keyframes mobileMenuReveal {
   from { opacity: 0; transform: translateY(-5px); }
   to { opacity: 1; transform: translateY(0); }
