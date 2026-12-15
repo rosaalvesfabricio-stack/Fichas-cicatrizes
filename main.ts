@@ -1931,7 +1931,7 @@ function renderTabCrafts(): string {
               <div style="display:flex; align-items:center; gap:6px;">
                 <input type="number" data-craft-field="points" data-craft-id="${cr.id}" value="${cr.points}" aria-label="Pontos" />
                 <input type="number" data-craft-field="bonus" data-craft-id="${cr.id}" value="${cr.bonus}" aria-label="Bônus" />
-                <strong style="color:var(--gold-bright); min-width:34px; text-align:center;">${finalVal}%</strong>
+                <strong id="craft-final-${cr.id}" style="color:var(--gold-bright); min-width:34px; text-align:center;">${finalVal}%</strong>
                 <button type="button" class="mini-d100" data-roll-craft="${cr.id}">d100</button>
               </div>
             </div>
@@ -2118,7 +2118,11 @@ function bindTabBaseEvents() {
   const searchEl = document.getElementById("skill-search") as HTMLInputElement | null;
   searchEl?.addEventListener("input", () => {
     skillSearchQuery = searchEl.value;
-    renderBasicColumn();
+    const query = skillSearchQuery.trim().toLocaleLowerCase("pt-BR");
+    document.querySelectorAll<HTMLElement>(".skill-row").forEach((row) => {
+      const name = row.querySelector(".skill-name-btn")?.textContent || "";
+      row.hidden = !name.toLocaleLowerCase("pt-BR").includes(query);
+    });
   });
   const catEl = document.getElementById("skill-cat-filter") as HTMLSelectElement | null;
   catEl?.addEventListener("change", () => {
@@ -2191,8 +2195,9 @@ function bindTabCraftEvents() {
       if (!cr) return;
       const val = (el as HTMLInputElement).value;
       if (field === "points" || field === "bonus") {
-        cr[field] = parseInt(val, 10) || 0;
-        renderTabContent();
+        cr[field] = val.trim() === "" ? 0 : (parseInt(val, 10) || 0);
+        const finalLabel = document.getElementById(`craft-final-${id}`);
+        if (finalLabel) finalLabel.textContent = `${getCraftTotal(cr, character)}%`;
       } else {
         (cr[field] as string) = val;
       }
