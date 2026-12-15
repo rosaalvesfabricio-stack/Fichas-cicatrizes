@@ -149,6 +149,14 @@ document.addEventListener("DOMContentLoaded", () => {
   syncResponsiveMode();
   window.addEventListener("resize", syncResponsiveMode, { passive: true });
 
+  const requestedTab = new URLSearchParams(window.location.search).get("tab");
+  if (requestedTab === "mesa") {
+    currentTab = "mesa";
+    document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((button) => {
+      button.classList.toggle("active", button.dataset.tab === "mesa");
+    });
+  }
+
   bindTopbarEvents();
   bindThemeSelector();
   renderAll();
@@ -417,6 +425,28 @@ function initOwlbearSDK() {
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
     const iconUrl = new URL("./icon.svg", window.location.href).href;
+
+    // Atalho separado na barra de ferramentas do Owlbear para abrir direto na aba Mesa.
+    // A Action principal do manifest continua abrindo a ficha normalmente.
+    await OBR.tool.create({
+      id: `${EXT_ID}/mesa-shortcut`,
+      icons: [{ icon: iconUrl, label: "Abrir Mesa Cicatrizes" }],
+      onClick(_context, elementId) {
+        const mesaUrl = new URL("./index.html", window.location.href);
+        mesaUrl.searchParams.set("tab", "mesa");
+        void OBR.popover.open({
+          id: `${EXT_ID}/mesa-popover`,
+          url: mesaUrl.toString(),
+          width: 1600,
+          height: 1400,
+          anchorElementId: elementId,
+          anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+          transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
+        });
+        return false;
+      }
+    });
+
     // Um único comando de batalha alterna o estado do token selecionado.
     // Mantê-lo separado do menu de ficha evita callbacks concorrentes.
     await OBR.contextMenu.create({
