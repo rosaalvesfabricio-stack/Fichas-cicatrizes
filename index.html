@@ -82,7 +82,14 @@
         </button>
       </div>
 
-      <div class="sheet-layout">
+      <section id="no-owned-sheet" class="no-owned-sheet" hidden role="status">
+        <div class="no-owned-sheet-icon">✦</div>
+        <h2>NENHUMA FICHA VINCULADA</h2>
+        <p>Você ainda não possui uma ficha de personagem vinculada a este jogador.</p>
+        <p>Peça ao Mestre para vincular seu token a você. O campo <strong>JOGADOR</strong> da ficha deve conter seu nome de participante no Owlbear Rodeo.</p>
+      </section>
+
+      <div id="sheet-layout" class="sheet-layout">
         <aside class="basic-column" aria-label="Informações básicas do personagem">
           <!-- FAIXA DE 6 INDICADORES (KPI CARDS) -->
           <section class="kpi-grid" aria-label="Resumo do Personagem">
