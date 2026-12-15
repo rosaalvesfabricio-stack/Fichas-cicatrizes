@@ -640,7 +640,7 @@ function initOwlbearSDK() {
 
       // A instância do Mestre recebe as rolagens dos demais participantes
       // e as encaminha ao Discord. O ID impede duplicar a rolagem do próprio GM.
-      if (playerRole === "GM" && currentTab === "mesa" && !discordForwardedRollIds.has(entry.id) && acquireDiscordRelay()) {
+      if (playerRole === "GM" && !discordForwardedRollIds.has(entry.id) && acquireDiscordRelay()) {
         rememberDiscordForwardedRoll(entry.id);
         void sendRollToDiscord(entry);
       }
@@ -1015,7 +1015,7 @@ async function triggerRoll(params: {
 
   // A aba Mesa do Mestre é o relay central. A trava compartilhada entre os
   // popovers evita que duas janelas abertas pelo mesmo GM dupliquem mensagens.
-  if (playerRole === "GM" && currentTab === "mesa" && acquireDiscordRelay()) {
+  if (playerRole === "GM" && acquireDiscordRelay()) {
     rememberDiscordForwardedRoll(entry.id);
     void sendRollToDiscord(entry);
   }
@@ -1029,7 +1029,7 @@ function rememberDiscordForwardedRoll(id: string) {
   }
 }
 function acquireDiscordRelay(): boolean {
-  if (playerRole !== "GM" || currentTab !== "mesa") return false;
+  if (playerRole !== "GM") return false;
   try {
     const now = Date.now();
     const raw = localStorage.getItem(DISCORD_RELAY_LOCK_KEY);
