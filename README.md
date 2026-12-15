@@ -12,3 +12,19 @@ Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrize
 - O Bônus de Dano segue as faixas do manual, incluindo o ajuste de porte e o bônus de TAM dos Colossos do Povo Pedra.
 
 Para publicar, o GitHub Pages deve estar configurado para usar **GitHub Actions**. Cadastre a extensão no Owlbear com o manifesto em `https://rosaalvesfabricio-stack.github.io/Fichas-cicatrizes/manifest.json`.
+
+
+## Integração de rolagens com Discord (sem Render)
+
+A extensão envia os eventos de rolagem para um **Cloudflare Worker**, que encaminha os embeds ao Discord. A URL do webhook não deve ser colocada no código da extensão.
+
+1. No painel Cloudflare, abra **Workers & Pages** e crie um Worker.
+2. Copie o conteúdo de `cloudflare/worker.js` para o editor do Worker e publique.
+3. Nas configurações do Worker, crie a variável secreta `DISCORD_WEBHOOK_URL` com a URL do webhook do canal do Discord.
+4. Configure a variável de texto `ALLOWED_ORIGINS` com a origem da extensão: `https://rosaalvesfabricio-stack.github.io`.
+5. Copie a URL pública terminada em `.workers.dev`.
+6. No Owlbear, abra Configurações (⚙), cole a URL do Worker, teste a conexão e salve.
+
+O Worker oferece `GET /health` e `POST /api/roll`, mantendo o contrato usado pela extensão. Não é necessário alterar a URL do webhook quando ela fica apenas como segredo do Worker.
+
+**Proteção contra abuso:** CORS limita navegadores de outras origens, mas não autentica chamadas feitas por scripts externos. Como o endpoint precisa ser acessível aos jogadores, configure também uma regra de rate limiting no Cloudflare para limitar requisições a `/api/roll`. Nunca publique `DISCORD_WEBHOOK_URL` em arquivos do repositório.
