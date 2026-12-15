@@ -1778,7 +1778,7 @@ textarea {
 
 
 /* Rastreamento de sucessos da sessão — perícias e ofícios */
-.skill-row { grid-template-columns: 28px minmax(0, 1fr) auto; }
+.skill-row { display:grid;grid-template-columns:28px minmax(0,1fr) auto; }
 .session-mark-toggle { display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex:0 0 24px;cursor:pointer;color:var(--text-muted); }
 .session-mark-toggle input { position:absolute;opacity:0;width:1px;height:1px;pointer-events:none; }
 .session-mark-toggle span { display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border:1px solid var(--border-gold);border-radius:4px;background:var(--bg-card);color:transparent;font-size:.78rem;font-weight:900;transition:background .15s ease,color .15s ease,border-color .15s ease; }
@@ -1798,7 +1798,7 @@ textarea {
 .session-craft-notes { margin-top:12px; }
 .session-craft-notes textarea { width:100%;resize:vertical; }
 @media (max-width:640px) {
-  .skill-row { grid-template-columns:24px minmax(0,1fr) auto; }
+  .skill-row { display:grid;grid-template-columns:24px minmax(0,1fr) auto; }
   .session-progress-header { align-items:flex-start;flex-direction:column; }
   .session-progress-header .btn { width:100%; }
   .session-success-columns { grid-template-columns:minmax(0,1fr); }
