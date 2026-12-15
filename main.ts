@@ -255,6 +255,11 @@ function bindThemeSelector() {
 function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacter {
   const merged: CicatrizesCharacter = { ...createBlankCharacter(), ...raw };
   merged.coins = { po: 0, pl: 0, pp: 0, pc: 0, ...(raw.coins || {}) };
+  merged.sessionMarks = {
+    skills: Array.isArray(raw.sessionMarks?.skills) ? [...raw.sessionMarks.skills] : [],
+    crafts: Array.isArray(raw.sessionMarks?.crafts) ? [...raw.sessionMarks.crafts] : [],
+    craftNotes: typeof raw.sessionMarks?.craftNotes === "string" ? raw.sessionMarks.craftNotes : ""
+  };
 
   // Migra fichas antigas para os 27 nomes oficiais, preservando pontos e bônus
   // sempre que o nome antigo possui correspondência direta no Manual v0.9.
@@ -1619,6 +1624,10 @@ function renderTabBase(): string {
       const finalVal = getSkillTotal(sk, character);
       return `
         <div class="skill-row">
+          <label class="session-mark-toggle" title="Marcar esta perícia como sucesso na sessão">
+            <input type="checkbox" data-session-skill="${sk.id}" ${(character.sessionMarks?.skills || []).includes(sk.id) ? "checked" : ""} />
+            <span>✓</span>
+          </label>
           <div class="skill-meta">
             <button type="button" class="skill-name-btn" data-roll-skill="${sk.id}" title="Rolar ${sk.name} (${finalVal}%)">
               ${escapeHtml(sk.name)}
@@ -1823,6 +1832,10 @@ function renderTabCrafts(): string {
       const finalVal = getCraftTotal(cr, character);
       return `
         <div class="list-card craft-skill-card">
+          <label class="session-mark-toggle craft-session-mark" title="Marcar esta perícia de ofício como sucesso na sessão">
+            <input type="checkbox" data-session-craft="${cr.id}" ${(character.sessionMarks?.crafts || []).includes(cr.id) ? "checked" : ""} />
+            <span>✓</span>
+          </label>
           <div class="grid-4 craft-skill-grid">
             <div class="field-group">
               <label>ATAQUE / ARMA / OFÍCIO / ESCUDO</label>
@@ -2058,6 +2071,15 @@ function bindTabBaseEvents() {
     });
   });
 
+  document.querySelectorAll<HTMLInputElement>("[data-session-skill]").forEach((input) => {
+    input.addEventListener("change", () => {
+      const id = input.dataset.sessionSkill!;
+      const marks = character.sessionMarks ||= { skills: [], crafts: [], craftNotes: "" };
+      marks.skills = input.checked ? Array.from(new Set([...marks.skills, id])) : marks.skills.filter(markedId => markedId !== id);
+      scheduleSave();
+    });
+  });
+
   document.querySelectorAll<HTMLElement>("[data-roll-skill]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const id = btn.dataset.rollSkill!;
@@ -2119,6 +2141,15 @@ function bindTabCraftEvents() {
       renderTabContent();
       scheduleSave();
       recordAudit("REMOVE", "Ofício / Arma", `Removido "${cr?.name || "Sem nome"}"`);
+    });
+  });
+
+  document.querySelectorAll<HTMLInputElement>("[data-session-craft]").forEach((input) => {
+    input.addEventListener("change", () => {
+      const id = input.dataset.sessionCraft!;
+      const marks = character.sessionMarks ||= { skills: [], crafts: [], craftNotes: "" };
+      marks.crafts = input.checked ? Array.from(new Set([...marks.crafts, id])) : marks.crafts.filter(markedId => markedId !== id);
+      scheduleSave();
     });
   });
 
@@ -2652,6 +2683,40 @@ function renderTabFeitos(): string {
       <div class="grid-4">
         ${marcosHtml}
       </div>
+
+      <div class="session-progress-panel">
+        <div class="panel-header session-progress-header">
+          <div>
+            <h3 class="section-title">SUCESSOS DA SESSÃO</h3>
+            <p class="section-sub">Marque manualmente as perícias que tiveram sucesso. As marcações ficam salvas nesta ficha.</p>
+          </div>
+          <button type="button" id="btn-reset-session-marks" class="btn btn-danger">Resetar sessão</button>
+        </div>
+        <div class="session-success-columns">
+          <div class="session-success-group">
+            <strong>PERÍCIAS</strong>
+            <div id="session-success-skills" class="session-success-list">
+              ${(character.sessionMarks?.skills || []).map(id => {
+                const skill = character.skills.find(entry => entry.id === id);
+                return skill ? `<span class="session-success-chip">${escapeHtml(skill.name)}</span>` : "";
+              }).join("") || '<span class="session-empty">Nenhuma perícia marcada.</span>'}
+            </div>
+          </div>
+          <div class="session-success-group">
+            <strong>PERÍCIAS DE OFÍCIO, ATAQUES &amp; MAGIAS</strong>
+            <div id="session-success-crafts" class="session-success-list">
+              ${(character.sessionMarks?.crafts || []).map(id => {
+                const craft = character.crafts.find(entry => entry.id === id);
+                return craft ? `<span class="session-success-chip">${escapeHtml(craft.name || craft.type)}</span>` : "";
+              }).join("") || '<span class="session-empty">Nenhum ofício marcado.</span>'}
+            </div>
+          </div>
+        </div>
+        <div class="field-group session-craft-notes">
+          <label for="session-craft-notes">MARCAS DE OUTRAS PERÍCIAS DE OFÍCIO (MAGIA, ATAQUES, HABILIDADES ETC.)</label>
+          <textarea id="session-craft-notes" rows="3" placeholder="Anote sucessos que não aparecem como perícias cadastradas: nome da magia, ataque, habilidade ou teste...">${escapeHtml(character.sessionMarks?.craftNotes || "")}</textarea>
+        </div>
+      </div>
     </section>
 
     <section class="panel-card">
@@ -2695,6 +2760,20 @@ function renderTabFeitos(): string {
 }
 
 function bindTabFeitosEvents() {
+  const sessionNotes = document.getElementById("session-craft-notes") as HTMLTextAreaElement | null;
+  sessionNotes?.addEventListener("input", () => {
+    const marks = character.sessionMarks ||= { skills: [], crafts: [], craftNotes: "" };
+    marks.craftNotes = sessionNotes.value;
+    scheduleSave();
+  });
+
+  document.getElementById("btn-reset-session-marks")?.addEventListener("click", () => {
+    character.sessionMarks = { skills: [], crafts: [], craftNotes: "" };
+    scheduleSave();
+    renderTabContent();
+    showSimpleToast("Sessão resetada", "As marcações de sucesso e as anotações da sessão foram limpas.");
+  });
+
   const mTemp = document.getElementById("m-temp") as HTMLInputElement | null;
   mTemp?.addEventListener("input", () => {
     character.marcosTemp = Math.max(0, Math.min(3, parseInt(mTemp.value, 10) || 0));
