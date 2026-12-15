@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "source": "Manual dos Mercenários — Cicatrizes v0.9",
+  "enemy": {
+    "id": "cavaleiro-das-flores",
+    "name": "Cavaleiro das Flores",
+    "classification": "Feérico",
+    "defense": 17,
+    "hp": 19,
+    "move": "10,5 m",
+    "rd": 2,
+    "size": "Grande",
+    "calamity": "Maior",
+    "attributes": {
+      "FOR": 75,
+      "DES": 65,
+      "CON": 70,
+      "INT": 55,
+      "CAR": 80,
+      "EDU": 35,
+      "FE": 65,
+      "TAM": 85
+    },
+    "skills": {
+      "Atletismo": 75,
+      "Acrobacia": 65,
+      "Natureza": 80,
+      "Intuição": 70,
+      "Liderança": 75,
+      "Arcano": 60
+    },
+    "passives": [
+      [
+        "Nobreza Feérica",
+        "Criaturas feéricas aliadas em até 9 m recebem +5 em testes ofensivos."
+      ],
+      [
+        "Armadura Floral Viva",
+        "Possui RD 2 contra danos físicos não mágicos."
+      ],
+      [
+        "Aura Primaveril",
+        "Plantas e flores brotam ao redor da criatura. Aliados recuperam 1 PV ao iniciar o turno a até 3 m dela."
+      ]
+    ],
+    "actions": [
+      [
+        "Lança de Rosas",
+        "Ataque corpo a corpo. Acerto 75. Dano 1d12+1d4."
+      ],
+      [
+        "Carga do Jardim Eterno",
+        "Move-se até 9 m em linha reta e realiza um ataque com a Lança de Rosas. Caso acerte, o alvo deve vencer um teste de Atletismo ou fica Caído."
+      ],
+      [
+        "Espinhos Florescentes",
+        "Alcance 12 m. Acerto 70. Dano 2d6 perfurante."
+      ],
+      [
+        "Julgamento do Reino Feérico",
+        "Recarrega em 4 rodadas. Todas as criaturas hostis em um raio de 6 m realizam um teste de Fé. Em falha sofrem 2d8 de dano arcano e ficam Deslumbradas. Deslumbrado: -10 em ataques até o fim do próximo turno."
+      ]
+    ]
+  }
+}
