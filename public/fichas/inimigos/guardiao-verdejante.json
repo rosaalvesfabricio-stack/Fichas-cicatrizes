@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "source": "Manual dos Mercenários — Cicatrizes v0.9",
+  "enemy": {
+    "id": "guardiao-verdejante",
+    "name": "Guardião Verdejante",
+    "classification": "Encarnado",
+    "defense": 15,
+    "hp": 48,
+    "move": "10,5 m",
+    "rd": 3,
+    "size": "Grande",
+    "calamity": "Avançada",
+    "attributes": {
+      "FOR": 80,
+      "DES": 45,
+      "CON": 75,
+      "INT": 40,
+      "CAR": 30,
+      "EDU": 0,
+      "FE": 55,
+      "TAM": 85
+    },
+    "skills": {
+      "Atletismo": 80,
+      "Natureza": 80,
+      "Vigor": 75,
+      "Visão": 60,
+      "Intuição": 55,
+      "Rastreamento": 55
+    },
+    "passives": [
+      [
+        "Regeneração Natural",
+        "Recupera 1d4 PV no início do turno enquanto estiver em contato com solo natural ou vegetação."
+      ],
+      [
+        "Guardião Territorial",
+        "Recebe +10 em ataques e testes contra criaturas que estejam causando destruição à floresta."
+      ]
+    ],
+    "actions": [
+      [
+        "Braço de Carvalho",
+        "Ataque corpo a corpo. Acerto 75. Dano 1d12+1d4."
+      ],
+      [
+        "Raízes Aprisionadoras",
+        "Alcance 9 m. Um alvo deve vencer um teste de Atletismo ou fica Enredado. Enredado: movimento reduzido à metade e -10 em Esquiva."
+      ],
+      [
+        "Investida Arbórea",
+        "Move até 6 m em linha reta e realiza um ataque com Braço de Carvalho. Caso acerte, o alvo deve passar em Atletismo ou fica Caído."
+      ],
+      [
+        "Chamado da Mata Viva",
+        "Recarrega em 4 rodadas. Faz brotar cipós e arbustos em um raio de 6 m. A área torna-se terreno difícil e concede meia cobertura para criaturas escolhidas pelo Guardião."
+      ],
+      [
+        "Despertar da Floresta",
+        "Quando reduzido a metade da vida, ganha imediatamente 10 PV temporários e sua Regeneração Natural passa a recuperar 1d6 PV por rodada."
+      ]
+    ]
+  }
+}
