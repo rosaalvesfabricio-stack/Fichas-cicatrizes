@@ -435,7 +435,7 @@ function initOwlbearSDK() {
           id: HP_EDITOR_POPOVER_ID,
           url: editorUrl.toString(),
           width: 290,
-          height: 166,
+          height: 190,
           anchorElementId: token.id,
           anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
           transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
