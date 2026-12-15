@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "source": "Manual dos Mercenários — Cicatrizes v0.9",
+  "enemy": {
+    "id": "horror-do-abismo",
+    "name": "Horror do Abismo",
+    "classification": "Monstruosidade",
+    "defense": 17,
+    "hp": 92,
+    "move": "9 m",
+    "rd": 4,
+    "size": "Enorme",
+    "calamity": "Superior",
+    "attributes": {
+      "FOR": 90,
+      "DES": 45,
+      "CON": 90,
+      "INT": 40,
+      "CAR": 10,
+      "EDU": 0,
+      "FE": 0,
+      "TAM": 95
+    },
+    "skills": {
+      "Atletismo": 85,
+      "Vigor": 85,
+      "Intimidação": 70,
+      "Visão": 65,
+      "Ouvir": 60,
+      "Natureza": 40
+    },
+    "passives": [
+      [
+        "Muitos Olhos",
+        "Não pode ser surpreendido por ataques vindos de seus flancos."
+      ],
+      [
+        "Presença Antinatural",
+        "Criaturas que iniciam o turno a até 3 m devem realizar um teste de Fé. Em falha ficam Amedrontado 2 até o fim do turno."
+      ],
+      [
+        "Aberração Profunda",
+        "Imune a doenças, venenos e efeitos de medo."
+      ]
+    ],
+    "actions": [
+      [
+        "Pinças Colossais",
+        "Ataque corpo a corpo. Acerto 80. Dano 2d10+1d6. Caso acerte, o alvo fica Agarrado."
+      ],
+      [
+        "Cauda Espinhosa",
+        "Ataque corpo a corpo. Acerto 75. Dano 2d8+1d4. Alcance 3 m."
+      ],
+      [
+        "Rajada de Espinhos",
+        "Alcance 12 m. Acerto 70. Dano 2d6 perfurante em até três alvos diferentes."
+      ],
+      [
+        "Esmagar",
+        "Contra um alvo Agarrado, causa 3d8 de dano e derruba a vítima."
+      ]
+    ],
+    "reactions": [
+      [
+        "Retaliação Instintiva",
+        "Quando sofre dano corpo a corpo, realiza um ataque de Cauda Espinhosa contra o agressor."
+      ]
+    ]
+  }
+}
