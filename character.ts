@@ -201,6 +201,8 @@ export interface IncarnateAttackEntry {
 
 export interface CicatrizesCharacter {
   version: string;
+  /** Versão do modelo de investimento: 2 = custo dobrado acima de 50. */
+  pointCostVersion?: number;
   name: string;
   player: string;
   race: string;
@@ -572,6 +574,7 @@ export function createBlankCharacter(raceName = "Humano", subraceName?: string):
 
   const char: CicatrizesCharacter = {
     version: "0.9",
+    pointCostVersion: 2,
     name: "",
     player: "",
     race: profile.raceName,
@@ -848,7 +851,29 @@ function getAttributePointCost(value: number): number {
   return val <= 50 ? val : 50 + (val - 50) * 2;
 }
 
+/** Custo total para comprar um aumento a partir de um valor-base. */
+export function getPointsSpentForIncrease(baseValue: number, increase: number): number {
+  const base = Math.max(0, Number(baseValue) || 0);
+  const target = base + Math.max(0, Number(increase) || 0);
+  return Math.max(0, getAttributePointCost(target) - getAttributePointCost(base));
+}
+
+/** Converte pontos investidos em aumento: 1:1 até 50; depois 2:1. */
+export function getIncreaseFromPointsSpent(baseValue: number, pointsSpent: number): number {
+  const base = Math.max(0, Number(baseValue) || 0);
+  const budget = Math.max(0, Math.floor(Number(pointsSpent) || 0));
+  const pointsToFifty = Math.max(0, 50 - base);
+  const firstTierIncrease = Math.min(budget, pointsToFifty);
+  return firstTierIncrease + Math.floor((budget - firstTierIncrease) / 2);
+}
+
+/** Custo investido em um atributo acima do mínimo racial. */
+export function getAttributePointsSpent(value: number, minimum: number): number {
+  return Math.max(0, getAttributePointCost(value) - getAttributePointCost(minimum));
+}
+
 export function calculateTotalSkillPointsSpent(char: CicatrizesCharacter): number {
+  // SkillEntry.points e CraftSkillEntry.points armazenam pontos efetivamente investidos.
   const baseSkillsPts = char.skills.reduce((acc, sk) => acc + Math.max(0, sk.points || 0), 0);
   const craftPts = char.crafts.reduce((acc, cr) => acc + Math.max(0, cr.points || 0), 0);
   return baseSkillsPts + craftPts;
@@ -922,13 +947,15 @@ export function calculateDerivedStats(char: CicatrizesCharacter) {
 export function getSkillTotal(skill: SkillEntry, char: CicatrizesCharacter): number {
   const attrBonus = getAttributeBonus(char.attributes[skill.attr]);
   const minRace = getSkillRaceMinimum(skill, char);
-  const raw = minRace + (skill.points || 0) + attrBonus + (skill.tempBonus || 0);
+  const purchasedIncrease = getIncreaseFromPointsSpent(minRace, skill.points || 0);
+  const raw = minRace + purchasedIncrease + attrBonus + (skill.tempBonus || 0);
   return Math.max(1, Math.min(100, raw));
 }
 
 export function getCraftTotal(craft: CraftSkillEntry, char: CicatrizesCharacter): number {
   const attrBonus = craft.attr ? getAttributeBonus(char.attributes[craft.attr]) : 0;
-  const raw = (craft.points || 0) + attrBonus + (craft.bonus || 0);
+  const purchasedIncrease = getIncreaseFromPointsSpent(0, craft.points || 0);
+  const raw = purchasedIncrease + attrBonus + (craft.bonus || 0);
   return Math.max(1, Math.min(100, raw));
 }
 
