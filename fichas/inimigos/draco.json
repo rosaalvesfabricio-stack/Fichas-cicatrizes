@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "source": "Manual dos Mercenários — Cicatrizes v0.9",
+  "enemy": {
+    "id": "draco",
+    "name": "Draco",
+    "classification": "Draco, Falso Dragão",
+    "defense": 14,
+    "hp": 35,
+    "move": "12 m",
+    "rd": 3,
+    "size": "Grande",
+    "calamity": "Maior",
+    "attributes": {
+      "FOR": 80,
+      "DES": 55,
+      "CON": 85,
+      "INT": 15,
+      "CAR": 10,
+      "EDU": 0,
+      "FE": 0,
+      "TAM": 90
+    },
+    "skills": {
+      "Visão": 55,
+      "Ouvir": 50,
+      "Atletismo": 80,
+      "Rastreamento": 40,
+      "Vigor": 70,
+      "Natureza": 30
+    },
+    "passives": [
+      [
+        "Falso Dragão",
+        "Apesar da aparência semelhante à dos dragões, dracos são apenas grandes predadores. Não utilizam magia, não falam e não possuem inteligência avançada."
+      ],
+      [
+        "Corpo Maciço",
+        "Conta como uma categoria acima para empurrões, bloqueios e investidas."
+      ],
+      [
+        "Fúria Territorial",
+        "Recebe +10 em ataques enquanto estiver defendendo seu ninho ou território."
+      ]
+    ],
+    "actions": [
+      [
+        "Mordida Brutal",
+        "Ataque corpo a corpo. Acerto 70. Dano 1d10+1d6."
+      ],
+      [
+        "Golpe de Cauda",
+        "Ataque corpo a corpo. Acerto 60. Dano 1d8+1d6. Alvos Médios ou menores devem passar em Atletismo ou ficam Caídos."
+      ],
+      [
+        "Investida",
+        "Move até seu deslocamento e realiza um ataque de mordida. Caso acerte, causa +1d6 de dano."
+      ],
+      [
+        "Rugido Ameaçador",
+        "Criaturas a até 6 m realizam teste de Intuição ou sofrem Amedrontado por 1 rodada."
+      ]
+    ]
+  }
+}
