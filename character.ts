@@ -552,7 +552,7 @@ export function createBlankCharacter(raceName = "Humano", subraceName?: string):
     hpBonus: 0,
     hideHpBarForPlayers: false,
     showHpBar: false,
-    characterType: "PLAYER",
+    characterType: "NPC",
     defBonus: 0,
     armorDef: 0,
     shieldDef: 0,
