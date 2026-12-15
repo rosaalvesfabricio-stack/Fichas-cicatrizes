@@ -308,6 +308,16 @@ function initOwlbearSDK() {
         },
         {
           icon: iconUrl,
+          label: "Mostrar barra de vida",
+          filter: {
+            every: [
+              { key: "layer", value: "CHARACTER" },
+              { key: ["metadata", TOKEN_META_KEY, "showHpBar"], value: false }
+            ]
+          }
+        },
+        {
+          icon: iconUrl,
           label: "Ocultar barra de vida",
           filter: {
             every: [
