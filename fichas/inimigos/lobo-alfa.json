@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "source": "Manual dos Mercenários — Cicatrizes v0.9",
+  "enemy": {
+    "id": "lobo-alfa",
+    "name": "Lobo Alfa",
+    "classification": "Animal",
+    "defense": 0,
+    "hp": 18,
+    "move": "12 m",
+    "rd": 1,
+    "size": "Médio",
+    "calamity": "Menor",
+    "attributes": {
+      "FOR": 60,
+      "DES": 70,
+      "CON": 55,
+      "INT": 45,
+      "CAR": 30,
+      "EDU": 0,
+      "FE": 0,
+      "TAM": 50
+    },
+    "skills": {
+      "Visão": 55,
+      "Ouvir": 60,
+      "Rastreamento": 75,
+      "Atletismo": 65,
+      "Intuição": 45,
+      "Vigor": 55
+    },
+    "passives": [
+      [
+        "Faro Aguçado",
+        "Recebe +15 em rastreamento por cheiro."
+      ],
+      [
+        "Líder da Matilha",
+        "Aliados em até 9 m recebem +5 em ataques."
+      ]
+    ],
+    "actions": [
+      [
+        "Mordida Dominante",
+        "Ataque corpo a corpo, Acerto 65, dano 1d8+1. Se acertar, o alvo sofre -5 na Defesa contra lobos até o próximo turno."
+      ],
+      [
+        "Uivo do Alfa",
+        "Todos os lobos aliados que puderem ouvir recebem +5 em ataques e Atletismo até o final da próxima rodada."
+      ],
+      [
+        "Salto Predatório",
+        "Move até 6 m e realiza uma Mordida Dominante sem provocar ataques de oportunidade."
+      ]
+    ]
+  }
+}
