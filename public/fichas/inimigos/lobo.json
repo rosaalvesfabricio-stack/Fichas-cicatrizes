@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "source": "Manual dos Mercenários — Cicatrizes v0.9",
+  "enemy": {
+    "id": "lobo",
+    "name": "Lobo",
+    "classification": "Animal",
+    "defense": 0,
+    "hp": 9,
+    "move": "12 m",
+    "rd": 0,
+    "size": "Médio",
+    "calamity": "Menor",
+    "attributes": {
+      "FOR": 45,
+      "DES": 65,
+      "CON": 40,
+      "INT": 35,
+      "CAR": 15,
+      "EDU": 0,
+      "FE": 0,
+      "TAM": 35
+    },
+    "skills": {
+      "Visão": 45,
+      "Ouvir": 50,
+      "Rastreamento": 60,
+      "Atletismo": 50,
+      "Vigor": 40
+    },
+    "passives": [
+      [
+        "Faro Aguçado",
+        "Recebe +10 em testes para seguir rastros por cheiro."
+      ],
+      [
+        "Caçador de Matilha",
+        "Recebe +5 nos ataques contra alvos adjacentes a outro lobo aliado."
+      ],
+      [
+        "Visão Noturna",
+        "Ignora penalidades comuns de penumbra."
+      ]
+    ],
+    "actions": [
+      [
+        "Mordida",
+        "Ataque corpo a corpo, Acerto 55, dano 1d6. Se acertar um alvo já adjacente a outro lobo, causa +1 de dano."
+      ],
+      [
+        "Investida",
+        "Move até o dobro do deslocamento em linha reta e realiza uma Mordida. Se acertar, o alvo deve passar em Atletismo ou fica Caído."
+      ]
+    ]
+  }
+}
