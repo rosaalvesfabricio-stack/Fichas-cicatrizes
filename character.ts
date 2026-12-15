@@ -286,7 +286,7 @@ export const RACE_CATALOG: RaceDefinition[] = [
     max: { FOR: 80, DES: 90, CON: 75, INT: 80, EDU: 75, CAR: 80, FE: 75, TAM: 75 },
     basePassives: "Reflexos Felinos (+5 Defesa Base vs Ataques de Oportunidade).",
     subraces: [
-      { name: "Cattus", porte: "Pequeno", minOverride: { TAM: 20 }, maxOverride: { TAM: 40 }, skillBonus: { Intuição: 10 }, bonusText: "+10 Empatia / Ler Pessoas." },
+      { name: "Cattus", porte: "Pequeno", minOverride: { TAM: 20 }, maxOverride: { TAM: 40 }, skillBonus: { Intuição: 10 }, bonusText: "+10 Intuição." },
       { name: "Leonino", porte: "Médio", minOverride: { TAM: 50 }, maxOverride: { TAM: 75 }, bonusText: "+2 de dano no 1º ataque corpo a corpo que acertar na rodada." },
       { name: "Lynxari", porte: "Médio", minOverride: { TAM: 45 }, maxOverride: { TAM: 70 }, skillBonus: { Rastreamento: 10 }, bonusText: "+10 Rastreamento." },
       { name: "Onalis", porte: "Médio", minOverride: { TAM: 40 }, maxOverride: { TAM: 65 }, bonusText: "+5 em ataques à distância se mover até metade do deslocamento." },
@@ -349,11 +349,10 @@ export const RACE_CATALOG: RaceDefinition[] = [
     porte: "Médio",
     min: { FOR: 20, DES: 20, CON: 20, INT: 20, EDU: 15, CAR: 20, FE: 20, TAM: 35 },
     max: { FOR: 80, DES: 80, CON: 80, INT: 75, EDU: 70, CAR: 80, FE: 80, TAM: 85 },
-    skillBonus: { Intuição: 5, Rastreamento: 5 },
     basePassives: "Imunidade à Licantropia; +5 em Intuição e Rastreamento quando seguir trilha, proteger território ou agir junto de aliados.",
     subraces: [
       { name: "Lobo", porte: "Médio", minOverride: { TAM: 45 }, maxOverride: { TAM: 85 }, skillBonus: { Rastreamento: 10 }, bonusText: "+10 Rastreamento." },
-      { name: "Cão", porte: "Médio", minOverride: { TAM: 35 }, maxOverride: { TAM: 75 }, skillBonus: { Intuição: 10 }, bonusText: "+10 Empatia / Ler Pessoas." },
+      { name: "Cão", porte: "Médio", minOverride: { TAM: 35 }, maxOverride: { TAM: 75 }, skillBonus: { Intuição: 10 }, bonusText: "+10 Intuição." },
       { name: "Raposa", porte: "Pequeno", minOverride: { TAM: 20 }, maxOverride: { TAM: 45 }, skillBonus: { Furtividade: 10 }, bonusText: "+10 Furtividade." },
       { name: "Chacal", porte: "Médio", minOverride: { TAM: 40 }, maxOverride: { TAM: 70 }, bonusText: "+5 para pressionar ou cercar alvo ferido." }
     ]
