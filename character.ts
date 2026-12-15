@@ -286,7 +286,7 @@ export const RACE_CATALOG: RaceDefinition[] = [
     max: { FOR: 80, DES: 90, CON: 75, INT: 80, EDU: 75, CAR: 80, FE: 75, TAM: 75 },
     basePassives: "Reflexos Felinos (+5 Defesa Base vs Ataques de Oportunidade).",
     subraces: [
-      { name: "Cattus", porte: "Pequeno", minOverride: { TAM: 20 }, maxOverride: { TAM: 40 }, skillBonus: { "Empatia / Ler Pessoas": 10 }, bonusText: "+10 Empatia / Ler Pessoas." },
+      { name: "Cattus", porte: "Pequeno", minOverride: { TAM: 20 }, maxOverride: { TAM: 40 }, skillBonus: { Intuição: 10 }, bonusText: "+10 Empatia / Ler Pessoas." },
       { name: "Leonino", porte: "Médio", minOverride: { TAM: 50 }, maxOverride: { TAM: 75 }, bonusText: "+2 de dano no 1º ataque corpo a corpo que acertar na rodada." },
       { name: "Lynxari", porte: "Médio", minOverride: { TAM: 45 }, maxOverride: { TAM: 70 }, skillBonus: { Rastreamento: 10 }, bonusText: "+10 Rastreamento." },
       { name: "Onalis", porte: "Médio", minOverride: { TAM: 40 }, maxOverride: { TAM: 65 }, bonusText: "+5 em ataques à distância se mover até metade do deslocamento." },
@@ -349,10 +349,11 @@ export const RACE_CATALOG: RaceDefinition[] = [
     porte: "Médio",
     min: { FOR: 20, DES: 20, CON: 20, INT: 20, EDU: 15, CAR: 20, FE: 20, TAM: 35 },
     max: { FOR: 80, DES: 80, CON: 80, INT: 75, EDU: 70, CAR: 80, FE: 80, TAM: 85 },
-    basePassives: "Imunidade à Licantropia; +5 Intuição/Rastreamento em trilha ou matilha.",
+    skillBonus: { Intuição: 5, Rastreamento: 5 },
+    basePassives: "Imunidade à Licantropia; +5 em Intuição e Rastreamento quando seguir trilha, proteger território ou agir junto de aliados.",
     subraces: [
       { name: "Lobo", porte: "Médio", minOverride: { TAM: 45 }, maxOverride: { TAM: 85 }, skillBonus: { Rastreamento: 10 }, bonusText: "+10 Rastreamento." },
-      { name: "Cão", porte: "Médio", minOverride: { TAM: 35 }, maxOverride: { TAM: 75 }, skillBonus: { "Empatia / Ler Pessoas": 10 }, bonusText: "+10 Empatia / Ler Pessoas." },
+      { name: "Cão", porte: "Médio", minOverride: { TAM: 35 }, maxOverride: { TAM: 75 }, skillBonus: { Intuição: 10 }, bonusText: "+10 Empatia / Ler Pessoas." },
       { name: "Raposa", porte: "Pequeno", minOverride: { TAM: 20 }, maxOverride: { TAM: 45 }, skillBonus: { Furtividade: 10 }, bonusText: "+10 Furtividade." },
       { name: "Chacal", porte: "Médio", minOverride: { TAM: 40 }, maxOverride: { TAM: 70 }, bonusText: "+5 para pressionar ou cercar alvo ferido." }
     ]
@@ -462,36 +463,36 @@ export const ARCHETYPES_LIST = [
 ];
 
 export function createDefaultSkills(): SkillEntry[] {
+  // Lista oficial de 27 perícias fixas — Manual dos Mercenários, Cicatrizes v0.9.
+  // Perícias de armas, instrumentos, elementos e demais Ofícios ficam em crafts.
   const raw: Array<[string, AttributeKey, number, SkillEntry["category"]]> = [
-    ["Acrobacia", "DES", 15, "Física"],
-    ["Arcano", "INT", 1, "Mística"],
-    ["Arremesso", "DES", 15, "Combate"],
-    ["Arrombamento", "DES", 1, "Exploração"],
-    ["Atletismo", "FOR", 20, "Física"],
-    ["Autoridade / Liderança", "CAR", 10, "Social"],
-    ["Cavalgar / Montaria", "DES", 10, "Exploração"],
-    ["Disfarce", "CAR", 5, "Social"],
-    ["Empatia / Ler Pessoas", "INT", 15, "Social"],
-    ["Enganação", "CAR", 10, "Social"],
-    ["Esquiva", "DES", 10, "Combate"],
-    ["Furtividade", "DES", 20, "Exploração"],
-    ["História & Doutrinas", "EDU", 10, "Mística"],
-    ["Intimidação", "CAR", 10, "Social"],
-    ["Investigação", "INT", 10, "Exploração"],
-    ["Luta Desarmada", "FOR", 20, "Combate"],
-    ["Medicina", "EDU", 5, "Mística"],
-    ["Natureza", "EDU", 10, "Exploração"],
-    ["Navegação", "INT", 10, "Exploração"],
-    ["Negociação / Pechincha", "CAR", 10, "Social"],
-    ["Ocultismo & Eixos", "INT", 5, "Mística"],
+    ["Visão", "INT", 25, "Exploração"],
     ["Ouvir", "INT", 20, "Exploração"],
-    ["Persuasão", "CAR", 10, "Social"],
-    ["Primeiros Socorros", "EDU", 15, "Mística"],
-    ["Rastreamento", "INT", 10, "Exploração"],
-    ["Religião & Cultos", "FE", 10, "Mística"],
+    ["Furtividade", "DES", 20, "Exploração"],
+    ["Atletismo", "FOR", 20, "Física"],
+    ["Acrobacia", "DES", 15, "Física"],
     ["Sobrevivência", "INT", 10, "Exploração"],
+    ["Navegação", "INT", 10, "Exploração"],
+    ["Rastreamento", "INT", 10, "Exploração"],
+    ["Esquiva", "DES", 10, "Combate"],
     ["Vigor", "CON", 10, "Física"],
-    ["Visão / Percepção", "INT", 25, "Exploração"]
+    ["Persuasão", "CAR", 10, "Social"],
+    ["Enganação", "CAR", 5, "Social"],
+    ["Intimidação", "CAR", 10, "Social"],
+    ["Intuição", "INT", 10, "Social"],
+    ["Etiqueta", "EDU", 5, "Social"],
+    ["Liderança", "CAR", 5, "Social"],
+    ["Religião", "EDU", 5, "Mística"],
+    ["Ocultismo", "INT", 5, "Mística"],
+    ["Arcano", "INT", 5, "Mística"],
+    ["História", "EDU", 5, "Mística"],
+    ["Natureza", "INT", 10, "Exploração"],
+    ["Investigação", "INT", 10, "Exploração"],
+    ["Idiomas", "EDU", 1, "Mística"],
+    ["Primeiros Socorros", "EDU", 10, "Mística"],
+    ["Medicina", "EDU", 5, "Mística"],
+    ["Arrombamento", "DES", 1, "Exploração"],
+    ["Arremesso", "DES", 15, "Combate"]
   ];
 
   return raw.map(([name, attr, base, category], idx) => ({
@@ -504,7 +505,6 @@ export function createDefaultSkills(): SkillEntry[] {
     category
   }));
 }
-
 export function createBlankCharacter(raceName = "Humano", subraceName?: string): CicatrizesCharacter {
   const profile = getEffectiveRaceProfile(raceName, subraceName);
   const initialAttrs: Record<AttributeKey, number> = { ...profile.min };
@@ -634,7 +634,7 @@ export function createExampleCharacter(): CicatrizesCharacter {
     Esquiva: 20,
     Sobrevivência: 20,
     Intimidação: 15,
-    "Visão / Percepção": 15,
+    "Visão": 15,
     Rastreamento: 15
   };
   base.skills = base.skills.map((s) => ({
