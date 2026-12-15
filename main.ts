@@ -570,24 +570,26 @@ async function updateQuickTokenControls(tokenId: string | null) {
         </label>
       </div>
       <div style="display:flex;gap:8px;margin-top:10px">
-        <button id="cicatrizes-quick-hp-save" type="button" style="flex:1;padding:8px;background:#754b2d;color:#fff;border:1px solid #b47d43;border-radius:6px;cursor:pointer">Salvar HP</button>
         <button id="cicatrizes-quick-hp-bar" type="button" style="flex:1;padding:8px;background:#30343a;color:#fff;border:1px solid #75664f;border-radius:6px;cursor:pointer">${sheet.showHpBar ? "Esconder barra" : "Revelar barra"}</button>
+        <span style="align-self:center;color:#8f9a8f;font-size:11px">Salvamento automático</span>
       </div>`;
     if (!existing) document.body.appendChild(panel);
 
     panel.querySelector("#cicatrizes-quick-close")?.addEventListener("click", () => panel.remove());
-    panel.querySelector("#cicatrizes-quick-hp-save")?.addEventListener("click", async () => {
+    const saveQuickHp = async () => {
       const currentInput = panel.querySelector("#cicatrizes-quick-hp-current") as HTMLInputElement | null;
       const maxInput = panel.querySelector("#cicatrizes-quick-hp-max") as HTMLInputElement | null;
       const current = Number(currentInput?.value);
-      const maximum = Math.max(1, Math.floor(Number(maxInput?.value)));
-      if (!Number.isFinite(current) || !Number.isFinite(maximum)) {
-        showSimpleToast("HP inválido", "Informe valores numéricos para a vida atual e máxima.");
+      const maximumValue = Number(maxInput?.value);
+      if (!Number.isFinite(current) || !Number.isFinite(maximumValue) || maximumValue < 1) {
+        showSimpleToast("HP inválido", "Informe valores numéricos válidos para a vida atual e máxima.");
         return;
       }
+      const maximum = Math.floor(maximumValue);
       await updateTokenHp(tokenId, current, maximum);
-      showSimpleToast("HP atualizado", `${current} / ${maximum} PV`);
-    });
+    };
+    panel.querySelector("#cicatrizes-quick-hp-current")?.addEventListener("change", () => { void saveQuickHp(); });
+    panel.querySelector("#cicatrizes-quick-hp-max")?.addEventListener("change", () => { void saveQuickHp(); });
     panel.querySelector("#cicatrizes-quick-hp-bar")?.addEventListener("click", async () => {
       await OBR.scene.items.updateItems([tokenId], (items) => {
         for (const item of items) {
