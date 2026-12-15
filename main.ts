@@ -5098,7 +5098,7 @@ async function loadDynamicBestiaryOptions() {
     const response = await fetch(backendUrl + "/api/bestiary", { cache: "no-cache" });
     if (!response.ok) return;
     const data = await response.json() as { files?: Array<{ id: string; name: string }> };
-    dynamicBestiaryOptions = (data.files || []).filter(file => file.id && file.name).map(file => [file.id, file.name]);
+    dynamicBestiaryOptions = (data.files || []).filter(file => file.id && file.name).map(file => [file.id, file.name] as [string, string]);
     const selected = select.value;
     const all = [...ENEMY_PRESET_OPTIONS, ...dynamicBestiaryOptions.filter(([id]) => !ENEMY_PRESET_OPTIONS.some(([knownId]) => knownId === id))];
     select.innerHTML = all.map(([id, name]) => '<option value="' + escapeHtml(id) + '">' + escapeHtml(name) + '</option>').join("");
