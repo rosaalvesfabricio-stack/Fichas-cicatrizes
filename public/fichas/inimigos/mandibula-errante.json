@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "source": "Manual dos Mercenários — Cicatrizes v0.9",
+  "enemy": {
+    "id": "mandibula-errante",
+    "name": "Mandíbula Errante",
+    "classification": "Flora",
+    "defense": 0,
+    "hp": 25,
+    "move": "10,5 m",
+    "rd": 1,
+    "size": "Médio",
+    "calamity": "Maior",
+    "attributes": {
+      "FOR": 65,
+      "DES": 65,
+      "CON": 60,
+      "INT": 25,
+      "CAR": 0,
+      "EDU": 0,
+      "FE": 0,
+      "TAM": 70
+    },
+    "skills": {
+      "Atletismo": 70,
+      "Furtividade": 60,
+      "Vigor": 65,
+      "Visão": 55,
+      "Natureza": 50
+    },
+    "passives": [
+      [
+        "Predador Silencioso",
+        "Recebe +10 em testes de Furtividade quando parado entre vegetação."
+      ],
+      [
+        "Fotossíntese Sombria",
+        "Recupera 1 PV por rodada enquanto estiver sob luz solar direta ou em terreno fértil."
+      ],
+      [
+        "Carapaça Vegetal",
+        "Possui RD 1 contra ataques cortantes e perfurantes comuns."
+      ]
+    ],
+    "actions": [
+      [
+        "Mordida Serrilhada",
+        "Ataque corpo a corpo. Acerto 70. Dano 1d10+1d4. Se causar dano, o alvo sofre Sangramento. 1 de dano no início do turno até estancar."
+      ],
+      [
+        "Salto Predatório",
+        "Move-se até 6 m em linha reta e realiza uma Mordida Serrilhada. Caso acerte, o alvo deve passar em Atletismo ou fica Caído. Caído: precisa gastar uma ação para se levantar."
+      ],
+      [
+        "Cipós Estranguladores",
+        "Alcance 3 m. Acerto 60. Dano 1d6. O alvo fica Agarrado e sofre 1d6 de dano adicional no início de cada turno até escapar com Atletismo."
+      ],
+      [
+        "Frenesi Carnívoro",
+        "Quando fica abaixo de metade da vida, realiza uma Mordida Serrilhada adicional por rodada."
+      ]
+    ]
+  }
+}
