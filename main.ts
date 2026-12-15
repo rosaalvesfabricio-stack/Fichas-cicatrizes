@@ -77,12 +77,13 @@ type TabId =
 let currentTab: TabId = "base";
 let character: CicatrizesCharacter = loadLocalSheet();
 let activeTokenId: string | null = null;
-let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; inBattle: boolean; sheet?: CicatrizesCharacter }> = [];
+let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; inBattle: boolean; ownerId?: string; sheet?: CicatrizesCharacter }> = [];
 let rollLog: RollLogEntry[] = [];
 let auditLog: SheetAuditEntry[] = loadLocalAudit();
 let obrReady = false;
 let playerRole: "GM" | "PLAYER" = "PLAYER";
 let playerName = "Jogador";
+let playerId = "";
 let hideHpBarsForPlayers = false;
 let lastSceneCharacterSignature = "";
 const pendingSheetTokenIds = new Set<string>();
@@ -416,6 +417,7 @@ function initOwlbearSDK() {
     try {
       playerRole = await OBR.player.getRole();
       playerName = await OBR.player.getName();
+      playerId = await OBR.player.getId();
       updateGmButtonVisibility();
       if (currentTab === "mesa" || currentTab === "mestre") renderTabContent();
     } catch {
@@ -593,7 +595,7 @@ function initOwlbearSDK() {
       const characterItems = items.filter((item) => item.layer === "CHARACTER");
       const signature = JSON.stringify(characterItems.map((item) => {
         const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-        return [item.id, item.position.x, item.position.y, item.scale.x, item.scale.y, item.rotation, sheet?.hpCurrent, sheet ? calculateDerivedStats(sheet).hpMax : null, sheet?.hideHpBarForPlayers, sheet?.showHpBar, sheet?.characterType, item.metadata[COMBAT_META_KEY] !== undefined];
+        return [item.id, item.createdUserId, item.position.x, item.position.y, item.scale.x, item.scale.y, item.rotation, sheet?.hpCurrent, sheet ? calculateDerivedStats(sheet).hpMax : null, sheet?.hideHpBarForPlayers, sheet?.showHpBar, sheet?.characterType, item.metadata[COMBAT_META_KEY] !== undefined];
       }).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
       if (signature !== lastSceneCharacterSignature) {
         lastSceneCharacterSignature = signature;
@@ -845,7 +847,7 @@ async function activateTokenFromContext(tokenId: string) {
     if (!token) return;
 
     const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-    if (!canAccessCharacterSheet(sheet)) {
+    if (!canAccessCharacterSheet(sheet, token.createdUserId)) {
       showSimpleToast("Ficha não vinculada a você", "Você só pode abrir fichas de personagem vinculadas ao seu nome de jogador no Owlbear Rodeo.");
       return;
     }
@@ -901,13 +903,14 @@ async function refreshSceneTokens() {
         name: sheet?.name || item.name || "Token sem nome",
         hasSheet: Boolean(sheet),
         inBattle: item.metadata[COMBAT_META_KEY] !== undefined,
+        ownerId: item.createdUserId,
         sheet
       };
     });
 
     if (activeTokenId) {
       const selected = sceneTokens.find(t => t.id === activeTokenId);
-      if (!selected || !canAccessCharacterSheet(selected.sheet)) activeTokenId = null;
+      if (!selected || !canAccessCharacterSheet(selected.sheet, selected.ownerId)) activeTokenId = null;
     }
 
     if (activeTokenId) {
@@ -918,7 +921,7 @@ async function refreshSceneTokens() {
     } else {
       const available = playerRole === "GM"
         ? sceneTokens.find(t => t.hasSheet)
-        : sceneTokens.find(t => t.hasSheet && canAccessCharacterSheet(t.sheet));
+        : sceneTokens.find(t => t.hasSheet && canAccessCharacterSheet(t.sheet, t.ownerId));
       if (available?.sheet) {
         activeTokenId = available.id;
         character = hydrateCharacter(available.sheet);
@@ -941,7 +944,7 @@ function renderTokenSelector() {
 
   const isPlayerInRoom = obrReady && playerRole !== "GM";
   const available = sceneTokens.filter(tk =>
-    tk.hasSheet && (playerRole === "GM" || canAccessCharacterSheet(tk.sheet))
+    tk.hasSheet && (playerRole === "GM" || canAccessCharacterSheet(tk.sheet, tk.ownerId))
   );
   const options: string[] = [];
   if (!isPlayerInRoom) options.push(`<option value="local">Ficha Local (Navegador)</option>`);
@@ -1187,7 +1190,7 @@ function bindTopbarEvents() {
       return;
     }
     const found = sceneTokens.find((t) => t.id === val);
-    if (!found || !canAccessCharacterSheet(found.sheet)) {
+    if (!found || !canAccessCharacterSheet(found.sheet, found.ownerId)) {
       tokenSelect.value = activeTokenId || "";
       showSimpleToast("Ficha não vinculada a você", "Você só pode abrir fichas vinculadas ao seu jogador.");
       return;
@@ -1353,19 +1356,24 @@ function normalizePlayerName(value: string | undefined | null): string {
   return (value || "").trim().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("pt-BR");
 }
 
-function canAccessCharacterSheet(sheet: CicatrizesCharacter | undefined): boolean {
+function canAccessCharacterSheet(sheet: CicatrizesCharacter | undefined, ownerId?: string): boolean {
   if (!sheet) return false;
   if (!obrReady || playerRole === "GM") return true;
-  return sheet.characterType === "PLAYER"
-    && normalizePlayerName(sheet.player) !== ""
+  if (sheet.characterType !== "PLAYER") return false;
+
+  // A propriedade nativa do Owlbear tem prioridade: Owner atribuído pelo Mestre
+  // corresponde ao createdUserId do token e ao ID do jogador conectado.
+  const isNativeOwner = Boolean(playerId && ownerId && ownerId === playerId);
+  const isNamedOwner = normalizePlayerName(sheet.player) !== ""
     && normalizePlayerName(sheet.player) === normalizePlayerName(playerName);
+  return isNativeOwner || isNamedOwner;
 }
 
 function updateSheetAccessState(): boolean {
   const layout = document.getElementById("sheet-layout");
   const emptyState = document.getElementById("no-owned-sheet");
   const hasAccess = !obrReady || playerRole === "GM" || Boolean(
-    activeTokenId && sceneTokens.some(token => token.id === activeTokenId && canAccessCharacterSheet(token.sheet))
+    activeTokenId && sceneTokens.some(token => token.id === activeTokenId && canAccessCharacterSheet(token.sheet, token.ownerId))
   );
   if (layout) layout.hidden = !hasAccess;
   if (emptyState) emptyState.hidden = hasAccess;
