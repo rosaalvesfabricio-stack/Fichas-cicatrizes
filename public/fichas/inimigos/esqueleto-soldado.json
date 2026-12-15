@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "source": "Manual dos Mercenários — Cicatrizes v0.9",
+  "enemy": {
+    "id": "esqueleto-soldado",
+    "name": "Esqueleto Soldado",
+    "classification": "Vagante",
+    "defense": 15,
+    "hp": 18,
+    "move": "9 m",
+    "rd": 1,
+    "size": "Médio",
+    "calamity": "Menor",
+    "attributes": {
+      "FOR": 55,
+      "DES": 55,
+      "CON": 45,
+      "INT": 25,
+      "CAR": 10,
+      "EDU": 15,
+      "FE": 0,
+      "TAM": 55
+    },
+    "skills": {
+      "Atletismo": 45,
+      "Vigor": 55,
+      "Intimidação": 40
+    },
+    "crafts": [
+      [
+        "Espada Longa",
+        65
+      ],
+      [
+        "Escudo",
+        55
+      ]
+    ],
+    "passives": [
+      [
+        "Natureza Morta",
+        "Imune a medo, sono, fome e respiração."
+      ],
+      [
+        "Treinamento Remanescente",
+        "Mantém parte das técnicas de combate que possuía em vida."
+      ],
+      [
+        "Armadura de Campanha",
+        "Recebe RD 1 de armadura."
+      ]
+    ],
+    "actions": [
+      [
+        "Espada Militar",
+        "Ataque corpo a corpo, Acerto 65, dano 1d8+1."
+      ],
+      [
+        "Golpe de Escudo",
+        "Ataque corpo a corpo, Acerto 55, dano 1d4. O alvo realiza teste ou fica Caído."
+      ],
+      [
+        "Formação Marcial",
+        "Enquanto adjacente a outro morto-vivo aliado recebe +5 Defesa."
+      ]
+    ]
+  }
+}
