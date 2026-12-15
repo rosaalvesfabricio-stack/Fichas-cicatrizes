@@ -281,17 +281,14 @@ function initOwlbearSDK() {
         activeTokenId = target.id;
         character = selectedSheet;
         renderAll();
+        void OBR.broadcast.sendMessage(SHEET_SELECT_CHANNEL, { tokenId: target.id }).catch((error) => {
+          console.warn("[Cicatrizes] Não foi possível atualizar a ficha já aberta.", error);
+        });
 
-        // Reabre somente o popover da ficha com o token solicitado na URL.
-        // O ID fixo faz o Owlbear tratar a ficha como a mesma janela; fechar antes
-        // garante que a URL/tokenId seja atualizado mesmo quando ela já está aberta.
+        // A mensagem atualiza uma ficha já aberta; a URL seleciona o token ao abrir
+        // a ficha pela primeira vez.
         const sheetUrl = new URL(window.location.href);
         sheetUrl.searchParams.set("tokenId", target.id);
-        try {
-          await OBR.popover.close(`${EXT_ID}/sheet-popover`);
-        } catch {
-          // A janela ainda não estava aberta.
-        }
         await OBR.popover.open({
           id: `${EXT_ID}/sheet-popover`,
           url: sheetUrl.toString(),
