@@ -47,7 +47,7 @@ export interface CraftSkillEntry {
   id: string;
   name: string;
   type: "Arma" | "Escudo" | "Ofício" | "Instrumento";
-  attr: AttributeKey;
+  attr: AttributeKey | "";
   points: number;
   bonus: number;
   notes: string;
@@ -862,7 +862,7 @@ export function getSkillTotal(skill: SkillEntry, char: CicatrizesCharacter): num
 }
 
 export function getCraftTotal(craft: CraftSkillEntry, char: CicatrizesCharacter): number {
-  const attrBonus = getAttributeBonus(char.attributes[craft.attr]);
+  const attrBonus = craft.attr ? getAttributeBonus(char.attributes[craft.attr]) : 0;
   const raw = (craft.points || 0) + attrBonus + (craft.bonus || 0);
   return Math.max(1, Math.min(100, raw));
 }
