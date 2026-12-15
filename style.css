@@ -579,7 +579,7 @@ body::-webkit-scrollbar {
 .basic-column,
 .tab-column {
   min-width: 0;
-  height: calc(100vh - 24px);
+  height: calc(100vh - 12px);
   min-height: 0;
   overflow-y: auto;
   scrollbar-gutter: stable;
