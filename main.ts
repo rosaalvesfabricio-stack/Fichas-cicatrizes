@@ -1857,10 +1857,18 @@ function bindTabCraftEvents() {
 --------------------------------------------------------- */
 function getCraftDamageFormula(craft: CraftSkillEntry, itemFormula?: string): string {
   const originalFormula = (itemFormula || craft.notes || "").trim();
-  const hadBD = /\bBD\b/i.test(originalFormula);
-  let formula = originalFormula.replace(/\s*\+?\s*BD\b/gi, "").replace(/\s*([+])\s*$/, "").trim();
+  const hadBD = /\\bBD\\b/i.test(originalFormula);
+  let formula = originalFormula.replace(/\\s*\\+?\\s*BD\\b/gi, "").replace(/\\s*([+])\\s*$/, "").trim();
   const includeBD = craft.includeBD ?? hadBD;
-  if (includeBD) formula = formula ? formula + " + BD" : "BD";
+  if (includeBD) {
+    // Mostra o valor calculado do BD na própria fórmula, nunca a sigla "BD".
+    const bd = calculateDerivedStats(character).bonusDano.trim();
+    const bdValue = bd.replace(/^\\+/, "");
+    if (bdValue) {
+      if (!formula) formula = bdValue;
+      else formula += bd.startsWith("-") ? ` - ${bd.slice(1)}` : ` + ${bdValue}`;
+    }
+  }
   return formula;
 }
 
