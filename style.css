@@ -1710,3 +1710,18 @@ textarea {
     width: 100%;
   }
 }
+
+/* Aba Meio-Encarnado — recursos, recuperação e presets */
+.incarnate-bde-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:10px 12px;border:1px solid var(--border-gold);border-radius:7px;background:var(--bg-card)}
+.incarnate-bde-row>div{display:flex;flex-direction:column;gap:3px}
+.incarnate-bde-row strong{font:800 1.05rem var(--font-display);color:var(--gold-bright)}
+.incarnate-bde-row small,.incarnate-attack-result small{color:var(--text-muted);font-size:.68rem}
+.incarnate-rule-warning{margin-top:7px;padding:8px 10px;border-left:3px solid #d97724;background:rgba(217,119,36,.1);color:#f0c58b;font-size:.74rem}
+.incarnate-recovery-rule{display:grid;gap:7px;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:7px;background:var(--bg-card);font-size:.78rem}
+.incarnate-recovery-rule strong{color:var(--gold-bright);font-family:var(--font-display)}
+.incarnate-recovery-rule p{margin:0;color:var(--text-main);line-height:1.5}
+.incarnate-attack-card{border-left:3px solid var(--amber-accent)}
+.incarnate-attack-result{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:9px 10px;border:1px solid var(--border-gold);border-radius:6px;background:rgba(217,119,36,.08);font-size:.75rem}
+.incarnate-attack-result strong{color:var(--gold-bright)}
+.incarnate-attack-result small{flex-basis:100%;line-height:1.4}
+@media(max-width:640px){.incarnate-bde-row{align-items:flex-start;flex-direction:column}.incarnate-attack-result{gap:6px 12px}}
