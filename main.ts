@@ -3046,14 +3046,26 @@ function renderItemSpecificFields(it: ItemEntry): string {
       });
     const weaponConfig = getWeaponConfiguration(it.weaponConfigId || catalogItem?.id, it.name || catalogItem?.name);
     const abilityOptions = weaponConfig?.abilities ?? [];
+    const learnedFirst = it.weaponAbility1 || "";
+    const learnedSecond = it.weaponAbility2 || "";
     const abilityCards = abilityOptions.length === 2
-      ? abilityOptions.map((option, index) => `
-          <div class="field-group weapon-ability-card">
-            <label>HABILIDADE INDIVIDUAL ${index + 1} — ${index === 0 ? "60+" : "80+"} DE ACERTO</label>
-            <strong>${escapeHtml(option.name)}</strong>
-            <p class="weapon-ability-preview">${escapeHtml(option.effect)}</p>
-          </div>
-        `).join("")
+      ? abilityOptions.map((option) => {
+          const isFirst = learnedFirst === option.name;
+          const isSecond = learnedSecond === option.name;
+          const status = isFirst ? "ESCOLHIDA PRIMEIRO" : isSecond ? "ESCOLHIDA SEGUNDO" : "NÃO APRENDIDA";
+          return `
+            <div class="field-group weapon-ability-card ${isFirst || isSecond ? "is-learned" : ""}">
+              <label>HABILIDADE INDIVIDUAL</label>
+              <strong>${escapeHtml(option.name)}</strong>
+              <p class="weapon-ability-preview">${escapeHtml(option.effect)}</p>
+              <p class="section-sub weapon-ability-status">${status}</p>
+              <div class="weapon-ability-actions">
+                <button type="button" class="btn-secondary" data-weapon-ability-choice="first" data-weapon-ability-name="${escapeHtml(option.name)}" data-it-id="${it.id}" aria-pressed="${isFirst}">${isFirst ? "✓ 1ª habilidade (60+)" : "Escolher primeiro — 60+"}</button>
+                <button type="button" class="btn-secondary" data-weapon-ability-choice="second" data-weapon-ability-name="${escapeHtml(option.name)}" data-it-id="${it.id}" aria-pressed="${isSecond}" ${!learnedFirst || isFirst ? "disabled" : ""}>${isSecond ? "✓ 2ª habilidade (80+)" : "Escolher segundo — 80+"}</button>
+              </div>
+            </div>
+          `;
+        }).join("")
       : `<div class="field-group"><label>HABILIDADES INDIVIDUAIS</label><p class="section-sub">Não foi possível localizar as duas habilidades desta arma no cadastro do manual.</p></div>`;
     const traitsChecks = WEAPON_TRAITS_LIST.map((tr) => {
       const isChecked = activeTraits.includes(tr);
@@ -3591,6 +3603,38 @@ function bindTabItensEvents() {
     } else {
       el.addEventListener("input", handler);
     }
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-weapon-ability-choice]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const it = character.items.find((item) => item.id === btn.dataset.itId);
+      const abilityName = btn.dataset.weaponAbilityName || "";
+      const choice = btn.dataset.weaponAbilityChoice;
+      if (!it || !abilityName || (choice !== "first" && choice !== "second")) return;
+
+      const currentFirst = it.weaponAbility1 || "";
+      const currentSecond = it.weaponAbility2 || "";
+      if (choice === "first") {
+        if (currentFirst === abilityName) {
+          it.weaponAbility1 = "";
+          if (currentSecond) it.weaponAbility1 = currentSecond;
+          it.weaponAbility2 = "";
+        } else {
+          it.weaponAbility1 = abilityName;
+          it.weaponAbility2 = currentFirst && currentFirst !== abilityName ? currentFirst : (currentSecond !== abilityName ? currentSecond : "");
+        }
+      } else {
+        if (!currentFirst) {
+          showSimpleToast("Escolha a primeira habilidade", "Aprenda uma habilidade como primeira escolha (60+) antes da segunda (80+).");
+          return;
+        }
+        if (currentFirst === abilityName) return;
+        it.weaponAbility2 = currentSecond === abilityName ? "" : abilityName;
+      }
+      renderTabContent();
+      scheduleSave();
+      recordAudit("MODIFY", "Habilidades de arma", `Habilidade "${abilityName}" atualizada para ${choice === "first" ? "primeira" : "segunda"} escolha em "${it.name}".`);
+    });
   });
 
   document.querySelectorAll<HTMLInputElement>("[data-it-trait]").forEach((chk) => {
