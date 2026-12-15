@@ -639,7 +639,7 @@ const LEGACY_ITEM_CATALOG: CatalogItem[] = [
     price: "15 PO",
     weight: "0,3 kg",
     charges: "—",
-    notes: "Foco para canalizar Milagres; +5 em Religião & Cultos."
+    notes: "Foco para canalizar Milagres; +5 em Religião."
   },
   {
     id: "it_grimorio_sigilos",
@@ -5779,7 +5779,7 @@ const LEGACY_POWER_CATALOG: CatalogPower[] = [
     tradition: "Milagre",
     tierOrDomain: "Domínio da Vida / Luz",
     cost: "2 Graça",
-    effect: "Toque. Teste de Religião & Cultos: restaura 1d6 + bônus FÉ de PV e remove Sangrando 1."
+    effect: "Toque. Teste de Religião: restaura 1d6 + bônus FÉ de PV e remove Sangrando 1."
   },
   {
     id: "pw_bencao_aco",
