@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "source": "Manual dos Mercenários — Cicatrizes v0.9",
+  "enemy": {
+    "id": "zumbi-apodrecido",
+    "name": "Zumbi Apodrecido",
+    "classification": "Vagante",
+    "defense": 4,
+    "hp": 14,
+    "move": "7,5 m",
+    "rd": 0,
+    "size": "Médio",
+    "calamity": "Menor",
+    "attributes": {
+      "FOR": 40,
+      "DES": 15,
+      "CON": 50,
+      "INT": 5,
+      "CAR": 5,
+      "EDU": 0,
+      "FE": 0,
+      "TAM": 55
+    },
+    "skills": {
+      "Vigor": 60,
+      "Intimidação": 35,
+      "Ouvir": 10
+    },
+    "passives": [
+      [
+        "Natureza Morta",
+        "Imune a medo, sono, fome e respiração."
+      ],
+      [
+        "Carne Podre",
+        "Não sofre penalidades por ferimentos comuns."
+      ],
+      [
+        "Lentidão Cadavérica",
+        "Não pode correr ou realizar manobras complexas."
+      ]
+    ],
+    "actions": [
+      [
+        "Golpe Brutal",
+        "Ataque corpo a corpo, Acerto 45, dano 1d6+1."
+      ],
+      [
+        "Mordida Infecta",
+        "Ataque corpo a corpo, Acerto 35, dano 1d4. O alvo sofre Sangramento."
+      ],
+      [
+        "Agarrar",
+        "Em vez de causar dano, tenta prender um alvo adjacente."
+      ]
+    ]
+  }
+}
