@@ -65,8 +65,10 @@ function safeBestiaryId(value) {
 
 function hasValidUploadKey(req) {
   const supplied = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-  if (!BESTIARY_UPLOAD_KEY || !supplied || supplied.length !== BESTIARY_UPLOAD_KEY.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(BESTIARY_UPLOAD_KEY));
+  const suppliedBuffer = Buffer.from(supplied);
+  const expectedBuffer = Buffer.from(BESTIARY_UPLOAD_KEY);
+  if (!BESTIARY_UPLOAD_KEY || !supplied || suppliedBuffer.length !== expectedBuffer.length) return false;
+  return crypto.timingSafeEqual(suppliedBuffer, expectedBuffer);
 }
 
 app.get("/api/bestiary", async (_req, res) => {
