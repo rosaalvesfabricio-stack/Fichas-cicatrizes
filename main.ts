@@ -216,6 +216,32 @@ function bindThemeSelector() {
 
 function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacter {
   const merged: CicatrizesCharacter = { ...createBlankCharacter(), ...raw };
+
+  // Migra fichas antigas para os 27 nomes oficiais, preservando pontos e bônus
+  // sempre que o nome antigo possui correspondência direta no Manual v0.9.
+  const skillAliases: Record<string, string> = {
+    "Autoridade / Liderança": "Liderança",
+    "Cavalgar / Montaria": "Navegação",
+    "Empatia / Ler Pessoas": "Intuição",
+    "História & Doutrinas": "História",
+    "Negociação / Pechincha": "Persuasão",
+    "Ocultismo & Eixos": "Ocultismo",
+    "Religião & Cultos": "Religião",
+    "Visão / Percepção": "Visão"
+  };
+  const savedSkills = Array.isArray(raw.skills) ? raw.skills : [];
+  const officialSkills = createBlankCharacter().skills;
+  merged.skills = officialSkills.map((official) => {
+    const matches = savedSkills.filter((saved) =>
+      (skillAliases[saved.name] || saved.name) === official.name
+    );
+    return {
+      ...official,
+      points: matches.reduce((total, saved) => total + (Number(saved.points) || 0), 0),
+      tempBonus: matches.reduce((total, saved) => total + (Number(saved.tempBonus) || 0), 0)
+    };
+  });
+
   if (Array.isArray(merged.items)) {
     merged.items = merged.items.map((it) => ({
       ...it,
