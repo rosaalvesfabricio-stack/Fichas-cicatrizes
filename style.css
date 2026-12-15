@@ -1834,3 +1834,35 @@ textarea {
   .session-progress-header .btn { width:100%; }
   .session-success-columns { grid-template-columns:minmax(0,1fr); }
 }
+
+
+/* Restrição de fichas por jogador */
+.no-owned-sheet {
+  max-width: 720px;
+  margin: clamp(28px, 8vh, 90px) auto;
+  padding: 30px 24px;
+  border: 1px solid var(--border-gold);
+  border-radius: 10px;
+  background: var(--bg-card);
+  text-align: center;
+}
+.no-owned-sheet[hidden],
+#sheet-layout[hidden] { display: none !important; }
+.no-owned-sheet-icon {
+  color: var(--gold-bright);
+  font-size: 2rem;
+  margin-bottom: 10px;
+}
+.no-owned-sheet h2 {
+  color: var(--gold-bright);
+  font: 700 1.2rem var(--font-display);
+  letter-spacing: .06em;
+  margin: 0 0 12px;
+}
+.no-owned-sheet p {
+  color: var(--text-muted);
+  line-height: 1.6;
+  margin: 8px 0;
+}
+.no-owned-sheet strong { color: var(--text-main); }
+#token-selector:disabled { opacity: .75; cursor: not-allowed; }
