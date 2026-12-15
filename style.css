@@ -1870,3 +1870,54 @@ textarea {
 }
 .no-owned-sheet strong { color: var(--text-main); }
 #token-selector:disabled { opacity: .75; cursor: not-allowed; }
+
+
+/* Pactos, patronos e rituais — expansão v0.9.17 */
+.pact-patron-card {
+  border-color: var(--border-gold);
+  box-shadow: inset 3px 0 0 rgba(217, 119, 36, 0.22);
+}
+.pact-patron-card > .panel-header {
+  align-items: flex-start;
+}
+.pact-patron-card .catalog-box {
+  margin: 14px 0;
+}
+.pact-patron-card .catalog-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pact-patron-card .catalog-controls input,
+.pact-patron-card .catalog-controls select {
+  min-width: 150px;
+  flex: 1 1 180px;
+}
+.pact-ritual-card {
+  border-left: 2px solid var(--gold-muted);
+  margin: 10px 0;
+}
+.pact-ritual-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.ritual-limit-warning {
+  display: block;
+  color: var(--val-red);
+  margin-top: 5px;
+}
+.pact-patron-card .section-sub {
+  line-height: 1.5;
+}
+@media (max-width: 700px) {
+  .pact-patron-card .catalog-controls {
+    flex-direction: column;
+  }
+  .pact-patron-card .catalog-controls input,
+  .pact-patron-card .catalog-controls select,
+  .pact-patron-card .catalog-controls button {
+    width: 100%;
+    max-width: 100%;
+  }
+}
