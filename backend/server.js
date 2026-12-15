@@ -5,6 +5,7 @@ import dotenv from "dotenv";
 dotenv.config();
 
 const app = express();
+app.set("trust proxy", 1);
 const PORT = process.env.PORT || 3000;
 const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || "";
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "https://rosaalvesfabricio-stack.github.io")
@@ -34,7 +35,7 @@ app.use("/api/roll", (req, res, next) => {
 });
 
 function cleanText(value, fallback, maxLength = 180) {
-  return String(value ?? fallback).replace(/[\\u0000-\\u001f\\u007f]/g, "").slice(0, maxLength);
+  return String(value ?? fallback).replace(/[\u0000-\u001f\u007f]/g, "").slice(0, maxLength);
 }
 
 app.get("/health", (_req, res) => {
