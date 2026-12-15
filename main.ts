@@ -3327,13 +3327,12 @@ function renderTabMilagres(): string {
       ${character.faithDeityId === "descrente" ? '<div class="faith-warning"><strong>Descrente:</strong> possui 1 milagre a menos e recebe +1 voto, +1 proibição e +1 tabu adicionais. Recebe 4 marcos livres, que se comportam como a Graça de uma divindade.</div>' : ""}
     </section>
     <section class="panel-card">
-      <div class="panel-header"><div><h2 class="section-title">FEITOS SAGRADOS — MILAGRES POR SI SÓ</h2><p class="section-sub">Estes feitos concedem efeitos classificados pelo manual como milagres por si só. A aquisição é registrada na lista de feitos da personagem.</p></div></div>
-      <div class="faith-feat-list">${sacredFeatsHtml}</div>
-    </section>
-    <section class="panel-card">
-      <div class="panel-header"><div><h2 class="section-title">MILAGRES CONCEDIDOS</h2><p class="section-sub">Pesquise milagres existentes no manual e adicione automaticamente à ficha.</p></div><button id="btn-add-mir-manual" type="button" class="btn btn-dark">+ Novo Milagre Manual</button></div>
+      <div class="panel-header"><div><h2 class="section-title">MILAGRES &amp; FEITOS SAGRADOS</h2><p class="section-sub">Milagres concedidos e feitos que são milagres por si só ficam reunidos nesta mesma lista.</p></div><button id="btn-add-mir-manual" type="button" class="btn btn-dark">+ Novo Milagre Manual</button></div>
       ${cat.html}
-      <div class="item-list">${renderPowerListCards(["Milagre"], "Nenhum milagre registrado ainda.")}</div>
+      <div class="item-list">
+        ${renderPowerListCards(["Milagre"], "Nenhum milagre registrado ainda.")}
+        <div class="faith-feat-list">${sacredFeatsHtml}</div>
+      </div>
     </section>
   `;
 }
