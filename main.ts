@@ -1609,6 +1609,7 @@ function renderTabCrafts(): string {
                   <option ${cr.type === "Instrumento" ? "selected" : ""}>Instrumento</option>
                 </select>
                 <select data-craft-field="attr" data-craft-id="${cr.id}">
+                  <option value="" ${!cr.attr ? "selected" : ""}>— Sem atributo —</option>
                   ${ATTRIBUTE_META.map((a) => `<option value="${a.key}" ${cr.attr === a.key ? "selected" : ""}>${a.key}</option>`).join("")}
                 </select>
               </div>
