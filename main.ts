@@ -303,6 +303,7 @@ function initOwlbearSDK() {
     } else if (selection && selection.length > 0) {
       activeTokenId = selection[0];
     }
+    void updateQuickTokenControls(selection?.length === 1 ? selection[0] : null);
 
     OBR.scene.items.onChange((items) => {
       // Cada token recebe sua própria ficha em branco assim que aparece na cena.
