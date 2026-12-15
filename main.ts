@@ -29,8 +29,10 @@ import {
   evaluateD100,
   formatSigned,
   getAttributeBonus,
+  getAttributePointsSpent,
   getCraftTotal,
   getEffectiveRaceProfile,
+  getIncreaseFromPointsSpent,
   getRaceDefinition,
   getSkillRaceMinimum,
   getSkillTotal,
@@ -319,16 +321,27 @@ function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacte
   };
   const savedSkills = Array.isArray(raw.skills) ? raw.skills : [];
   const officialSkills = createBlankCharacter().skills;
+  const needsPointCostMigration = raw.pointCostVersion !== 2;
   merged.skills = officialSkills.map((official) => {
     const matches = savedSkills.filter((saved) =>
       (skillAliases[saved.name] || saved.name) === official.name
     );
+    const oldIncrease = matches.reduce((total, saved) => total + (Number(saved.points) || 0), 0);
+    const baseValue = getSkillRaceMinimum(official, merged);
     return {
       ...official,
-      points: matches.reduce((total, saved) => total + (Number(saved.points) || 0), 0),
+      // Fichas antigas guardavam aumento direto; converte uma única vez para custo investido.
+      points: needsPointCostMigration ? getPointsSpentForIncrease(baseValue, oldIncrease) : oldIncrease,
       tempBonus: matches.reduce((total, saved) => total + (Number(saved.tempBonus) || 0), 0)
     };
   });
+  merged.crafts = Array.isArray(raw.crafts) ? raw.crafts.map((craft) => ({
+    ...craft,
+    points: needsPointCostMigration
+      ? getPointsSpentForIncrease(0, Number(craft.points) || 0)
+      : Math.max(0, Number(craft.points) || 0)
+  })) : [];
+  merged.pointCostVersion = 2;
 
   if (Array.isArray(merged.items)) {
     merged.items = merged.items.map((it) => ({
@@ -1716,7 +1729,7 @@ function renderTabBase(): string {
           <button type="button" class="attr-name-btn" data-roll-attr="${key}" title="Clique para rolar 1d100 em ${label}">
             ${label}
           </button>
-          <span class="skill-sub" title="Mínimo natural da raça/sub-raça: ${minVal}">Mín ${minVal} • +${spentHere} pts</span>
+          <span class="skill-sub" title="Mínimo racial: ${minVal}. Custo investido acima do mínimo: ${getAttributePointsSpent(val, minVal)} pontos.">Mín ${minVal} • +${spentHere} valor / ${getAttributePointsSpent(val, minVal)} pts</span>
         </div>
         <div class="attr-controls">
           <button type="button" class="mini-d100" data-roll-attr="${key}">🎲 d100</button>
@@ -1754,7 +1767,7 @@ function renderTabBase(): string {
             <input
               type="number"
               class="skill-pts-input"
-              title="Pontos gastos acima do mínimo racial (${raceMin})"
+              title="Pontos investidos acima do mínimo racial (${raceMin}); acima de 50, 2 pontos compram +1%"
               min="0"
               max="100"
               data-skill-pts="${sk.id}"
@@ -2183,7 +2196,7 @@ function bindTabBaseEvents() {
 
     inp.addEventListener("input", () => {
       if (!sk) return;
-      sk.points = Math.max(0, Math.min(100, parseInt(inp.value, 10) || 0));
+      sk.points = Math.max(0, Math.min(150, parseInt(inp.value, 10) || 0));
       const finalEl = document.getElementById(`sk-final-${id}`);
       if (finalEl) finalEl.textContent = String(getSkillTotal(sk, character));
       const stats = calculateDerivedStats(character);
