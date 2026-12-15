@@ -3421,7 +3421,17 @@ function renderTabPactos(): string {
   const occultValue = occult ? getSkillTotal(occult, character) : 0;
   const baseAffinity = getBasePactAffinity();
   const activePacts = character.magics.filter((magic) => magic.type === "Pacto" && magic.ritualActive !== false).length;
-  const patronsHtml = character.pactPatrons.map((patron) => {
+  const patronsHtml = (["Infernal", "Feérico", "Encarnado", "Não definido"] as PactPatronType[]).map((groupType) => {
+    const groupPatrons = character.pactPatrons.filter((patron) => patron.type === groupType);
+    if (!groupPatrons.length) return "";
+    const groupTitles: Record<PactPatronType, string> = {
+      Infernal: "PATRONOS INFERNAIS",
+      Feérico: "PATRONOS FEÉRICOS",
+      Encarnado: "PATRONOS ENCARNADOS",
+      "Não definido": "PATRONOS NÃO CLASSIFICADOS"
+    };
+    return '<section class="pact-patron-group"><div class="panel-header"><div><h2 class="section-title">' + groupTitles[groupType] + '</h2><p class="section-sub">Vínculos, afinidades e níveis de poder deste tipo de patrono.</p></div></div>' +
+      groupPatrons.map((patron) => {
     const rituals = character.magics.filter((magic) => magic.type === "Pacto" && magic.patronId === patron.id);
     const maxLevel = getPatronMaxRitualLevel(patron);
     const typeDescription: Record<PactPatronType, string> = {
@@ -3444,6 +3454,7 @@ function renderTabPactos(): string {
       renderPactCatalog(patron) +
       '<div class="panel-header"><div><h3 class="section-title">RITUAIS DESTE PATRONO</h3><p class="section-sub">Cada ritual tem seu próprio nível. Este patrono permite rituais até o nível ' + maxLevel + ' (2 níveis por nível de patrono).</p></div><button type="button" class="btn btn-dark" data-add-manual-pact="' + patron.id + '">+ Ritual manual</button></div>' +
       '<div class="item-list">' + (rituals.length ? rituals.map((magic) => renderPactRitual(magic, patron)).join("") : '<p class="section-sub">Nenhum ritual vinculado a este patrono.</p>') + '</div></section>';
+      }).join("") + '</section>';
   }).join("");
 
   const unlinked = character.magics.filter((magic) => magic.type === "Pacto" && (!magic.patronId || !character.pactPatrons.some((patron) => patron.id === magic.patronId)));
