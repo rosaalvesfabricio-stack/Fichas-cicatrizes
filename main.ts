@@ -59,6 +59,7 @@ const STORAGE_LOCAL_SHEET_LEGACY = "cicatrizes_local_sheet_v092";
 const STORAGE_LOCAL_AUDIT = "cicatrizes_local_audit_v093";
 const STORAGE_LOCAL_AUDIT_LEGACY = "cicatrizes_local_audit_v092";
 const STORAGE_BACKEND_URL = "cicatrizes_discord_backend_url";
+const STORAGE_BESTIARY_UPLOAD_KEY = "cicatrizes_bestiary_upload_key";
 const DISCORD_RELAY_LOCK_KEY = `${EXT_ID}/discord-relay-lock`;
 const EXTENSION_INSTANCE_ID = `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 const STORAGE_THEME = "cicatrizes_sheet_theme";
@@ -125,7 +126,7 @@ const ENEMY_PRESET_OPTIONS = [
   ["devorador-de-carne","Devorador de Carne"],["horror-do-abismo","Horror do Abismo"],
   ["tita-abissal","Titã Abissal"]
 ] as const;
-
+let dynamicBestiaryOptions: Array<[string, string]> = [];
 
 let magicCatalogQuery = "";
 let selectedMagicCatalogId = "";
@@ -1370,8 +1371,10 @@ function bindTopbarEvents() {
 
   const modal = document.getElementById("settings-modal");
   const urlInput = document.getElementById("discord-backend-url") as HTMLInputElement | null;
+  const bestiaryKeyInput = document.getElementById("bestiary-upload-key") as HTMLInputElement | null;
   document.getElementById("btn-settings")?.addEventListener("click", () => {
     if (urlInput) urlInput.value = localStorage.getItem(STORAGE_BACKEND_URL) || "";
+    if (bestiaryKeyInput) bestiaryKeyInput.value = localStorage.getItem(STORAGE_BESTIARY_UPLOAD_KEY) || "";
     modal?.classList.remove("hidden");
   });
   document.getElementById("btn-close-settings")?.addEventListener("click", () => {
@@ -1380,7 +1383,8 @@ function bindTopbarEvents() {
   document.getElementById("btn-save-backend")?.addEventListener("click", () => {
     if (urlInput) {
       localStorage.setItem(STORAGE_BACKEND_URL, urlInput.value.trim());
-      showSimpleToast("Integração Salva", "Endereço do backend Render atualizado neste navegador.");
+      if (bestiaryKeyInput) localStorage.setItem(STORAGE_BESTIARY_UPLOAD_KEY, bestiaryKeyInput.value.trim());
+      showSimpleToast("Integração Salva", "Endereço do backend e chave do bestiário atualizados neste navegador.");
     }
     modal?.classList.add("hidden");
   });
@@ -1396,7 +1400,7 @@ function bindTopbarEvents() {
       const resp = await fetch(`${targetUrl}/health`);
       const data = await resp.json();
       if (resEl) {
-        resEl.textContent = `Conectado! Status: ${data.status} | Discord configurado: ${data.discordConfigured ? "Sim" : "Não"}`;
+        resEl.textContent = `Conectado! Status: ${data.status} | Discord: ${data.discordConfigured ? "Sim" : "Não"} | Bestiário: ${data.bestiaryConfigured ? "Configurado" : "Pendente no Render"}`;
       }
     } catch {
       if (resEl) resEl.textContent = "Falha ao conectar. Verifique a URL do serviço Render e se ele está ativo.";
@@ -5086,6 +5090,85 @@ function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
   return hydrateCharacter(sheet);
 }
 
+async function loadDynamicBestiaryOptions() {
+  const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\\/$/, "");
+  const select = document.getElementById("gm-enemy-preset") as HTMLSelectElement | null;
+  if (!backendUrl || !select) return;
+  try {
+    const response = await fetch(backendUrl + "/api/bestiary", { cache: "no-cache" });
+    if (!response.ok) return;
+    const data = await response.json() as { files?: Array<{ id: string; name: string }> };
+    dynamicBestiaryOptions = (data.files || []).filter(file => file.id && file.name).map(file => [file.id, file.name]);
+    const selected = select.value;
+    const all = [...ENEMY_PRESET_OPTIONS, ...dynamicBestiaryOptions.filter(([id]) => !ENEMY_PRESET_OPTIONS.some(([knownId]) => knownId === id))];
+    select.innerHTML = all.map(([id, name]) => '<option value="' + escapeHtml(id) + '">' + escapeHtml(name) + '</option>').join("");
+    if (all.some(([id]) => id === selected)) select.value = selected;
+  } catch (error) {
+    console.warn("[Cicatrizes] Não foi possível atualizar o catálogo remoto do bestiário:", error);
+  }
+}
+
+async function saveSelectedTokenToBestiary() {
+  if (!obrReady || playerRole !== "GM") {
+    showSimpleToast("Acesso restrito", "Somente o Mestre pode salvar fichas no bestiário.");
+    return;
+  }
+  const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\\/$/, "");
+  const uploadKey = (localStorage.getItem(STORAGE_BESTIARY_UPLOAD_KEY) || "").trim();
+  if (!backendUrl || !uploadKey) {
+    showSimpleToast("Integração incompleta", "Configure a URL do Render e a chave do bestiário nas Configurações.");
+    return;
+  }
+  try {
+    const selection = await OBR.player.getSelection();
+    if (!selection || selection.length !== 1) {
+      showSimpleToast("Seleção inválida", "Selecione exatamente um token no mapa antes de salvar.");
+      return;
+    }
+    const selectedItems = await OBR.scene.items.getItems(item => item.id === selection[0] && item.layer === "CHARACTER");
+    const token = selectedItems[0];
+    if (!token) {
+      showSimpleToast("Token não encontrado", "A seleção atual não contém um token de personagem.");
+      return;
+    }
+    const rawSheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+    if (!rawSheet) {
+      showSimpleToast("Ficha ausente", "O token selecionado ainda não possui uma ficha Cicatrizes.");
+      return;
+    }
+    const sheet = hydrateCharacter(rawSheet);
+    if (sheet.characterType !== "NPC") {
+      showSimpleToast("Ficha de jogador protegida", "Por segurança, somente fichas classificadas como NPC podem ser publicadas no bestiário.");
+      return;
+    }
+    const tokenName = String(token.name || sheet.name || "Inimigo");
+    const stats = calculateDerivedStats(sheet);
+    const skillTotals = Object.fromEntries(sheet.skills.map(skill => [skill.id, getSkillTotal(skill, sheet)]));
+    const craftTotals = Object.fromEntries(sheet.crafts.map(craft => [craft.id, getCraftTotal(craft, sheet)]));
+    const displayName = sheet.name || tokenName;
+    if (!window.confirm("Salvar a ficha NPC \"" + displayName + "\" na pasta public/fichas/inimigos do GitHub?\\n\\nUma cópia completa será criada. A ficha no token permanecerá intacta.")) return;
+    const button = document.getElementById("btn-save-selected-bestiary") as HTMLButtonElement | null;
+    if (button) button.disabled = true;
+    try {
+      const response = await fetch(backendUrl + "/api/bestiary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + uploadKey },
+        body: JSON.stringify({ tokenName, character: sheet, stats, skillTotals, craftTotals })
+      });
+      const result = await response.json().catch(() => ({})) as { ok?: boolean; name?: string; path?: string; error?: string };
+      if (!response.ok || !result.ok) throw new Error(result.error || "O backend recusou a gravação.");
+      void recordAudit("ADD", "Bestiário do GitHub", "Ficha NPC \"" + (result.name || displayName) + "\" salva em " + result.path + ".");
+      showSimpleToast("Ficha salva no GitHub", (result.name || displayName) + " foi adicionado ao bestiário.");
+      await loadDynamicBestiaryOptions();
+    } finally {
+      if (button) button.disabled = false;
+    }
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao salvar token no bestiário:", error);
+    showSimpleToast("Erro ao salvar", error instanceof Error ? error.message : "Não foi possível gravar a ficha no GitHub.");
+  }
+}
+
 async function importBestiaryEnemy() {
   if (!obrReady || playerRole !== "GM") {
     showSimpleToast("Acesso restrito", "Somente o Mestre pode importar fichas do bestiário.");
@@ -5104,12 +5187,19 @@ async function importBestiaryEnemy() {
   const targetNames = targetIds.map(id => sceneTokens.find(token => token.id === id)?.name || "token").join(", ");
   if (!window.confirm("Importar " + preset[1] + " para " + targetIds.length + " token(s)? As fichas NPC selecionadas serão substituídas. Jogadores não são alterados.\n\nDestino: " + targetNames)) return;
   try {
-    const response = await fetch(import.meta.env.BASE_URL + "fichas/inimigos/" + presetId + ".json", { cache: "no-cache" });
+    const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\\/$/, "");
+    let response: Response;
+    if (backendUrl) {
+      response = await fetch(backendUrl + "/api/bestiary/" + encodeURIComponent(presetId), { cache: "no-cache" });
+      if (!response.ok) response = await fetch(import.meta.env.BASE_URL + "fichas/inimigos/" + presetId + ".json", { cache: "no-cache" });
+    } else {
+      response = await fetch(import.meta.env.BASE_URL + "fichas/inimigos/" + presetId + ".json", { cache: "no-cache" });
+    }
     if (!response.ok) throw new Error("HTTP " + response.status);
-    const ficha = await response.json() as { schemaVersion: number; source: string; enemy: EnemyPreset };
+    const ficha = await response.json() as { schemaVersion: number; source: string; enemy: EnemyPreset; character?: CicatrizesCharacter };
     if (ficha.schemaVersion !== 1 || !ficha.enemy || ficha.enemy.id !== presetId) throw new Error("Arquivo de ficha inválido");
     const enemy = ficha.enemy;
-    const sheet = createEnemyCharacter(enemy);
+    const sheet = ficha.character ? hydrateCharacter(ficha.character) : createEnemyCharacter(enemy);
     await OBR.scene.items.updateItems(targetIds, drafts => {
       for (const draft of drafts) {
         const current = draft.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
@@ -5133,7 +5223,8 @@ function renderTabMestre(): string {
     const verb=a.actionType==="ADD"?"ADICIONOU":a.actionType==="REMOVE"?"REMOVEU":"ALTEROU";
   return `<div class="audit-entry ${a.actionType==="ADD"?"audit-add":a.actionType==="REMOVE"?"audit-del":"audit-mod"}"><div class="audit-top"><span>[${a.timestamp}] ${escapeHtml(a.actor)} (${escapeHtml(a.characterName)}) — ${verb} em ${escapeHtml(a.section)}</span></div><div class="audit-detail">${escapeHtml(a.detail)}</div></div>`;
   }).join("");
-  const enemyOptions = ENEMY_PRESET_OPTIONS.map(([id, name]) => '<option value="' + id + '">' + name + '</option>').join("");
+  const allEnemyOptions = [...ENEMY_PRESET_OPTIONS, ...dynamicBestiaryOptions.filter(([id]) => !ENEMY_PRESET_OPTIONS.some(([knownId]) => knownId === id))];
+  const enemyOptions = allEnemyOptions.map(([id, name]) => '<option value="' + escapeHtml(id) + '">' + escapeHtml(name) + '</option>').join("");
   const importTargets = sceneTokens.filter(token => !token.sheet || token.sheet.characterType === "NPC").map(token =>
     '<label class="hp-bar-setting"><input type="checkbox" data-enemy-target="' + token.id + '"/><span><strong>' + escapeHtml(token.name) + '</strong><small>' + (token.sheet ? "NPC — ficha será substituída" : "Sem ficha") + '</small></span></label>'
   ).join("");
@@ -5145,6 +5236,7 @@ function renderTabMestre(): string {
       <label class="hp-bar-setting"><input type="checkbox" data-hide-hp-bar="${t.id}" ${s.hideHpBarForPlayers?"checked":""}/><span><strong>Ocultar dos jogadores</strong><small>Somente Mestre vê</small></span></label></div>`;
   }).join("");
   return `
+    <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">SALVAR TOKEN NO BESTIÁRIO</h2><p class="section-sub">Selecione exatamente um token NPC no mapa e salve uma cópia completa da ficha na pasta public/fichas/inimigos do GitHub.</p></div><span class="panel-tag">SOMENTE MESTRE</span></div><div class="panel-actions"><button id="btn-save-selected-bestiary" type="button" class="btn btn-amber">Salvar token selecionado no GitHub</button></div><p class="section-sub">A ficha original do token não será alterada. Se já existir uma ficha com o mesmo nome, um sufixo será acrescentado.</p></section>
     <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">IMPORTAR FICHAS DO BESTIÁRIO</h2><p class="section-sub">Importação exclusiva do Mestre. Selecione uma ficha e os tokens NPC de destino.</p></div><span class="panel-tag">18 INIMIGOS</span></div><div class="field-grid"><label class="field-group"><span>FICHA DO BESTIÁRIO</span><select id="gm-enemy-preset">${enemyOptions}</select></label></div><div class="derived-list" style="max-height:240px;overflow-y:auto;margin-top:10px">${importTargets || '<p class="section-sub">Nenhum token NPC disponível. Marque um token como NPC ou crie um novo token.</p>'}</div><div class="panel-actions" style="margin-top:12px"><button id="btn-import-bestiary" type="button" class="btn btn-amber">Importar ficha para tokens selecionados</button></div><p class="section-sub">A importação substitui fichas NPC selecionadas. Tokens marcados como Jogador nunca são sobrescritos.</p></section>
     <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">CONTROLE DAS FICHAS</h2><p class="section-sub">Classifique tokens e controle a exibição das barras de vida.</p></div><button id="btn-refresh-gm" type="button" class="btn btn-dark">↻ Atualizar</button></div>
     <div class="derived-list">${tokenRows||'<p class="section-sub">Nenhuma ficha vinculada à cena.</p>'}</div>
@@ -5170,6 +5262,8 @@ function bindTabMestreEvents() {
   if(playerRole!=="GM")return;
   document.getElementById("btn-refresh-gm")?.addEventListener("click",()=>void refreshSceneTokens());
   document.getElementById("btn-import-bestiary")?.addEventListener("click",()=>void importBestiaryEnemy());
+  document.getElementById("btn-save-selected-bestiary")?.addEventListener("click",()=>void saveSelectedTokenToBestiary());
+  void loadDynamicBestiaryOptions();
   const globalHide=document.getElementById("setting-hide-hp-bars") as HTMLInputElement|null;
   globalHide?.addEventListener("change",async()=>{
     hideHpBarsForPlayers=globalHide.checked;
