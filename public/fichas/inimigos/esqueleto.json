@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "source": "Manual dos Mercenários — Cicatrizes v0.9",
+  "enemy": {
+    "id": "esqueleto",
+    "name": "Esqueleto",
+    "classification": "Vagante",
+    "defense": 8,
+    "hp": 10,
+    "move": "9 m",
+    "rd": 0,
+    "size": "Médio",
+    "calamity": "Menor",
+    "attributes": {
+      "FOR": 35,
+      "DES": 40,
+      "CON": 30,
+      "INT": 15,
+      "CAR": 5,
+      "EDU": 0,
+      "FE": 0,
+      "TAM": 45
+    },
+    "skills": {
+      "Visão": 20,
+      "Ouvir": 15,
+      "Vigor": 40
+    },
+    "crafts": [
+      [
+        "Espada Curta",
+        45
+      ]
+    ],
+    "passives": [
+      [
+        "Natureza Morta",
+        "Imune a medo, sono, fome e respiração."
+      ],
+      [
+        "Ossos Frágeis",
+        "Recebe +1 ponto de dano de armas contundentes."
+      ],
+      [
+        "Instinto Necromântico",
+        "Ataca sempre o alvo mais próximo."
+      ]
+    ],
+    "actions": [
+      [
+        "Espada Enferrujada",
+        "Ataque corpo a corpo, Acerto 45, dano 1d6."
+      ],
+      [
+        "Golpe Desesperado",
+        "Se estiver com metade da vida ou menos, recebe +10 no ataque até o fim do turno."
+      ]
+    ]
+  }
+}
