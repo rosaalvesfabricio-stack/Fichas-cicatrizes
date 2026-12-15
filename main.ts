@@ -2933,33 +2933,32 @@ function bindTabEncarnadoEvents() {
 function renderItemSpecificFields(it: ItemEntry): string {
   if (it.itemType === "Arma") {
     const activeTraits = it.traits || [];
+    const normalizedWeaponName = (value: string) => value
+      .normalize("NFD")
+      .replace(/[\\u0300-\\u036f]/g, "")
+      .toLowerCase()
+      .replace(/\\([^)]*\\)/g, "")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
     const catalogItem = ITEM_CATALOG.find((catalogEntry) => catalogEntry.id === it.weaponConfigId) ??
-      ITEM_CATALOG.find((catalogEntry) => catalogEntry.name === it.name);
-    const weaponConfig = WEAPON_CONFIGURATIONS[catalogItem?.id ?? ""];
+      ITEM_CATALOG.find((catalogEntry) => normalizedWeaponName(catalogEntry.name) === normalizedWeaponName(it.name)) ??
+      ITEM_CATALOG.find((catalogEntry) => {
+        const catalogName = normalizedWeaponName(catalogEntry.name);
+        const itemName = normalizedWeaponName(it.name);
+        return catalogEntry.itemType === "Arma" && itemName.length > 3 &&
+          (catalogName.startsWith(itemName) || itemName.startsWith(catalogName));
+      });
+    const weaponConfig = WEAPON_CONFIGURATIONS[it.weaponConfigId || catalogItem?.id || ""];
     const abilityOptions = weaponConfig?.abilities ?? [];
-    const abilitySelect = (field: "weaponAbility1" | "weaponAbility2", label: string) => {
-      const selectedAbility = it[field] || "";
-      const options = abilityOptions
-        .map(
-          (option) => `
-            <option value="${escapeHtml(option.name)}" data-description="${escapeHtml(option.effect)}" ${
-              selectedAbility === option.name ? "selected" : ""
-            }>${escapeHtml(option.name)}</option>
-          `
-        )
-        .join("");
-      const selectedDescription = abilityOptions.find((option) => option.name === selectedAbility)?.effect ?? "";
-      return `
-        <div class="field-group">
-          <label>${label}</label>
-          <select data-it-field="${field}" data-it-id="${it.id}">
-            <option value="">Nenhuma habilidade selecionada</option>
-            ${options}
-          </select>
-          <p class="weapon-ability-preview" data-weapon-ability-preview="${it.id}-${field}">${escapeHtml(selectedDescription)}</p>
-        </div>
-      `;
-    };
+    const abilityCards = abilityOptions.length === 2
+      ? abilityOptions.map((option, index) => `
+          <div class="field-group weapon-ability-card">
+            <label>HABILIDADE INDIVIDUAL ${index + 1}</label>
+            <strong>${escapeHtml(option.name)}</strong>
+            <p class="weapon-ability-preview">${escapeHtml(option.effect)}</p>
+          </div>
+        `).join("")
+      : `<div class="field-group"><label>HABILIDADES INDIVIDUAIS</label><p class="section-sub">Não foi possível localizar as duas habilidades desta arma no cadastro do manual.</p></div>`;
     const traitsChecks = WEAPON_TRAITS_LIST.map((tr) => {
       const isChecked = activeTraits.includes(tr);
       return `
@@ -3002,14 +3001,13 @@ function renderItemSpecificFields(it: ItemEntry): string {
       </div>
 
       <div class="grid-2 weapon-abilities-grid">
-        ${abilitySelect("weaponAbility1", "HABILIDADE INDIVIDUAL 1")}
-        ${abilitySelect("weaponAbility2", "HABILIDADE INDIVIDUAL 2")}
+        ${abilityCards}
       </div>
 
       <div class="field-group weapon-family-ability-box">
-        <label>HABILIDADE DE FAMÍLIA — FIXA</label>
+        <label>HABILIDADE DE FAMÍLIA</label>
         <div class="weapon-family-ability-text">${escapeHtml(
-          it.weaponFamilyAbility ?? weaponConfig?.familyAbility ?? "Esta arma não possui habilidade de família cadastrada."
+          weaponConfig?.familyAbility || it.weaponFamilyAbility?.trim() || "Habilidade de família não cadastrada para esta arma."
         )}</div>
       </div>
 
