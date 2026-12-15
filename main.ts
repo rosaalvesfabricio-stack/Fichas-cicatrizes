@@ -1210,7 +1210,7 @@ function bindTopbarEvents() {
   document.getElementById("btn-save-backend")?.addEventListener("click", () => {
     if (urlInput) {
       localStorage.setItem(STORAGE_BACKEND_URL, urlInput.value.trim());
-      showSimpleToast("Integração Salva", "Endereço do Cloudflare Worker atualizado neste navegador.");
+      showSimpleToast("Integração Salva", "Endereço do backend Render atualizado neste navegador.");
     }
     modal?.classList.add("hidden");
   });
@@ -1218,10 +1218,10 @@ function bindTopbarEvents() {
     const resEl = document.getElementById("backend-test-result");
     const targetUrl = (urlInput?.value || "").trim().replace(/\/$/, "");
     if (!targetUrl) {
-      if (resEl) resEl.textContent = "Informe a URL do Cloudflare Worker primeiro.";
+      if (resEl) resEl.textContent = "Informe a URL do serviço no Render primeiro.";
       return;
     }
-    if (resEl) resEl.textContent = "Testando conexão com o Cloudflare Worker...";
+    if (resEl) resEl.textContent = "Testando conexão com o backend...";
     try {
       const resp = await fetch(`${targetUrl}/health`);
       const data = await resp.json();
@@ -1229,7 +1229,7 @@ function bindTopbarEvents() {
         resEl.textContent = `Conectado! Status: ${data.status} | Discord configurado: ${data.discordConfigured ? "Sim" : "Não"}`;
       }
     } catch {
-      if (resEl) resEl.textContent = "Falha ao conectar. Verifique a URL do Worker e se ele foi publicado.";
+      if (resEl) resEl.textContent = "Falha ao conectar. Verifique a URL do serviço Render e se ele está ativo.";
     }
   });
 }
