@@ -4564,12 +4564,12 @@ function renderTabMestre(): string {
   if (obrReady && playerRole!=="GM") return '<section class="panel-card"><p class="section-sub">Acesso exclusivo do Mestre.</p></section>';
   const auditRows=auditLog.map(a=>{
     const verb=a.actionType==="ADD"?"ADICIONOU":a.actionType==="REMOVE"?"REMOVEU":"ALTEROU";
-    const enemyOptions = ENEMY_PRESET_OPTIONS.map(([id, name]) => '<option value="' + id + '">' + name + '</option>').join("");
+  return `<div class="audit-entry ${a.actionType==="ADD"?"audit-add":a.actionType==="REMOVE"?"audit-del":"audit-mod"}"><div class="audit-top"><span>[${a.timestamp}] ${escapeHtml(a.actor)} (${escapeHtml(a.characterName)}) — ${verb} em ${escapeHtml(a.section)}</span></div><div class="audit-detail">${escapeHtml(a.detail)}</div></div>`;
+  }).join("");
+  const enemyOptions = ENEMY_PRESET_OPTIONS.map(([id, name]) => '<option value="' + id + '">' + name + '</option>').join("");
   const importTargets = sceneTokens.filter(token => !token.sheet || token.sheet.characterType === "NPC").map(token =>
     '<label class="hp-bar-setting"><input type="checkbox" data-enemy-target="' + token.id + '"/><span><strong>' + escapeHtml(token.name) + '</strong><small>' + (token.sheet ? "NPC — ficha será substituída" : "Sem ficha") + '</small></span></label>'
   ).join("");
-  return `<div class="audit-entry ${a.actionType==="ADD"?"audit-add":a.actionType==="REMOVE"?"audit-del":"audit-mod"}"><div class="audit-top"><span>[${a.timestamp}] ${escapeHtml(a.actor)} (${escapeHtml(a.characterName)}) — ${verb} em ${escapeHtml(a.section)}</span></div><div class="audit-detail">${escapeHtml(a.detail)}</div></div>`;
-  }).join("");
   const tokenRows=sceneTokens.filter(t=>t.hasSheet&&t.sheet).map(t=>{
     const s=t.sheet!;
     return `<div class="derived-row"><div style="min-width:160px;flex:1"><span class="derived-title">${escapeHtml(s.name||t.name)}</span><span class="derived-formula">Vida: ${s.hpCurrent}/${calculateDerivedStats(s).hpMax}</span></div>
