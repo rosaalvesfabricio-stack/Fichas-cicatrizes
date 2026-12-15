@@ -104,6 +104,11 @@ let selectedIncarnateCatalogId = "";
 let saveTimer: number | null = null;
 
 document.addEventListener("DOMContentLoaded", () => {
+  const hpEditorParams = new URLSearchParams(window.location.search);
+  if (hpEditorParams.get("hpEditor") === "1") {
+    initHpEditor(hpEditorParams.get("tokenId"));
+    return;
+  }
   // O popover do Owlbear pode manter um viewport interno largo mesmo em celulares.
   const isMobileDevice = window.matchMedia("(max-width: 768px)").matches
     || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
@@ -114,6 +119,75 @@ document.addEventListener("DOMContentLoaded", () => {
   renderAll();
   initOwlbearSDK();
 });
+
+
+const HP_EDITOR_POPOVER_ID = `${EXT_ID}/hp-editor-popover`;
+
+function initHpEditor(tokenId: string | null) {
+  const app = document.getElementById("app");
+  if (!app || !tokenId || !OBR.isAvailable) {
+    if (app) app.innerHTML = '<div class="hp-editor-error">Token não identificado.</div>';
+    return;
+  }
+  document.body.classList.add("hp-editor-mode");
+  app.innerHTML = `
+    <section class="hp-editor-card">
+      <header class="hp-editor-header">
+        <span class="hp-editor-emblem">✚</span>
+        <strong>AJUSTAR HP</strong>
+        <button type="button" id="hp-editor-close" aria-label="Fechar">×</button>
+      </header>
+      <div class="hp-editor-fields">
+        <label>HEALTH<input id="hp-editor-current" type="number" step="1" /></label>
+        <label>MAX HEALTH<input id="hp-editor-max" type="number" min="1" step="1" /></label>
+      </div>
+      <button type="button" id="hp-editor-save">SALVAR VIDA</button>
+      <p id="hp-editor-status" aria-live="polite"></p>
+    </section>`;
+  OBR.onReady(async () => {
+    try {
+      const items = await OBR.scene.items.getItems([tokenId]);
+      const token = items[0];
+      const raw = token?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+      if (!token || !raw) throw new Error("A ficha deste token não foi encontrada.");
+      const sheet = hydrateCharacter(raw);
+      const maxHp = Math.max(1, calculateDerivedStats(sheet).hpMax);
+      const currentInput = document.getElementById("hp-editor-current") as HTMLInputElement;
+      const maxInput = document.getElementById("hp-editor-max") as HTMLInputElement;
+      currentInput.value = String(sheet.hpCurrent);
+      maxInput.value = String(maxHp);
+      document.getElementById("hp-editor-close")?.addEventListener("click", () => {
+        void OBR.popover.close(HP_EDITOR_POPOVER_ID);
+      });
+      document.getElementById("hp-editor-save")?.addEventListener("click", async () => {
+        const current = Number(currentInput.value);
+        const maximum = Math.floor(Number(maxInput.value));
+        const status = document.getElementById("hp-editor-status");
+        if (!Number.isFinite(current) || !Number.isFinite(maximum) || maximum < 1) {
+          if (status) status.textContent = "Informe valores válidos para a vida atual e máxima.";
+          return;
+        }
+        try {
+          await OBR.scene.items.updateItems([tokenId], drafts => {
+            for (const draft of drafts) {
+              const latest = hydrateCharacter(draft.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
+              const base = calculateDerivedStats({ ...latest, hpBonus: 0 }).hpMax;
+              latest.hpBonus = maximum - base;
+              latest.hpCurrent = current;
+              draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latest));
+            }
+          });
+          if (status) status.textContent = `Vida salva: ${current} / ${maximum} PV`;
+        } catch {
+          if (status) status.textContent = "Não foi possível salvar o HP deste token.";
+        }
+      });
+    } catch (error) {
+      const status = document.getElementById("hp-editor-status");
+      if (status) status.textContent = error instanceof Error ? error.message : "Erro ao carregar HP.";
+    }
+  });
+}
 
 function bindThemeSelector() {
   const selector = document.getElementById("theme-selector") as HTMLSelectElement | null;
@@ -292,39 +366,33 @@ function initOwlbearSDK() {
       }
     });
 
-    // Ações de barra de vida no menu de contexto do token.
+    // Controles de HP vinculados diretamente ao token selecionado.
     await OBR.contextMenu.create({
       id: `${EXT_ID}/hp-bar-context-menu`,
       icons: [
         {
           icon: iconUrl,
           label: "Mostrar barra de vida",
-          filter: {
-            every: [
-              { key: "layer", value: "CHARACTER" },
-              { key: ["metadata", TOKEN_META_KEY, "showHpBar"], value: undefined }
-            ]
-          }
+          filter: { every: [
+            { key: "layer", value: "CHARACTER" },
+            { key: ["metadata", TOKEN_META_KEY, "showHpBar"], value: undefined }
+          ] }
         },
         {
           icon: iconUrl,
           label: "Mostrar barra de vida",
-          filter: {
-            every: [
-              { key: "layer", value: "CHARACTER" },
-              { key: ["metadata", TOKEN_META_KEY, "showHpBar"], value: false }
-            ]
-          }
+          filter: { every: [
+            { key: "layer", value: "CHARACTER" },
+            { key: ["metadata", TOKEN_META_KEY, "showHpBar"], value: false }
+          ] }
         },
         {
           icon: iconUrl,
           label: "Ocultar barra de vida",
-          filter: {
-            every: [
-              { key: "layer", value: "CHARACTER" },
-              { key: ["metadata", TOKEN_META_KEY, "showHpBar"], value: true }
-            ]
-          }
+          filter: { every: [
+            { key: "layer", value: "CHARACTER" },
+            { key: ["metadata", TOKEN_META_KEY, "showHpBar"], value: true }
+          ] }
         }
       ],
       async onClick(context) {
@@ -344,6 +412,34 @@ function initOwlbearSDK() {
         });
         await syncAllHpBars();
         await refreshSceneTokens();
+      }
+    });
+
+    await OBR.contextMenu.create({
+      id: `${EXT_ID}/hp-edit-context-menu`,
+      icons: [{
+        icon: iconUrl,
+        label: "Editar HP",
+        filter: {
+          max: 1,
+          every: [{ key: "layer", value: "CHARACTER" }]
+        }
+      }],
+      async onClick(context) {
+        const token = context.items.find(item => item.layer === "CHARACTER");
+        if (!token) return;
+        const editorUrl = new URL("./index.html", window.location.href);
+        editorUrl.searchParams.set("hpEditor", "1");
+        editorUrl.searchParams.set("tokenId", token.id);
+        await OBR.popover.open({
+          id: HP_EDITOR_POPOVER_ID,
+          url: editorUrl.toString(),
+          width: 290,
+          height: 166,
+          anchorElementId: token.id,
+          anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+          transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
+        });
       }
     });
 
@@ -572,18 +668,17 @@ async function syncAllHpBars() {
       }
       const hideForPlayers = hideHpBarsForPlayers || sheet.hideHpBarForPlayers === true;
       const bounds = await OBR.scene.items.getItemBounds([token.id]);
-      // A barra fica presa ao token e usa sua largura exata, sem coordenadas absolutas.
-      const gridDpi = await OBR.scene.grid.getDpi();
-      const barWidth = Math.max(1, Math.min(bounds.width, gridDpi));
-      const barHeight = Math.max(2, Math.min(5, bounds.height * 0.035));
-      const barY = bounds.max.y + barHeight * 1.25;
+      // Barra larga e legível, posicionada dentro da borda inferior do token.
+      const barWidth = Math.max(2, bounds.width * 0.90);
+      const barHeight = Math.max(6, Math.min(14, bounds.height * 0.09));
+      const barX = bounds.min.x + (bounds.width - barWidth) / 2;
+      const barY = bounds.max.y - barHeight * 1.7;
       const hpMax = Math.max(1, calculateDerivedStats(sheet).hpMax);
       const hpRatio = Math.max(0, Math.min(1, sheet.hpCurrent / hpMax));
-      const fillWidth = Math.max(0.5, barWidth * hpRatio);
-      const fillColor = hpRatio <= 0.25 ? "#dc2626" : hpRatio <= 0.5 ? "#ea8a24" : hpRatio <= 0.75 ? "#d6b72c" : "#36a86b";
+      const fillWidth = Math.max(0.01, barWidth * hpRatio);
       const layout = [
-        { part: "background", width: barWidth, x: token.position.x, color: "#171717" },
-        { part: "fill", width: fillWidth, x: token.position.x, color: fillColor }
+        { part: "background", width: barWidth, x: barX, color: "#050505" },
+        { part: "fill", width: fillWidth, x: barX - (barWidth - fillWidth) / 2, color: "#16d34a" }
       ];
       const shouldShowShared = !hideForPlayers;
       const shouldShowLocal = hideForPlayers && playerRole === "GM";
