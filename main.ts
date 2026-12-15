@@ -2124,7 +2124,22 @@ function bindTabCombateEvents() {
   let lastAttackTargetId = "";
 
   const syncWeapon = () => {
-    const craft = character.crafts.find((entry) => entry.id === wSelect?.value);
+    const selected = wSelect?.value || "";
+    if (selected.startsWith("inc:")) {
+      const attack = character.incarnateAttacks.find((entry) => entry.id === selected.slice(4));
+      if (!attack) return;
+      const axis = (character.incarnateAxis || "").trim().toLocaleLowerCase("pt-BR");
+      const elementalCraft = character.crafts.find((entry) =>
+        entry.type === "Ofício" && entry.name.trim().toLocaleLowerCase("pt-BR") === axis
+      );
+      if (skillInp) skillInp.value = String(elementalCraft ? getCraftTotal(elementalCraft, character) : character.attributes.CAR);
+      const stats = getIncarnateAttackStats(attack);
+      const bde = getIncarnateBde(character.elementalEnergyMax);
+      const validBde = !bde.includes("não definida") && bde !== "Sem faixa definida" ? bde : "";
+      if (damageFormulaInput) damageFormulaInput.value = stats.damage === "Sem dano definido" ? "" : \`\${stats.damage}\${validBde}\`;
+      return;
+    }
+    const craft = character.crafts.find((entry) => entry.id === selected);
     if (!craft) return;
     if (skillInp) skillInp.value = String(getCraftTotal(craft, character));
     const item = character.items.find((entry) => entry.itemType === "Arma" && entry.name.trim().toLowerCase() === craft.name.trim().toLowerCase());
@@ -2167,30 +2182,45 @@ function bindTabCombateEvents() {
       showSimpleToast("Fórmula inválida", "Use uma fórmula como 1d8 BD, 1d6+2 ou 2d6.");
       return;
     }
-    let appliedDamage = rolledDamage.total;
-    let rd = 0;
-    let targetName = "";
-    if (lastAttackTargetId && obrReady) {
-      const [targetItem] = await OBR.scene.items.getItems([lastAttackTargetId]);
-      const raw = targetItem?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-      if (!targetItem || !raw) {
-        showSimpleToast("Alvo indisponível", "A ficha do token não foi encontrada.");
-        return;
+
+    const multiTargetSelect = document.getElementById("atk-damage-targets") as HTMLSelectElement | null;
+    const selectedIds = multiTargetSelect
+      ? Array.from(multiTargetSelect.selectedOptions).map((option) => option.value)
+      : [];
+    const targetIds = [...new Set(selectedIds.length ? selectedIds : (lastAttackTargetId ? [lastAttackTargetId] : []))];
+    const results: string[] = [];
+
+    if (targetIds.length && obrReady) {
+      const targetItems = await OBR.scene.items.getItems(targetIds);
+      const updates = new Map<string, CicatrizesCharacter>();
+      for (const targetItem of targetItems) {
+        const raw = targetItem.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+        if (!raw) {
+          results.push(\`\${targetItem.name || "Alvo"}: ficha não encontrada\`);
+          continue;
+        }
+        const targetSheet = hydrateCharacter(raw);
+        const rd = lastAttackOutcome === "ÓTIMO" ? 0 : Math.max(0, targetSheet.armorRD || 0);
+        const appliedDamage = Math.max(0, rolledDamage.total - rd);
+        targetSheet.hpCurrent -= appliedDamage;
+        updates.set(targetItem.id, targetSheet);
+        results.push(\`\${targetSheet.name || targetItem.name || "Alvo"}: \${appliedDamage} dano (RD \${rd})\`);
       }
-      const targetSheet = hydrateCharacter(raw);
-      rd = lastAttackOutcome === "ÓTIMO" ? 0 : Math.max(0, targetSheet.armorRD || 0);
-      appliedDamage = Math.max(0, rolledDamage.total - rd);
-      targetSheet.hpCurrent -= appliedDamage;
-      await OBR.scene.items.updateItems([lastAttackTargetId], (drafts) => {
-        for (const draft of drafts) draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(targetSheet));
-      });
-      targetName = targetSheet.name || targetItem.name || "Alvo";
-      await syncAllHpBars();
-      await refreshSceneTokens();
+      if (updates.size) {
+        await OBR.scene.items.updateItems([...updates.keys()], (drafts) => {
+          for (const draft of drafts) {
+            const updated = updates.get(draft.id);
+            if (updated) draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(updated));
+          }
+        });
+        await syncAllHpBars();
+        await refreshSceneTokens();
+      }
     }
+
     triggerRoll({
-      label: `Dano de ataque${targetName ? " • " + targetName : ""}`,
-      formula: `${rolledDamage.formula} = ${rolledDamage.total}${lastAttackTargetId ? " - RD " + rd + " = " + appliedDamage : ""}`,
+      label: \`Dano de ataque\${results.length ? \` • \${results.length} alvo(s)\` : ""}\`,
+      formula: \`\${rolledDamage.formula} = \${rolledDamage.total}\${results.length ? \` | \${results.join("; ")}\` : ""}\`,
       rolls: rolledDamage.rolls, total: rolledDamage.total
     });
     if (damageButton) damageButton.disabled = true;
