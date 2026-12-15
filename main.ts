@@ -90,6 +90,7 @@ let selectedCatalogFeatId = FEAT_CATALOG[0]?.id || "";
 let itemPickerOpen = false;
 let itemPickerTypeFilter: "Todos" | ItemKind = "Todos";
 let itemCatalogQuery = "";
+const collapsedItemIds = new Set<string>();
 
 let magicCatalogQuery = "";
 let selectedMagicCatalogId = "";
@@ -1126,6 +1127,17 @@ function renderTabContent() {
   const root = document.getElementById("tab-content");
   if (!root) return;
 
+  // A renderização substitui o HTML da aba; guarda o campo ativo e a posição
+  // do cursor para que buscas e filtros não percam o foco a cada tecla.
+  const active = document.activeElement as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
+  const focusState = active && root.contains(active) && active.id
+    ? {
+        id: active.id,
+        start: "selectionStart" in active ? active.selectionStart : null,
+        end: "selectionEnd" in active ? active.selectionEnd : null
+      }
+    : null;
+
   switch (currentTab) {
     case "base":
       root.innerHTML = renderTabCrafts();
@@ -1171,6 +1183,16 @@ function renderTabContent() {
       root.innerHTML = renderTabMestre();
       bindTabMestreEvents();
       break;
+  }
+
+  if (focusState) {
+    const replacement = document.getElementById(focusState.id) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
+    if (replacement) {
+      replacement.focus();
+      if (focusState.start !== null && focusState.end !== null && "setSelectionRange" in replacement) {
+        try { replacement.setSelectionRange(focusState.start, focusState.end); } catch { /* select não suporta seleção de texto */ }
+      }
+    }
   }
 }
 
@@ -2859,7 +2881,7 @@ function renderItemSpecificFields(it: ItemEntry): string {
     const catalogItem = ITEM_CATALOG.find((catalogEntry) => catalogEntry.id === it.weaponConfigId) ??
       ITEM_CATALOG.find((catalogEntry) => catalogEntry.name === it.name);
     const weaponConfig = WEAPON_CONFIGURATIONS[catalogItem?.id ?? ""];
-    const abilityOptions = weaponConfig?.abilities ?? GENERAL_WEAPON_ABILITY_OPTIONS;
+    const abilityOptions = weaponConfig?.abilities ?? [];
     const abilitySelect = (field: "weaponAbility1" | "weaponAbility2", label: string) => {
       const selectedAbility = it[field] || "";
       const options = abilityOptions
@@ -2929,11 +2951,11 @@ function renderItemSpecificFields(it: ItemEntry): string {
         ${abilitySelect("weaponAbility2", "HABILIDADE INDIVIDUAL 2")}
       </div>
 
-      <div class="field-group">
-        <label>HABILIDADE DE FAMÍLIA</label>
-        <textarea class="resizable-description item-description" rows="3" data-it-field="weaponFamilyAbility" data-it-id="${it.id}" placeholder="Descreva a habilidade compartilhada pela família da arma.">${escapeHtml(
-          it.weaponFamilyAbility ?? weaponConfig?.familyAbility ?? ""
-        )}</textarea>
+      <div class="field-group weapon-family-ability-box">
+        <label>HABILIDADE DE FAMÍLIA — FIXA</label>
+        <div class="weapon-family-ability-text">${escapeHtml(
+          it.weaponFamilyAbility ?? weaponConfig?.familyAbility ?? "Esta arma não possui habilidade de família cadastrada."
+        )}</div>
       </div>
 
       <section class="weapon-trait-help" aria-label="Descrição dos traços selecionados">
@@ -3056,6 +3078,8 @@ function renderTabItens(): string {
           ? "badge-escudo"
           : "badge-geral";
 
+      const isCollapsed = collapsedItemIds.has(it.id);
+
       return `
         <div class="list-card">
           <div class="list-card-header">
@@ -3072,9 +3096,11 @@ function renderTabItens(): string {
                   : ""
               }
               <button type="button" class="btn-danger-mini" data-del-it="${it.id}">✕ Remover</button>
+              <button type="button" class="mini-d100" data-toggle-item-details="${it.id}" aria-expanded="${!isCollapsed}">${isCollapsed ? "＋ Mostrar propriedades" : "－ Ocultar propriedades"}</button>
             </div>
           </div>
 
+          <div class="item-properties" ${isCollapsed ? "hidden" : ""}>
           <div class="grid-4">
             <div class="field-group">
               <label>NOME DO ITEM</label>
@@ -3104,6 +3130,7 @@ function renderTabItens(): string {
           </div>
 
           ${renderItemSpecificFields(it)}
+          </div>
         </div>
       `;
     })
@@ -3260,6 +3287,16 @@ function bindTabItensEvents() {
   document.getElementById("btn-toggle-item-picker")?.addEventListener("click", () => {
     itemPickerOpen = !itemPickerOpen;
     renderTabContent();
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-toggle-item-details]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const itemId = button.dataset.toggleItemDetails;
+      if (!itemId) return;
+      if (collapsedItemIds.has(itemId)) collapsedItemIds.delete(itemId);
+      else collapsedItemIds.add(itemId);
+      renderTabContent();
+    });
   });
 
   const searchEl = document.getElementById("it-cat-search") as HTMLInputElement | null;
