@@ -22,6 +22,8 @@ jobs:
           node-version: "20"
       - name: Instalar dependências
         run: npm install
+      - name: Validar sintaxe do backend
+        run: node --check backend/server.js
       - name: Compilar projeto
         run: npm run build
       - name: Upload artifact
