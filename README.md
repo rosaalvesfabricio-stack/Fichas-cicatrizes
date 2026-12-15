@@ -29,3 +29,16 @@ A extensão envia as rolagens para um backend hospedado no Render. O backend enc
 O backend oferece `GET /health` e `POST /api/roll`. Não é necessário criar um bot nem convidá-lo para o servidor.
 
 **Segurança:** não coloque a URL do webhook no GitHub ou na extensão. O backend aplica validação básica dos dados e limite simples de requisições por IP; no plano gratuito do Render, o serviço pode adormecer após inatividade, causando demora na primeira rolagem.
+
+## Salvar fichas NPC no bestiário pelo painel do Mestre
+
+A aba Mestre permite selecionar um único token NPC no mapa e gravar uma cópia completa da ficha em `public/fichas/inimigos/`. O salvamento não altera a ficha do token. Novas fichas aparecem também no seletor de importação do bestiário.
+
+Configure no Render, em Environment:
+- `GITHUB_TOKEN`: Fine-grained Personal Access Token com acesso somente a este repositório e permissão **Contents: Read and write**.
+- `BESTIARY_UPLOAD_KEY`: chave aleatória longa (recomendado 32 caracteres ou mais), criada por você. Ela protege o endpoint de gravação.
+- `GITHUB_REPOSITORY`: `rosaalvesfabricio-stack/Fichas-cicatrizes`.
+
+Depois, na extensão, abra Configurações e informe a URL do backend Render e a mesma `BESTIARY_UPLOAD_KEY`. **Não coloque o valor de `GITHUB_TOKEN` na extensão**; ele deve permanecer exclusivamente no Render. A chave de autorização da extensão é diferente do token do GitHub.
+
+O endpoint de gravação aceita apenas fichas classificadas como NPC. O endpoint lista e carrega fichas do repositório para o seletor de importação.
