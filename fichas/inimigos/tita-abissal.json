@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "source": "Manual dos Mercenários — Cicatrizes v0.9",
+  "enemy": {
+    "id": "tita-abissal",
+    "name": "Titã Abissal",
+    "classification": "Construto Abissal",
+    "defense": 0,
+    "hp": 400,
+    "move": "32 m",
+    "rd": 20,
+    "size": "Abissal",
+    "calamity": "Desgraça",
+    "attributes": {
+      "FOR": 100,
+      "DES": 20,
+      "CON": 100,
+      "INT": 15,
+      "CAR": 10,
+      "EDU": 0,
+      "FE": 75,
+      "TAM": 100
+    },
+    "skills": {
+      "Atletismo": 90,
+      "Vigor": 90,
+      "Intimidação": 85,
+      "Visão": 55,
+      "Ouvir": 45
+    },
+    "passives": [
+      [
+        "Corpo Colossal",
+        "O Titã Abissal possui dezenas de metros de altura. Criaturas que não sejam Abissais não podem derrubá-lo, empurrá-lo ou agarrá-lo por meios normais."
+      ],
+      [
+        "Massa de Pedra Negra",
+        "Possui RD 20 contra danos. Armas comuns frequentemente se partem ao atingir seu corpo."
+      ],
+      [
+        "Construto",
+        "Imune a venenos, doenças, sangramento, medo, exaustão, sono, sufocamento e efeitos que afetem metabolismo."
+      ],
+      [
+        "Presença de Catástrofe",
+        "Apenas observar o Titã Abissal caminhando é suficiente para compreender que algo impossível está diante dos olhos. Criaturas comuns frequentemente entram em pânico ou fogem sem necessidade de testes."
+      ]
+    ],
+    "actions": [
+      [
+        "Pisotear",
+        "O Titã move-se até metade do deslocamento. Todas as criaturas sob seu caminho realizam teste de Esquiva. Falha: 10d10+10 de dano contundente e ficam Caídas. Sucesso: metade do dano."
+      ],
+      [
+        "Punho Colossal",
+        "Ataque corpo a corpo. Acerto 85. Dano 4d10+10. Estruturas comuns sofrem dano dobrado."
+      ],
+      [
+        "Varrida Gigantesca",
+        "O Titã arrasta um dos braços em arco. Todas as criaturas em até 6 m realizam teste de Esquiva. Falha: 5d10 de dano e são arremessadas 3d10 metros."
+      ],
+      [
+        "Arremessar Destroços",
+        "Arranca parte do cenário e lança contra um alvo em até 30 m. Acerto 65. Dano 3d12. Caso acerte uma construção pequena, ela pode colapsar."
+      ],
+      [
+        "Marcha do Fim",
+        "O Titã avança até seu deslocamento completo. Muros, árvores, carroças, barricadas e construções frágeis em seu caminho são destruídos automaticamente."
+      ]
+    ],
+    "reactions": [
+      [
+        "Ignorar o Inseto",
+        "Quando sofre dano de uma criatura Pequena, Média grande ou enorme, o Titã pode simplesmente ignorar caso o ataque tenha sido realizado com armas convencionais ou magias com baixa área de efeito."
+      ]
+    ]
+  }
+}
