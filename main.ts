@@ -2938,6 +2938,86 @@ function bindTabPactosEvents() {
 /* ---------------------------------------------------------
    ABA 7: MEIO-ENCARNADO & ENERGIA ELEMENTAL
 --------------------------------------------------------- */
+function getIncarnateVigor(): number {
+  const vigor = character.skills.find((skill) => skill.name.trim().toLocaleLowerCase("pt-BR") === "vigor");
+  return vigor ? getSkillTotal(vigor, character) : 0;
+}
+
+function getIncarnateBde(): string {
+  const half = character.elementalEnergyMax / 2;
+  if (half >= 2 && half <= 60) return "-1";
+  if (half >= 61 && half <= 65) return "0";
+  if (half >= 66 && half <= 70) return "+1";
+  if (half >= 80 && half <= 90) return "+1d4";
+  if (half >= 91 && half <= 100) return "+1d6";
+  if (half >= 71 && half <= 79) return "Faixa não definida (71–79)";
+  return "Sem faixa definida";
+}
+
+const INCARNATE_ELEMENTS: Record<string, string[]> = {
+  "Líquido": ["Água", "Sangue", "Ácido"],
+  "Sólido": ["Pedra", "Metal", "Gelo", "Ossos", "Cristais"],
+  "Energia": ["Fogo", "Relâmpago", "Luz", "Pecado"]
+};
+
+const INCARNATE_AREA_BANDS = [
+  { cost: 0, label: "Alvo único — 1,5 m (1x1)" },
+  { cost: 5, label: "Pequena — 3 m (raio 1,5 m)" },
+  { cost: 10, label: "Média — 4,5 m (raio 2,25 m)" },
+  { cost: 12, label: "Ampliada — 6 m (raio 3 m)" },
+  { cost: 13, label: "Ampliada — 7,5 m (raio 3,75 m)" },
+  { cost: 15, label: "Ampla — 9 m (raio 4,5 m)" },
+  { cost: 18, label: "Ampliada — 10,5 m (raio 5,25 m)" },
+  { cost: 20, label: "Grande — 12 m (raio 6 m)" }
+];
+
+const INCARNATE_DISTANCE_BANDS = [
+  { cost: 0, label: "Até 1,5 m" },
+  { cost: 1, label: "Até 3 m" },
+  { cost: 3, label: "Até 9 m" },
+  { cost: 6, label: "Até 18 m" },
+  { cost: 9, label: "Até 27 m" },
+  { cost: 13, label: "Até 36 m" },
+  { cost: 17, label: "Até 45 m" }
+];
+
+const INCARNATE_DAMAGE_BANDS = [
+  { ee: 1, damage: "1d4" },
+  { ee: 2, damage: "1d6" },
+  { ee: 4, damage: "1d8" },
+  { ee: 5, damage: "1d10" },
+  { ee: 8, damage: "2d6" },
+  { ee: 10, damage: "2d8" },
+  { ee: 20, damage: "3d8" },
+  { ee: 30, damage: "4d8" },
+  { ee: 40, damage: "4d10" },
+  { ee: 50, damage: "5d10" },
+  { ee: 60, damage: "5d10" }
+];
+
+function getIncarnateAttackStats(attack: CicatrizesCharacter["incarnateAttacks"][number]) {
+  const areaIndex = Math.max(0, Math.min(INCARNATE_AREA_BANDS.length - 1, attack.areaBand || 0));
+  const distanceIndex = Math.max(0, Math.min(INCARNATE_DISTANCE_BANDS.length - 1, attack.distanceBand || 0));
+  let areaCost = INCARNATE_AREA_BANDS[areaIndex].cost;
+  let distanceCost = INCARNATE_DISTANCE_BANDS[distanceIndex].cost;
+  if (character.elementalStyle === "Líquido") areaCost = Math.max(0, areaCost - areaIndex);
+  else if (character.elementalStyle === "Sólido") distanceCost = Math.max(0, distanceCost - distanceIndex);
+  else if (character.elementalStyle === "Energia") {
+    areaCost += areaIndex;
+    distanceCost += distanceIndex;
+  }
+  const totalCost = Math.max(0, Math.floor(Number(attack.baseEE) || 0)) + areaCost + distanceCost;
+  const baseEE = Math.max(0, Math.floor(Number(attack.baseEE) || 0));
+  let damageIndex = -1;
+  INCARNATE_DAMAGE_BANDS.forEach((band, index) => {
+    if (baseEE >= band.ee) damageIndex = index;
+  });
+  const damagePenalty = areaIndex + Math.floor(distanceIndex / 2);
+  const finalDamageIndex = Math.max(0, damageIndex - damagePenalty);
+  const damage = damageIndex < 0 ? "Sem dano definido" : INCARNATE_DAMAGE_BANDS[finalDamageIndex].damage;
+  return { areaCost, distanceCost, totalCost, damage, damagePenalty };
+}
+
 function renderTabEncarnado(): string {
   const cat = renderPowerCatalogBox({
     traditions: ["Encarnado"],
@@ -2950,55 +3030,90 @@ function renderTabEncarnado(): string {
   });
   selectedIncarnateCatalogId = cat.resolvedSelectedId;
 
+  const vigor = getIncarnateVigor();
+  const calculatedEE = Math.floor((vigor + character.attributes.CAR) / 2);
+  const bde = getIncarnateBde();
+  const style = character.elementalStyle;
+  const elements = INCARNATE_ELEMENTS[style] || [];
+  const attackCards = (character.incarnateAttacks || []).map((attack) => {
+    const stats = getIncarnateAttackStats(attack);
+    return `
+      <article class="list-card incarnate-attack-card" data-inc-attack="${attack.id}">
+        <div class="list-card-header">
+          <strong>${escapeHtml(attack.name || "Ataque elemental sem nome")}</strong>
+          <button type="button" class="btn-danger-mini" data-inc-attack-delete="${attack.id}">Excluir</button>
+        </div>
+        <div class="grid-3">
+          <div class="field-group"><label>NOME DO ATAQUE</label><input type="text" data-inc-attack-field="name" data-inc-attack-id="${attack.id}" value="${escapeHtml(attack.name)}" placeholder="Ex.: Lança de fogo" /></div>
+          <div class="field-group"><label>EE BASE GASTA</label><input type="number" min="0" step="1" data-inc-attack-field="baseEE" data-inc-attack-id="${attack.id}" value="${attack.baseEE}" /></div>
+          <div class="field-group"><label>OBSERVAÇÕES</label><input type="text" data-inc-attack-field="notes" data-inc-attack-id="${attack.id}" value="${escapeHtml(attack.notes || "")}" placeholder="Alvo, condição, descrição..." /></div>
+        </div>
+        <div class="grid-2">
+          <div class="field-group"><label>ÁREA DE EFEITO</label><select data-inc-attack-field="areaBand" data-inc-attack-id="${attack.id}">${INCARNATE_AREA_BANDS.map((band, index) => `<option value="${index}" ${index === statsAreaIndex(attack.areaBand) ? "selected" : ""}>${band.label} — ${band.cost} EE base</option>`).join("")}</select></div>
+          <div class="field-group"><label>DISTÂNCIA MÁXIMA</label><select data-inc-attack-field="distanceBand" data-inc-attack-id="${attack.id}">${INCARNATE_DISTANCE_BANDS.map((band, index) => `<option value="${index}" ${index === statsDistanceIndex(attack.distanceBand) ? "selected" : ""}>${band.label} — ${band.cost} EE base</option>`).join("")}</select></div>
+        </div>
+        <div class="incarnate-attack-result">
+          <span>Custo final: <strong>${stats.totalCost} EE</strong></span>
+          <span>Dano: <strong>${stats.damage}</strong></span>
+          <span>Faixas reduzidas: <strong>${stats.damagePenalty}</strong></span>
+          <small>Custos após ajuste do estilo elemental. O dano usa a EE base do ataque; área e distância reduzem faixas conforme o manual.</small>
+        </div>
+      </article>`;
+  }).join("");
+
+  const recovery = style === "Líquido"
+    ? `<div class="incarnate-recovery-rule"><strong>Regenerar — recuperação natural</strong><p>A cada hora sem usar EE, durante descanso de qualquer tipo: recupera 1d10 + ⌊EE máxima ÷ 20⌋ EE.</p></div>`
+    : style === "Sólido"
+      ? `<div class="incarnate-recovery-rule"><strong>Absorver — fontes naturais do elemento</strong><p>Fonte 1: ação padrão, 1d6 EE. Fonte 2: 1 minuto, 3d6 EE. Fonte 3: 1 hora, 4d10 EE. Não absorve energia de fontes mágicas.</p></div>`
+      : style === "Energia"
+        ? `<div class="incarnate-recovery-rule"><strong>Regenerar</strong><p>A cada hora sem usar EE, durante descanso de qualquer tipo: recupera 1d10 + ⌊EE máxima ÷ 20⌋ EE.</p><strong>Absorver</strong><p>Fonte 1: ação padrão, 1d6 EE. Fonte 2: 1 minuto, 3d6 EE. Fonte 3: 1 hora, 4d10 EE. Apenas fontes naturais compatíveis; fontes mágicas não podem ser absorvidas.</p></div>`
+        : `<p class="section-sub">Escolha o Estilo Elemental para exibir as formas de recuperação aplicáveis.</p>`;
+
   return `
     <section class="panel-card">
       <div class="panel-header">
-        <div>
-          <h2 class="section-title">RECURSOS DE MEIO-ENCARNADO &amp; ENERGIA ELEMENTAL</h2>
-          <p class="section-sub">Controle de Energia Elemental (EE), Eixo Encarnado, Estilo de Combate e Sobrecarga.</p>
-        </div>
+        <div><h2 class="section-title">MEIO-ENCARNADO — ENERGIA ELEMENTAL</h2><p class="section-sub">Reserva, elemento, estilo, BDE e recuperação conforme o Manual dos Mercenários v0.9.</p></div>
         <button id="btn-roll-encarnado" type="button" class="btn btn-crimson">🎲 Testar Controle Elemental (CON ${character.attributes.CON}%)</button>
       </div>
-
       <div class="grid-4">
-        <div class="field-group">
-          <label>ENERGIA ELEMENTAL (EE ATUAL)</label>
-          <input id="enc-ee-cur" type="number" value="${character.elementalEnergyCurrent}" />
-        </div>
-        <div class="field-group">
-          <label>ENERGIA ELEMENTAL (EE MÁXIMA)</label>
-          <input id="enc-ee-max" type="number" value="${character.elementalEnergyMax}" />
-        </div>
-        <div class="field-group">
-          <label>EIXO / ELEMENTO ENCARNADO</label>
-          <input id="enc-axis" type="text" value="${escapeHtml(character.incarnateAxis)}" placeholder="Ex: Fogo, Tempestade, Ferro, Terra..." />
-        </div>
-        <div class="field-group">
-          <label>ESTILO ELEMENTAL / SOBRECARGA</label>
-          <div style="display:flex; gap:6px;">
-            <input id="enc-style" type="text" value="${escapeHtml(character.elementalStyle)}" placeholder="Estilo" />
-            <input id="enc-corrupt" type="number" min="0" max="10" style="width:65px;" title="Nível de Sobrecarga" value="${character.incarnateCorruption}" />
-          </div>
-        </div>
+        <div class="field-group"><label>VIGOR (PERÍCIA FINAL)</label><input type="number" value="${vigor}" disabled /></div>
+        <div class="field-group"><label>CARISMA</label><input type="number" value="${character.attributes.CAR}" disabled /></div>
+        <div class="field-group"><label>EE MÁXIMA — (VIGOR + CAR) ÷ 2</label><input id="enc-ee-max" type="number" value="${calculatedEE}" disabled /></div>
+        <div class="field-group"><label>EE ATUAL</label><input id="enc-ee-cur" type="number" min="0" max="${calculatedEE}" value="${character.elementalEnergyCurrent}" /></div>
       </div>
+      <div class="grid-3" style="margin-top:10px">
+        <div class="field-group"><label>ESTILO ELEMENTAL</label><select id="enc-style"><option value="">Selecione...</option>${["Líquido","Sólido","Energia"].map((value) => `<option value="${value}" ${style === value ? "selected" : ""}>${value}</option>`).join("")}</select></div>
+        <div class="field-group"><label>ELEMENTO</label><select id="enc-axis" ${elements.length ? "" : "disabled"}><option value="">Selecione o estilo primeiro...</option>${elements.map((value) => `<option value="${value}" ${character.incarnateAxis === value ? "selected" : ""}>${value}</option>`).join("")}</select></div>
+        <div class="field-group"><label>SOBRECARGA / CORRUPÇÃO</label><input id="enc-corrupt" type="number" min="0" value="${character.incarnateCorruption}" /></div>
+      </div>
+      <div class="incarnate-bde-row"><div><span class="section-sub">BÔNUS DE DANO ELEMENTAL</span><strong>${bde}</strong></div><small>Base: EE máxima ÷ 2 = ${(calculatedEE / 2).toLocaleString("pt-BR")}.</small></div>
+      ${bde.includes("não definida") || bde === "Sem faixa definida" ? '<p class="incarnate-rule-warning">O manual v0.9 não define BDE para essa faixa. O valor não será presumido.</p>' : ""}
+      <p class="section-sub">A EE máxima é recalculada automaticamente com a Perícia Vigor final e CAR. Ajuste a EE atual conforme o gasto e a recuperação durante a sessão.</p>
     </section>
 
     <section class="panel-card">
-      <div class="panel-header">
-        <div>
-          <h2 class="section-title">MANIFESTAÇÕES &amp; TÉCNICAS ELEMENTAIS</h2>
-          <p class="section-sub">Habilidades de meio-encarnado, revestimentos elementais e formas parciais.</p>
-        </div>
-        <button id="btn-add-enc-manual" type="button" class="btn btn-dark">+ Nova Técnica Manual</button>
-      </div>
+      <div class="panel-header"><div><h2 class="section-title">RECUPERAÇÃO DE EE</h2><p class="section-sub">O estilo determina qual recuperação está disponível.</p></div></div>
+      ${recovery}
+    </section>
 
+    <section class="panel-card">
+      <div class="panel-header"><div><h2 class="section-title">ATAQUES ELEMENTAIS — PRESETS</h2><p class="section-sub">Salve configurações recorrentes de gasto, área e distância para calcular custo e dano.</p></div><button id="btn-add-inc-attack" type="button" class="btn btn-dark">+ Novo ataque</button></div>
+      ${attackCards || '<p class="section-sub">Nenhum preset criado. Adicione um ataque para salvar seus parâmetros.</p>'}
+    </section>
+
+    <section class="panel-card">
+      <div class="panel-header"><div><h2 class="section-title">MANIFESTAÇÕES &amp; TÉCNICAS ELEMENTAIS</h2><p class="section-sub">Técnicas do catálogo e registros manuais vinculados ao personagem.</p></div><button id="btn-add-enc-manual" type="button" class="btn btn-dark">+ Nova Técnica Manual</button></div>
       ${cat.html}
-
-      <div class="item-list">
-        ${renderPowerListCards(["Encarnado"], "Nenhuma técnica de meio-encarnado cadastrada ainda.")}
-      </div>
+      <div class="item-list">${renderPowerListCards(["Encarnado"], "Nenhuma técnica de meio-encarnado cadastrada ainda.")}</div>
     </section>
   `;
+}
+
+function statsAreaIndex(value: number): number {
+  return Math.max(0, Math.min(INCARNATE_AREA_BANDS.length - 1, Number(value) || 0));
+}
+function statsDistanceIndex(value: number): number {
+  return Math.max(0, Math.min(INCARNATE_DISTANCE_BANDS.length - 1, Number(value) || 0));
 }
 
 function bindTabEncarnadoEvents() {
@@ -3006,27 +3121,64 @@ function bindTabEncarnadoEvents() {
     rollD100Check("Controle Elemental (Meio-Encarnado)", character.attributes.CON);
   });
 
-  const bindNum = (id: string, key: "elementalEnergyCurrent" | "elementalEnergyMax" | "incarnateCorruption") => {
-    const el = document.getElementById(id) as HTMLInputElement | null;
-    el?.addEventListener("input", () => {
-      character[key] = parseInt(el.value, 10) || 0;
-      scheduleSave();
-    });
-  };
-  bindNum("enc-ee-cur", "elementalEnergyCurrent");
-  bindNum("enc-ee-max", "elementalEnergyMax");
-  bindNum("enc-corrupt", "incarnateCorruption");
-
-  const axisEl = document.getElementById("enc-axis") as HTMLInputElement | null;
-  axisEl?.addEventListener("input", () => {
-    character.incarnateAxis = axisEl.value;
+  const currentInput = document.getElementById("enc-ee-cur") as HTMLInputElement | null;
+  currentInput?.addEventListener("input", () => {
+    character.elementalEnergyCurrent = Math.max(0, Math.floor(Number(currentInput.value) || 0));
+    scheduleSave();
+  });
+  const corruptInput = document.getElementById("enc-corrupt") as HTMLInputElement | null;
+  corruptInput?.addEventListener("input", () => {
+    character.incarnateCorruption = Math.max(0, Math.floor(Number(corruptInput.value) || 0));
     scheduleSave();
   });
 
-  const styleEl = document.getElementById("enc-style") as HTMLInputElement | null;
-  styleEl?.addEventListener("input", () => {
-    character.elementalStyle = styleEl.value;
+  const styleInput = document.getElementById("enc-style") as HTMLSelectElement | null;
+  styleInput?.addEventListener("change", () => {
+    character.elementalStyle = styleInput.value;
+    const allowed = INCARNATE_ELEMENTS[styleInput.value] || [];
+    if (!allowed.includes(character.incarnateAxis)) character.incarnateAxis = "";
+    renderTabContent();
     scheduleSave();
+  });
+  const axisInput = document.getElementById("enc-axis") as HTMLSelectElement | null;
+  axisInput?.addEventListener("change", () => {
+    character.incarnateAxis = axisInput.value;
+    scheduleSave();
+  });
+
+  document.getElementById("btn-add-inc-attack")?.addEventListener("click", () => {
+    character.incarnateAttacks.push({
+      id: `inc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: "",
+      baseEE: 1,
+      areaBand: 0,
+      distanceBand: 0,
+      notes: ""
+    });
+    renderTabContent();
+    scheduleSave();
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-inc-attack-field]").forEach((element) => {
+    const input = element as HTMLInputElement | HTMLSelectElement;
+    const id = input.dataset.incAttackId || "";
+    const field = input.dataset.incAttackField as "name" | "baseEE" | "areaBand" | "distanceBand" | "notes";
+    input.addEventListener("change", () => {
+      const attack = character.incarnateAttacks.find((entry) => entry.id === id);
+      if (!attack) return;
+      if (field === "name" || field === "notes") attack[field] = input.value;
+      else attack[field] = Math.max(0, Math.floor(Number(input.value) || 0));
+      renderTabContent();
+      scheduleSave();
+    });
+  });
+  document.querySelectorAll<HTMLElement>("[data-inc-attack-delete]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const id = button.dataset.incAttackDelete || "";
+      character.incarnateAttacks = character.incarnateAttacks.filter((entry) => entry.id !== id);
+      renderTabContent();
+      scheduleSave();
+    });
   });
 
   const searchEl = document.getElementById("enc-cat-search") as HTMLInputElement | null;
@@ -3043,13 +3195,7 @@ function bindTabEncarnadoEvents() {
   document.getElementById("btn-add-cat-enc")?.addEventListener("click", () => {
     const found = POWER_CATALOG.find((p) => p.id === selectedIncarnateCatalogId);
     if (!found) return;
-    character.magics.push({
-      id: `mg_${Date.now()}`,
-      name: found.name,
-      type: "Encarnado",
-      cost: found.cost,
-      effect: `${found.tierOrDomain} — ${found.effect}`
-    });
+    character.magics.push({ id: `mg_${Date.now()}`, name: found.name, type: "Encarnado", cost: found.cost, effect: `${found.tierOrDomain} — ${found.effect}` });
     renderTabContent();
     scheduleSave();
     recordAudit("ADD", "Meio-Encarnado", `Técnica "${found.name}" adicionada do livro`);
