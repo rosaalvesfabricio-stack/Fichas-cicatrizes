@@ -1513,3 +1513,100 @@ textarea.item-description {
 /* Botão separado do painel exclusivo do Mestre */
 #btn-mestre { min-width: 76px; padding: 0 10px; color: var(--gold-bright); border-color: var(--border-gold); font-family: var(--font-display); font-size: .68rem; font-weight: 800; letter-spacing: .04em; }
 #btn-mestre:hover { background: rgba(217,119,36,.16); }
+
+
+/* Editor rápido de HP aberto pelo menu de contexto do token. */
+body.hp-editor-mode {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: transparent;
+}
+.hp-editor-mode #app {
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+}
+.hp-editor-card {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 10px 10px;
+  color: #f5f1e9;
+  background: #30343d;
+  border: 1px solid #555b66;
+  border-radius: 12px;
+  font-family: Inter, sans-serif;
+}
+.hp-editor-header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 42px;
+  font-size: 15px;
+}
+.hp-editor-emblem {
+  font-size: 21px;
+  color: #f2eee5;
+}
+.hp-editor-header strong {
+  flex: 1;
+  font-family: Cinzel, serif;
+  letter-spacing: .04em;
+}
+.hp-editor-header button {
+  border: 0;
+  background: transparent;
+  color: #e9e9e9;
+  font-size: 24px;
+  cursor: pointer;
+}
+.hp-editor-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding: 8px 14px 12px;
+  background: #444955;
+  border-radius: 8px;
+}
+.hp-editor-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font: 700 11px Cinzel, serif;
+  color: #f5f1e9;
+}
+.hp-editor-fields input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 38px;
+  padding: 5px 8px;
+  border: 2px solid #9298a3;
+  border-radius: 8px;
+  background: #252a34;
+  color: #fff;
+  font: 600 17px Inter, sans-serif;
+}
+#hp-editor-save {
+  width: 100%;
+  margin-top: 8px;
+  padding: 7px;
+  border: 1px solid #a8793d;
+  border-radius: 7px;
+  background: #704b2b;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+#hp-editor-status {
+  min-height: 12px;
+  margin: 4px 2px 0;
+  font: 10px Inter, sans-serif;
+  color: #d8c49d;
+}
+.hp-editor-error {
+  padding: 18px;
+  color: #fff;
+  background: #30343d;
+  border-radius: 8px;
+}
