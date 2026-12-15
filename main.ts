@@ -5078,11 +5078,12 @@ function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
   sheet.skills = sheet.skills.map(skill => {
     const manualValue = enemy.skills[skill.name];
     if (manualValue === undefined) return { ...skill, points: 0, tempBonus: 0 };
-    return { ...skill, points: manualValue - skill.base - getAttributeBonus(enemy.attributes[skill.attr]), tempBonus: 0 };
+    const purchasedIncrease = manualValue - skill.base - getAttributeBonus(enemy.attributes[skill.attr]);
+    return { ...skill, points: getPointsSpentForIncrease(skill.base, purchasedIncrease), tempBonus: 0 };
   });
   sheet.crafts = (enemy.crafts || []).map(([name, value], index) => ({
     id: "enemy_craft_" + enemy.id + "_" + index, name, type: "Ofício" as const,
-    attr: "", points: value, bonus: 0, notes: "Valor transcrito do Manual dos Mercenários v0.9."
+    attr: "", points: getPointsSpentForIncrease(0, value), bonus: 0, notes: "Valor transcrito do Manual dos Mercenários v0.9."
   }));
   const entries: CicatrizesCharacter["feats"] = [];
   const addEntries = (group: string, list: Array<[string, string]>) => {
