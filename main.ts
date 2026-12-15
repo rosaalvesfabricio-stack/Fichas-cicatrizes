@@ -2690,7 +2690,7 @@ function renderTabFeitos(): string {
             <h3 class="section-title">SUCESSOS DA SESSÃO</h3>
             <p class="section-sub">Marque manualmente as perícias que tiveram sucesso. As marcações ficam salvas nesta ficha.</p>
           </div>
-          <button type="button" id="btn-reset-session-marks" class="btn btn-danger">Resetar sessão</button>
+          <button type="button" id="btn-reset-session-marks" class="btn-danger-mini">Resetar sessão</button>
         </div>
         <div class="session-success-columns">
           <div class="session-success-group">
