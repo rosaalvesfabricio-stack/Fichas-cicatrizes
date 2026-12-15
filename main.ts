@@ -1290,6 +1290,7 @@ function renderBasicColumn() {
  * removidas quando o ataque original é removido.
  */
 function syncDamageAttacksToCrafts() {
+  let changed = false;
   const sources: Array<{
     key: string; name: string; attr: CraftSkillEntry["attr"]; damage: string;
     notes: string; automatic: boolean; type: CraftSkillEntry["type"];
@@ -1359,12 +1360,17 @@ function syncDamageAttacksToCrafts() {
   }
 
   const sourceKeys = new Set(sources.map((source) => source.key));
-  character.crafts = character.crafts.filter((craft) =>
+  const retainedCrafts = character.crafts.filter((craft) =>
     !craft.attackSourceKey || sourceKeys.has(craft.attackSourceKey)
   );
+  if (retainedCrafts.length !== character.crafts.length) changed = true;
+  character.crafts = retainedCrafts;
   for (const source of sources) {
     const existing = character.crafts.find((craft) => craft.attackSourceKey === source.key);
     if (existing) {
+      if (existing.name !== source.name || existing.type !== source.type || existing.attr !== source.attr ||
+          existing.notes !== source.notes || existing.attackDamage !== source.damage ||
+          existing.attackMode !== (source.automatic ? "automatic" : "normal")) changed = true;
       existing.name = source.name;
       existing.type = source.type;
       existing.attr = source.attr;
@@ -1373,6 +1379,7 @@ function syncDamageAttacksToCrafts() {
       existing.attackMode = source.automatic ? "automatic" : "normal";
       continue;
     }
+    changed = true;
     character.crafts.push({
       id: `auto_${source.key.replace(/[^a-zA-Z0-9_-]/g, "_")}`,
       name: source.name, type: source.type, attr: source.attr,
@@ -1382,6 +1389,7 @@ function syncDamageAttacksToCrafts() {
       includeBD: /\bBD\b/i.test(source.damage)
     });
   }
+  if (changed) scheduleSave();
 }
 
 function renderTabContent() {
