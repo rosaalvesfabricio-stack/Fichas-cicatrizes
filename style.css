@@ -620,7 +620,7 @@ body::-webkit-scrollbar {
 .sheet-layout {
   display: grid;
   grid-template-columns: minmax(340px, 0.9fr) minmax(0, 1.8fr);
-  align-items: stretch;
+  align-items: start;
   gap: 12px;
 }
 
