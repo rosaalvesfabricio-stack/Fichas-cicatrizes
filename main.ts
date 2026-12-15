@@ -671,7 +671,7 @@ async function syncAllHpBars() {
       // Barra larga e legível, posicionada dentro da borda inferior do token.
       const barWidth = Math.max(2, bounds.width * 0.90);
       const barHeight = Math.max(6, Math.min(14, bounds.height * 0.09));
-      const barX = bounds.min.x + (bounds.width - barWidth) / 2;
+      const barX = bounds.min.x + bounds.width / 2;
       const barY = bounds.max.y - barHeight * 1.7;
       const hpMax = Math.max(1, calculateDerivedStats(sheet).hpMax);
       const hpRatio = Math.max(0, Math.min(1, sheet.hpCurrent / hpMax));
