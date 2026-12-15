@@ -224,6 +224,8 @@ export interface CicatrizesCharacter {
 
   skills: SkillEntry[];
   crafts: CraftSkillEntry[];
+  /** Marcações manuais de sucessos e anotações da sessão atual. */
+  sessionMarks?: { skills: string[]; crafts: string[]; craftNotes: string };
   scars: ScarEntry[];
   conditions: string;
 
@@ -587,6 +589,7 @@ export function createBlankCharacter(raceName = "Humano", subraceName?: string):
 
     skills: createDefaultSkills(),
     crafts: [],
+    sessionMarks: { skills: [], crafts: [], craftNotes: "" },
     scars: [],
     conditions: "",
 
