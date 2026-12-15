@@ -387,7 +387,7 @@ function initOwlbearSDK() {
     // efetivo do popover aberto. Aplicar aqui evita depender do tamanho padrão
     // escolhido pelo Owlbear ao carregar a extensão.
     try {
-      await OBR.action.setWidth(1500);
+      await OBR.action.setWidth(1600);
       await OBR.action.setHeight(1400);
       const [actualWidth, actualHeight] = await Promise.all([
         OBR.action.getWidth(),
@@ -428,24 +428,28 @@ function initOwlbearSDK() {
 
     // Atalho separado na barra de ferramentas do Owlbear para abrir direto na aba Mesa.
     // A Action principal do manifest continua abrindo a ficha normalmente.
-    await OBR.tool.create({
-      id: `${EXT_ID}/mesa-shortcut`,
-      icons: [{ icon: iconUrl, label: "Abrir Mesa Cicatrizes" }],
-      onClick(_context, elementId) {
-        const mesaUrl = new URL("./index.html", window.location.href);
-        mesaUrl.searchParams.set("tab", "mesa");
-        void OBR.popover.open({
-          id: `${EXT_ID}/mesa-popover`,
-          url: mesaUrl.toString(),
-          width: 1600,
-          height: 1400,
-          anchorElementId: elementId,
-          anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
-          transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
-        });
-        return false;
-      }
-    });
+    // A janela secundária já foi aberta pelo atalho; não registrar a ferramenta
+    // novamente dentro do próprio popover da Mesa.
+    if (new URLSearchParams(window.location.search).get("tab") !== "mesa") {
+      await OBR.tool.create({
+        id: `${EXT_ID}/mesa-shortcut`,
+        icons: [{ icon: iconUrl, label: "Abrir Mesa Cicatrizes" }],
+        onClick(_context, elementId) {
+          const mesaUrl = new URL("./index.html", window.location.href);
+          mesaUrl.searchParams.set("tab", "mesa");
+          void OBR.popover.open({
+            id: `${EXT_ID}/mesa-popover`,
+            url: mesaUrl.toString(),
+            width: 1600,
+            height: 1400,
+            anchorElementId: elementId,
+            anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+            transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
+          });
+          return false;
+        }
+      });
+    }
 
     // Um único comando de batalha alterna o estado do token selecionado.
     // Mantê-lo separado do menu de ficha evita callbacks concorrentes.
