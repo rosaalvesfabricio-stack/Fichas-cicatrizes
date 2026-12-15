@@ -148,6 +148,8 @@ const SACRED_MIRACLE_FEATS = [
 ] as const;
 
 
+
+
 let saveTimer: number | null = null;
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -2940,7 +2942,326 @@ function bindTabFeitosEvents() {
     });
     renderTabContent();
     scheduleSave();
-    recordAudit(function renderTabMilagres(): string {
+    recordAudit("ADD", "Feitos", `Feito "${found.name}" (${found.category}) adicionado do livro`);
+    showSimpleToast("Feito Adicionado", `${found.name} (${found.category}) inserido na ficha.`);
+  });
+
+  document.getElementById("btn-add-feat")?.addEventListener("click", () => {
+    const defaultCat = featCategoryFilter === "Todas" ? "Geral" : featCategoryFilter;
+    character.feats.push({
+      id: `ft_${Date.now()}`,
+      name: "",
+      category: defaultCat,
+      prereq: "",
+      effect: ""
+    });
+    renderTabContent();
+    scheduleSave();
+    recordAudit("ADD", "Feitos", `Novo feito manual criado (${defaultCat})`);
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-feat-field]").forEach((el) => {
+    el.addEventListener("input", () => {
+      const ft = character.feats.find((f) => f.id === el.dataset.featId);
+      if (!ft) return;
+      const field = el.dataset.featField as "name" | "category" | "prereq" | "effect";
+      ft[field] = (el as HTMLInputElement).value;
+      scheduleSave();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-del-feat]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const ft = character.feats.find((f) => f.id === btn.dataset.delFeat);
+      character.feats = character.feats.filter((f) => f.id !== btn.dataset.delFeat);
+      renderTabContent();
+      scheduleSave();
+      recordAudit("REMOVE", "Feitos", `Feito removido: "${ft?.name || "Sem nome"}"`);
+    });
+  });
+}
+
+/* ---------------------------------------------------------
+   HELPER DE CATÁLOGO DE PODERES (MAGIA, MILAGRES, PACTOS, ENCARNADO)
+--------------------------------------------------------- */
+function renderPowerCatalogBox(params: {
+  traditions: Array<"Arcana" | "Milagre" | "Pacto" | "Usurpação" | "Encarnado">;
+  title: string;
+  searchId: string;
+  selectId: string;
+  addBtnId: string;
+  query: string;
+  selectedId: string;
+}): { html: string; resolvedSelectedId: string } {
+  const list = POWER_CATALOG.filter((p) => {
+    if (!params.traditions.includes(p.tradition)) return false;
+    const q = params.query.toLowerCase();
+    return (
+      p.name.toLowerCase().includes(q) ||
+      p.tierOrDomain.toLowerCase().includes(q) ||
+      p.effect.toLowerCase().includes(q)
+    );
+  });
+
+  const resolvedSelectedId =
+    list.find((p) => p.id === params.selectedId)?.id || list[0]?.id || "";
+  const active = list.find((p) => p.id === resolvedSelectedId);
+
+  const options =
+    list.length > 0
+      ? list
+          .map(
+            (p) =>
+              `<option value="${p.id}" ${p.id === resolvedSelectedId ? "selected" : ""}>[${p.tradition}] ${escapeHtml(p.name)} (${escapeHtml(p.cost)})</option>`
+          )
+          .join("")
+      : `<option value="">Nenhum registro encontrado</option>`;
+
+  const html = `
+    <div class="catalog-box">
+      <div class="catalog-header">
+        <span class="catalog-title">📖 ${escapeHtml(params.title)}</span>
+        <div class="catalog-controls">
+          <input id="${params.searchId}" type="text" style="width:190px;" placeholder="Pesquisar no livro..." value="${escapeHtml(params.query)}" />
+          <select id="${params.selectId}" style="width:280px;">${options}</select>
+          <button id="${params.addBtnId}" type="button" class="btn btn-amber" ${active ? "" : "disabled"}>
+            + Adicionar à Ficha
+          </button>
+        </div>
+      </div>
+      ${
+        active
+          ? `<div class="catalog-preview">
+              <strong>${escapeHtml(active.name)}</strong> (${escapeHtml(active.tierOrDomain)} • Custo: ${escapeHtml(active.cost)}): ${escapeHtml(active.effect)}
+            </div>`
+          : ""
+      }
+    </div>
+  `;
+
+  return { html, resolvedSelectedId };
+}
+
+function renderArcaneDetails(mg: MagicEntry): string {
+  const fields: Array<[keyof MagicEntry, string]> = [
+    ["magicClass", "ESCOLA / CATEGORIA"], ["circle", "CÍRCULO / GRAU"],
+    ["castingTime", "TEMPO DE CONJURAÇÃO"], ["preparationTime", "TEMPO DE PREPARAÇÃO / MEMORIZAÇÃO"],
+    ["range", "ALCANCE"], ["area", "ÁREA / RAIO / VOLUME"], ["duration", "DURAÇÃO"], ["targets", "ALVOS / QUANTIDADE DE ALVOS"],
+    ["sigils", "SIGILOS (QUANTIDADE / TIPOS)"], ["runes", "RUNAS (QUANTIDADE / SEQUÊNCIA)"], ["elements", "ELEMENTOS"], ["damage", "DANO / FÓRMULA / TIPO DE DANO"],
+    ["difficulty", "DIFICULDADE"], ["resistance", "RESISTÊNCIA / TESTE OPOSITOR"], ["components", "COMPONENTES / MATERIAIS"], ["gestures", "GESTOS / MOVIMENTOS"],
+    ["words", "PALAVRAS / IDIOMA / ALFABETO"], ["maintenance", "MANUTENÇÃO / SUSTENTAÇÃO"], ["requirements", "REQUISITOS / CONDIÇÕES"], ["limitations", "LIMITES / RESTRIÇÕES"],
+    ["source", "FONTE / REFERÊNCIA NO LIVRO"]
+  ];
+  const controls = fields.map(([field, label]) =>
+    '<div class="field-group"><label>' + label + '</label><input type="text" data-mg-field="' + field +
+    '" data-mg-id="' + mg.id + '" value="' + escapeHtml(String(mg[field] || "")) + '" /></div>'
+  ).join("");
+  return '<details class="arcane-details" open style="margin-top:12px;">' +
+    '<summary class="section-title" style="cursor:pointer;">DETALHES COMPLETOS DA FÓRMULA ARCANA</summary>' +
+    '<div class="grid-4" style="margin-top:12px;">' + controls +
+    '<div class="field-group" style="grid-column:1/-1;"><label>FÓRMULA / ESTRUTURA RÚNICA COMPLETA</label>' +
+    '<textarea rows="3" data-mg-field="formula" data-mg-id="' + mg.id + '" placeholder="Registre a composição ou sequência exata da fórmula...">' +
+    escapeHtml(mg.formula || "") + '</textarea></div>' +
+    '<div class="field-group" style="grid-column:1/-1;"><label>OBSERVAÇÕES, VARIAÇÕES E REGRAS ESPECIAIS</label>' +
+    '<textarea rows="3" data-mg-field="notes" data-mg-id="' + mg.id + '" placeholder="Anotações livres, modificadores e detalhes definidos pelo manual...">' +
+    escapeHtml(mg.notes || "") + '</textarea></div></div></details>';
+}
+
+function renderPowerListCards(
+  traditions: Array<"Arcana" | "Milagre" | "Pacto" | "Usurpação" | "Encarnado">,
+  emptyMsg: string
+): string {
+  const list = character.magics.filter((m) => traditions.includes(m.type));
+  if (list.length === 0) return `<p class="section-sub">${escapeHtml(emptyMsg)}</p>`;
+
+  return list
+    .map(
+      (mg) => `
+      <div class="list-card">
+        <div class="grid-3">
+          <div class="field-group">
+            <label>NOME</label>
+            <input type="text" data-mg-field="name" data-mg-id="${mg.id}" value="${escapeHtml(mg.name)}" />
+          </div>
+          <div class="field-group">
+            <label>CLASSIFICAÇÃO</label>
+            <select data-mg-field="type" data-mg-id="${mg.id}">
+              ${traditions.map((t) => `<option ${mg.type === t ? "selected" : ""}>${t}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field-group">
+            <label>CUSTO / SIGILOS / GRAÇA / EE</label>
+            <div style="display:flex; gap:6px;">
+              <input type="text" data-mg-field="cost" data-mg-id="${mg.id}" value="${escapeHtml(mg.cost)}" />
+              <button type="button" class="btn-danger-mini" data-del-mg="${mg.id}">✕</button>
+            </div>
+          </div>
+        </div>
+        <div class="field-group">
+          <label>DESCRIÇÃO / EFEITO</label>
+          <textarea class="resizable-description" rows="4" data-mg-field="effect" data-mg-id="${mg.id}">${escapeHtml(mg.effect)}</textarea>
+        </div>
+        ${traditions.includes("Arcana") && mg.type === "Arcana" ? renderArcaneDetails(mg) : ""}
+      </div>
+    `
+    )
+    .join("");
+}
+
+function bindCommonPowerListEvents(sectionLabel: string) {
+  document.querySelectorAll<HTMLElement>("[data-mg-field]").forEach((el) => {
+    el.addEventListener("input", () => {
+      const mg = character.magics.find((m) => m.id === el.dataset.mgId);
+      if (!mg) return;
+      const field = el.dataset.mgField || "";
+      if (!field || field === "id") return;
+      (mg as unknown as Record<string, string>)[field] = (el as HTMLInputElement | HTMLTextAreaElement).value;
+      scheduleSave();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-del-mg]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mg = character.magics.find((m) => m.id === btn.dataset.delMg);
+      character.magics = character.magics.filter((m) => m.id !== btn.dataset.delMg);
+      renderTabContent();
+      scheduleSave();
+      recordAudit("REMOVE", sectionLabel, `Removido "${mg?.name || "Sem nome"}"`);
+    });
+  });
+}
+
+/* ---------------------------------------------------------
+   ABA 4: MAGIA ARCANA
+--------------------------------------------------------- */
+function renderTabMagia(): string {
+  const stats = calculateDerivedStats(character);
+  const arcanoSkill = character.skills.find((s) => s.name === "Arcano");
+  const arcanoTotal = arcanoSkill ? getSkillTotal(arcanoSkill, character) : 1;
+
+  const cat = renderPowerCatalogBox({
+    traditions: ["Arcana"],
+    title: "SELECIONAR FÓRMULA ARCANA DO LIVRO",
+    searchId: "mg-cat-search",
+    selectId: "mg-cat-select",
+    addBtnId: "btn-add-cat-mg",
+    query: magicCatalogQuery,
+    selectedId: selectedMagicCatalogId
+  });
+  selectedMagicCatalogId = cat.resolvedSelectedId;
+
+  return `
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">CONJURAÇÃO ARCANA &amp; SIGILOS</h2>
+          <p class="section-sub">Fórmulas Memorizáveis = EDU (${character.attributes.EDU}) + Bônus = ${stats.formulasMax} • Perícia Arcano: ${arcanoTotal}%</p>
+        </div>
+        <button id="btn-roll-arcano" type="button" class="btn btn-crimson">🎲 Testar Arcano (${arcanoTotal}%)</button>
+      </div>
+
+      <div class="grid-4">
+        <div class="field-group">
+          <label>SIGILOS DISPONÍVEIS (ATUAL)</label>
+          <input id="mg-sigils-cur" type="number" value="${character.sigilsCurrent}" />
+        </div>
+        <div class="field-group">
+          <label>SIGILOS MÁXIMOS</label>
+          <input id="mg-sigils-max" type="number" value="${character.sigilsMax}" />
+        </div>
+        <div class="field-group">
+          <label>BÔNUS FÓRMULAS MEMORIZADAS</label>
+          <input id="mg-form-bonus" type="number" value="${character.formulasMaxBonus}" />
+        </div>
+        <div class="field-group">
+          <label>LIMITE DE FÓRMULAS ATUAL</label>
+          <input type="text" disabled value="${character.magics.filter((m) => m.type === "Arcana").length} / ${stats.formulasMax} fórmulas" />
+        </div>
+      </div>
+    </section>
+
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">GRIMÓRIO DE FÓRMULAS ARCANAS</h2>
+          <p class="section-sub">Pesquise fórmulas existentes no livro ou registre criações próprias.</p>
+        </div>
+        <button id="btn-add-mg-manual" type="button" class="btn btn-dark">+ Nova Fórmula Manual</button>
+      </div>
+
+      ${cat.html}
+
+      <div class="item-list">
+        ${renderPowerListCards(["Arcana"], "Nenhuma fórmula arcana no grimório ainda.")}
+      </div>
+    </section>
+  `;
+}
+
+function bindTabMagiaEvents() {
+  const arcanoSkill = character.skills.find((s) => s.name === "Arcano");
+  document.getElementById("btn-roll-arcano")?.addEventListener("click", () => {
+    rollD100Check("Conjuração (Arcano)", arcanoSkill ? getSkillTotal(arcanoSkill, character) : 1);
+  });
+
+  const bindNum = (id: string, key: "sigilsCurrent" | "sigilsMax" | "formulasMaxBonus") => {
+    const el = document.getElementById(id) as HTMLInputElement | null;
+    el?.addEventListener("input", () => {
+      character[key] = parseInt(el.value, 10) || 0;
+      updateKPIs();
+      scheduleSave();
+    });
+  };
+  bindNum("mg-sigils-cur", "sigilsCurrent");
+  bindNum("mg-sigils-max", "sigilsMax");
+  bindNum("mg-form-bonus", "formulasMaxBonus");
+
+  const searchEl = document.getElementById("mg-cat-search") as HTMLInputElement | null;
+  searchEl?.addEventListener("input", () => {
+    magicCatalogQuery = searchEl.value;
+    renderTabContent();
+  });
+  const selEl = document.getElementById("mg-cat-select") as HTMLSelectElement | null;
+  selEl?.addEventListener("change", () => {
+    selectedMagicCatalogId = selEl.value;
+    renderTabContent();
+  });
+
+  document.getElementById("btn-add-cat-mg")?.addEventListener("click", () => {
+    const found = POWER_CATALOG.find((p) => p.id === selectedMagicCatalogId);
+    if (!found) return;
+    character.magics.push({
+      id: `mg_${Date.now()}`,
+      name: found.name,
+      type: "Arcana",
+      cost: found.cost,
+      effect: `${found.tierOrDomain} — ${found.effect}`
+    });
+    renderTabContent();
+    scheduleSave();
+    recordAudit("ADD", "Magia Arcana", `Fórmula "${found.name}" adicionada do livro`);
+  });
+
+  document.getElementById("btn-add-mg-manual")?.addEventListener("click", () => {
+    character.magics.push({
+      id: `mg_${Date.now()}`, name: "", type: "Arcana", cost: "2 Sigilos", effect: "",
+      magicClass: "", circle: "", castingTime: "", preparationTime: "", range: "", area: "",
+      duration: "", targets: "", sigils: "", runes: "", elements: "", damage: "",
+      difficulty: "", resistance: "", components: "", gestures: "", words: "",
+      maintenance: "", requirements: "", limitations: "", formula: "", notes: "", source: ""
+    });
+    renderTabContent();
+    scheduleSave();
+    recordAudit("ADD", "Magia Arcana", "Nova fórmula manual criada");
+  });
+
+  bindCommonPowerListEvents("Magia Arcana");
+}
+
+/* ---------------------------------------------------------
+   ABA 5: MILAGRES & FÉ
+--------------------------------------------------------- */
+function renderTabMilagres(): string {
   const relSkill = character.skills.find((s) => s.name === "Religião" || s.name === "Religião & Cultos");
   const relTotal = relSkill ? getSkillTotal(relSkill, character) : 10;
   const faithValue = Number(character.attributes.FE || 0);
