@@ -2605,6 +2605,31 @@ function renderPowerCatalogBox(params: {
   return { html, resolvedSelectedId };
 }
 
+function renderArcaneDetails(mg: MagicEntry): string {
+  const fields: Array<[keyof MagicEntry, string]> = [
+    ["magicClass", "ESCOLA / CATEGORIA"], ["circle", "CÍRCULO / GRAU"],
+    ["castingTime", "TEMPO DE CONJURAÇÃO"], ["preparationTime", "TEMPO DE PREPARAÇÃO / MEMORIZAÇÃO"],
+    ["range", "ALCANCE"], ["area", "ÁREA / RAIO / VOLUME"], ["duration", "DURAÇÃO"], ["targets", "ALVOS / QUANTIDADE DE ALVOS"],
+    ["sigils", "SIGILOS (QUANTIDADE / TIPOS)"], ["runes", "RUNAS (QUANTIDADE / SEQUÊNCIA)"], ["elements", "ELEMENTOS"], ["damage", "DANO / FÓRMULA / TIPO DE DANO"],
+    ["difficulty", "DIFICULDADE"], ["resistance", "RESISTÊNCIA / TESTE OPOSITOR"], ["components", "COMPONENTES / MATERIAIS"], ["gestures", "GESTOS / MOVIMENTOS"],
+    ["words", "PALAVRAS / IDIOMA / ALFABETO"], ["maintenance", "MANUTENÇÃO / SUSTENTAÇÃO"], ["requirements", "REQUISITOS / CONDIÇÕES"], ["limitations", "LIMITES / RESTRIÇÕES"],
+    ["source", "FONTE / REFERÊNCIA NO LIVRO"]
+  ];
+  const controls = fields.map(([field, label]) =>
+    '<div class="field-group"><label>' + label + '</label><input type="text" data-mg-field="' + field +
+    '" data-mg-id="' + mg.id + '" value="' + escapeHtml(String(mg[field] || "")) + '" /></div>'
+  ).join("");
+  return '<details class="arcane-details" open style="margin-top:12px;">' +
+    '<summary class="section-title" style="cursor:pointer;">DETALHES COMPLETOS DA FÓRMULA ARCANA</summary>' +
+    '<div class="grid-4" style="margin-top:12px;">' + controls +
+    '<div class="field-group" style="grid-column:1/-1;"><label>FÓRMULA / ESTRUTURA RÚNICA COMPLETA</label>' +
+    '<textarea rows="3" data-mg-field="formula" data-mg-id="' + mg.id + '" placeholder="Registre a composição ou sequência exata da fórmula...">' +
+    escapeHtml(mg.formula || "") + '</textarea></div>' +
+    '<div class="field-group" style="grid-column:1/-1;"><label>OBSERVAÇÕES, VARIAÇÕES E REGRAS ESPECIAIS</label>' +
+    '<textarea rows="3" data-mg-field="notes" data-mg-id="' + mg.id + '" placeholder="Anotações livres, modificadores e detalhes definidos pelo manual...">' +
+    escapeHtml(mg.notes || "") + '</textarea></div></div></details>';
+}
+
 function renderPowerListCards(
   traditions: Array<"Arcana" | "Milagre" | "Pacto" | "Usurpação" | "Encarnado">,
   emptyMsg: string
@@ -2636,9 +2661,10 @@ function renderPowerListCards(
           </div>
         </div>
         <div class="field-group">
-          <label>EFEITO, ALCANCE &amp; TESTE</label>
+          <label>DESCRIÇÃO / EFEITO</label>
           <textarea class="resizable-description" rows="4" data-mg-field="effect" data-mg-id="${mg.id}">${escapeHtml(mg.effect)}</textarea>
         </div>
+        ${traditions.includes("Arcana") && mg.type === "Arcana" ? renderArcaneDetails(mg) : ""}
       </div>
     `
     )
@@ -2650,8 +2676,9 @@ function bindCommonPowerListEvents(sectionLabel: string) {
     el.addEventListener("input", () => {
       const mg = character.magics.find((m) => m.id === el.dataset.mgId);
       if (!mg) return;
-      const field = el.dataset.mgField as "name" | "type" | "cost" | "effect";
-      (mg[field] as string) = (el as HTMLInputElement).value;
+      const field = el.dataset.mgField || "";
+      if (!field || field === "id") return;
+      (mg as unknown as Record<string, string>)[field] = (el as HTMLInputElement | HTMLTextAreaElement).value;
       scheduleSave();
     });
   });
@@ -2779,7 +2806,13 @@ function bindTabMagiaEvents() {
   });
 
   document.getElementById("btn-add-mg-manual")?.addEventListener("click", () => {
-    character.magics.push({ id: `mg_${Date.now()}`, name: "", type: "Arcana", cost: "2 Sigilos", effect: "" });
+    character.magics.push({
+      id: `mg_${Date.now()}`, name: "", type: "Arcana", cost: "", effect: "",
+      magicClass: "", circle: "", castingTime: "", preparationTime: "", range: "", area: "",
+      duration: "", targets: "", sigils: "", runes: "", elements: "", damage: "",
+      difficulty: "", resistance: "", components: "", gestures: "", words: "",
+      maintenance: "", requirements: "", limitations: "", formula: "", notes: "", source: ""
+    });
     renderTabContent();
     scheduleSave();
     recordAudit("ADD", "Magia Arcana", "Nova fórmula manual criada");
