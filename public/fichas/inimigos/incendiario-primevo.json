@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "source": "Manual dos Mercenários — Cicatrizes v0.9",
+  "enemy": {
+    "id": "incendiario-primevo",
+    "name": "Incendiário Primevo",
+    "classification": "Encarnado",
+    "defense": 0,
+    "hp": 20,
+    "move": "10,5 m",
+    "rd": 10,
+    "size": "Médio",
+    "calamity": "Avançada",
+    "attributes": {
+      "FOR": 70,
+      "DES": 60,
+      "CON": 70,
+      "INT": 35,
+      "CAR": 20,
+      "EDU": 0,
+      "FE": 40,
+      "TAM": 70
+    },
+    "skills": {
+      "Atletismo": 75,
+      "Vigor": 75,
+      "Intimidação": 60,
+      "Visão": 55,
+      "Natureza": 30
+    },
+    "passives": [
+      [
+        "Corpo de Brasas",
+        "Criaturas que acertarem ataques corpo a corpo contra o Incendiário sofrem 1d4 de dano de fogo."
+      ],
+      [
+        "Nascido das Grandes Chamas",
+        "Imune a fogo, calor extremo e fumaça. Não precisa respirar."
+      ],
+      [
+        "Combustão Instável",
+        "Quando perde 10 ou mais PV em um único golpe, libera fagulhas em um raio de 1,5 m. Todos próximos recebem 1d4 de dano de fogo."
+      ],
+      [
+        "Corpo Nulo",
+        "Recebe RD 10 contra ataques físicos."
+      ]
+    ],
+    "actions": [
+      [
+        "Punho Ígneo",
+        "Ataque corpo a corpo. Acerto 70. Dano 1d10+1d4. O alvo fica Em Chamas. Em Chamas: sofre 1d4 de dano no início do turno até gastar uma ação para apagar o fogo."
+      ],
+      [
+        "Arremesso de Magma",
+        "Alcance 12 m. Acerto 65. Dano 2d6. Ignora coberturas leves."
+      ],
+      [
+        "Explosão Solar",
+        "Recarrega em 3 rodadas. Todas as criaturas em um raio de 3 m realizam teste de Esquiva. Falha: 2d8 de dano de fogo. Sucesso: metade."
+      ]
+    ]
+  }
+}
