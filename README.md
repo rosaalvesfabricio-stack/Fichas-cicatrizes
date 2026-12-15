@@ -14,17 +14,18 @@ Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrize
 Para publicar, o GitHub Pages deve estar configurado para usar **GitHub Actions**. Cadastre a extensão no Owlbear com o manifesto em `https://rosaalvesfabricio-stack.github.io/Fichas-cicatrizes/manifest.json`.
 
 
-## Integração de rolagens com Discord (sem Render)
+## Integração de rolagens com Discord (Render + webhook)
 
-A extensão envia os eventos de rolagem para um **Cloudflare Worker**, que encaminha os embeds ao Discord. A URL do webhook não deve ser colocada no código da extensão.
+A extensão envia as rolagens para um backend hospedado no Render. O backend encaminha os resultados ao Discord usando um webhook armazenado como variável secreta. A URL do webhook nunca é colocada no código da extensão.
 
-1. No painel Cloudflare, abra **Workers & Pages** e crie um Worker.
-2. Copie o conteúdo de `cloudflare/worker.js` para o editor do Worker e publique.
-3. Nas configurações do Worker, crie a variável secreta `DISCORD_WEBHOOK_URL` com a URL do webhook do canal do Discord.
-4. Configure a variável de texto `ALLOWED_ORIGINS` com a origem da extensão: `https://rosaalvesfabricio-stack.github.io`.
-5. Copie a URL pública terminada em `.workers.dev`.
-6. No Owlbear, abra Configurações (⚙), cole a URL do Worker, teste a conexão e salve.
+1. Crie um webhook no canal do Discord (Editar canal > Integrações > Webhooks > Novo Webhook) e copie a URL.
+2. No Render, crie um Web Service conectado a este repositório.
+3. Configure Root Directory como `backend`, Build Command como `npm install` e Start Command como `npm start`.
+4. Adicione `DISCORD_WEBHOOK_URL` como variável secreta com a URL copiada do Discord.
+5. Adicione `ALLOWED_ORIGINS` com `https://rosaalvesfabricio-stack.github.io`.
+6. Publique o serviço e copie o endereço `https://...onrender.com`.
+7. No Owlbear, abra Configurações (⚙), cole o endereço do serviço, clique em Testar Conexão e depois em Salvar Endereço.
 
-O Worker oferece `GET /health` e `POST /api/roll`, mantendo o contrato usado pela extensão. Não é necessário alterar a URL do webhook quando ela fica apenas como segredo do Worker.
+O backend oferece `GET /health` e `POST /api/roll`. Não é necessário criar um bot nem convidá-lo para o servidor.
 
-**Proteção contra abuso:** CORS limita navegadores de outras origens, mas não autentica chamadas feitas por scripts externos. Como o endpoint precisa ser acessível aos jogadores, configure também uma regra de rate limiting no Cloudflare para limitar requisições a `/api/roll`. Nunca publique `DISCORD_WEBHOOK_URL` em arquivos do repositório.
+**Segurança:** não coloque a URL do webhook no GitHub ou na extensão. O backend aplica validação básica dos dados e limite simples de requisições por IP; no plano gratuito do Render, o serviço pode adormecer após inatividade, causando demora na primeira rolagem.
