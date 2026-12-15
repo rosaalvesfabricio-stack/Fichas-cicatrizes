@@ -3512,7 +3512,7 @@ function renderItemSpecificFields(it: ItemEntry): string {
 function renderTransferPanel(): string {
   if (!tradeDraft) return "";
   const selectedItem = tradeDraft.kind === "item"
-    ? character.items.find((item) => item.id === tradeDraft?.itemId)
+    ? character.items.find((item) => item.id === (tradeDraft as { kind: "item"; itemId: string }).itemId)
     : undefined;
   if (tradeDraft.kind === "item" && !selectedItem) return "";
 
