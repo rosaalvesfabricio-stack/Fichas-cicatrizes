@@ -57,6 +57,8 @@ const STORAGE_LOCAL_SHEET_LEGACY = "cicatrizes_local_sheet_v092";
 const STORAGE_LOCAL_AUDIT = "cicatrizes_local_audit_v093";
 const STORAGE_LOCAL_AUDIT_LEGACY = "cicatrizes_local_audit_v092";
 const STORAGE_BACKEND_URL = "cicatrizes_discord_backend_url";
+const DISCORD_RELAY_LOCK_KEY = `${EXT_ID}/discord-relay-lock`;
+const EXTENSION_INSTANCE_ID = `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 const STORAGE_THEME = "cicatrizes_sheet_theme";
 
 type TabId =
@@ -638,7 +640,7 @@ function initOwlbearSDK() {
 
       // A instância do Mestre recebe as rolagens dos demais participantes
       // e as encaminha ao Discord. O ID impede duplicar a rolagem do próprio GM.
-      if (playerRole === "GM" && !discordForwardedRollIds.has(entry.id)) {
+      if (playerRole === "GM" && currentTab === "mesa" && !discordForwardedRollIds.has(entry.id) && acquireDiscordRelay()) {
         rememberDiscordForwardedRoll(entry.id);
         void sendRollToDiscord(entry);
       }
@@ -1011,9 +1013,9 @@ async function triggerRoll(params: {
     }
   }
 
-  // O Mestre centraliza o envio ao Discord. Jogadores apenas transmitem a rolagem
-  // pelo broadcast da sala; assim não precisam configurar o backend individualmente.
-  if (playerRole === "GM") {
+  // A aba Mesa do Mestre é o relay central. A trava compartilhada entre os
+  // popovers evita que duas janelas abertas pelo mesmo GM dupliquem mensagens.
+  if (playerRole === "GM" && currentTab === "mesa" && acquireDiscordRelay()) {
     rememberDiscordForwardedRoll(entry.id);
     void sendRollToDiscord(entry);
   }
@@ -1024,6 +1026,20 @@ function rememberDiscordForwardedRoll(id: string) {
   if (discordForwardedRollIds.size > 100) {
     const oldest = discordForwardedRollIds.values().next().value;
     if (oldest) discordForwardedRollIds.delete(oldest);
+  }
+}
+function acquireDiscordRelay(): boolean {
+  if (playerRole !== "GM" || currentTab !== "mesa") return false;
+  try {
+    const now = Date.now();
+    const raw = localStorage.getItem(DISCORD_RELAY_LOCK_KEY);
+    const lock = raw ? JSON.parse(raw) as { owner?: string; expiresAt?: number } : null;
+    if (lock?.owner && lock.owner !== EXTENSION_INSTANCE_ID && Number(lock.expiresAt) > now) return false;
+    localStorage.setItem(DISCORD_RELAY_LOCK_KEY, JSON.stringify({ owner: EXTENSION_INSTANCE_ID, expiresAt: now + 15000 }));
+    const confirmed = JSON.parse(localStorage.getItem(DISCORD_RELAY_LOCK_KEY) || "null") as { owner?: string } | null;
+    return confirmed?.owner === EXTENSION_INSTANCE_ID;
+  } catch {
+    return false;
   }
 }
 
