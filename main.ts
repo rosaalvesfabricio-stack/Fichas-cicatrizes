@@ -17,6 +17,8 @@ import {
   CraftSkillEntry,
   ItemEntry,
   MagicEntry,
+  PactPatronEntry,
+  PactPatronType,
   RACES_LIST,
   RollLogEntry,
   SheetAuditEntry,
@@ -261,6 +263,32 @@ function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacte
     crafts: Array.isArray(raw.sessionMarks?.crafts) ? [...raw.sessionMarks.crafts] : [],
     craftNotes: typeof raw.sessionMarks?.craftNotes === "string" ? raw.sessionMarks.craftNotes : ""
   };
+  merged.pactPatrons = Array.isArray(raw.pactPatrons) ? raw.pactPatrons.map((entry) => ({
+    id: String(entry.id || ("pat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6))),
+    name: String(entry.name || ""),
+    type: (["Infernal", "Feérico", "Encarnado", "Não definido"].includes(entry.type) ? entry.type : "Não definido") as PactPatronType,
+    level: Math.max(1, Math.min(5, Number(entry.level) || 1)),
+    affinity: Math.max(0, Math.min(10, Number(entry.affinity) || 0)),
+    payments: String(entry.payments || ""),
+    notes: String(entry.notes || "")
+  })) : [];
+  if (!merged.pactPatrons.length && (raw.pactTitle || raw.pactPayments)) {
+    merged.pactPatrons.push({
+      id: "pat_legacy",
+      name: String(raw.pactTitle || "Patrono antigo"),
+      type: "Não definido",
+      level: 1,
+      affinity: Math.max(0, Math.min(10, Number(raw.pactAffinity) || 0)),
+      payments: String(raw.pactPayments || ""),
+      notes: "Registro migrado dos campos antigos. Revise o tipo e o nível com o Mestre."
+    });
+  }
+  merged.usurpationAffinities = {
+    natural: Math.max(0, Math.min(10, Number(raw.usurpationAffinities?.natural) || 0)),
+    fragment: Math.max(0, Math.min(10, Number(raw.usurpationAffinities?.fragment) || 0)),
+    chain: Math.max(0, Math.min(10, Number(raw.usurpationAffinities?.chain) || 0))
+  };
+  merged.magics = Array.isArray(raw.magics) ? raw.magics.map((entry) => ({ ...entry })) : [];
 
   // Migra fichas antigas para os 27 nomes oficiais, preservando pontos e bônus
   // sempre que o nome antigo possui correspondência direta no Manual v0.9.
@@ -3339,126 +3367,256 @@ function bindTabMilagresEvents() {
   bindCommonPowerListEvents("Milagres & Fé");
 }
 
+
 /* ---------------------------------------------------------
-   ABA 6: PACTOS & USURPAÇÃO
+   ABA 6: PACTOS, PATRONOS & USURPAÇÃO
 --------------------------------------------------------- */
+function getBasePactAffinity(): number {
+  const occult = character.skills.find((skill) => skill.name === "Ocultismo" || skill.name === "Ocultismo & Eixos");
+  const persuasion = character.skills.find((skill) => skill.name === "Persuasão");
+  const occultValue = occult ? getSkillTotal(occult, character) : 0;
+  const persuasionValue = persuasion ? getSkillTotal(persuasion, character) : 0;
+  return Math.max(0, Math.floor((occultValue + persuasionValue + Number(character.attributes.EDU || 0)) / 40));
+}
+
+function getPatronMaxRitualLevel(patron: PactPatronEntry): number {
+  // Manual v0.9: cada nível de poder do patrono concede até dois níveis de pacto.
+  return Math.max(0, Math.min(10, patron.level * 2));
+}
+
+function renderPactRitual(magic: MagicEntry, patron?: PactPatronEntry): string {
+  const level = Math.max(1, Math.min(10, Number(magic.ritualLevel) || 1));
+  const maxLevel = patron ? getPatronMaxRitualLevel(patron) : 10;
+  const tooHigh = !!patron && level > maxLevel;
+  return '<article class="list-card pact-ritual-card">' +
+    '<div class="grid-3">' +
+      '<div class="field-group"><label>NOME DO RITUAL</label><input type="text" data-pact-ritual-field="name" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.name) + '" /></div>' +
+      '<div class="field-group"><label>CATEGORIA</label><select data-pact-ritual-field="ritualCategory" data-ritual-id="' + magic.id + '">' +
+        '<option value="Melhoria" ' + (magic.ritualCategory === "Melhoria" ? "selected" : "") + '>Melhoria</option>' +
+        '<option value="Poder" ' + (magic.ritualCategory === "Poder" ? "selected" : "") + '>Poder</option>' +
+        '<option value="Outro" ' + (!["Melhoria", "Poder"].includes(magic.ritualCategory || "") ? "selected" : "") + '>Outro / não definido</option>' +
+      '</select></div>' +
+      '<div class="field-group"><label>NÍVEL DESTE RITUAL (1–10)</label><input type="number" min="1" max="10" data-pact-ritual-level="' + magic.id + '" value="' + level + '" />' +
+      '<small class="' + (tooHigh ? "ritual-limit-warning" : "muted-desc") + '">' + (patron ? ("Limite do patrono: " + maxLevel + " (nível " + patron.level + ").") : "Sem patrono vinculado; limite não calculado.") + '</small></div>' +
+    '</div>' +
+    '<div class="grid-2"><div class="field-group"><label>CUSTO / RECURSO</label><input type="text" data-pact-ritual-field="cost" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.cost) + '" /></div>' +
+    '<div class="field-group"><label>ESTADO</label><label><input type="checkbox" data-pact-ritual-active="' + magic.id + '" ' + (magic.ritualActive === false ? "" : "checked") + ' /> Pacto ativo</label></div></div>' +
+    '<div class="field-group"><label>EFEITO / ESCALONAMENTO</label><textarea rows="5" data-pact-ritual-field="effect" data-ritual-id="' + magic.id + '">' + escapeHtml(magic.effect) + '</textarea></div>' +
+    '<div class="field-group"><label>PAGAMENTO / CONDIÇÕES ESPECÍFICAS</label><textarea rows="2" data-pact-ritual-field="ritualNotes" data-ritual-id="' + magic.id + '">' + escapeHtml(magic.ritualNotes || "") + '</textarea></div>' +
+    '<div class="pact-ritual-actions"><button type="button" class="btn-danger-mini" data-delete-pact-ritual="' + magic.id + '">Remover ritual</button></div>' +
+  '</article>';
+}
+
+function renderPactCatalog(patron: PactPatronEntry): string {
+  const options = POWER_CATALOG.filter((power) => power.tradition === "Pacto");
+  return '<div class="catalog-box"><div class="catalog-header"><span class="catalog-title">CATÁLOGO DE PACTOS</span>' +
+    '<div class="catalog-controls"><input type="text" data-patron-search="' + patron.id + '" placeholder="Pesquisar dádiva..." />' +
+    '<select data-patron-catalog="' + patron.id + '">' + options.map((power) => '<option value="' + power.id + '">' + escapeHtml(power.name) + ' — ' + escapeHtml(power.tierOrDomain) + '</option>').join("") + '</select>' +
+    '<button type="button" class="btn btn-amber" data-add-patron-catalog="' + patron.id + '" ' + (options.length ? "" : "disabled") + '>+ Adicionar</button></div></div>' +
+    '<div class="catalog-preview" data-patron-preview="' + patron.id + '">' + (options.length ? escapeHtml(options[0].effect) : "Nenhuma dádiva cadastrada no catálogo.") + '</div></div>';
+}
+
 function renderTabPactos(): string {
-  const ocultSkill = character.skills.find((s) => s.name === "Ocultismo & Eixos");
-  const ocultTotal = ocultSkill ? getSkillTotal(ocultSkill, character) : 5;
+  const occult = character.skills.find((skill) => skill.name === "Ocultismo" || skill.name === "Ocultismo & Eixos");
+  const occultValue = occult ? getSkillTotal(occult, character) : 0;
+  const baseAffinity = getBasePactAffinity();
+  const activePacts = character.magics.filter((magic) => magic.type === "Pacto" && magic.ritualActive !== false).length;
+  const patronsHtml = character.pactPatrons.map((patron) => {
+    const rituals = character.magics.filter((magic) => magic.type === "Pacto" && magic.patronId === patron.id);
+    const maxLevel = getPatronMaxRitualLevel(patron);
+    const typeDescription: Record<PactPatronType, string> = {
+      Infernal: "Contratos rígidos, pagamentos elevados e cláusulas que procuram brechas.",
+      Feérico: "Trocas, favores e exigências imprevisíveis.",
+      Encarnado: "Vínculos com seres elementais e energia dos Eixos.",
+      "Não definido": "Patrono antigo ainda não classificado."
+    };
+    return '<section class="panel-card pact-patron-card"><div class="panel-header"><div><h2 class="section-title">' + escapeHtml(patron.name || "PATRONO SEM NOME") + '</h2><p class="section-sub">' + typeDescription[patron.type] + '</p></div><button type="button" class="btn-danger-mini" data-delete-patron="' + patron.id + '">Remover patrono</button></div>' +
+      '<div class="grid-3">' +
+      '<div class="field-group"><label>NOME / TÍTULO</label><input type="text" data-patron-field="name" data-patron-id="' + patron.id + '" value="' + escapeHtml(patron.name) + '" /></div>' +
+      '<div class="field-group"><label>TIPO DE PATRONO</label><select data-patron-field="type" data-patron-id="' + patron.id + '">' +
+      (["Infernal", "Feérico", "Encarnado", "Não definido"] as PactPatronType[]).map((type) => '<option value="' + type + '" ' + (patron.type === type ? "selected" : "") + '>' + type + '</option>').join("") +
+      '</select></div><div class="field-group"><label>NÍVEL DO PATRONO (1–5)</label><input type="number" min="1" max="5" data-patron-field="level" data-patron-id="' + patron.id + '" value="' + patron.level + '" /></div></div>' +
+      '<div class="grid-3"><div class="field-group"><label>AFINIDADE COM ESTE PATRONO (0–10)</label><input type="number" min="0" max="10" data-patron-field="affinity" data-patron-id="' + patron.id + '" value="' + patron.affinity + '" /><small class="muted-desc">Base calculada do personagem: ' + baseAffinity + '. Ajuste individual conforme a mesa.</small></div>' +
+      '<div class="field-group"><label>NÍVEL MÁXIMO DOS RITUAIS</label><input type="text" disabled value="' + maxLevel + ' / 10" /></div>' +
+      '<div class="field-group"><label>RITUAIS REGISTRADOS</label><input type="text" disabled value="' + rituals.length + '" /></div></div>' +
+      '<div class="field-group"><label>PAGAMENTOS / TRIBUTOS GERAIS</label><textarea rows="2" data-patron-field="payments" data-patron-id="' + patron.id + '">' + escapeHtml(patron.payments) + '</textarea></div>' +
+      '<div class="field-group"><label>CLÁUSULAS / HISTÓRICO / CONSEQUÊNCIAS</label><textarea rows="2" data-patron-field="notes" data-patron-id="' + patron.id + '">' + escapeHtml(patron.notes) + '</textarea></div>' +
+      renderPactCatalog(patron) +
+      '<div class="panel-header"><div><h3 class="section-title">RITUAIS DESTE PATRONO</h3><p class="section-sub">Cada ritual tem seu próprio nível. Este patrono permite rituais até o nível ' + maxLevel + ' (2 níveis por nível de patrono).</p></div><button type="button" class="btn btn-dark" data-add-manual-pact="' + patron.id + '">+ Ritual manual</button></div>' +
+      '<div class="item-list">' + (rituals.length ? rituals.map((magic) => renderPactRitual(magic, patron)).join("") : '<p class="section-sub">Nenhum ritual vinculado a este patrono.</p>') + '</div></section>';
+  }).join("");
 
-  const cat = renderPowerCatalogBox({
-    traditions: ["Pacto", "Usurpação"],
-    title: "SELECIONAR DÁDIVA DE PACTO OU USURPAÇÃO DO LIVRO",
-    searchId: "pac-cat-search",
-    selectId: "pac-cat-select",
-    addBtnId: "btn-add-cat-pac",
-    query: pactCatalogQuery,
-    selectedId: selectedPactCatalogId
-  });
-  selectedPactCatalogId = cat.resolvedSelectedId;
-
-  return `
-    <section class="panel-card">
-      <div class="panel-header">
-        <div>
-          <h2 class="section-title">PACTOS ABISSAIS, PATRONOS &amp; USURPAÇÃO</h2>
-          <p class="section-sub">Ocultismo &amp; Eixos: ${ocultTotal}% • Afinidade Ritual: ${character.pactAffinity}</p>
-        </div>
-        <button id="btn-roll-ocultismo" type="button" class="btn btn-crimson">🎲 Testar Ocultismo &amp; Eixos (${ocultTotal}%)</button>
-      </div>
-
-      <div class="grid-3">
-        <div class="field-group">
-          <label>AFINIDADE RITUAL (-5 a +10)</label>
-          <input id="pac-affinity" type="number" min="-5" max="10" value="${character.pactAffinity}" />
-        </div>
-        <div class="field-group">
-          <label>ENTIDADE / PACTO FIRMADO</label>
-          <input id="pac-title" type="text" value="${escapeHtml(character.pactTitle)}" placeholder="Ex: Pacto com o Senhor das Cinzas" />
-        </div>
-        <div class="field-group">
-          <label>PAGAMENTOS &amp; TRIBUTOS EXIGIDOS</label>
-          <input id="pac-payments" type="text" value="${escapeHtml(character.pactPayments)}" placeholder="Ex: Sacrifício de sangue, tabu lunar..." />
-        </div>
-      </div>
-    </section>
-
-    <section class="panel-card">
-      <div class="panel-header">
-        <div>
-          <h2 class="section-title">DÁDIVAS PACTUAIS &amp; RITUAIS DE USURPAÇÃO</h2>
-          <p class="section-sub">Selecione poderes de pacto ou usurpação do livro para preencher automaticamente.</p>
-        </div>
-        <button id="btn-add-pac-manual" type="button" class="btn btn-dark">+ Novo Poder Manual</button>
-      </div>
-
-      ${cat.html}
-
-      <div class="item-list">
-        ${renderPowerListCards(["Pacto", "Usurpação"], "Nenhum pacto ou usurpação cadastrado ainda.")}
-      </div>
-    </section>
-  `;
+  const unlinked = character.magics.filter((magic) => magic.type === "Pacto" && (!magic.patronId || !character.pactPatrons.some((patron) => patron.id === magic.patronId)));
+  const usurpations = character.magics.filter((magic) => magic.type === "Usurpação");
+  const families = [
+    { key: "natural", label: "NATURAL" },
+    { key: "fragment", label: "FRAGMENTO" },
+    { key: "chain", label: "CORRENTE" }
+  ];
+  return '<section class="panel-card"><div class="panel-header"><div><h2 class="section-title">PACTOS, PATRONOS &amp; USURPAÇÃO</h2><p class="section-sub">Ocultismo: ' + occultValue + '% • Afinidade-base: ' + baseAffinity + ' • Pactos ativos: ' + activePacts + ' / ' + baseAffinity + '</p></div><button id="btn-roll-pact-occultism" type="button" class="btn btn-crimson">🎲 Testar Ocultismo (' + occultValue + '%)</button></div>' +
+    '<p class="muted-desc">Afinidade-base conforme o Manual v0.9: (Ocultismo + Persuasão + Educação) ÷ 40, arredondado para baixo. Cada patrono possui afinidade individual e nível próprio. Pela regra do manual, o nível máximo de cada ritual pactual é duas vezes o nível do patrono.</p>' +
+    '<div class="panel-header"><div><h3 class="section-title">PATRONOS E VÍNCULOS</h3><p class="section-sub">Cadastre separadamente cada entidade: Infernais, Feéricos e Encarnados.</p></div><button id="btn-add-pact-patron" type="button" class="btn btn-amber">+ Adicionar patrono</button></div></section>' +
+    (patronsHtml || '<section class="panel-card"><p class="section-sub">Nenhum patrono cadastrado. Adicione uma entidade para registrar seus pactos.</p></section>') +
+    (unlinked.length ? '<section class="panel-card"><h3 class="section-title">PACTOS ANTIGOS SEM PATRONO</h3><p class="section-sub">Os registros antigos foram preservados. Vincule-os a uma entidade ou mantenha-os sem vínculo.</p>' + unlinked.map((magic) => '<div class="list-card"><strong>' + escapeHtml(magic.name || "Ritual sem nome") + '</strong><select data-link-pact-ritual="' + magic.id + '"><option value="">Sem patrono</option>' + character.pactPatrons.map((patron) => '<option value="' + patron.id + '" ' + (magic.patronId === patron.id ? "selected" : "") + '>' + escapeHtml(patron.name || patron.type) + '</option>').join("") + '</select>' + renderPactRitual(magic) + '</div>').join("") + '</section>' : '') +
+    '<section class="panel-card"><div class="panel-header"><div><h2 class="section-title">RITUAIS DE USURPAÇÃO</h2><p class="section-sub">Progressões separadas por linhagem. O nível/afinidade de um tipo não altera os outros.</p></div><button id="btn-add-usurpation" type="button" class="btn btn-dark">+ Novo ritual</button></div>' +
+    '<div class="grid-3">' + families.map((family) => '<div class="field-group"><label>AFINIDADE ' + family.label + ' (0–10)</label><input type="number" min="0" max="10" data-usurp-affinity="' + family.key + '" value="' + character.usurpationAffinities[family.key as "natural" | "fragment" | "chain"] + '" /></div>').join("") + '</div>' +
+    '<div class="item-list">' + (usurpations.length ? usurpations.map((magic) => '<article class="list-card"><div class="grid-3"><div class="field-group"><label>RITUAL</label><input type="text" data-pact-ritual-field="name" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.name) + '" /></div><div class="field-group"><label>LINHAGEM</label><select data-usurp-family="' + magic.id + '"><option value="Natural" ' + (!magic.ritualFamily || magic.ritualFamily === "Natural" ? "selected" : "") + '>Natural</option><option value="Fragmento" ' + (magic.ritualFamily === "Fragmento" ? "selected" : "") + '>Fragmento</option><option value="Corrente" ' + (magic.ritualFamily === "Corrente" ? "selected" : "") + '>Corrente</option></select></div><div class="field-group"><label>AFINIDADE DESTE RITUAL</label><input type="number" min="0" max="10" data-usurp-ritual-affinity="' + magic.id + '" value="' + (Number(magic.ritualAffinity) || 0) + '" /></div></div><div class="field-group"><label>CUSTO / EXECUÇÃO</label><input type="text" data-pact-ritual-field="cost" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.cost) + '" /></div><div class="field-group"><label>EFEITO / REGRAS</label><textarea rows="5" data-pact-ritual-field="effect" data-ritual-id="' + magic.id + '">' + escapeHtml(magic.effect) + '</textarea></div><button type="button" class="btn-danger-mini" data-delete-pact-ritual="' + magic.id + '">Remover ritual</button></article>').join("") : '<p class="section-sub">Nenhum ritual de usurpação cadastrado.</p>') + '</div></section>';
 }
 
 function bindTabPactosEvents() {
-  const ocultSkill = character.skills.find((s) => s.name === "Ocultismo & Eixos");
-  document.getElementById("btn-roll-ocultismo")?.addEventListener("click", () => {
-    rollD100Check("Ocultismo & Eixos", ocultSkill ? getSkillTotal(ocultSkill, character) : 5);
-  });
+  const occult = character.skills.find((skill) => skill.name === "Ocultismo" || skill.name === "Ocultismo & Eixos");
+  document.getElementById("btn-roll-pact-occultism")?.addEventListener("click", () => rollD100Check("Ocultismo", occult ? getSkillTotal(occult, character) : 5));
 
-  const affEl = document.getElementById("pac-affinity") as HTMLInputElement | null;
-  affEl?.addEventListener("input", () => {
-    character.pactAffinity = parseInt(affEl.value, 10) || 0;
-    scheduleSave();
-  });
-
-  const titleEl = document.getElementById("pac-title") as HTMLInputElement | null;
-  titleEl?.addEventListener("input", () => {
-    character.pactTitle = titleEl.value;
-    scheduleSave();
-  });
-
-  const payEl = document.getElementById("pac-payments") as HTMLInputElement | null;
-  payEl?.addEventListener("input", () => {
-    character.pactPayments = payEl.value;
-    scheduleSave();
-  });
-
-  const searchEl = document.getElementById("pac-cat-search") as HTMLInputElement | null;
-  searchEl?.addEventListener("input", () => {
-    pactCatalogQuery = searchEl.value;
-    renderTabContent();
-  });
-  const selEl = document.getElementById("pac-cat-select") as HTMLSelectElement | null;
-  selEl?.addEventListener("change", () => {
-    selectedPactCatalogId = selEl.value;
-    renderTabContent();
-  });
-
-  document.getElementById("btn-add-cat-pac")?.addEventListener("click", () => {
-    const found = POWER_CATALOG.find((p) => p.id === selectedPactCatalogId);
-    if (!found) return;
-    character.magics.push({
-      id: `mg_${Date.now()}`,
-      name: found.name,
-      type: found.tradition === "Usurpação" ? "Usurpação" : "Pacto",
-      cost: found.cost,
-      effect: `${found.tierOrDomain} — ${found.effect}`
-    });
+  document.getElementById("btn-add-pact-patron")?.addEventListener("click", () => {
+    const patron: PactPatronEntry = {
+      id: "pat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      name: "",
+      type: "Infernal",
+      level: 1,
+      affinity: getBasePactAffinity(),
+      payments: "",
+      notes: ""
+    };
+    character.pactPatrons.push(patron);
     renderTabContent();
     scheduleSave();
-    recordAudit("ADD", "Pactos & Usurpação", `Poder "${found.name}" (${found.tradition}) adicionado do livro`);
+    recordAudit("ADD", "Pactos", "Novo patrono cadastrado");
   });
 
-  document.getElementById("btn-add-pac-manual")?.addEventListener("click", () => {
-    character.magics.push({ id: `mg_${Date.now()}`, name: "", type: "Pacto", cost: "2 PV", effect: "" });
+  document.querySelectorAll<HTMLElement>("[data-patron-field]").forEach((element) => {
+    const update = () => {
+      const patron = character.pactPatrons.find((entry) => entry.id === element.dataset.patronId);
+      if (!patron) return;
+      const field = element.dataset.patronField as keyof PactPatronEntry;
+      const value = (element as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
+      if (field === "level") patron.level = Math.max(1, Math.min(5, Number(value) || 1));
+      else if (field === "affinity") patron.affinity = Math.max(0, Math.min(10, Number(value) || 0));
+      else if (field === "type") patron.type = value as PactPatronType;
+      else if (field === "name" || field === "payments" || field === "notes") patron[field] = value;
+      scheduleSave();
+    };
+    element.addEventListener("input", update);
+    element.addEventListener("change", () => { update(); if (element.dataset.patronField === "level" || element.dataset.patronField === "type" || element.dataset.patronField === "affinity") renderTabContent(); });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-delete-patron]").forEach((button) => button.addEventListener("click", () => {
+    const id = button.dataset.deletePatron || "";
+    const patron = character.pactPatrons.find((entry) => entry.id === id);
+    character.pactPatrons = character.pactPatrons.filter((entry) => entry.id !== id);
+    character.magics.forEach((magic) => { if (magic.patronId === id) magic.patronId = ""; });
     renderTabContent();
     scheduleSave();
-    recordAudit("ADD", "Pactos & Usurpação", "Novo poder de pacto manual criado");
+    recordAudit("REMOVE", "Pactos", "Patrono removido; rituais preservados sem vínculo: " + (patron?.name || "sem nome"));
+  }));
+
+  document.querySelectorAll<HTMLInputElement>("[data-patron-search]").forEach((input) => input.addEventListener("input", () => {
+    const patronId = input.dataset.patronSearch || "";
+    const select = document.querySelector<HTMLSelectElement>('[data-patron-catalog="' + patronId + '"]');
+    if (!select) return;
+    const query = input.value.toLocaleLowerCase("pt-BR");
+    const list = POWER_CATALOG.filter((power) => power.tradition === "Pacto" && (power.name.toLocaleLowerCase("pt-BR").includes(query) || power.effect.toLocaleLowerCase("pt-BR").includes(query) || power.tierOrDomain.toLocaleLowerCase("pt-BR").includes(query)));
+    select.innerHTML = list.map((power) => '<option value="' + power.id + '">' + escapeHtml(power.name) + '</option>').join("");
+    const preview = document.querySelector<HTMLElement>('[data-patron-preview="' + patronId + '"]');
+    if (preview) preview.textContent = list[0]?.effect || "Nenhuma dádiva encontrada.";
+  }));
+
+  document.querySelectorAll<HTMLSelectElement>("[data-patron-catalog]").forEach((select) => select.addEventListener("change", () => {
+    const power = POWER_CATALOG.find((entry) => entry.id === select.value);
+    const preview = document.querySelector<HTMLElement>('[data-patron-preview="' + (select.dataset.patronCatalog || "") + '"]');
+    if (preview) preview.textContent = power?.effect || "";
+  }));
+
+  document.querySelectorAll<HTMLButtonElement>("[data-add-patron-catalog]").forEach((button) => button.addEventListener("click", () => {
+    const patronId = button.dataset.addPatronCatalog || "";
+    const select = document.querySelector<HTMLSelectElement>('[data-patron-catalog="' + patronId + '"]');
+    const power = POWER_CATALOG.find((entry) => entry.id === select?.value);
+    const patron = character.pactPatrons.find((entry) => entry.id === patronId);
+    if (!power || !patron) return;
+    character.magics.push({ id: "mg_" + Date.now(), name: power.name, type: "Pacto", cost: power.cost, effect: power.effect, patronId, ritualLevel: 1, ritualCategory: power.tierOrDomain.toLocaleLowerCase("pt-BR").includes("melhoria") ? "Melhoria" : "Poder", ritualActive: true });
+    renderTabContent();
+    scheduleSave();
+    recordAudit("ADD", "Pactos", 'Ritual "' + power.name + '" vinculado a ' + (patron.name || patron.type));
+  }));
+
+  document.querySelectorAll<HTMLButtonElement>("[data-add-manual-pact]").forEach((button) => button.addEventListener("click", () => {
+    const patronId = button.dataset.addManualPact || "";
+    character.magics.push({ id: "mg_" + Date.now(), name: "", type: "Pacto", cost: "", effect: "", patronId, ritualLevel: 1, ritualCategory: "Poder", ritualActive: true, ritualNotes: "" });
+    renderTabContent();
+    scheduleSave();
+  }));
+
+  document.querySelectorAll<HTMLElement>("[data-pact-ritual-field]").forEach((element) => {
+    const update = () => {
+      const magic = character.magics.find((entry) => entry.id === element.dataset.ritualId);
+      if (!magic) return;
+      const field = element.dataset.pactRitualField as "name" | "cost" | "effect" | "ritualCategory" | "ritualNotes";
+      (magic as unknown as Record<string, unknown>)[field] = (element as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
+      scheduleSave();
+    };
+    element.addEventListener("input", update);
+    element.addEventListener("change", update);
   });
 
-  bindCommonPowerListEvents("Pactos & Usurpação");
+  document.querySelectorAll<HTMLInputElement>("[data-pact-ritual-level]").forEach((input) => input.addEventListener("change", () => {
+    const magic = character.magics.find((entry) => entry.id === input.dataset.pactRitualLevel);
+    if (!magic) return;
+    const patron = character.pactPatrons.find((entry) => entry.id === magic.patronId);
+    const max = patron ? getPatronMaxRitualLevel(patron) : 10;
+    magic.ritualLevel = Math.max(1, Math.min(max || 1, Number(input.value) || 1));
+    renderTabContent();
+    scheduleSave();
+  }));
+
+  document.querySelectorAll<HTMLInputElement>("[data-pact-ritual-active]").forEach((input) => input.addEventListener("change", () => {
+    const magic = character.magics.find((entry) => entry.id === input.dataset.pactRitualActive);
+    if (!magic) return;
+    magic.ritualActive = input.checked;
+    renderTabContent();
+    scheduleSave();
+  }));
+
+  document.querySelectorAll<HTMLButtonElement>("[data-delete-pact-ritual]").forEach((button) => button.addEventListener("click", () => {
+    const id = button.dataset.deletePactRitual || "";
+    character.magics = character.magics.filter((entry) => entry.id !== id);
+    renderTabContent();
+    scheduleSave();
+    recordAudit("REMOVE", "Pactos & Usurpação", "Ritual removido");
+  }));
+
+  document.querySelectorAll<HTMLSelectElement>("[data-link-pact-ritual]").forEach((select) => select.addEventListener("change", () => {
+    const magic = character.magics.find((entry) => entry.id === select.dataset.linkPactRitual);
+    if (!magic) return;
+    magic.patronId = select.value;
+    renderTabContent();
+    scheduleSave();
+  }));
+
+  document.getElementById("btn-add-usurpation")?.addEventListener("click", () => {
+    character.magics.push({ id: "mg_" + Date.now(), name: "", type: "Usurpação", cost: "", effect: "", ritualFamily: "Natural", ritualAffinity: 0 });
+    renderTabContent();
+    scheduleSave();
+  });
+
+  document.querySelectorAll<HTMLInputElement>("[data-usurp-affinity]").forEach((input) => input.addEventListener("change", () => {
+    const key = input.dataset.usurpAffinity as "natural" | "fragment" | "chain";
+    character.usurpationAffinities[key] = Math.max(0, Math.min(10, Number(input.value) || 0));
+    scheduleSave();
+  }));
+
+  document.querySelectorAll<HTMLSelectElement>("[data-usurp-family]").forEach((select) => select.addEventListener("change", () => {
+    const magic = character.magics.find((entry) => entry.id === select.dataset.usurpFamily);
+    if (!magic) return;
+    magic.ritualFamily = select.value;
+    renderTabContent();
+    scheduleSave();
+  }));
+
+  document.querySelectorAll<HTMLInputElement>("[data-usurp-ritual-affinity]").forEach((input) => input.addEventListener("change", () => {
+    const magic = character.magics.find((entry) => entry.id === input.dataset.usurpRitualAffinity);
+    if (!magic) return;
+    magic.ritualAffinity = Math.max(0, Math.min(10, Number(input.value) || 0));
+    scheduleSave();
+  }));
 }
 
 /* ---------------------------------------------------------
