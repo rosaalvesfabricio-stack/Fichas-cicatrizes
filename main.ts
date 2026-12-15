@@ -1295,9 +1295,9 @@ function syncDamageAttacksToCrafts() {
     notes: string; automatic: boolean; type: CraftSkillEntry["type"];
   }> = [];
   const hasDamage = (text: string) =>
-    /(?:causa(?:m|r)?|cause|causando|inflige(?:m|ir)?|sofre(?:m)?\s+\d).{0,70}(?:dano|pv|vida)|(?:dano|pv)\s*(?:de|igual a|adicional|extra)|\b\d+d(?:4|6|8|10|12|20)\b/i.test(text);
+    /(?:causa(?:m|r)?|cause|causando|inflige(?:m|ir)?|sofre(?:m)?\s+\d).{0,70}(?:dano|pv|vida)|(?:dano|pv)\s*(?:[:=]|de|igual a|adicional|extra)|\b\d+d(?:4|6|8|10|12|20)\b/i.test(text);
   const isArea = (text: string) =>
-    /área|area|cone|linha|raio|explos(?:ão|ao)|múltiplos alvos|todos os alvos|alvos adjacentes|em volta/i.test(text);
+    /área|area|cone|linha|raio|explos(?:ão|ao)|dispersão|dispersao|múltiplos alvos|todos os alvos|alvos adjacentes|em volta/i.test(text);
   const damageFormula = (text: string) =>
     text.match(/\b\d+d(?:4|6|8|10|12|20)(?:\s*[+-]\s*(?:\d+d(?:4|6|8|10|12|20)|\d+))?(?:\s*\+\s*BD)?/i)?.[0] || "";
 
@@ -1312,7 +1312,7 @@ function syncDamageAttacksToCrafts() {
       key: `item:${item.id}`, name: item.name, type: "Arma",
       attr: item.weaponAttr || "FOR", damage: item.damage || "",
       notes: [item.damageType, item.range, ...(item.traits || [])].filter(Boolean).join(" • "),
-      automatic: false
+      automatic: isArea([item.range, item.notes, ...(item.traits || [])].join(" "))
     });
   }
 
