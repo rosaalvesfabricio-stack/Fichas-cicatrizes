@@ -2359,8 +2359,10 @@ function getCraftDamageFormula(craft: CraftSkillEntry, itemFormula?: string): st
 function renderTabCombate(): string {
   const stats = calculateDerivedStats(character);
 
+  // Durante o combate, qualquer participante com ficha pode ser alvo,
+  // incluindo NPCs e criaturas do bestiário para ataques de jogadores.
   const eligibleTargets = sceneTokens
-    .filter((token) => token.inBattle && token.hasSheet && (playerRole === "GM" || token.sheet?.characterType !== "NPC"));
+    .filter((token) => token.inBattle && token.hasSheet);
   const targetOptions = eligibleTargets
     .map((token) => `<option value="${token.id}">${escapeHtml(token.name)}</option>`)
     .join("");
