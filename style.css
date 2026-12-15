@@ -1276,6 +1276,10 @@ textarea.item-description {
   }
 }
 
+.skill-row[hidden] {
+  display: none !important;
+}
+
 .skill-row {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
