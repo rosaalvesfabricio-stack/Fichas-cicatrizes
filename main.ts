@@ -33,7 +33,6 @@ import {
   getCraftTotal,
   getPointsSpentForIncrease,
   getEffectiveRaceProfile,
-  getIncreaseFromPointsSpent,
   getRaceDefinition,
   getSkillRaceMinimum,
   getSkillTotal,
