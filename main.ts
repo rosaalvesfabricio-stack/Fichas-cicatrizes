@@ -1087,10 +1087,30 @@ async function sendRollToDiscord(entry: RollLogEntry) {
   }
 }
 
-function rollD100Check(label: string, targetValue: number) {
+function rollD100Check(
+  label: string,
+  targetValue: number,
+  sessionMark?: { type: "skill" | "craft"; id: string }
+) {
   const roll = Math.floor(Math.random() * 100) + 1;
   const clampedTarget = Math.max(1, Math.min(100, targetValue));
   const outcome = evaluateD100(roll, clampedTarget);
+
+  // CRÍTICO, ÓTIMO e SUCESSO contam como sucesso para a marca da sessão.
+  // Falha e erro crítico nunca adicionam a marca.
+  if (sessionMark && outcome !== "FALHA" && outcome !== "ERRO CRÍTICO") {
+    const marks = character.sessionMarks ||= { skills: [], crafts: [], craftNotes: "" };
+    const list = sessionMark.type === "skill" ? marks.skills : marks.crafts;
+    if (!list.includes(sessionMark.id)) {
+      list.push(sessionMark.id);
+      const selector = sessionMark.type === "skill" ? "[data-session-skill]" : "[data-session-craft]";
+      const checkbox = Array.from(document.querySelectorAll<HTMLInputElement>(selector))
+        .find(input => input.dataset[sessionMark.type === "skill" ? "sessionSkill" : "sessionCraft"] === sessionMark.id);
+      if (checkbox) checkbox.checked = true;
+      scheduleSave();
+    }
+  }
+
   triggerRoll({
     label,
     formula: `1d100 (Alvo ${clampedTarget})`,
@@ -2141,7 +2161,7 @@ function bindTabBaseEvents() {
       const id = btn.dataset.rollSkill!;
       const sk = character.skills.find((s) => s.id === id);
       if (!sk) return;
-      rollD100Check(`Perícia: ${sk.name}`, getSkillTotal(sk, character));
+      rollD100Check(`Perícia: ${sk.name}`, getSkillTotal(sk, character), { type: "skill", id: sk.id });
     });
   });
 
@@ -2213,7 +2233,7 @@ function bindTabCraftEvents() {
     btn.addEventListener("click", () => {
       const cr = character.crafts.find((c) => c.id === btn.dataset.rollCraft);
       if (!cr) return;
-      rollD100Check(`${cr.type}: ${cr.name || "Ofício"}`, getCraftTotal(cr, character));
+      rollD100Check(`${cr.type}: ${cr.name || "Ofício"}`, getCraftTotal(cr, character), { type: "craft", id: cr.id });
     });
   });
 }
