@@ -1013,8 +1013,8 @@ async function triggerRoll(params: {
     }
   }
 
-  // A aba Mesa do Mestre é o relay central. A trava compartilhada entre os
-  // popovers evita que duas janelas abertas pelo mesmo GM dupliquem mensagens.
+  // A instância ativa do Mestre centraliza o envio. A trava compartilhada
+  // evita que dois popovers abertos pelo mesmo GM dupliquem mensagens.
   if (playerRole === "GM" && acquireDiscordRelay()) {
     rememberDiscordForwardedRoll(entry.id);
     void sendRollToDiscord(entry);
