@@ -208,6 +208,9 @@ export interface CicatrizesCharacter {
   archetype: string;
   porteMode: PorteCorporal;
   deityOrPatron: string;
+  /** Divindade selecionada e caixas de princípios assumidos na aba Fé. */
+  faithDeityId?: string;
+  faithRuleChecks?: string[];
   origin: string;
   racialPassives: string;
 
