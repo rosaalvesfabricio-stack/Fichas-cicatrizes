@@ -1104,13 +1104,6 @@ function bindTopbarEvents() {
     scheduleSave();
   });
 
-  const rdTypeInput = document.getElementById("kpi-rd-type") as HTMLInputElement | null;
-  rdTypeInput?.addEventListener("change", () => {
-    character.rdDamageType = rdTypeInput.value.trim();
-    recordAudit("MODIFY", "Redução de Dano", `Tipo de dano: ${character.rdDamageType || "não especificado"}`);
-    scheduleSave();
-  });
-
   document.getElementById("btn-new")?.addEventListener("click", () => {
     character = createBlankCharacter();
     renderAll();
@@ -1258,8 +1251,6 @@ function updateKPIs() {
 
   const rdValue = document.getElementById("kpi-rd-value") as HTMLInputElement | null;
   if (rdValue) rdValue.value = String(character.armorRD ?? 0);
-  const rdType = document.getElementById("kpi-rd-type") as HTMLInputElement | null;
-  if (rdType) rdType.value = character.rdDamageType || "";
 }
 
 function setText(id: string, value: string) {
