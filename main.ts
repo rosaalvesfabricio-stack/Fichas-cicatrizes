@@ -253,51 +253,6 @@ function initOwlbearSDK() {
     }
 
     const iconUrl = new URL("./icon.svg", window.location.href).href;
-    await OBR.contextMenu.create({
-      id: `${EXT_ID}/context-menu`,
-      icons: [
-        {
-          icon: iconUrl,
-          label: "Abrir ficha Cicatrizes",
-          filter: { every: [{ key: "layer", value: "CHARACTER" }] }
-        }
-      ],
-      async onClick(context) {
-        const target = context.items[0];
-        if (!target) return;
-
-        const existing = target.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-        if (playerRole !== "GM" && existing?.characterType === "NPC") {
-          showSimpleToast("Ficha restrita", "Fichas de NPC só podem ser abertas pelo Mestre.");
-          return;
-        }
-
-        if (!existing) {
-          showSimpleToast("Ficha sendo preparada", "A ficha em branco deste token está sendo criada. Tente abrir novamente em instantes.");
-          return;
-        }
-
-        const selectedSheet = hydrateCharacter(existing);
-        activeTokenId = target.id;
-        character = selectedSheet;
-        renderAll();
-        void OBR.broadcast.sendMessage(SHEET_SELECT_CHANNEL, { tokenId: target.id }).catch((error) => {
-          console.warn("[Cicatrizes] Não foi possível atualizar a ficha já aberta.", error);
-        });
-
-        // A mensagem atualiza uma ficha já aberta; a URL seleciona o token ao abrir
-        // a ficha pela primeira vez.
-        const sheetUrl = new URL(window.location.href);
-        sheetUrl.searchParams.set("tokenId", target.id);
-        await OBR.popover.open({
-          id: `${EXT_ID}/sheet-popover`,
-          url: sheetUrl.toString(),
-          height: 1080,
-          width: 1220
-        });
-      }
-    });
-
     // Um único comando de batalha alterna o estado do token selecionado.
     // Mantê-lo separado do menu de ficha evita callbacks concorrentes.
     await OBR.contextMenu.create({
@@ -305,7 +260,18 @@ function initOwlbearSDK() {
       icons: [
         {
           icon: iconUrl,
-          label: "Adicionar / retirar da batalha",
+          label: "Iniciar combate",
+          filter: {
+            roles: ["GM"],
+            every: [
+              { key: "layer", value: "CHARACTER" },
+              { key: ["metadata", COMBAT_META_KEY], value: undefined }
+            ]
+          }
+        },
+        {
+          icon: iconUrl,
+          label: "Sair do combate",
           filter: {
             roles: ["GM"],
             every: [{ key: "layer", value: "CHARACTER" }]
