@@ -3697,18 +3697,29 @@ async function receiveTrade(raw: unknown): Promise<void> {
       item.layer === "CHARACTER" && Boolean(item.metadata[TOKEN_META_KEY])
     );
     const owned = tokens.find((token) => {
-      const sheet = hydrateCharacter(token.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
-      return Boolean(playerName && sheet.player.trim().toLowerCase() === playerName.trim().toLowerCase());
+      const rawSheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+      if (!rawSheet) return false;
+      const sheet = hydrateCharacter(rawSheet);
+      return sheet.characterType === "PLAYER"
+        && Boolean(playerName)
+        && sheet.player.trim().toLowerCase() === playerName.trim().toLowerCase();
     });
-    if (owned) targetTokenId = owned.id;
-
-    let targetCharacter: CicatrizesCharacter;
-    if (targetTokenId) {
-      const token = tokens.find((entry) => entry.id === targetTokenId)!;
-      targetCharacter = hydrateCharacter(token.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
-    } else {
-      targetCharacter = !activeTokenId ? character : loadLocalSheet();
+    if (!owned) {
+      console.warn("[Cicatrizes] Transferência recebida sem token de jogador vinculado ao participante.", {
+        playerName,
+        transactionId: message.transactionId
+      });
+      showSimpleToast(
+        "Token de jogador não encontrado",
+        "Marque um token como Jogador e confira se o campo Jogador da ficha corresponde ao nome do participante no Owlbear. O item/dinheiro não foi aplicado."
+      );
+      return;
     }
+    targetTokenId = owned.id;
+
+    const targetToken = tokens.find((entry) => entry.id === targetTokenId);
+    if (!targetToken) return;
+    const targetCharacter = hydrateCharacter(targetToken.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
 
     if (message.kind === "item" && message.item) {
       targetCharacter.items.push({
