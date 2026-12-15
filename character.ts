@@ -51,6 +51,7 @@ export interface CraftSkillEntry {
   points: number;
   bonus: number;
   notes: string;
+  includeBD?: boolean;
 }
 
 export interface ScarEntry {
