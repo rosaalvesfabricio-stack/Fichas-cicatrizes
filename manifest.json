@@ -1,14 +1,14 @@
 {
   "name": "Cicatrizes — Fichas RPG",
-  "version": "0.9.9",
+  "version": "0.9.10",
   "manifest_version": 1,
   "author": "rosaalvesfabricio-stack",
   "description": "Ficha Cicatrizes",
   "action": {
     "title": "Cicatrizes — Ficha & Mestre",
     "icon": "https://rosaalvesfabricio-stack.github.io/Fichas-cicatrizes/icon.svg",
-    "popover": "https://rosaalvesfabricio-stack.github.io/Fichas-cicatrizes/index.html?v=0.9.9",
+    "popover": "https://rosaalvesfabricio-stack.github.io/Fichas-cicatrizes/index.html?v=0.9.10",
     "height": 1400,
-    "width": 1500
+    "width": 1600
   }
 }
