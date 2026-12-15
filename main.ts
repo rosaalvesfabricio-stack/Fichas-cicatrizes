@@ -3707,6 +3707,8 @@ function bindTabItensEvents() {
       }
       scheduleSave();
       recordAudit("ADD", "Perícias de Arma", `Arma enviada do inventário: ${item.name} • Dano: ${item.damage || "não definido"}`);
+      currentTab = "base";
+      renderAll();
     });
   });
 
