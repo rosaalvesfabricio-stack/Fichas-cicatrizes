@@ -1,0 +1,1073 @@
+{
+  "schemaVersion": 1,
+  "source": "Manual dos Mercenários — Cicatrizes v0.9",
+  "description": "Fichas de inimigos do bestiário. Valores transcritos do manual; ações, passivas e reações preservadas como texto.",
+  "enemies": [
+    {
+      "id": "lobo",
+      "name": "Lobo",
+      "classification": "Animal",
+      "defense": 0,
+      "hp": 9,
+      "move": "12 m",
+      "rd": 0,
+      "size": "Médio",
+      "calamity": "Menor",
+      "attributes": {
+        "FOR": 45,
+        "DES": 65,
+        "CON": 40,
+        "INT": 35,
+        "CAR": 15,
+        "EDU": 0,
+        "FE": 0,
+        "TAM": 35
+      },
+      "skills": {
+        "Visão": 45,
+        "Ouvir": 50,
+        "Rastreamento": 60,
+        "Atletismo": 50,
+        "Vigor": 40
+      },
+      "passives": [
+        [
+          "Faro Aguçado",
+          "Recebe +10 em testes para seguir rastros por cheiro."
+        ],
+        [
+          "Caçador de Matilha",
+          "Recebe +5 nos ataques contra alvos adjacentes a outro lobo aliado."
+        ],
+        [
+          "Visão Noturna",
+          "Ignora penalidades comuns de penumbra."
+        ]
+      ],
+      "actions": [
+        [
+          "Mordida",
+          "Ataque corpo a corpo, Acerto 55, dano 1d6. Se acertar um alvo já adjacente a outro lobo, causa +1 de dano."
+        ],
+        [
+          "Investida",
+          "Move até o dobro do deslocamento em linha reta e realiza uma Mordida. Se acertar, o alvo deve passar em Atletismo ou fica Caído."
+        ]
+      ]
+    },
+    {
+      "id": "lobo-alfa",
+      "name": "Lobo Alfa",
+      "classification": "Animal",
+      "defense": 0,
+      "hp": 18,
+      "move": "12 m",
+      "rd": 1,
+      "size": "Médio",
+      "calamity": "Menor",
+      "attributes": {
+        "FOR": 60,
+        "DES": 70,
+        "CON": 55,
+        "INT": 45,
+        "CAR": 30,
+        "EDU": 0,
+        "FE": 0,
+        "TAM": 50
+      },
+      "skills": {
+        "Visão": 55,
+        "Ouvir": 60,
+        "Rastreamento": 75,
+        "Atletismo": 65,
+        "Intuição": 45,
+        "Vigor": 55
+      },
+      "passives": [
+        [
+          "Faro Aguçado",
+          "Recebe +15 em rastreamento por cheiro."
+        ],
+        [
+          "Líder da Matilha",
+          "Aliados em até 9 m recebem +5 em ataques."
+        ]
+      ],
+      "actions": [
+        [
+          "Mordida Dominante",
+          "Ataque corpo a corpo, Acerto 65, dano 1d8+1. Se acertar, o alvo sofre -5 na Defesa contra lobos até o próximo turno."
+        ],
+        [
+          "Uivo do Alfa",
+          "Todos os lobos aliados que puderem ouvir recebem +5 em ataques e Atletismo até o final da próxima rodada."
+        ],
+        [
+          "Salto Predatório",
+          "Move até 6 m e realiza uma Mordida Dominante sem provocar ataques de oportunidade."
+        ]
+      ]
+    },
+    {
+      "id": "urso",
+      "name": "Urso",
+      "classification": "Animal",
+      "defense": 0,
+      "hp": 32,
+      "move": "9 m",
+      "rd": 2,
+      "size": "Grande",
+      "calamity": "Maior",
+      "attributes": {
+        "FOR": 80,
+        "DES": 35,
+        "CON": 80,
+        "INT": 25,
+        "CAR": 15,
+        "EDU": 0,
+        "FE": 0,
+        "TAM": 80
+      },
+      "skills": {
+        "Visão": 35,
+        "Ouvir": 40,
+        "Atletismo": 75,
+        "Vigor": 70,
+        "Rastreamento": 35
+      },
+      "passives": [
+        [
+          "Massa Imensa",
+          "Recebe +10 para resistir a empurrões e deslocamento forçado."
+        ],
+        [
+          "Pele Grossa",
+          "RD 2 contra ataques físicos comuns."
+        ],
+        [
+          "Fúria Territorial",
+          "Quando reduzido à metade da vida, recebe +5 nos ataques."
+        ]
+      ],
+      "actions": [
+        [
+          "Garra",
+          "Ataque corpo a corpo, Acerto 60, dano 1d10+1d4."
+        ],
+        [
+          "Mordida",
+          "Ataque corpo a corpo, Acerto 55, dano 1d8+1d4."
+        ],
+        [
+          "Golpe Esmagador",
+          "Ataque poderoso, Acerto 50, dano 2d8. Se acertar, o alvo deve passar em Atletismo ou fica Caído."
+        ]
+      ]
+    },
+    {
+      "id": "leao",
+      "name": "Leão",
+      "classification": "Animal",
+      "defense": 0,
+      "hp": 16,
+      "move": "13,5 m",
+      "rd": 0,
+      "size": "Médio",
+      "calamity": "Menor",
+      "attributes": {
+        "FOR": 65,
+        "DES": 75,
+        "CON": 55,
+        "INT": 40,
+        "CAR": 25,
+        "EDU": 0,
+        "FE": 0,
+        "TAM": 55
+      },
+      "skills": {
+        "Visão": 55,
+        "Ouvir": 50,
+        "Rastreamento": 55,
+        "Atletismo": 65,
+        "Furtividade": 55,
+        "Vigor": 50
+      },
+      "passives": [
+        [
+          "Predador de Emboscada",
+          "Recebe +10 em ataques contra alvos que ainda não o perceberam."
+        ],
+        [
+          "Reflexos Felinos",
+          "+5 na Defesa contra ataques de oportunidade."
+        ],
+        [
+          "Caçador Solitário",
+          "Recebe +2 de dano contra alvos isolados."
+        ]
+      ],
+      "actions": [
+        [
+          "Garras",
+          "Ataque corpo a corpo, Acerto 65, dano 1d8."
+        ],
+        [
+          "Mordida",
+          "Ataque corpo a corpo, Acerto 60, dano 1d8+1."
+        ],
+        [
+          "Bote",
+          "Move até 6 m e realiza um ataque de Garras. Se acertar, o alvo deve passar em Atletismo ou fica Caído."
+        ]
+      ]
+    },
+    {
+      "id": "wyvern",
+      "name": "Wyvern",
+      "classification": "Draco, Predador Alado",
+      "defense": 15,
+      "hp": 32,
+      "move": "15 m (voo) / 10,5 m (solo)",
+      "rd": 2,
+      "size": "Grande",
+      "calamity": "Maior",
+      "attributes": {
+        "FOR": 85,
+        "DES": 65,
+        "CON": 80,
+        "INT": 25,
+        "CAR": 15,
+        "EDU": 0,
+        "FE": 0,
+        "TAM": 85
+      },
+      "skills": {
+        "Visão": 60,
+        "Ouvir": 55,
+        "Atletismo": 75,
+        "Rastreamento": 45,
+        "Vigor": 65,
+        "Natureza": 35
+      },
+      "passives": [
+        [
+          "Predador dos Céus",
+          "Enquanto estiver voando, recebe +5 em testes ofensivos contra criaturas em solo."
+        ],
+        [
+          "Escamas Resistentes",
+          "Possui RD 2 contra dano físico comum."
+        ],
+        [
+          "Instinto Bestial",
+          "Não possui linguagem ou raciocínio complexo. Age apenas por fome, território ou sobrevivência."
+        ]
+      ],
+      "actions": [
+        [
+          "Mordida",
+          "Ataque corpo a corpo. Acerto 70. Dano 1d10+1d6."
+        ],
+        [
+          "Garras",
+          "Ataque corpo a corpo. Acerto 65. Dano 1d8+1d6."
+        ],
+        [
+          "Ferrão Venenoso",
+          "Ataque corpo a corpo. Acerto 60. Dano 1d6+1d6. O alvo realiza teste de Vigor ou sofre Envenenado, recebendo 1d4 de dano adicional por 3 rodadas."
+        ],
+        [
+          "Mergulho Predatório",
+          "Se estiver voando ao menos 6 m acima do alvo, realiza um ataque de mordida com +10 de acerto e +1d6 de dano."
+        ]
+      ]
+    },
+    {
+      "id": "draco",
+      "name": "Draco",
+      "classification": "Draco, Falso Dragão",
+      "defense": 14,
+      "hp": 35,
+      "move": "12 m",
+      "rd": 3,
+      "size": "Grande",
+      "calamity": "Maior",
+      "attributes": {
+        "FOR": 80,
+        "DES": 55,
+        "CON": 85,
+        "INT": 15,
+        "CAR": 10,
+        "EDU": 0,
+        "FE": 0,
+        "TAM": 90
+      },
+      "skills": {
+        "Visão": 55,
+        "Ouvir": 50,
+        "Atletismo": 80,
+        "Rastreamento": 40,
+        "Vigor": 70,
+        "Natureza": 30
+      },
+      "passives": [
+        [
+          "Falso Dragão",
+          "Apesar da aparência semelhante à dos dragões, dracos são apenas grandes predadores. Não utilizam magia, não falam e não possuem inteligência avançada."
+        ],
+        [
+          "Corpo Maciço",
+          "Conta como uma categoria acima para empurrões, bloqueios e investidas."
+        ],
+        [
+          "Fúria Territorial",
+          "Recebe +10 em ataques enquanto estiver defendendo seu ninho ou território."
+        ]
+      ],
+      "actions": [
+        [
+          "Mordida Brutal",
+          "Ataque corpo a corpo. Acerto 70. Dano 1d10+1d6."
+        ],
+        [
+          "Golpe de Cauda",
+          "Ataque corpo a corpo. Acerto 60. Dano 1d8+1d6. Alvos Médios ou menores devem passar em Atletismo ou ficam Caídos."
+        ],
+        [
+          "Investida",
+          "Move até seu deslocamento e realiza um ataque de mordida. Caso acerte, causa +1d6 de dano."
+        ],
+        [
+          "Rugido Ameaçador",
+          "Criaturas a até 6 m realizam teste de Intuição ou sofrem Amedrontado por 1 rodada."
+        ]
+      ]
+    },
+    {
+      "id": "esqueleto",
+      "name": "Esqueleto",
+      "classification": "Vagante",
+      "defense": 8,
+      "hp": 10,
+      "move": "9 m",
+      "rd": 0,
+      "size": "Médio",
+      "calamity": "Menor",
+      "attributes": {
+        "FOR": 35,
+        "DES": 40,
+        "CON": 30,
+        "INT": 15,
+        "CAR": 5,
+        "EDU": 0,
+        "FE": 0,
+        "TAM": 45
+      },
+      "skills": {
+        "Visão": 20,
+        "Ouvir": 15,
+        "Vigor": 40
+      },
+      "crafts": [
+        [
+          "Espada Curta",
+          45
+        ]
+      ],
+      "passives": [
+        [
+          "Natureza Morta",
+          "Imune a medo, sono, fome e respiração."
+        ],
+        [
+          "Ossos Frágeis",
+          "Recebe +1 ponto de dano de armas contundentes."
+        ],
+        [
+          "Instinto Necromântico",
+          "Ataca sempre o alvo mais próximo."
+        ]
+      ],
+      "actions": [
+        [
+          "Espada Enferrujada",
+          "Ataque corpo a corpo, Acerto 45, dano 1d6."
+        ],
+        [
+          "Golpe Desesperado",
+          "Se estiver com metade da vida ou menos, recebe +10 no ataque até o fim do turno."
+        ]
+      ]
+    },
+    {
+      "id": "zumbi-apodrecido",
+      "name": "Zumbi Apodrecido",
+      "classification": "Vagante",
+      "defense": 4,
+      "hp": 14,
+      "move": "7,5 m",
+      "rd": 0,
+      "size": "Médio",
+      "calamity": "Menor",
+      "attributes": {
+        "FOR": 40,
+        "DES": 15,
+        "CON": 50,
+        "INT": 5,
+        "CAR": 5,
+        "EDU": 0,
+        "FE": 0,
+        "TAM": 55
+      },
+      "skills": {
+        "Vigor": 60,
+        "Intimidação": 35,
+        "Ouvir": 10
+      },
+      "passives": [
+        [
+          "Natureza Morta",
+          "Imune a medo, sono, fome e respiração."
+        ],
+        [
+          "Carne Podre",
+          "Não sofre penalidades por ferimentos comuns."
+        ],
+        [
+          "Lentidão Cadavérica",
+          "Não pode correr ou realizar manobras complexas."
+        ]
+      ],
+      "actions": [
+        [
+          "Golpe Brutal",
+          "Ataque corpo a corpo, Acerto 45, dano 1d6+1."
+        ],
+        [
+          "Mordida Infecta",
+          "Ataque corpo a corpo, Acerto 35, dano 1d4. O alvo sofre Sangramento."
+        ],
+        [
+          "Agarrar",
+          "Em vez de causar dano, tenta prender um alvo adjacente."
+        ]
+      ]
+    },
+    {
+      "id": "esqueleto-soldado",
+      "name": "Esqueleto Soldado",
+      "classification": "Vagante",
+      "defense": 15,
+      "hp": 18,
+      "move": "9 m",
+      "rd": 1,
+      "size": "Médio",
+      "calamity": "Menor",
+      "attributes": {
+        "FOR": 55,
+        "DES": 55,
+        "CON": 45,
+        "INT": 25,
+        "CAR": 10,
+        "EDU": 15,
+        "FE": 0,
+        "TAM": 55
+      },
+      "skills": {
+        "Atletismo": 45,
+        "Vigor": 55,
+        "Intimidação": 40
+      },
+      "crafts": [
+        [
+          "Espada Longa",
+          65
+        ],
+        [
+          "Escudo",
+          55
+        ]
+      ],
+      "passives": [
+        [
+          "Natureza Morta",
+          "Imune a medo, sono, fome e respiração."
+        ],
+        [
+          "Treinamento Remanescente",
+          "Mantém parte das técnicas de combate que possuía em vida."
+        ],
+        [
+          "Armadura de Campanha",
+          "Recebe RD 1 de armadura."
+        ]
+      ],
+      "actions": [
+        [
+          "Espada Militar",
+          "Ataque corpo a corpo, Acerto 65, dano 1d8+1."
+        ],
+        [
+          "Golpe de Escudo",
+          "Ataque corpo a corpo, Acerto 55, dano 1d4. O alvo realiza teste ou fica Caído."
+        ],
+        [
+          "Formação Marcial",
+          "Enquanto adjacente a outro morto-vivo aliado recebe +5 Defesa."
+        ]
+      ]
+    },
+    {
+      "id": "flor-parasita",
+      "name": "Flor Parasita",
+      "classification": "Flora",
+      "defense": 0,
+      "hp": 12,
+      "move": "4,5 m",
+      "rd": 0,
+      "size": "Médio",
+      "calamity": "Menor",
+      "attributes": {
+        "FOR": 35,
+        "DES": 25,
+        "CON": 55,
+        "INT": 30,
+        "CAR": 5,
+        "EDU": 0,
+        "FE": 0,
+        "TAM": 65
+      },
+      "skills": {
+        "Natureza": 55,
+        "Vigor": 60,
+        "Visão": 45,
+        "Ouvir": 25
+      },
+      "passives": [
+        [
+          "Esporos Necróticos",
+          "Criaturas vivas reduzidas a 0 PV pelos ataques da Flor-Morta devem realizar um teste de Vigor. Em falha, o cadáver torna-se um Hospedeiro Florido após 1d6 horas."
+        ],
+        [
+          "Hospedeiro Florido",
+          "O morto-vivo criado possui metade dos atributos físicos da vítima e obedece à planta-mãe até sua destruição."
+        ]
+      ],
+      "actions": [
+        [
+          "Tentáculos de Videira",
+          "Ataque corpo a corpo. Acerto 55. Dano 1d8+1. Se causar dano, o alvo fica Enredado. Enredado: movimento reduzido à metade e -10 em Esquiva."
+        ],
+        [
+          "Nuvem de Esporos",
+          "Alcance de 6 m. Todas as criaturas na área realizam teste de Vigor. Em falha recebem 1d6 de dano e ficam Contaminadas. Após três falhas acumuladas, a vítima sofre -10 em Vigor e Esquiva até receber tratamento."
+        ],
+        [
+          "Explosão de Sementes",
+          "Quando reduzida a 0 PV, libera esporos num raio de 3 m. Todos os alvos realizam teste de Vigor ou recebem a condição Contaminada."
+        ]
+      ]
+    },
+    {
+      "id": "mandibula-errante",
+      "name": "Mandíbula Errante",
+      "classification": "Flora",
+      "defense": 0,
+      "hp": 25,
+      "move": "10,5 m",
+      "rd": 1,
+      "size": "Médio",
+      "calamity": "Maior",
+      "attributes": {
+        "FOR": 65,
+        "DES": 65,
+        "CON": 60,
+        "INT": 25,
+        "CAR": 0,
+        "EDU": 0,
+        "FE": 0,
+        "TAM": 70
+      },
+      "skills": {
+        "Atletismo": 70,
+        "Furtividade": 60,
+        "Vigor": 65,
+        "Visão": 55,
+        "Natureza": 50
+      },
+      "passives": [
+        [
+          "Predador Silencioso",
+          "Recebe +10 em testes de Furtividade quando parado entre vegetação."
+        ],
+        [
+          "Fotossíntese Sombria",
+          "Recupera 1 PV por rodada enquanto estiver sob luz solar direta ou em terreno fértil."
+        ],
+        [
+          "Carapaça Vegetal",
+          "Possui RD 1 contra ataques cortantes e perfurantes comuns."
+        ]
+      ],
+      "actions": [
+        [
+          "Mordida Serrilhada",
+          "Ataque corpo a corpo. Acerto 70. Dano 1d10+1d4. Se causar dano, o alvo sofre Sangramento. 1 de dano no início do turno até estancar."
+        ],
+        [
+          "Salto Predatório",
+          "Move-se até 6 m em linha reta e realiza uma Mordida Serrilhada. Caso acerte, o alvo deve passar em Atletismo ou fica Caído. Caído: precisa gastar uma ação para se levantar."
+        ],
+        [
+          "Cipós Estranguladores",
+          "Alcance 3 m. Acerto 60. Dano 1d6. O alvo fica Agarrado e sofre 1d6 de dano adicional no início de cada turno até escapar com Atletismo."
+        ],
+        [
+          "Frenesi Carnívoro",
+          "Quando fica abaixo de metade da vida, realiza uma Mordida Serrilhada adicional por rodada."
+        ]
+      ]
+    },
+    {
+      "id": "incendiario-primevo",
+      "name": "Incendiário Primevo",
+      "classification": "Encarnado",
+      "defense": 0,
+      "hp": 20,
+      "move": "10,5 m",
+      "rd": 10,
+      "size": "Médio",
+      "calamity": "Avançada",
+      "attributes": {
+        "FOR": 70,
+        "DES": 60,
+        "CON": 70,
+        "INT": 35,
+        "CAR": 20,
+        "EDU": 0,
+        "FE": 40,
+        "TAM": 70
+      },
+      "skills": {
+        "Atletismo": 75,
+        "Vigor": 75,
+        "Intimidação": 60,
+        "Visão": 55,
+        "Natureza": 30
+      },
+      "passives": [
+        [
+          "Corpo de Brasas",
+          "Criaturas que acertarem ataques corpo a corpo contra o Incendiário sofrem 1d4 de dano de fogo."
+        ],
+        [
+          "Nascido das Grandes Chamas",
+          "Imune a fogo, calor extremo e fumaça. Não precisa respirar."
+        ],
+        [
+          "Combustão Instável",
+          "Quando perde 10 ou mais PV em um único golpe, libera fagulhas em um raio de 1,5 m. Todos próximos recebem 1d4 de dano de fogo."
+        ],
+        [
+          "Corpo Nulo",
+          "Recebe RD 10 contra ataques físicos."
+        ]
+      ],
+      "actions": [
+        [
+          "Punho Ígneo",
+          "Ataque corpo a corpo. Acerto 70. Dano 1d10+1d4. O alvo fica Em Chamas. Em Chamas: sofre 1d4 de dano no início do turno até gastar uma ação para apagar o fogo."
+        ],
+        [
+          "Arremesso de Magma",
+          "Alcance 12 m. Acerto 65. Dano 2d6. Ignora coberturas leves."
+        ],
+        [
+          "Explosão Solar",
+          "Recarrega em 3 rodadas. Todas as criaturas em um raio de 3 m realizam teste de Esquiva. Falha: 2d8 de dano de fogo. Sucesso: metade."
+        ]
+      ]
+    },
+    {
+      "id": "guardiao-verdejante",
+      "name": "Guardião Verdejante",
+      "classification": "Encarnado",
+      "defense": 15,
+      "hp": 48,
+      "move": "10,5 m",
+      "rd": 3,
+      "size": "Grande",
+      "calamity": "Avançada",
+      "attributes": {
+        "FOR": 80,
+        "DES": 45,
+        "CON": 75,
+        "INT": 40,
+        "CAR": 30,
+        "EDU": 0,
+        "FE": 55,
+        "TAM": 85
+      },
+      "skills": {
+        "Atletismo": 80,
+        "Natureza": 80,
+        "Vigor": 75,
+        "Visão": 60,
+        "Intuição": 55,
+        "Rastreamento": 55
+      },
+      "passives": [
+        [
+          "Regeneração Natural",
+          "Recupera 1d4 PV no início do turno enquanto estiver em contato com solo natural ou vegetação."
+        ],
+        [
+          "Guardião Territorial",
+          "Recebe +10 em ataques e testes contra criaturas que estejam causando destruição à floresta."
+        ]
+      ],
+      "actions": [
+        [
+          "Braço de Carvalho",
+          "Ataque corpo a corpo. Acerto 75. Dano 1d12+1d4."
+        ],
+        [
+          "Raízes Aprisionadoras",
+          "Alcance 9 m. Um alvo deve vencer um teste de Atletismo ou fica Enredado. Enredado: movimento reduzido à metade e -10 em Esquiva."
+        ],
+        [
+          "Investida Arbórea",
+          "Move até 6 m em linha reta e realiza um ataque com Braço de Carvalho. Caso acerte, o alvo deve passar em Atletismo ou fica Caído."
+        ],
+        [
+          "Chamado da Mata Viva",
+          "Recarrega em 4 rodadas. Faz brotar cipós e arbustos em um raio de 6 m. A área torna-se terreno difícil e concede meia cobertura para criaturas escolhidas pelo Guardião."
+        ],
+        [
+          "Despertar da Floresta",
+          "Quando reduzido a metade da vida, ganha imediatamente 10 PV temporários e sua Regeneração Natural passa a recuperar 1d6 PV por rodada."
+        ]
+      ]
+    },
+    {
+      "id": "brilhalume",
+      "name": "Brilhalume",
+      "classification": "Feérico",
+      "defense": 0,
+      "hp": 4,
+      "move": "12 m",
+      "rd": 0,
+      "size": "Pequeno",
+      "calamity": "Menor",
+      "attributes": {
+        "FOR": 15,
+        "DES": 75,
+        "CON": 35,
+        "INT": 55,
+        "CAR": 70,
+        "EDU": 20,
+        "FE": 45,
+        "TAM": 20
+      },
+      "skills": {
+        "Furtividade": 70,
+        "Acrobacia": 75,
+        "Intuição": 65,
+        "Natureza": 70,
+        "Arcano": 60,
+        "Visão": 60
+      },
+      "passives": [
+        [
+          "Luz Encantadora",
+          "Pode produzir luz suave em até 3 m. Criaturas que falharem em um teste de Intuição sofrem -5 em testes de percepção enquanto observam a criatura."
+        ],
+        [
+          "Espírito Travesso",
+          "Recebe +10 em testes para escapar de agarrões, armadilhas ou efeitos que reduzam movimento."
+        ]
+      ],
+      "actions": [
+        [
+          "Pó Cintilante",
+          "Alcance 6 m. Um alvo deve realizar um teste de Fé ou fica Encantado por 1 minuto; não pode atacar o Brilhalume diretamente."
+        ],
+        [
+          "Raio Prismático",
+          "Ataque à distância. Acerto 65. Dano 1d6+1d4 mágico."
+        ],
+        [
+          "Passo de Fada",
+          "Teleporta-se para um ponto visível a até 6 m."
+        ],
+        [
+          "Risada Ilusória",
+          "Cria uma imagem ilusória pequena até o início do próximo turno."
+        ]
+      ]
+    },
+    {
+      "id": "cavaleiro-das-flores",
+      "name": "Cavaleiro das Flores",
+      "classification": "Feérico",
+      "defense": 17,
+      "hp": 19,
+      "move": "10,5 m",
+      "rd": 2,
+      "size": "Grande",
+      "calamity": "Maior",
+      "attributes": {
+        "FOR": 75,
+        "DES": 65,
+        "CON": 70,
+        "INT": 55,
+        "CAR": 80,
+        "EDU": 35,
+        "FE": 65,
+        "TAM": 85
+      },
+      "skills": {
+        "Atletismo": 75,
+        "Acrobacia": 65,
+        "Natureza": 80,
+        "Intuição": 70,
+        "Liderança": 75,
+        "Arcano": 60
+      },
+      "passives": [
+        [
+          "Nobreza Feérica",
+          "Criaturas feéricas aliadas em até 9 m recebem +5 em testes ofensivos."
+        ],
+        [
+          "Armadura Floral Viva",
+          "Possui RD 2 contra danos físicos não mágicos."
+        ],
+        [
+          "Aura Primaveril",
+          "Plantas e flores brotam ao redor da criatura. Aliados recuperam 1 PV ao iniciar o turno a até 3 m dela."
+        ]
+      ],
+      "actions": [
+        [
+          "Lança de Rosas",
+          "Ataque corpo a corpo. Acerto 75. Dano 1d12+1d4."
+        ],
+        [
+          "Carga do Jardim Eterno",
+          "Move-se até 9 m em linha reta e realiza um ataque com a Lança de Rosas. Caso acerte, o alvo deve vencer um teste de Atletismo ou fica Caído."
+        ],
+        [
+          "Espinhos Florescentes",
+          "Alcance 12 m. Acerto 70. Dano 2d6 perfurante."
+        ],
+        [
+          "Julgamento do Reino Feérico",
+          "Recarrega em 4 rodadas. Todas as criaturas hostis em um raio de 6 m realizam um teste de Fé. Em falha sofrem 2d8 de dano arcano e ficam Deslumbradas. Deslumbrado: -10 em ataques até o fim do próximo turno."
+        ]
+      ]
+    },
+    {
+      "id": "devorador-de-carne",
+      "name": "Devorador de Carne",
+      "classification": "Monstruosidade",
+      "defense": 0,
+      "hp": 32,
+      "move": "10,5 m",
+      "rd": 2,
+      "size": "Grande",
+      "calamity": "Maior",
+      "attributes": {
+        "FOR": 80,
+        "DES": 60,
+        "CON": 75,
+        "INT": 35,
+        "CAR": 15,
+        "EDU": 0,
+        "FE": 0,
+        "TAM": 85
+      },
+      "skills": {
+        "Atletismo": 80,
+        "Vigor": 75,
+        "Rastreamento": 60,
+        "Ouvir": 65,
+        "Visão": 60,
+        "Intuição": 45
+      },
+      "passives": [
+        [
+          "Fome Insaciável",
+          "Sempre que reduzir uma criatura viva a 0 PV, recupera 1d8 PV."
+        ],
+        [
+          "Predador Persistente",
+          "Ignora terreno difícil ao perseguir uma presa ferida."
+        ]
+      ],
+      "actions": [
+        [
+          "Mandíbulas Trituradoras",
+          "Ataque corpo a corpo. Acerto 75. Dano 2d8+1d4."
+        ],
+        [
+          "Garra Dilacerante",
+          "Ataque corpo a corpo. Acerto 70. Dano 1d10+1d4."
+        ],
+        [
+          "Investida Voraz",
+          "Move-se até 9 m em linha reta e realiza um ataque de Mandíbulas Trituradoras. Se acertar, o alvo deve vencer um teste de Atletismo ou fica Caído."
+        ],
+        [
+          "Despedaçar",
+          "Contra um alvo Caído ou Agarrado, causa 3d6 de dano."
+        ],
+        [
+          "Frenesi Alimentar",
+          "Quando reduzido à metade da vida, realiza uma Garra Dilacerante adicional por rodada."
+        ]
+      ]
+    },
+    {
+      "id": "horror-do-abismo",
+      "name": "Horror do Abismo",
+      "classification": "Monstruosidade",
+      "defense": 17,
+      "hp": 92,
+      "move": "9 m",
+      "rd": 4,
+      "size": "Enorme",
+      "calamity": "Superior",
+      "attributes": {
+        "FOR": 90,
+        "DES": 45,
+        "CON": 90,
+        "INT": 40,
+        "CAR": 10,
+        "EDU": 0,
+        "FE": 0,
+        "TAM": 95
+      },
+      "skills": {
+        "Atletismo": 85,
+        "Vigor": 85,
+        "Intimidação": 70,
+        "Visão": 65,
+        "Ouvir": 60,
+        "Natureza": 40
+      },
+      "passives": [
+        [
+          "Muitos Olhos",
+          "Não pode ser surpreendido por ataques vindos de seus flancos."
+        ],
+        [
+          "Presença Antinatural",
+          "Criaturas que iniciam o turno a até 3 m devem realizar um teste de Fé. Em falha ficam Amedrontado 2 até o fim do turno."
+        ],
+        [
+          "Aberração Profunda",
+          "Imune a doenças, venenos e efeitos de medo."
+        ]
+      ],
+      "actions": [
+        [
+          "Pinças Colossais",
+          "Ataque corpo a corpo. Acerto 80. Dano 2d10+1d6. Caso acerte, o alvo fica Agarrado."
+        ],
+        [
+          "Cauda Espinhosa",
+          "Ataque corpo a corpo. Acerto 75. Dano 2d8+1d4. Alcance 3 m."
+        ],
+        [
+          "Rajada de Espinhos",
+          "Alcance 12 m. Acerto 70. Dano 2d6 perfurante em até três alvos diferentes."
+        ],
+        [
+          "Esmagar",
+          "Contra um alvo Agarrado, causa 3d8 de dano e derruba a vítima."
+        ]
+      ],
+      "reactions": [
+        [
+          "Retaliação Instintiva",
+          "Quando sofre dano corpo a corpo, realiza um ataque de Cauda Espinhosa contra o agressor."
+        ]
+      ]
+    },
+    {
+      "id": "tita-abissal",
+      "name": "Titã Abissal",
+      "classification": "Construto Abissal",
+      "defense": 0,
+      "hp": 400,
+      "move": "32 m",
+      "rd": 20,
+      "size": "Abissal",
+      "calamity": "Desgraça",
+      "attributes": {
+        "FOR": 100,
+        "DES": 20,
+        "CON": 100,
+        "INT": 15,
+        "CAR": 10,
+        "EDU": 0,
+        "FE": 75,
+        "TAM": 100
+      },
+      "skills": {
+        "Atletismo": 90,
+        "Vigor": 90,
+        "Intimidação": 85,
+        "Visão": 55,
+        "Ouvir": 45
+      },
+      "passives": [
+        [
+          "Corpo Colossal",
+          "O Titã Abissal possui dezenas de metros de altura. Criaturas que não sejam Abissais não podem derrubá-lo, empurrá-lo ou agarrá-lo por meios normais."
+        ],
+        [
+          "Massa de Pedra Negra",
+          "Possui RD 20 contra danos. Armas comuns frequentemente se partem ao atingir seu corpo."
+        ],
+        [
+          "Construto",
+          "Imune a venenos, doenças, sangramento, medo, exaustão, sono, sufocamento e efeitos que afetem metabolismo."
+        ],
+        [
+          "Presença de Catástrofe",
+          "Apenas observar o Titã Abissal caminhando é suficiente para compreender que algo impossível está diante dos olhos. Criaturas comuns frequentemente entram em pânico ou fogem sem necessidade de testes."
+        ]
+      ],
+      "actions": [
+        [
+          "Pisotear",
+          "O Titã move-se até metade do deslocamento. Todas as criaturas sob seu caminho realizam teste de Esquiva. Falha: 10d10+10 de dano contundente e ficam Caídas. Sucesso: metade do dano."
+        ],
+        [
+          "Punho Colossal",
+          "Ataque corpo a corpo. Acerto 85. Dano 4d10+10. Estruturas comuns sofrem dano dobrado."
+        ],
+        [
+          "Varrida Gigantesca",
+          "O Titã arrasta um dos braços em arco. Todas as criaturas em até 6 m realizam teste de Esquiva. Falha: 5d10 de dano e são arremessadas 3d10 metros."
+        ],
+        [
+          "Arremessar Destroços",
+          "Arranca parte do cenário e lança contra um alvo em até 30 m. Acerto 65. Dano 3d12. Caso acerte uma construção pequena, ela pode colapsar."
+        ],
+        [
+          "Marcha do Fim",
+          "O Titã avança até seu deslocamento completo. Muros, árvores, carroças, barricadas e construções frágeis em seu caminho são destruídos automaticamente."
+        ]
+      ],
+      "reactions": [
+        [
+          "Ignorar o Inseto",
+          "Quando sofre dano de uma criatura Pequena, Média grande ou enorme, o Titã pode simplesmente ignorar caso o ataque tenha sido realizado com armas convencionais ou magias com baixa área de efeito."
+        ]
+      ]
+    }
+  ]
+}
