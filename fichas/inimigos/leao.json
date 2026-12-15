@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "source": "Manual dos Mercenários — Cicatrizes v0.9",
+  "enemy": {
+    "id": "leao",
+    "name": "Leão",
+    "classification": "Animal",
+    "defense": 0,
+    "hp": 16,
+    "move": "13,5 m",
+    "rd": 0,
+    "size": "Médio",
+    "calamity": "Menor",
+    "attributes": {
+      "FOR": 65,
+      "DES": 75,
+      "CON": 55,
+      "INT": 40,
+      "CAR": 25,
+      "EDU": 0,
+      "FE": 0,
+      "TAM": 55
+    },
+    "skills": {
+      "Visão": 55,
+      "Ouvir": 50,
+      "Rastreamento": 55,
+      "Atletismo": 65,
+      "Furtividade": 55,
+      "Vigor": 50
+    },
+    "passives": [
+      [
+        "Predador de Emboscada",
+        "Recebe +10 em ataques contra alvos que ainda não o perceberam."
+      ],
+      [
+        "Reflexos Felinos",
+        "+5 na Defesa contra ataques de oportunidade."
+      ],
+      [
+        "Caçador Solitário",
+        "Recebe +2 de dano contra alvos isolados."
+      ]
+    ],
+    "actions": [
+      [
+        "Garras",
+        "Ataque corpo a corpo, Acerto 65, dano 1d8."
+      ],
+      [
+        "Mordida",
+        "Ataque corpo a corpo, Acerto 60, dano 1d8+1."
+      ],
+      [
+        "Bote",
+        "Move até 6 m e realiza um ataque de Garras. Se acertar, o alvo deve passar em Atletismo ou fica Caído."
+      ]
+    ]
+  }
+}
