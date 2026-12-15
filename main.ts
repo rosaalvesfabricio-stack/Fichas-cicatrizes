@@ -845,8 +845,8 @@ async function activateTokenFromContext(tokenId: string) {
     if (!token) return;
 
     const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-    if (playerRole !== "GM" && sheet?.characterType === "NPC") {
-      showSimpleToast("Ficha restrita", "Fichas de NPC só podem ser abertas pelo Mestre.");
+    if (!canAccessCharacterSheet(sheet)) {
+      showSimpleToast("Ficha não vinculada a você", "Você só pode abrir fichas de personagem vinculadas ao seu nome de jogador no Owlbear Rodeo.");
       return;
     }
     if (!sheet) return;
@@ -905,28 +905,30 @@ async function refreshSceneTokens() {
       };
     });
 
-    if (activeTokenId && playerRole !== "GM" && sceneTokens.find(t => t.id === activeTokenId)?.sheet?.characterType === "NPC") {
-      activeTokenId = null;
-      character = loadLocalSheet();
-      renderAll();
+    if (activeTokenId) {
+      const selected = sceneTokens.find(t => t.id === activeTokenId);
+      if (!selected || !canAccessCharacterSheet(selected.sheet)) activeTokenId = null;
     }
 
     if (activeTokenId) {
       const found = sceneTokens.find((t) => t.id === activeTokenId);
-      if (found && found.sheet) {
+      if (found?.sheet) {
         character = hydrateCharacter(found.sheet);
-        renderAll();
       }
     } else {
-      const firstWithSheet = sceneTokens.find((t) => t.hasSheet);
-      if (firstWithSheet && firstWithSheet.sheet) {
-        activeTokenId = firstWithSheet.id;
-        character = hydrateCharacter(firstWithSheet.sheet);
-        renderAll();
+      const available = playerRole === "GM"
+        ? sceneTokens.find(t => t.hasSheet)
+        : sceneTokens.find(t => t.hasSheet && canAccessCharacterSheet(t.sheet));
+      if (available?.sheet) {
+        activeTokenId = available.id;
+        character = hydrateCharacter(available.sheet);
+      } else if (playerRole === "GM") {
+        character = loadLocalSheet();
       }
     }
 
     renderTokenSelector();
+    renderAll();
     await syncAllHpBars();
   } catch {
     // cena ainda não carregada
@@ -937,15 +939,31 @@ function renderTokenSelector() {
   const select = document.getElementById("token-selector") as HTMLSelectElement | null;
   if (!select) return;
 
-  const options: string[] = [`<option value="local">Ficha Local (Navegador)</option>`];
-  for (const tk of sceneTokens) {
-    if (playerRole !== "GM" && tk.sheet?.characterType === "NPC") continue;
-    const tag = tk.hasSheet ? "✓" : "+";
-    const selected = activeTokenId === tk.id ? "selected" : "";
-    options.push(`<option value="${tk.id}" ${selected}>[${tag}] ${escapeHtml(tk.name)}</option>`);
+  const isPlayerInRoom = obrReady && playerRole !== "GM";
+  const available = sceneTokens.filter(tk =>
+    tk.hasSheet && (playerRole === "GM" || canAccessCharacterSheet(tk.sheet))
+  );
+  const options: string[] = [];
+  if (!isPlayerInRoom) options.push(`<option value="local">Ficha Local (Navegador)</option>`);
+  if (available.length === 0 && isPlayerInRoom) {
+    options.push('<option value="" selected>Nenhuma ficha vinculada</option>');
+  } else {
+    for (const tk of available) {
+      const selected = activeTokenId === tk.id ? "selected" : "";
+      options.push(`<option value="${tk.id}" ${selected}>${escapeHtml(tk.name)}</option>`);
+    }
   }
   select.innerHTML = options.join("");
-  if (!activeTokenId) select.value = "local";
+  select.disabled = isPlayerInRoom && available.length === 0;
+  if (!activeTokenId && !isPlayerInRoom) select.value = "local";
+
+  const playerOnlyHide = ["btn-new", "btn-example", "btn-import"];
+  for (const id of playerOnlyHide) {
+    const button = document.getElementById(id);
+    if (button) button.hidden = isPlayerInRoom;
+  }
+  const exportButton = document.getElementById("btn-export");
+  if (exportButton) exportButton.hidden = isPlayerInRoom && !activeTokenId;
 }
 
 function scheduleSave() {
@@ -1162,16 +1180,16 @@ function bindTopbarEvents() {
   const tokenSelect = document.getElementById("token-selector") as HTMLSelectElement | null;
   tokenSelect?.addEventListener("change", async () => {
     const val = tokenSelect.value;
-    if (val === "local") {
+    if (val === "local" && (!obrReady || playerRole === "GM")) {
       activeTokenId = null;
       character = loadLocalSheet();
       renderAll();
       return;
     }
     const found = sceneTokens.find((t) => t.id === val);
-    if (found?.sheet?.characterType === "NPC" && playerRole !== "GM") {
-      tokenSelect.value = "local";
-      showSimpleToast("Ficha restrita", "Fichas de NPC só podem ser abertas pelo Mestre.");
+    if (!found || !canAccessCharacterSheet(found.sheet)) {
+      tokenSelect.value = activeTokenId || "";
+      showSimpleToast("Ficha não vinculada a você", "Você só pode abrir fichas vinculadas ao seu jogador.");
       return;
     }
     activeTokenId = val;
@@ -1325,9 +1343,33 @@ function bindTopbarEvents() {
    RENDERIZAÇÃO GLOBAL & KPIs
 ========================================================= */
 function renderAll() {
+  if (!updateSheetAccessState()) return;
   updateKPIs();
   renderBasicColumn();
   renderTabContent();
+}
+
+function normalizePlayerName(value: string | undefined | null): string {
+  return (value || "").trim().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("pt-BR");
+}
+
+function canAccessCharacterSheet(sheet: CicatrizesCharacter | undefined): boolean {
+  if (!sheet) return false;
+  if (!obrReady || playerRole === "GM") return true;
+  return sheet.characterType === "PLAYER"
+    && normalizePlayerName(sheet.player) !== ""
+    && normalizePlayerName(sheet.player) === normalizePlayerName(playerName);
+}
+
+function updateSheetAccessState(): boolean {
+  const layout = document.getElementById("sheet-layout");
+  const emptyState = document.getElementById("no-owned-sheet");
+  const hasAccess = !obrReady || playerRole === "GM" || Boolean(
+    activeTokenId && sceneTokens.some(token => token.id === activeTokenId && canAccessCharacterSheet(token.sheet))
+  );
+  if (layout) layout.hidden = !hasAccess;
+  if (emptyState) emptyState.hidden = hasAccess;
+  return hasAccess;
 }
 
 function updateKPIs() {
@@ -1929,7 +1971,13 @@ function bindTabBaseEvents() {
   };
 
   bindText("f-name", "name", "Nome");
-  bindText("f-player", "player", "Jogador");
+  const playerField = document.getElementById("f-player") as HTMLInputElement | null;
+  if (playerField && obrReady && playerRole !== "GM") {
+    playerField.readOnly = true;
+    playerField.title = "Somente o Mestre pode alterar o vínculo desta ficha.";
+  } else {
+    bindText("f-player", "player", "Jogador");
+  }
   bindText("f-archetype", "archetype", "Arquétipo");
   bindText("f-deity", "deityOrPatron", "Divindade / Patrono");
   bindText("f-origin", "origin", "Origem");
