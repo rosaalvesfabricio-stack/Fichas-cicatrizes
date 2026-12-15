@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "source": "Manual dos Mercenários — Cicatrizes v0.9",
+  "enemy": {
+    "id": "flor-parasita",
+    "name": "Flor Parasita",
+    "classification": "Flora",
+    "defense": 0,
+    "hp": 12,
+    "move": "4,5 m",
+    "rd": 0,
+    "size": "Médio",
+    "calamity": "Menor",
+    "attributes": {
+      "FOR": 35,
+      "DES": 25,
+      "CON": 55,
+      "INT": 30,
+      "CAR": 5,
+      "EDU": 0,
+      "FE": 0,
+      "TAM": 65
+    },
+    "skills": {
+      "Natureza": 55,
+      "Vigor": 60,
+      "Visão": 45,
+      "Ouvir": 25
+    },
+    "passives": [
+      [
+        "Esporos Necróticos",
+        "Criaturas vivas reduzidas a 0 PV pelos ataques da Flor-Morta devem realizar um teste de Vigor. Em falha, o cadáver torna-se um Hospedeiro Florido após 1d6 horas."
+      ],
+      [
+        "Hospedeiro Florido",
+        "O morto-vivo criado possui metade dos atributos físicos da vítima e obedece à planta-mãe até sua destruição."
+      ]
+    ],
+    "actions": [
+      [
+        "Tentáculos de Videira",
+        "Ataque corpo a corpo. Acerto 55. Dano 1d8+1. Se causar dano, o alvo fica Enredado. Enredado: movimento reduzido à metade e -10 em Esquiva."
+      ],
+      [
+        "Nuvem de Esporos",
+        "Alcance de 6 m. Todas as criaturas na área realizam teste de Vigor. Em falha recebem 1d6 de dano e ficam Contaminadas. Após três falhas acumuladas, a vítima sofre -10 em Vigor e Esquiva até receber tratamento."
+      ],
+      [
+        "Explosão de Sementes",
+        "Quando reduzida a 0 PV, libera esporos num raio de 3 m. Todos os alvos realizam teste de Vigor ou recebem a condição Contaminada."
+      ]
+    ]
+  }
+}
