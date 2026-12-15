@@ -240,11 +240,7 @@ export const RACE_CATALOG: RaceDefinition[] = [
     min: { FOR: 20, DES: 20, CON: 20, INT: 20, EDU: 20, CAR: 20, FE: 20, TAM: 50 },
     max: { FOR: 80, DES: 80, CON: 80, INT: 80, EDU: 80, CAR: 80, FE: 80, TAM: 70 },
     basePassives: "Adaptabilidade Humana (+20 pontos iniciais de atributo; +1 Feito Inicial extra).",
-    subraces: [
-      { name: "Padrão (Filly / Urbano)", bonusText: "+5 em 1 perícia social ou de ofício à escolha." },
-      { name: "Fronteiriço de Thur", skillBonus: { Sobrevivência: 5 }, bonusText: "+5 Sobrevivência e +5 para resistir a fadiga/clima severo." },
-      { name: "Nômade das Estepes", skillBonus: { "Cavalgar / Montaria": 5, Navegação: 5 }, bonusText: "+5 Cavalgar / Montaria e +5 Navegação." }
-    ]
+    subraces: []
   },
   {
     name: "Orc",
@@ -252,11 +248,7 @@ export const RACE_CATALOG: RaceDefinition[] = [
     min: { FOR: 40, DES: 20, CON: 35, INT: 20, EDU: 10, CAR: 15, FE: 25, TAM: 50 },
     max: { FOR: 90, DES: 70, CON: 90, INT: 70, EDU: 60, CAR: 65, FE: 80, TAM: 85 },
     basePassives: "+5 HP máximos; +10 em testes para empurrar, erguer, arrastar ou segurar peso.",
-    subraces: [
-      { name: "Clã das Cinzas (Comum)", skillBonus: { Intimidação: 5 }, bonusText: "+5 Intimidação e resistência natural a exaustão." },
-      { name: "Orc das Montanhas", minOverride: { TAM: 60 }, maxOverride: { TAM: 90 }, bonusText: "+1 dano corpo a corpo com armas pesadas." },
-      { name: "Meio-Sangue / Errante", minOverride: { FOR: 30, CON: 30, EDU: 15 }, bonusText: "+10 em uma perícia física ou social à escolha." }
-    ]
+    subraces: []
   },
   {
     name: "Goblin",
@@ -265,11 +257,7 @@ export const RACE_CATALOG: RaceDefinition[] = [
     max: { FOR: 55, DES: 90, CON: 60, INT: 75, EDU: 50, CAR: 70, FE: 0, TAM: 40 },
     skillBonus: { Furtividade: 10 },
     basePassives: "+10 Furtividade; 1x/combate após acertar ataque, move 1,5 m sem ação ou AOP.",
-    subraces: [
-      { name: "Goblin de Beco / Sucateiro", skillBonus: { Arrombamento: 10 }, bonusText: "+10 Arrombamento ou Ofício de engenhocas." },
-      { name: "Goblin das Cavernas", skillBonus: { Atletismo: 10 }, bonusText: "Visão no escuro aprimorada; +10 Atletismo em túneis." },
-      { name: "Goblin dos Pântanos", skillBonus: { Vigor: 10 }, bonusText: "+10 Vigor / resistência a venenos e doenças." }
-    ]
+    subraces: []
   },
   {
     name: "Elfo",
@@ -278,11 +266,7 @@ export const RACE_CATALOG: RaceDefinition[] = [
     max: { FOR: 70, DES: 80, CON: 75, INT: 85, EDU: 85, CAR: 80, FE: 80, TAM: 65 },
     skillBonus: { Natureza: 20 },
     basePassives: "+20 Natureza; regenera 1d4 PV a cada 4h de descanso em vegetação abundante sem precisar de alimento.",
-    subraces: [
-      { name: "Elfo Silvestre", skillBonus: { Furtividade: 10 }, bonusText: "+10 Furtividade em florestas e +5 com arcos." },
-      { name: "Alto Elfo / Erudito", minOverride: { EDU: 25 }, maxOverride: { EDU: 90 }, skillBonus: { Arcano: 10 }, bonusText: "+10 Arcano ou História & Doutrinas." },
-      { name: "Elfo Crepuscular", skillBonus: { "Visão / Percepção": 10 }, bonusText: "+10 Visão / Percepção em penumbra e escuridão." }
-    ]
+    subraces: []
   },
   {
     name: "Felino",
@@ -329,11 +313,7 @@ export const RACE_CATALOG: RaceDefinition[] = [
     min: { FOR: 30, DES: 15, CON: 35, INT: 20, EDU: 20, CAR: 15, FE: 20, TAM: 35 },
     max: { FOR: 85, DES: 65, CON: 90, INT: 75, EDU: 80, CAR: 65, FE: 80, TAM: 60 },
     basePassives: "Firmeza Anã (+10 para resistir a deslocamento forçado, exaustão e venenos).",
-    subraces: [
-      { name: "Anão da Forja / Montanha", minOverride: { FOR: 35, CON: 40 }, bonusText: "+15 em Ofício de Forja, Armeiro ou Cantaria." },
-      { name: "Anão das Profundezas", minOverride: { INT: 25 }, skillBonus: { Navegação: 10 }, bonusText: "Visão no escuro; +10 Navegação subterrânea e resistência a toxinas." },
-      { name: "Anão Mercador / Clanista", minOverride: { CAR: 20, EDU: 25 }, skillBonus: { "Negociação / Pechincha": 10 }, bonusText: "+10 Negociação / Pechincha e avaliação de gemas e metais." }
-    ]
+    subraces: []
   },
   {
     name: "Mikró",
@@ -342,11 +322,7 @@ export const RACE_CATALOG: RaceDefinition[] = [
     max: { FOR: 50, DES: 90, CON: 70, INT: 75, EDU: 60, CAR: 75, FE: 75, TAM: 35 },
     skillBonus: { Furtividade: 15 },
     basePassives: "+15 Furtividade em Tocas e Trilhas; +20 para montar esconderijos, rastros falsos e armadilhas simples.",
-    subraces: [
-      { name: "Mikró das Tocas", skillBonus: { Sobrevivência: 10 }, bonusText: "+10 Sobrevivência e faro aguçado para perigos subterrâneos." },
-      { name: "Mikró das Copas", skillBonus: { Acrobacia: 10 }, bonusText: "+10 Acrobacia e equilíbrio em galhos, cordas e telhados." },
-      { name: "Mikró Urbano / Gatuno", skillBonus: { Arrombamento: 10 }, bonusText: "+10 Arrombamento e prestidigitação." }
-    ]
+    subraces: []
   },
   {
     name: "Gnomo",
@@ -355,11 +331,7 @@ export const RACE_CATALOG: RaceDefinition[] = [
     max: { FOR: 55, DES: 80, CON: 75, INT: 90, EDU: 85, CAR: 70, FE: 60, TAM: 40 },
     skillBonus: { Arcano: 10 },
     basePassives: "+10 em Arcano ou Ofício Técnico.",
-    subraces: [
-      { name: "Gnomo Engenhoqueiro", minOverride: { EDU: 30 }, maxOverride: { EDU: 90 }, bonusText: "+15 em Ofícios mecânicos, alquímicos ou armadilhas." },
-      { name: "Gnomo Arcanista", minOverride: { INT: 40 }, maxOverride: { INT: 95 }, skillBonus: { Arcano: 10 }, bonusText: "+10 Arcano e +1 fórmula memorizável adicional." },
-      { name: "Gnomo das Raízes", minOverride: { CON: 20 }, skillBonus: { Natureza: 10 }, bonusText: "+10 Natureza e +10 para falar/lidar com animais pequenos." }
-    ]
+    subraces: []
   },
   {
     name: "Canino",
@@ -380,11 +352,7 @@ export const RACE_CATALOG: RaceDefinition[] = [
     min: { FOR: 20, DES: 20, CON: 20, INT: 20, EDU: 20, CAR: 15, FE: 15, TAM: 20 },
     max: { FOR: 80, DES: 80, CON: 80, INT: 80, EDU: 80, CAR: 75, FE: 75, TAM: 80 },
     basePassives: "Com ≤50% PV: +5 testes ofensivos e -5 testes sociais na cena; Herança (1 bônus racial da raça de origem).",
-    subraces: [
-      { name: "Marca das Cinzas (Ígneo)", bonusText: "Resistência a fogo/calor; +1 dano ígneo quando ferido (≤50% PV)." },
-      { name: "Marca Abissal (Sombrio)", skillBonus: { "Ocultismo & Eixos": 10 }, bonusText: "+10 Ocultismo & Eixos e +5 Furtividade em penumbra." },
-      { name: "Marca de Sangue (Carmesim)", skillBonus: { Vigor: 10 }, bonusText: "+10 para resistir a Sangrando e choque físico." }
-    ]
+    subraces: []
   },
   {
     name: "Santo",
@@ -392,11 +360,7 @@ export const RACE_CATALOG: RaceDefinition[] = [
     min: { FOR: 15, DES: 20, CON: 20, INT: 20, EDU: 20, CAR: 20, FE: 30, TAM: 20 },
     max: { FOR: 75, DES: 80, CON: 75, INT: 80, EDU: 80, CAR: 80, FE: 90, TAM: 75 },
     basePassives: "1x/combate anula efeito de corrupção/possessão/profano e recebe +20 resistência na cena; Herança (1 bônus racial).",
-    subraces: [
-      { name: "Tocado pela Luz / Solar", minOverride: { FE: 35 }, skillBonus: { "Religião & Cultos": 10 }, bonusText: "+2 pontos de Graça máximos e +10 Religião & Cultos." },
-      { name: "Arauto / Mensageiro", minOverride: { CAR: 25 }, skillBonus: { Persuasão: 10 }, bonusText: "+10 Persuasão ou Autoridade / Liderança." },
-      { name: "Penitente / Mártir", minOverride: { CON: 25 }, skillBonus: { "Primeiros Socorros": 10 }, bonusText: "+10 Primeiros Socorros ou Medicina ao curar aliados." }
-    ]
+    subraces: []
   },
   {
     name: "Personalizada",
