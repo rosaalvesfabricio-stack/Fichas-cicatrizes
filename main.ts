@@ -108,7 +108,6 @@ type EnemyPreset = {
   crafts?: Array<[string, number]>; passives: Array<[string, string]>;
   actions: Array<[string, string]>; reactions?: Array<[string, string]>;
 };
-type EnemyCatalog = { schemaVersion: number; source: string; enemies: EnemyPreset[] };
 const ENEMY_PRESET_OPTIONS = [
   ["lobo","Lobo"],["lobo-alfa","Lobo Alfa"],["urso","Urso"],["leao","Leão"],
   ["wyvern","Wyvern"],["draco","Draco"],["esqueleto","Esqueleto"],
@@ -4536,12 +4535,11 @@ async function importBestiaryEnemy() {
   const targetNames = targetIds.map(id => sceneTokens.find(token => token.id === id)?.name || "token").join(", ");
   if (!window.confirm("Importar " + preset[1] + " para " + targetIds.length + " token(s)? As fichas NPC selecionadas serão substituídas. Jogadores não são alterados.\n\nDestino: " + targetNames)) return;
   try {
-    const response = await fetch(import.meta.env.BASE_URL + "fichas/inimigos/catalogo.json", { cache: "no-cache" });
+    const response = await fetch(import.meta.env.BASE_URL + "fichas/inimigos/" + presetId + ".json", { cache: "no-cache" });
     if (!response.ok) throw new Error("HTTP " + response.status);
-    const catalog = await response.json() as EnemyCatalog;
-    if (catalog.schemaVersion !== 1 || !Array.isArray(catalog.enemies)) throw new Error("Catálogo inválido");
-    const enemy = catalog.enemies.find(entry => entry.id === presetId);
-    if (!enemy) throw new Error("Ficha não encontrada no catálogo");
+    const ficha = await response.json() as { schemaVersion: number; source: string; enemy: EnemyPreset };
+    if (ficha.schemaVersion !== 1 || !ficha.enemy || ficha.enemy.id !== presetId) throw new Error("Arquivo de ficha inválido");
+    const enemy = ficha.enemy;
     const sheet = createEnemyCharacter(enemy);
     await OBR.scene.items.updateItems(targetIds, drafts => {
       for (const draft of drafts) {
