@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "source": "Manual dos Mercenários — Cicatrizes v0.9",
+  "enemy": {
+    "id": "brilhalume",
+    "name": "Brilhalume",
+    "classification": "Feérico",
+    "defense": 0,
+    "hp": 4,
+    "move": "12 m",
+    "rd": 0,
+    "size": "Pequeno",
+    "calamity": "Menor",
+    "attributes": {
+      "FOR": 15,
+      "DES": 75,
+      "CON": 35,
+      "INT": 55,
+      "CAR": 70,
+      "EDU": 20,
+      "FE": 45,
+      "TAM": 20
+    },
+    "skills": {
+      "Furtividade": 70,
+      "Acrobacia": 75,
+      "Intuição": 65,
+      "Natureza": 70,
+      "Arcano": 60,
+      "Visão": 60
+    },
+    "passives": [
+      [
+        "Luz Encantadora",
+        "Pode produzir luz suave em até 3 m. Criaturas que falharem em um teste de Intuição sofrem -5 em testes de percepção enquanto observam a criatura."
+      ],
+      [
+        "Espírito Travesso",
+        "Recebe +10 em testes para escapar de agarrões, armadilhas ou efeitos que reduzam movimento."
+      ]
+    ],
+    "actions": [
+      [
+        "Pó Cintilante",
+        "Alcance 6 m. Um alvo deve realizar um teste de Fé ou fica Encantado por 1 minuto; não pode atacar o Brilhalume diretamente."
+      ],
+      [
+        "Raio Prismático",
+        "Ataque à distância. Acerto 65. Dano 1d6+1d4 mágico."
+      ],
+      [
+        "Passo de Fada",
+        "Teleporta-se para um ponto visível a até 6 m."
+      ],
+      [
+        "Risada Ilusória",
+        "Cria uma imagem ilusória pequena até o início do próximo turno."
+      ]
+    ]
+  }
+}
