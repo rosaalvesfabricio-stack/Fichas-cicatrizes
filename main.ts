@@ -35,6 +35,7 @@ import {
 import {
   GENERAL_WEAPON_ABILITY_OPTIONS,
   WEAPON_CONFIGURATIONS,
+  getWeaponConfiguration,
   WEAPON_TRAIT_EFFECTS
 } from "./weapon-rules";
 
@@ -3043,12 +3044,12 @@ function renderItemSpecificFields(it: ItemEntry): string {
         return catalogEntry.itemType === "Arma" && itemName.length > 3 &&
           (catalogName.startsWith(itemName) || itemName.startsWith(catalogName));
       });
-    const weaponConfig = WEAPON_CONFIGURATIONS[it.weaponConfigId || catalogItem?.id || ""];
+    const weaponConfig = getWeaponConfiguration(it.weaponConfigId || catalogItem?.id, it.name || catalogItem?.name);
     const abilityOptions = weaponConfig?.abilities ?? [];
     const abilityCards = abilityOptions.length === 2
       ? abilityOptions.map((option, index) => `
           <div class="field-group weapon-ability-card">
-            <label>HABILIDADE INDIVIDUAL ${index + 1}</label>
+            <label>HABILIDADE INDIVIDUAL ${index + 1} — ${index === 0 ? "60+" : "80+"} DE ACERTO</label>
             <strong>${escapeHtml(option.name)}</strong>
             <p class="weapon-ability-preview">${escapeHtml(option.effect)}</p>
           </div>
@@ -3100,7 +3101,7 @@ function renderItemSpecificFields(it: ItemEntry): string {
       </div>
 
       <div class="field-group weapon-family-ability-box">
-        <label>HABILIDADE DE FAMÍLIA</label>
+        <label>HABILIDADE DE FAMÍLIA — 40+ DE ACERTO</label>
         <div class="weapon-family-ability-text">${escapeHtml(
           weaponConfig?.familyAbility || it.weaponFamilyAbility?.trim() || "Habilidade de família não cadastrada para esta arma."
         )}</div>
