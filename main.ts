@@ -1769,7 +1769,7 @@ function renderTabBase(): string {
               class="skill-pts-input"
               title="Pontos investidos acima do mínimo racial (${raceMin}); acima de 50, 2 pontos compram +1%"
               min="0"
-              max="100"
+              max="150"
               data-skill-pts="${sk.id}"
               value="${sk.points}"
             />
@@ -1934,7 +1934,7 @@ function renderTabBase(): string {
       <div class="panel-header">
         <div>
           <h2 class="section-title">PERÍCIAS (A PARTIR DO MÍNIMO RACIAL)</h2>
-          <p class="section-sub">Os pontos distribuídos somam acima do mínimo da raça. Clique no nome ou em d100 para rolar.</p>
+          <p class="section-sub">Até 50, cada ponto investido compra +1%. Acima de 50, cada +1% custa 2 pontos. O contador soma os pontos realmente gastos.</p>
         </div>
         <div class="skills-toolbar">
           <span id="skills-pts-counter" class="panel-tag">Pontos Gastos (Perícias + Ofícios): ${stats.skillPointsSpent}</span>
