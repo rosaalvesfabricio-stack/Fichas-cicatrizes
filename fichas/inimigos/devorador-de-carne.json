@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "source": "Manual dos Mercenários — Cicatrizes v0.9",
+  "enemy": {
+    "id": "devorador-de-carne",
+    "name": "Devorador de Carne",
+    "classification": "Monstruosidade",
+    "defense": 0,
+    "hp": 32,
+    "move": "10,5 m",
+    "rd": 2,
+    "size": "Grande",
+    "calamity": "Maior",
+    "attributes": {
+      "FOR": 80,
+      "DES": 60,
+      "CON": 75,
+      "INT": 35,
+      "CAR": 15,
+      "EDU": 0,
+      "FE": 0,
+      "TAM": 85
+    },
+    "skills": {
+      "Atletismo": 80,
+      "Vigor": 75,
+      "Rastreamento": 60,
+      "Ouvir": 65,
+      "Visão": 60,
+      "Intuição": 45
+    },
+    "passives": [
+      [
+        "Fome Insaciável",
+        "Sempre que reduzir uma criatura viva a 0 PV, recupera 1d8 PV."
+      ],
+      [
+        "Predador Persistente",
+        "Ignora terreno difícil ao perseguir uma presa ferida."
+      ]
+    ],
+    "actions": [
+      [
+        "Mandíbulas Trituradoras",
+        "Ataque corpo a corpo. Acerto 75. Dano 2d8+1d4."
+      ],
+      [
+        "Garra Dilacerante",
+        "Ataque corpo a corpo. Acerto 70. Dano 1d10+1d4."
+      ],
+      [
+        "Investida Voraz",
+        "Move-se até 9 m em linha reta e realiza um ataque de Mandíbulas Trituradoras. Se acertar, o alvo deve vencer um teste de Atletismo ou fica Caído."
+      ],
+      [
+        "Despedaçar",
+        "Contra um alvo Caído ou Agarrado, causa 3d6 de dano."
+      ],
+      [
+        "Frenesi Alimentar",
+        "Quando reduzido à metade da vida, realiza uma Garra Dilacerante adicional por rodada."
+      ]
+    ]
+  }
+}
