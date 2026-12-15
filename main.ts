@@ -2064,15 +2064,15 @@ function renderTabCombate(): string {
 
 function rollWeaponDamage(expression: string, source: CicatrizesCharacter): { total: number; rolls: number[]; formula: string } | null {
   const bd = calculateDerivedStats(source).bonusDano;
-  const formula = expression.replace(/\\bBD\\b/gi, bd).replace(/\\s+/g, "");
+  const formula = expression.replace(/\bBD\b/gi, bd).replace(/\s+/g, "");
   const terms = formula.match(/[+-]?[^+-]+/g);
-  if (!terms || terms.join("") !== formula || terms.some((term) => !/^[+-]?(?:\\d+d(?:2|4|6|8|10|12|20|100)|\\d+)$/.test(term))) return null;
+  if (!terms || terms.join("") !== formula || terms.some((term) => !/^[+-]?(?:\d+d(?:2|4|6|8|10|12|20|100)|\d+)$/.test(term))) return null;
   let total = 0;
   const rolls: number[] = [];
   for (const raw of terms) {
     const sign = raw.startsWith("-") ? -1 : 1;
     const term = raw.replace(/^[+-]/, "");
-    const dice = term.match(/^(\\d+)d(2|4|6|8|10|12|20|100)$/);
+    const dice = term.match(/^(\d+)d(2|4|6|8|10|12|20|100)$/);
     if (dice) {
       const count = Math.min(50, Math.max(1, parseInt(dice[1], 10)));
       const sides = parseInt(dice[2], 10);
