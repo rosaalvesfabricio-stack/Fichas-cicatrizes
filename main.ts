@@ -1579,7 +1579,7 @@ function renderTabCrafts(): string {
                 <input type="text" data-craft-field="notes" data-craft-id="${cr.id}" value="${escapeHtml(cr.notes)}" placeholder="Ex: 1d8 + BD • Corte" />
                 <button type="button" class="btn-danger-mini" data-del-craft="${cr.id}">✕</button>
               </div>
-              ${cr.type === "Arma" ? `<label class="craft-bd-toggle"><input type="checkbox" data-craft-include-bd="${cr.id}" ${cr.includeBD ? "checked" : ""} /> Somar Bônus de Dano (BD) ao dano desta arma</label>` : ""}
+              ${cr.type === "Arma" ? `<label class="craft-bd-toggle"><input type="checkbox" data-craft-include-bd="${cr.id}" ${(cr.includeBD ?? /\bBD\b/i.test(cr.notes || "")) ? "checked" : ""} /> Somar Bônus de Dano (BD) ao dano desta arma</label>` : ""}
               </div>
             </div>
           </div>
@@ -1856,9 +1856,11 @@ function bindTabCraftEvents() {
    ABA 2: COMBATE & CICATRIZES
 --------------------------------------------------------- */
 function getCraftDamageFormula(craft: CraftSkillEntry, itemFormula?: string): string {
-  let formula = (itemFormula || craft.notes || "").trim();
-  formula = formula.replace(/\s*\+?\s*BD\b/gi, "").replace(/\s*([+])\s*$/, "").trim();
-  if (craft.includeBD) formula = formula ? `${formula} + BD` : "BD";
+  const originalFormula = (itemFormula || craft.notes || "").trim();
+  const hadBD = /\bBD\b/i.test(originalFormula);
+  let formula = originalFormula.replace(/\s*\+?\s*BD\b/gi, "").replace(/\s*([+])\s*$/, "").trim();
+  const includeBD = craft.includeBD ?? hadBD;
+  if (includeBD) formula = formula ? formula + " + BD" : "BD";
   return formula;
 }
 
@@ -2012,7 +2014,9 @@ function renderTabCombate(): string {
 
 function rollWeaponDamage(expression: string, source: CicatrizesCharacter): { total: number; rolls: number[]; formula: string } | null {
   const bd = calculateDerivedStats(source).bonusDano;
-  const formula = expression.replace(/\bBD\b/gi, bd).replace(/\s+/g, "");
+  let formula = expression.replace(/\bBD\b/gi, bd).replace(/\s+/g, "");
+  // O BD pode ser negativo e conter dados (ex.: -1d4). Normaliza sinais combinados.
+  formula = formula.replace(/\+\-/g, "-").replace(/\-\-/g, "+").replace(/\+\+/g, "+").replace(/\-\+/g, "-");
   const terms = formula.match(/[+-]?[^+-]+/g);
   if (!terms || terms.join("") !== formula || terms.some((term) => !/^[+-]?(?:\d+d(?:2|4|6|8|10|12|20|100)|\d+)$/.test(term))) return null;
   let total = 0;
