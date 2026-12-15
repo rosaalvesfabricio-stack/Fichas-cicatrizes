@@ -135,6 +135,15 @@ export interface SheetAuditEntry {
   detail: string;
 }
 
+export interface IncarnateAttackEntry {
+  id: string;
+  name: string;
+  baseEE: number;
+  areaBand: number;
+  distanceBand: number;
+  notes: string;
+}
+
 export interface CicatrizesCharacter {
   version: string;
   name: string;
@@ -181,6 +190,7 @@ export interface CicatrizesCharacter {
   elementalStyle: string;
   incarnateAxis: string;
   incarnateCorruption: number;
+  incarnateAttacks: IncarnateAttackEntry[];
 
   skills: SkillEntry[];
   crafts: CraftSkillEntry[];
@@ -544,6 +554,7 @@ export function createBlankCharacter(raceName = "Humano", subraceName?: string):
     elementalStyle: "",
     incarnateAxis: "",
     incarnateCorruption: 0,
+    incarnateAttacks: [],
 
     skills: createDefaultSkills(),
     crafts: [],
