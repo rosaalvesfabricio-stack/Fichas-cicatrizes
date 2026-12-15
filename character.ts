@@ -75,12 +75,37 @@ export interface FeatEntry {
   effect: string;
 }
 
+export type PactPatronType = "Infernal" | "Feérico" | "Encarnado" | "Não definido";
+
+export interface PactPatronEntry {
+  id: string;
+  name: string;
+  type: PactPatronType;
+  /** Poder do patrono: 1 a 5. Cada nível permite até 2 níveis de ritual pactual. */
+  level: number;
+  /** Afinidade individual com este patrono, independente dos demais. */
+  affinity: number;
+  payments: string;
+  notes: string;
+}
+
 export interface MagicEntry {
   id: string;
   name: string;
   type: "Arcana" | "Milagre" | "Pacto" | "Usurpação" | "Encarnado";
   cost: string;
   effect: string;
+  /** Vínculo do ritual a um patrono específico. */
+  patronId?: string;
+  /** Nível escolhido deste ritual pactual (1–10), independente dos outros rituais. */
+  ritualLevel?: number;
+  ritualCategory?: string;
+  ritualActive?: boolean;
+  /** Família de Usurpação: Natural, Fragmento ou Corrente. */
+  ritualFamily?: string;
+  /** Afinidade escolhida para este ritual de Usurpação. */
+  ritualAffinity?: number;
+  ritualNotes?: string;
   // Campos opcionais para cadastro detalhado de fórmulas arcanas.
   magicClass?: string;
   circle?: string;
@@ -215,6 +240,8 @@ export interface CicatrizesCharacter {
   pactTitle: string;
   pactPayments: string;
   pactAffinity: number;
+  pactPatrons: PactPatronEntry[];
+  usurpationAffinities: { natural: number; fragment: number; chain: number };
   elementalEnergyCurrent: number;
   elementalEnergyMax: number;
   elementalStyle: string;
@@ -580,6 +607,8 @@ export function createBlankCharacter(raceName = "Humano", subraceName?: string):
     pactTitle: "",
     pactPayments: "",
     pactAffinity: 0,
+    pactPatrons: [],
+    usurpationAffinities: { natural: 0, fragment: 0, chain: 0 },
     elementalEnergyCurrent: 0,
     elementalEnergyMax: 0,
     elementalStyle: "",
