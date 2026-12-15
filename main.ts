@@ -5091,7 +5091,7 @@ function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
 }
 
 async function loadDynamicBestiaryOptions() {
-  const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\\/$/, "");
+  const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
   const select = document.getElementById("gm-enemy-preset") as HTMLSelectElement | null;
   if (!backendUrl || !select) return;
   try {
@@ -5113,7 +5113,7 @@ async function saveSelectedTokenToBestiary() {
     showSimpleToast("Acesso restrito", "Somente o Mestre pode salvar fichas no bestiário.");
     return;
   }
-  const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\\/$/, "");
+  const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
   const uploadKey = (localStorage.getItem(STORAGE_BESTIARY_UPLOAD_KEY) || "").trim();
   if (!backendUrl || !uploadKey) {
     showSimpleToast("Integração incompleta", "Configure a URL do Render e a chave do bestiário nas Configurações.");
@@ -5190,7 +5190,7 @@ async function importBestiaryEnemy() {
   const targetNames = targetIds.map(id => sceneTokens.find(token => token.id === id)?.name || "token").join(", ");
   if (!window.confirm("Importar " + preset[1] + " para " + targetIds.length + " token(s)? As fichas NPC selecionadas serão substituídas. Jogadores não são alterados.\n\nDestino: " + targetNames)) return;
   try {
-    const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\\/$/, "");
+    const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
     let response: Response;
     if (backendUrl) {
       response = await fetch(backendUrl + "/api/bestiary/" + encodeURIComponent(presetId), { cache: "no-cache" });
