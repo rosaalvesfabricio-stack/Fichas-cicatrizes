@@ -135,8 +135,9 @@ export const WEAPON_CONFIGURATIONS: Record<string, WeaponConfiguration> = {};
 const normalizeWeaponName = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\([^)]*\)/g,"").replace(/[^a-z0-9]+/g," ").trim();
 export function getWeaponConfiguration(id?: string, name?: string): WeaponConfiguration | undefined {
   if (id && WEAPON_CONFIGURATIONS[id]) return WEAPON_CONFIGURATIONS[id];
-  const key = normalizeWeaponName(name ?? "");
-  const record = W[key];
+  const idName = id?.replace(/^manual_weapon_/, "").replace(/^it_/, "").replace(/_/g, " ");
+  const candidates = [name, idName].filter((value): value is string => Boolean(value?.trim()));
+  const record = candidates.map((candidate) => W[normalizeWeaponName(candidate)]).find(Boolean);
   return record ? { familyAbility: FAMILY[record.family], abilities: record.abilities } : undefined;
 }
 for (const [name, record] of Object.entries(W)) {
