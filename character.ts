@@ -949,10 +949,10 @@ export function getSkillTotal(skill: SkillEntry, char: CicatrizesCharacter): num
   const minRace = getSkillRaceMinimum(skill, char);
   const purchasedIncrease = getIncreaseFromPointsSpent(minRace, skill.points || 0);
   // Penalidade de atributo não reduz a perícia abaixo do mínimo racial/base.
-  // Bônus e penalidades temporários continuam sendo aplicados separadamente.
+  // Modificadores temporários são aplicados depois e podem alterar esse resultado.
   const afterAttribute = Math.max(minRace, minRace + purchasedIncrease + attrBonus);
   const raw = afterAttribute + (skill.tempBonus || 0);
-  return Math.max(minRace, Math.min(100, raw));
+  return Math.max(1, Math.min(100, raw));
 }
 
 export function getCraftTotal(craft: CraftSkillEntry, char: CicatrizesCharacter): number {
