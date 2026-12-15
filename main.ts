@@ -4500,10 +4500,10 @@ function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
     attr: "", points: value, bonus: 0, notes: "Valor transcrito do Manual dos Mercenários v0.9."
   }));
   const entries: CicatrizesCharacter["feats"] = [];
-  const addEntries = (category: string, list: Array<[string, string]>) => {
+  const addEntries = (group: string, list: Array<[string, string]>) => {
     list.forEach(([name, effect], index) => entries.push({
-      id: "enemy_" + enemy.id + "_" + category.toLowerCase() + "_" + index,
-      name, category, prereq: "", effect
+      id: "enemy_" + enemy.id + "_" + group.toLowerCase() + "_" + index,
+      name, category: "Geral", prereq: group, effect
     }));
   };
   addEntries("Passiva", enemy.passives);
