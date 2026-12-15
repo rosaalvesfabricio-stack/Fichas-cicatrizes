@@ -3097,7 +3097,7 @@ function renderTabEncarnado(): string {
     <section class="panel-card">
       <div class="panel-header">
         <div><h2 class="section-title">MEIO-ENCARNADO — ENERGIA ELEMENTAL</h2><p class="section-sub">Reserva, elemento, estilo, BDE e recuperação conforme o Manual dos Mercenários v0.9.</p></div>
-        <button id="btn-roll-encarnado" type="button" class="btn btn-crimson">🎲 Testar Controle Elemental (CON ${character.attributes.CON}%)</button>
+        <button id="btn-roll-encarnado" type="button" class="btn btn-crimson">🎲 Testar Controle Elemental (CAR ${character.attributes.CAR}%)</button>
       </div>
       <div class="grid-4">
         <div class="field-group"><label>VIGOR (PERÍCIA FINAL)</label><input type="number" value="${vigor}" disabled /></div>
@@ -3124,7 +3124,7 @@ function renderTabEncarnado(): string {
       <div class="panel-header"><div><h2 class="section-title">PERÍCIA ELEMENTAL</h2><p class="section-sub">A perícia correspondente ao elemento escolhido é usada nos ataques de magia inata.</p></div></div>
       <p class="section-sub">O Meio-Encarnado recebe a Perícia Elemental do elemento escolhido. Todos os ataques desse elemento são testes dessa perícia contra a Defesa do alvo.</p>
       <p class="section-sub">Ao adquirir essa capacidade durante a campanha, os pontos recebidos para a perícia são ⌊(CAR + Vigor) ÷ 4⌋ = <strong>${Math.floor((character.attributes.CAR + vigor) / 4)}</strong>. Na criação, distribua os PPP conforme as regras normais.</p>
-      <p class="incarnate-rule-warning">O trecho do Manual v0.9 não especifica o atributo-base da Perícia Elemental. Por isso, a ficha não escolhe um atributo nem automatiza a rolagem dessa perícia sem essa definição.</p>
+      <p class="section-sub">Atributo-chave da Perícia Elemental: <strong>Carisma (CAR)</strong>. Os testes de ataques elementais utilizam a perícia do elemento escolhido, com CAR como atributo associado.</p>
     </section>
 
     <section class="panel-card">
@@ -3149,7 +3149,7 @@ function statsDistanceIndex(value: number): number {
 
 function bindTabEncarnadoEvents() {
   document.getElementById("btn-roll-encarnado")?.addEventListener("click", () => {
-    rollD100Check("Controle Elemental (Meio-Encarnado)", character.attributes.CON);
+    rollD100Check("Controle Elemental (Meio-Encarnado)", character.attributes.CAR);
   });
 
   const currentInput = document.getElementById("enc-ee-cur") as HTMLInputElement | null;
