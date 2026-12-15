@@ -3516,14 +3516,14 @@ function renderTransferPanel(): string {
     : undefined;
   if (tradeDraft.kind === "item" && !selectedItem) return "";
 
-  const playerOptions = partyRoster.map((player) =>
-    `<option value="${escapeHtml(player.id)}">${escapeHtml(player.name)}${player.role === "GM" ? " • Mestre" : ""}</option>`
+  const playerOptions = partyRoster.map((token) =>
+    `<option value="${escapeHtml(token.id)}">${escapeHtml(token.name)}</option>`
   ).join("");
 
   return `
     <div class="catalog-box" style="margin:10px 0; border-color:var(--gold-muted);">
       <div class="catalog-header">
-        <span class="catalog-title">↗ TRANSFERÊNCIA ENTRE JOGADORES</span>
+        <span class="catalog-title">↗ TRANSFERÊNCIA PARA TOKEN</span>
         <button id="btn-cancel-trade" type="button" class="btn btn-dark">Cancelar</button>
       </div>
       <div class="grid-3" style="align-items:end;">
@@ -3559,7 +3559,7 @@ function renderTransferPanel(): string {
           </div>
         `}
       </div>
-      ${partyRoster.length ? "" : '<p class="section-sub">Nenhum outro jogador foi encontrado na sala. Verifique se os participantes estão conectados e tente novamente.</p>'}
+      ${partyRoster.length ? "" : '<p class="section-sub">Nenhum token marcado como Jogador foi encontrado na cena.</p>'}
       <div style="display:flex; justify-content:flex-end; margin-top:10px;">
         <button id="btn-confirm-trade" type="button" class="btn btn-amber" ${partyRoster.length ? "" : "disabled"}>Enviar</button>
       </div>
@@ -3570,21 +3570,23 @@ function renderTransferPanel(): string {
 async function refreshTradeParty(): Promise<void> {
   if (!obrReady) return;
   try {
-    const players = await OBR.party.getPlayers();
-    partyRoster = players
-      .filter((player) => player.id !== OBR.player.id)
-      .map((player) => {
-        const raw = player as unknown as { id: string; role: string; name?: string; metadata?: Record<string, unknown> };
-        const extensionMeta = raw.metadata?.[PLAYER_META_KEY] as { name?: string } | undefined;
-        return {
-          id: raw.id,
-          name: raw.name || extensionMeta?.name || `Jogador ${raw.id.slice(0, 6)}`,
-          role: raw.role || "PLAYER"
-        };
-      });
+    const tokens = await OBR.scene.items.getItems((item: Item) =>
+      item.layer === "CHARACTER" && Boolean(item.metadata[TOKEN_META_KEY])
+    );
+    partyRoster = tokens.flatMap((token) => {
+      const rawSheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+      if (!rawSheet) return [];
+      const sheet = hydrateCharacter(rawSheet);
+      if (sheet.characterType !== "PLAYER") return [];
+      return [{
+        id: token.id,
+        name: token.name?.trim() || sheet.name?.trim() || "Token sem nome",
+        role: "PLAYER"
+      }];
+    }).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
     if (currentTab === "itens" && tradeDraft) renderTabContent();
   } catch (error) {
-    console.warn("[Cicatrizes] Não foi possível atualizar os jogadores para transferência.", error);
+    console.warn("[Cicatrizes] Não foi possível atualizar os tokens jogadores para transferência.", error);
   }
 }
 
@@ -3600,9 +3602,9 @@ async function sendTrade(): Promise<void> {
     return;
   }
 
-  const recipientId = (document.getElementById("trade-recipient") as HTMLSelectElement | null)?.value || "";
-  if (!recipientId || recipientId === OBR.player.id) {
-    showSimpleToast("Escolha um jogador", "Selecione outro participante da sala.");
+  const recipientTokenId = (document.getElementById("trade-recipient") as HTMLSelectElement | null)?.value || "";
+  if (!recipientTokenId || recipientTokenId === activeTokenId) {
+    showSimpleToast("Escolha outro token", "Selecione um token diferente do token de origem.");
     return;
   }
 
@@ -3612,69 +3614,110 @@ async function sendTrade(): Promise<void> {
     return;
   }
 
-  const transactionId = `trade_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  const senderCharacter = character.name || "Mercenário";
-  const baseMessage = {
-    transactionId,
-    toPlayerId: recipientId,
-    fromPlayerName: playerName || character.player || "Jogador",
-    fromCharacterName: senderCharacter,
-    sentAt: new Date().toISOString()
-  };
+  const recipient = partyRoster.find((token) => token.id === recipientTokenId);
+  if (!recipient) {
+    showSimpleToast("Token indisponível", "Atualize a lista e selecione um token marcado como Jogador.");
+    return;
+  }
+
+  let coinKey: TradeCoinKey | null = null;
+  let itemToSend: ItemEntry | null = null;
+  const sourceItemId = tradeDraft.kind === "item" ? tradeDraft.itemId : null;
+  if (tradeDraft.kind === "item") {
+    const item = character.items.find((entry) => entry.id === sourceItemId);
+    if (!item) return;
+    if (quantity > item.qty) {
+      showSimpleToast("Quantidade indisponível", `Você possui apenas ${item.qty} unidade(s) desse item.`);
+      return;
+    }
+    itemToSend = {
+      ...item,
+      id: `trade_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      qty: quantity,
+      equipped: false,
+      traits: item.traits ? [...item.traits] : undefined
+    };
+  } else {
+    coinKey = (document.getElementById("trade-coin") as HTMLSelectElement | null)?.value as TradeCoinKey;
+    if (!(["po", "pl", "pp", "pc"] as string[]).includes(coinKey)) return;
+    const balance = Number(character.coins[coinKey] ?? 0);
+    if (quantity > balance) {
+      showSimpleToast("Saldo insuficiente", `Você possui apenas ${balance} unidade(s) dessa moeda.`);
+      return;
+    }
+  }
 
   try {
-    if (tradeDraft.kind === "item") {
-      const itemId = (tradeDraft as { kind: "item"; itemId: string }).itemId;
-      const item = character.items.find((entry) => entry.id === itemId);
-      if (!item) return;
-      if (quantity > item.qty) {
-        showSimpleToast("Quantidade indisponível", `Você possui apenas ${item.qty} unidade(s) desse item.`);
-        return;
-      }
-      const transferredItem: ItemEntry = {
-        ...item,
-        id: transactionId,
-        qty: quantity,
-        equipped: false,
-        traits: item.traits ? [...item.traits] : undefined
-      };
-      await OBR.broadcast.sendMessage(TRADE_CHANNEL, {
-        ...baseMessage,
-        kind: "item",
-        item: transferredItem
-      }, { destination: "REMOTE" });
+    const ids = activeTokenId ? [recipientTokenId, activeTokenId] : [recipientTokenId];
+    await OBR.scene.items.updateItems(ids, (drafts) => {
+      const target = drafts.find((draft) => draft.id === recipientTokenId);
+      if (!target) throw new Error("Token de destino não encontrado.");
+      const rawTarget = target.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+      if (!rawTarget) throw new Error("A ficha do token de destino não foi encontrada.");
+      const targetCharacter = hydrateCharacter(rawTarget);
+      if (targetCharacter.characterType !== "PLAYER") throw new Error("O token de destino não está marcado como Jogador.");
 
-      item.qty -= quantity;
-      if (item.qty <= 0) character.items = character.items.filter((entry) => entry.id !== item.id);
-      scheduleSave();
-      recordAudit("REMOVE", "Inventário", `Enviou ${quantity}x ${item.name} para ${partyRoster.find((p) => p.id === recipientId)?.name || "jogador"}.`);
-      showSimpleToast("Item enviado", `${quantity}x ${item.name} enviado para outro jogador.`);
-    } else {
-      const coinKey = (document.getElementById("trade-coin") as HTMLSelectElement | null)?.value as TradeCoinKey;
-      if (!(["po", "pl", "pp", "pc"] as string[]).includes(coinKey)) return;
-      const balance = Number(character.coins[coinKey] ?? 0);
-      if (quantity > balance) {
-        showSimpleToast("Saldo insuficiente", `Você possui apenas ${balance} unidade(s) dessa moeda.`);
-        return;
+      if (itemToSend) {
+        targetCharacter.items.push({
+          ...itemToSend,
+          id: `${itemToSend.id}_received`,
+          qty: quantity,
+          equipped: false,
+          traits: itemToSend.traits ? [...itemToSend.traits] : []
+        });
+      } else if (coinKey) {
+        targetCharacter.coins[coinKey] = Number(targetCharacter.coins[coinKey] || 0) + quantity;
       }
-      await OBR.broadcast.sendMessage(TRADE_CHANNEL, {
-        ...baseMessage,
-        kind: "money",
-        coin: coinKey,
-        amount: quantity
-      }, { destination: "REMOTE" });
-      character.coins[coinKey] = balance - quantity;
-      scheduleSave();
+      target.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(targetCharacter));
+
+      if (activeTokenId) {
+        const source = drafts.find((draft) => draft.id === activeTokenId);
+        if (!source) throw new Error("Token de origem não encontrado.");
+        const latestSource = hydrateCharacter(source.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
+        if (itemToSend && sourceItemId) {
+          const sourceItem = latestSource.items.find((entry) => entry.id === sourceItemId);
+          if (!sourceItem || sourceItem.qty < quantity) throw new Error("O inventário de origem foi alterado. Atualize a ficha e tente novamente.");
+          sourceItem.qty -= quantity;
+          if (sourceItem.qty <= 0) latestSource.items = latestSource.items.filter((entry) => entry.id !== sourceItem.id);
+        } else if (coinKey) {
+          const currentBalance = Number(latestSource.coins[coinKey] || 0);
+          if (currentBalance < quantity) throw new Error("O saldo de origem foi alterado. Atualize a ficha e tente novamente.");
+          latestSource.coins[coinKey] = currentBalance - quantity;
+        }
+        source.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latestSource));
+      }
+    });
+
+    if (activeTokenId) {
+      const sourceTokens = await OBR.scene.items.getItems([activeTokenId]);
+      if (sourceTokens[0]?.metadata[TOKEN_META_KEY]) character = hydrateCharacter(sourceTokens[0].metadata[TOKEN_META_KEY] as CicatrizesCharacter);
+    } else if (itemToSend && sourceItemId) {
+      const sourceItem = character.items.find((entry) => entry.id === sourceItemId);
+      if (sourceItem) {
+        sourceItem.qty -= quantity;
+        if (sourceItem.qty <= 0) character.items = character.items.filter((entry) => entry.id !== sourceItem.id);
+      }
+      saveLocalSheet(character);
+    } else if (coinKey) {
+      character.coins[coinKey] = Number(character.coins[coinKey] || 0) - quantity;
+      saveLocalSheet(character);
+    }
+
+    if (itemToSend) {
+      recordAudit("REMOVE", "Inventário", `Enviou ${quantity}x ${itemToSend.name} para o token "${recipient.name}".`);
+      showSimpleToast("Item enviado", `${quantity}x ${itemToSend.name} enviado para "${recipient.name}".`);
+    } else if (coinKey) {
       const labels: Record<TradeCoinKey, string> = { po: "PO", pl: "PL", pp: "PP", pc: "PC" };
-      recordAudit("REMOVE", "Moedas", `Enviou ${quantity} ${labels[coinKey]} para ${partyRoster.find((p) => p.id === recipientId)?.name || "jogador"}.`);
-      showSimpleToast("Dinheiro enviado", `${quantity} ${labels[coinKey]} enviados para outro jogador.`);
+      recordAudit("REMOVE", "Moedas", `Enviou ${quantity} ${labels[coinKey]} para o token "${recipient.name}".`);
+      showSimpleToast("Dinheiro enviado", `${quantity} ${labels[coinKey]} enviado para "${recipient.name}".`);
     }
 
     tradeDraft = null;
+    await refreshSceneTokens();
     renderTabContent();
   } catch (error) {
     console.error("[Cicatrizes] Falha ao enviar transferência.", error);
-    showSimpleToast("Falha na transferência", "Não foi possível enviar. Nenhum valor foi descontado.");
+    showSimpleToast("Falha na transferência", error instanceof Error ? error.message : "Não foi possível atualizar os tokens. Nenhum valor foi descontado.");
   }
 }
 
