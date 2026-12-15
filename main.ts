@@ -3098,6 +3098,13 @@ function renderTabEncarnado(): string {
     </section>
 
     <section class="panel-card">
+      <div class="panel-header"><div><h2 class="section-title">PERÍCIA ELEMENTAL</h2><p class="section-sub">A perícia correspondente ao elemento escolhido é usada nos ataques de magia inata.</p></div></div>
+      <p class="section-sub">O Meio-Encarnado recebe a Perícia Elemental do elemento escolhido. Todos os ataques desse elemento são testes dessa perícia contra a Defesa do alvo.</p>
+      <p class="section-sub">Ao adquirir essa capacidade durante a campanha, os pontos recebidos para a perícia são ⌊(CAR + Vigor) ÷ 4⌋ = <strong>${Math.floor((character.attributes.CAR + vigor) / 4)}</strong>. Na criação, distribua os PPP conforme as regras normais.</p>
+      <p class="incarnate-rule-warning">O trecho do Manual v0.9 não especifica o atributo-base da Perícia Elemental. Por isso, a ficha não escolhe um atributo nem automatiza a rolagem dessa perícia sem essa definição.</p>
+    </section>
+
+    <section class="panel-card">
       <div class="panel-header"><div><h2 class="section-title">ATAQUES ELEMENTAIS — PRESETS</h2><p class="section-sub">Salve configurações recorrentes de gasto, área e distância para calcular custo e dano.</p></div><button id="btn-add-inc-attack" type="button" class="btn btn-dark">+ Novo ataque</button></div>
       ${attackCards || '<p class="section-sub">Nenhum preset criado. Adicione um ataque para salvar seus parâmetros.</p>'}
     </section>
