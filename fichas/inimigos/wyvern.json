@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "source": "Manual dos Mercenários — Cicatrizes v0.9",
+  "enemy": {
+    "id": "wyvern",
+    "name": "Wyvern",
+    "classification": "Draco, Predador Alado",
+    "defense": 15,
+    "hp": 32,
+    "move": "15 m (voo) / 10,5 m (solo)",
+    "rd": 2,
+    "size": "Grande",
+    "calamity": "Maior",
+    "attributes": {
+      "FOR": 85,
+      "DES": 65,
+      "CON": 80,
+      "INT": 25,
+      "CAR": 15,
+      "EDU": 0,
+      "FE": 0,
+      "TAM": 85
+    },
+    "skills": {
+      "Visão": 60,
+      "Ouvir": 55,
+      "Atletismo": 75,
+      "Rastreamento": 45,
+      "Vigor": 65,
+      "Natureza": 35
+    },
+    "passives": [
+      [
+        "Predador dos Céus",
+        "Enquanto estiver voando, recebe +5 em testes ofensivos contra criaturas em solo."
+      ],
+      [
+        "Escamas Resistentes",
+        "Possui RD 2 contra dano físico comum."
+      ],
+      [
+        "Instinto Bestial",
+        "Não possui linguagem ou raciocínio complexo. Age apenas por fome, território ou sobrevivência."
+      ]
+    ],
+    "actions": [
+      [
+        "Mordida",
+        "Ataque corpo a corpo. Acerto 70. Dano 1d10+1d6."
+      ],
+      [
+        "Garras",
+        "Ataque corpo a corpo. Acerto 65. Dano 1d8+1d6."
+      ],
+      [
+        "Ferrão Venenoso",
+        "Ataque corpo a corpo. Acerto 60. Dano 1d6+1d6. O alvo realiza teste de Vigor ou sofre Envenenado, recebendo 1d4 de dano adicional por 3 rodadas."
+      ],
+      [
+        "Mergulho Predatório",
+        "Se estiver voando ao menos 6 m acima do alvo, realiza um ataque de mordida com +10 de acerto e +1d6 de dano."
+      ]
+    ]
+  }
+}
