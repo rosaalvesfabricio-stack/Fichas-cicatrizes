@@ -2943,8 +2943,8 @@ function getIncarnateVigor(): number {
   return vigor ? getSkillTotal(vigor, character) : 0;
 }
 
-function getIncarnateBde(): string {
-  const half = character.elementalEnergyMax / 2;
+function getIncarnateBde(eeMaximum: number): string {
+  const half = eeMaximum / 2;
   if (half >= 2 && half <= 60) return "-1";
   if (half >= 61 && half <= 65) return "0";
   if (half >= 66 && half <= 70) return "+1";
@@ -3032,7 +3032,8 @@ function renderTabEncarnado(): string {
 
   const vigor = getIncarnateVigor();
   const calculatedEE = Math.floor((vigor + character.attributes.CAR) / 2);
-  const bde = getIncarnateBde();
+  character.elementalEnergyMax = calculatedEE;
+  const bde = getIncarnateBde(calculatedEE);
   const style = character.elementalStyle;
   const elements = INCARNATE_ELEMENTS[style] || [];
   const attackCards = (character.incarnateAttacks || []).map((attack) => {
