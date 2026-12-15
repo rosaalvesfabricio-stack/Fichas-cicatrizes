@@ -1928,14 +1928,14 @@ function renderTabCombate(): string {
   const eligibleTargets = sceneTokens
     .filter((token) => token.inBattle && token.hasSheet && (playerRole === "GM" || token.sheet?.characterType !== "NPC"));
   const targetOptions = eligibleTargets
-    .map((token) => \`<option value="\${token.id}">\${escapeHtml(token.name)}</option>\`)
+    .map((token) => `<option value="${token.id}">${escapeHtml(token.name)}</option>`)
     .join("");
   const weaponCrafts = character.crafts.filter((c) => c.type === "Arma");
   const weaponOptions = weaponCrafts
-    .map((c) => \`<option value="\${c.id}">\${escapeHtml(c.name || "Arma")} (\${getCraftTotal(c, character)}%)</option>\`)
+    .map((c) => `<option value="${c.id}">${escapeHtml(c.name || "Arma")} (${getCraftTotal(c, character)}%)</option>`)
     .join("");
   const incarnateOptions = (character.incarnateAttacks || [])
-    .map((attack) => \`<option value="inc:\${attack.id}">\${escapeHtml(attack.name || "Ataque elemental sem nome")} — \${escapeHtml(character.incarnateAxis || "Elemento não definido")}</option>\`)
+    .map((attack) => `<option value="inc:${attack.id}">${escapeHtml(attack.name || "Ataque elemental sem nome")} — ${escapeHtml(character.incarnateAxis || "Elemento não definido")}</option>`)
     .join("");
   const firstWeapon = weaponCrafts[0];
   const firstWeaponItem = firstWeapon ? character.items.find((item) => item.itemType === "Arma" && item.name.trim().toLowerCase() === firstWeapon.name.trim().toLowerCase()) : undefined;
@@ -1945,7 +1945,7 @@ function renderTabCombate(): string {
   const firstDamageFormula = firstWeapon
     ? getCraftDamageFormula(firstWeapon, firstWeaponItem?.damage)
     : firstIncarnateStats && firstIncarnateStats.damage !== "Sem dano definido" && !firstIncarnateBde.includes("não definida") && firstIncarnateBde !== "Sem faixa definida"
-      ? \`\${firstIncarnateStats.damage}\${firstIncarnateBde}\`
+      ? `${firstIncarnateStats.damage}${firstIncarnateBde}`
       : "";
 
   const scarsHtml = character.scars
@@ -2136,7 +2136,7 @@ function bindTabCombateEvents() {
       const stats = getIncarnateAttackStats(attack);
       const bde = getIncarnateBde(character.elementalEnergyMax);
       const validBde = !bde.includes("não definida") && bde !== "Sem faixa definida" ? bde : "";
-      if (damageFormulaInput) damageFormulaInput.value = stats.damage === "Sem dano definido" ? "" : \`\${stats.damage}\${validBde}\`;
+      if (damageFormulaInput) damageFormulaInput.value = stats.damage === "Sem dano definido" ? "" : `${stats.damage}${validBde}`;
       return;
     }
     const craft = character.crafts.find((entry) => entry.id === selected);
@@ -2196,7 +2196,7 @@ function bindTabCombateEvents() {
       for (const targetItem of targetItems) {
         const raw = targetItem.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
         if (!raw) {
-          results.push(\`\${targetItem.name || "Alvo"}: ficha não encontrada\`);
+          results.push(`${targetItem.name || "Alvo"}: ficha não encontrada`);
           continue;
         }
         const targetSheet = hydrateCharacter(raw);
@@ -2204,7 +2204,7 @@ function bindTabCombateEvents() {
         const appliedDamage = Math.max(0, rolledDamage.total - rd);
         targetSheet.hpCurrent -= appliedDamage;
         updates.set(targetItem.id, targetSheet);
-        results.push(\`\${targetSheet.name || targetItem.name || "Alvo"}: \${appliedDamage} dano (RD \${rd})\`);
+        results.push(`${targetSheet.name || targetItem.name || "Alvo"}: ${appliedDamage} dano (RD ${rd})`);
       }
       if (updates.size) {
         await OBR.scene.items.updateItems([...updates.keys()], (drafts) => {
@@ -2219,8 +2219,8 @@ function bindTabCombateEvents() {
     }
 
     triggerRoll({
-      label: \`Dano de ataque\${results.length ? \` • \${results.length} alvo(s)\` : ""}\`,
-      formula: \`\${rolledDamage.formula} = \${rolledDamage.total}\${results.length ? \` | \${results.join("; ")}\` : ""}\`,
+      label: `Dano de ataque${results.length ? ` • ${results.length} alvo(s)` : ""}`,
+      formula: `${rolledDamage.formula} = ${rolledDamage.total}${results.length ? ` | ${results.join("; ")}` : ""}`,
       rolls: rolledDamage.rolls, total: rolledDamage.total
     });
     if (damageButton) damageButton.disabled = true;
