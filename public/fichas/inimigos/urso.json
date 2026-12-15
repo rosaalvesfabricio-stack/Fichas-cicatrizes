@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "source": "Manual dos Mercenários — Cicatrizes v0.9",
+  "enemy": {
+    "id": "urso",
+    "name": "Urso",
+    "classification": "Animal",
+    "defense": 0,
+    "hp": 32,
+    "move": "9 m",
+    "rd": 2,
+    "size": "Grande",
+    "calamity": "Maior",
+    "attributes": {
+      "FOR": 80,
+      "DES": 35,
+      "CON": 80,
+      "INT": 25,
+      "CAR": 15,
+      "EDU": 0,
+      "FE": 0,
+      "TAM": 80
+    },
+    "skills": {
+      "Visão": 35,
+      "Ouvir": 40,
+      "Atletismo": 75,
+      "Vigor": 70,
+      "Rastreamento": 35
+    },
+    "passives": [
+      [
+        "Massa Imensa",
+        "Recebe +10 para resistir a empurrões e deslocamento forçado."
+      ],
+      [
+        "Pele Grossa",
+        "RD 2 contra ataques físicos comuns."
+      ],
+      [
+        "Fúria Territorial",
+        "Quando reduzido à metade da vida, recebe +5 nos ataques."
+      ]
+    ],
+    "actions": [
+      [
+        "Garra",
+        "Ataque corpo a corpo, Acerto 60, dano 1d10+1d4."
+      ],
+      [
+        "Mordida",
+        "Ataque corpo a corpo, Acerto 55, dano 1d8+1d4."
+      ],
+      [
+        "Golpe Esmagador",
+        "Ataque poderoso, Acerto 50, dano 2d8. Se acertar, o alvo deve passar em Atletismo ou fica Caído."
+      ]
+    ]
+  }
+}
