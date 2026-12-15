@@ -135,6 +135,18 @@ let pactCatalogQuery = "";
 let selectedPactCatalogId = "";
 let incarnateCatalogQuery = "";
 let selectedIncarnateCatalogId = "";
+// Divindades, princípios e Graças transcritos do Manual dos Mercenários — Cicatrizes v0.9.
+const FAITH_DEITIES = [{"id":"tefra","name":"Téfra","domains":"Destruição, fogo, cinzas, queimadas","prohibitions":["Nunca apagar uma fogueira ou fonte de fogo.","Nunca poupar algo que deva ser consumido pelo fogo natural.","Nunca usar sua fé para preservar o que já foi condenado à ruína.","Nunca temer cicatrizes causadas por fogo."],"vows":["Aceitar a destruição como parte inevitável do mundo.","Queimar o que estiver marcado para o fim.","Levar as cinzas dos seus feitos como lembrança.","Provar coragem diante do fogo."],"taboo":"Salvar de propósito algo que foi oferecido a Téfra em sacrifício ritual.","graceName":"Marca da Queimada","graceEffect":"O fogo faz parte de você; qualquer chama não mágica causa metade do dano, arredondado para cima."},{"id":"leben","name":"Lében","domains":"Vida, bondade, humanidade, proteção","prohibitions":["Nunca negar socorro a um inocente ferido.","Nunca profanar um corpo sepultado em paz.","Nunca usar um milagre para tortura gratuita.","Nunca abandonar alguém indefeso à morte certa se puder agir."],"vows":["Proteger os inocentes.","Oferecer cuidado aos necessitados.","Honrar a vida sempre que possível.","Levar esperança onde houver desespero."],"taboo":"Matar deliberadamente um inocente rendido.","graceName":"Bênção da Ascensão","graceEffect":"Ao curar uma criatura, ela recebe +10 no próximo teste de perícia por 1 minuto."},{"id":"margor","name":"Margor","domains":"Noite, espelhos, introspecção, conhecimento","prohibitions":["Nunca destruir um espelho.","Nunca ridicularizar quem busca conhecimento.","Nunca recusar abrigo a um órfão sob seu teto.","Nunca mentir diante de espelhos ou em ambientes abertos durante a noite."],"vows":["Buscar autoconhecimento constante.","Preservar saberes raros e memórias valiosas.","Ajudar excluídos e marginalizados.","Revelar verdades ocultas."],"taboo":"Agir contra viajantes noturnos, ferir crianças ou destruir conhecimento.","graceName":"Reflexo da Noite","graceEffect":"Durante as noites, em um ambiente aberto, você recebe +10 em testes de perícia."},{"id":"tonitru","name":"Tonitru","domains":"Tempestades, caos, destruição, poder","prohibitions":["Nunca fugir de um desafio de força claramente aceito.","Nunca fugir de um inimigo mais fraco ou ferido.","Nunca erguer um templo pequeno ou covarde em seu nome.","Nunca implorar misericórdia diante de um inimigo mais forte."],"vows":["Buscar força acima do comum.","Enfrentar inimigos poderosos.","Honrar a tormenta e o caos do mundo.","Demonstrar poder sem moderação."],"taboo":"Oferecer riqueza material em vez de sangue, caça ou prova de força a Tonitru.","graceName":"Fúria da Tormenta","graceEffect":"Uma vez por combate, seu próximo ataque ou milagre ofensivo recebe +1d8 de dano."},{"id":"ftino","name":"Ftinó","domains":"Pragas, pestilência, insetos, decadência","prohibitions":["Nunca matar uma praga sagrada de Ftinó sem motivo ritual.","Nunca purificar um local tomado por sua bênção sem confronto direto.","Nunca demonstrar nojo diante de pragas.","Nunca prometer longevidade a quem já foi tocado pela pestilência."],"vows":["Espalhar a decadência onde ela for merecida.","Alimentar enxames e criaturas rastejantes.","Aceitar o apodrecimento como parte da ordem do mundo.","Levar doença aos arrogantes e intocáveis."],"taboo":"Queimar ou destruir um enxame sem motivo ritualístico.","graceName":"Beijo da Pestilência","graceEffect":"Oferecendo sua carne aos insetos, você pode usá-los como olhos e ouvidos a até 100 metros, em troca de metade dos seus pontos de vida; isso deixa sua aparência e odor pútridos."},{"id":"thirio","name":"Thirío","domains":"Feras, selvas, natureza selvagem, proteção","prohibitions":["Nunca matar uma fera que não irá comer.","Nunca ferir um animal sagrado de Thirío.","Nunca incendiar uma mata viva sem motivo extremo.","Nunca negar alimento a uma criatura sob sua proteção."],"vows":["Proteger as selvas e suas criaturas.","Conviver em harmonia com as feras.","Punir caçadores cruéis e destruidores.","Defender o ciclo natural da floresta."],"taboo":"Caçar por prazer ou lucro uma criatura marcada como protegida por Thirío.","graceName":"Chamado do Ermo","graceEffect":"Você sente instintivamente se uma criatura é protegida por Thirío e nunca é tratado imediatamente como inimigo por animais da floresta."},{"id":"jiidha","name":"Jiidha","domains":"Rios, mares, oceanos, bestas aquáticas","prohibitions":["Nunca poluir deliberadamente um rio ou fonte de água.","Nunca mentir durante um pacto firmado sobre ou próximo a água corrente.","Nunca atacar uma embarcação consagrada a Jiidha sem provocação.","Nunca negar tributo às águas antes de travessia."],"vows":["Respeitar mares, rios e correntes.","Proteger pescadores, navegadores e embarcações sob sua guarda.","Cumprir promessas feitas diante da água.","Honrar as criaturas sagradas do fundo."],"taboo":"Derramar veneno ou algo similar em água corrente.","graceName":"Pulso das Marés","graceEffect":"Você pode manter a respiração debaixo d'água por até 10 minutos sem recuperar o fôlego e recebe +10 em testes de perícia feitos em água que chegue ao menos à cintura."},{"id":"santo_jorge","name":"Santo Jorge","domains":"Guerreiros, inocentes, coragem","prohibitions":["Nunca atacar um inocente indefeso.","Nunca recusar um duelo justo contra um opressor.","Nunca abandonar um aliado em batalha por covardia.","Nunca usar sua força para humilhar os mais fracos."],"vows":["Defender os inocentes.","Enfrentar monstros e tiranos.","Honrar coragem, justiça e lealdade.","Proteger os seus até o fim."],"taboo":"Fugir deliberadamente e por medo de uma batalha em que jurou proteger alguém.","graceName":"Investida do Matador de Dragões","graceEffect":"Uma vez por combate, recebe +30 de acerto e +1d4 de dano no próximo ataque contra uma criatura que feriu você ou um aliado nesta cena."},{"id":"velmara","name":"Velmara","domains":"Guerra, batalhas, sobrevivência, misericórdia no conflito","prohibitions":["Nunca matar por prazer.","Nunca prolongar um conflito apenas por orgulho.","Nunca atacar quem se rendeu de forma sincera.","Nunca glorificar massacres."],"vows":["Sobreviver para encerrar conflitos.","Proteger companheiros em combate.","Honrar os mortos da guerra.","Buscar vitória sem crueldade desnecessária."],"taboo":"Executar deliberadamente um rendido sob juramento de trégua.","graceName":"Misericórdia da Grande Viúva","graceEffect":"Uma vez por cena, ao sofrer dano que o reduziria a 0 PV, você permanece com 1 PV, desde que você ou seus aliados não tenham iniciado o combate."},{"id":"gaefa","name":"Gæfa","domains":"Sorte, azar, risco, destino","prohibitions":["Nunca recusar uma aposta justa.","Nunca fingir controle absoluto sobre o destino.","Nunca trapacear em um jogo consagrado a Gæfa.","Nunca desprezar sinais claros de sorte ou azar."],"vows":["Aceitar o risco como parte da vida.","Colocar-se à prova diante do acaso.","Honrar promessas feitas em jogos ou desafios.","Reconhecer a mão do destino em grandes viradas."],"taboo":"Trapacear deliberadamente em um ritual ou aposta feita em nome de Gæfa.","graceName":"Virada do Destino","graceEffect":"Uma vez por cena, após falhar em um teste de perícia, você pode repeti-lo, mas recebe desvantagem no próximo teste."},{"id":"sanguis","name":"Sanguis","domains":"Sangue, memória, posse, continuidade","prohibitions":["Nunca desperdiçar sangue.","Nunca abandonar um receptáculo sagrado.","Nunca permitir que um vínculo de sangue seja quebrado por traição.","Nunca tratar o próprio corpo como algo descartável."],"vows":["Proteger a continuidade do culto.","Preservar memórias herdadas.","Alimentar o legado de seus predecessores.","Resistir à extinção por todos os meios possíveis."],"taboo":"Derramar deliberadamente o próprio sangue ou o de um seguidor consagrado fora de rituais.","graceName":"Memória Hemática","graceEffect":"Oferecendo um sacrifício do próprio sangue (1d4 PV máximos), uma vez por dia, quando estiver ferido e sangrando, role 1d4+1 e recupere essa quantidade de PV."},{"id":"sata","name":"Satã","domains":"Pecado, corrupção, tentação, malícia","prohibitions":["Nunca recusar uma tentação claramente vantajosa sem ponderar o preço.","Nunca expor abertamente um segredo que possa ser usado para o mal.","Nunca realizar ajudas sem um preço.","Nunca quebrar uma promessa."],"vows":["Semear dúvida onde houver certeza.","Corromper aquilo que se mostra fraco.","Alimentar o desejo, o medo e a ambição.","Colher vantagens de promessas e pactos."],"taboo":"Perdoar gratuitamente um inimigo, sem lhe causar mal indireto.","graceName":"Sussurro da Ruína","graceEffect":"+10 em qualquer teste de Enganação e Persuasão, além de +10 em Carisma."},{"id":"frieden","name":"Frieden","domains":"Paz, silêncio, trégua, fim do conflito","prohibitions":["Nunca iniciar um conflito por crueldade ou prazer pessoal.","Nunca abandonar uma guerra ou batalha que possa terminar em paz duradoura.","Nunca permitir que a violência ocorra deliberadamente, mesmo que precise usá-la para chegar à paz.","Nunca tratar a paz como algo que possa ser mantida pela fraqueza."],"vows":["Buscar o fim do conflito pela vitória.","Proteger tréguas e cessar-fogos até que sejam usados para encerrar a guerra.","Silenciar a violência com autoridade e firmeza.","Eliminar a discórdia que ameaça a ordem."],"taboo":"Romper deliberadamente uma trégua.","graceName":"Última Voz","graceEffect":"Uma vez por dia, force um inimigo a fazer um teste de Carisma com -10; em caso de falha, ele recebe -20 em ataques durante 1 minuto."},{"id":"magimus","name":"Magimus","domains":"Magia arcana, conhecimento, torres, leis da magia","prohibitions":["Nunca banalizar o conhecimento arcano.","Nunca quebrar uma lei mágica sem compreender suas consequências.","Nunca recusar estudo em favor da ignorância.","Nunca usar magia para humilhar o próprio ofício."],"vows":["Buscar conhecimento acima de tudo.","Expandir os limites da magia sem destruí-la.","Honrar as torres, os mestres e os métodos arcanos.","Provar valor por meio de estudo e disciplina."],"taboo":"Destruir deliberadamente um grande repositório arcano ou torre sagrada.","graceName":"Lei das Sete Torres","graceEffect":"Uma vez por cena, você pode repetir um teste de magia ou conhecimento com +10."},{"id":"nyrasia","name":"Nyrasia","domains":"Sonhar, memória dos mortos, névoa, remorso","prohibitions":["Nunca profanar o descanso dos mortos sem motivo ritual.","Nunca apagar memórias de uma perda importante.","Nunca zombar do luto alheio.","Nunca romper o silêncio de um local consagrado ao Sonhar sem necessidade."],"vows":["Guardar as lembranças dos que se foram.","Proteger o direito ao luto e à memória.","Escutar os sussurros do Sonhar.","Dar voz ao que foi esquecido."],"taboo":"Rasgar ou queimar um registro funerário sagrado.","graceName":"Bruma da Reminiscência","graceEffect":"Uma vez por dia, obtenha uma lembrança útil sobre um morto, lugar ou tragédia relacionada ao ambiente, como se escutasse um sussurro do Sonhar; só pode compartilhar essa informação com outros seguidores de Nyrasia."},{"id":"vyrneth","name":"Vyrneth","domains":"Cicatrizes, resistência, memória da dor, sobrevivência","prohibitions":["Nunca esconder uma cicatriz importante sem motivo ritual.","Nunca desprezar a dor de quem sobreviveu.","Nunca ser curado por magia.","Nunca apagar marcas de guerra ou sofrimento sem consentimento."],"vows":["Honrar as marcas do corpo e da alma.","Resistir ao que tenta quebrar você.","Preservar memórias de dor e superação.","Transformar feridas em prova de força."],"taboo":"Remover ou curar deliberadamente uma cicatriz sagrada ou marcada por juramento.","graceName":"Marca Imortal","graceEffect":"Receba +5 PV máximos."}] as const;
+
+const SACRED_MIRACLE_FEATS = [
+  { id: "ft_sagrado_centelha_graca", name: "Centelha da Graça", prereq: "1 Marco Sagrado", effect: "1 vez por dia, com uma ação padrão, toque uma criatura adjacente. Ela recupera 1 PV ou, se estiver morrendo, estabiliza imediatamente. Este efeito é um milagre por si só; pode ser usado mesmo sem outros milagres, desde que tenha pelo menos 60 de Fé." },
+  { id: "ft_sagrado_vigilia_rebanho", name: "Vigília do Rebanho", prereq: "1 Marco Sagrado", effect: "1 vez por dia, quando um aliado próximo falhar em teste contra medo, culpa, pânico ou desespero, interceda com palavras sagradas. Ele repete o teste com +5. Este efeito é um milagre por si só." },
+  { id: "ft_sagrado_verbo_censura", name: "Verbo de Censura", prereq: "1 Marco Sagrado", effect: "1 vez por dia, como ação rápida, aponte para uma criatura a até 6 m e condene-a em nome da sua fé. Até o fim do turno, seu próximo ataque contra ela recebe +5 no teste e +2 de dano. Este efeito é um milagre por si só." },
+  { id: "ft_sagrado_uncao_belica", name: "Unção Bélica", prereq: "2 Marcos Sagrados", effect: "1 vez por dia, como ação rápida, imbua uma arma que tocar com poder sagrado. Por 5 turnos, ela causa +2 de dano. Este efeito é um milagre por si só." },
+  { id: "ft_sagrado_passo_peregrino", name: "Passo do Peregrino", prereq: "2 Marcos Sagrados", effect: "1 vez por dia, com uma ação padrão, escolha um aliado a até 4,5 m. Pelos próximos 5 turnos, o próximo teste dele recebe vantagem. Este efeito é um milagre por si só." },
+  { id: "ft_sagrado_muralha_devocao", name: "Muralha de Devoção", prereq: "4 Marcos Sagrados", effect: "1 vez por dia, com uma ação padrão, conceda a uma criatura adjacente RD 2 por 5 turnos. Este efeito é um milagre por si só." }
+] as const;
+
 
 let saveTimer: number | null = null;
 
@@ -2928,113 +2940,158 @@ function bindTabFeitosEvents() {
     });
     renderTabContent();
     scheduleSave();
-    recordAudit("ADD", "Feitos", `Feito "${found.name}" (${found.category}) adicionado do livro`);
-    showSimpleToast("Feito Adicionado", `${found.name} (${found.category}) inserido na ficha.`);
+    recordAudit(function renderTabMilagres(): string {
+  const relSkill = character.skills.find((s) => s.name === "Religião" || s.name === "Religião & Cultos");
+  const relTotal = relSkill ? getSkillTotal(relSkill, character) : 10;
+  const faithValue = Number(character.attributes.FE || 0);
+  const calculatedGrace = Math.floor(faithValue / 4);
+  const selectedDeity = FAITH_DEITIES.find((deity) => deity.id === character.faithDeityId)
+    || FAITH_DEITIES.find((deity) => deity.name.toLocaleLowerCase("pt-BR") === character.deityOrPatron.toLocaleLowerCase("pt-BR"));
+  const deityOptions = FAITH_DEITIES.map((deity) =>
+    '<option value="' + deity.id + '" ' + (selectedDeity?.id === deity.id ? "selected" : "") + '>' + escapeHtml(deity.name) + ' — ' + escapeHtml(deity.domains) + '</option>'
+  ).join("");
+  const ruleChecks = character.faithRuleChecks || [];
+  const renderRuleChecks = (kind: "prohibition" | "vow", label: string, values: readonly string[]) =>
+    '<div class="faith-rule-group"><h3>' + label + '</h3>' + values.map((rule, index) => {
+      const key = selectedDeity!.id + ":" + kind + ":" + index;
+      return '<label class="faith-rule-check"><input type="checkbox" data-faith-rule="' + key + '" ' + (ruleChecks.includes(key) ? "checked" : "") + '><span>' + escapeHtml(rule) + '</span></label>';
+    }).join("") + '</div>';
+  const deityDetails = selectedDeity ? (
+    '<div class="faith-deity-details">' +
+      '<div class="faith-domain-line"><strong>Domínios:</strong> ' + escapeHtml(selectedDeity.domains) + '</div>' +
+      '<div class="faith-rules-grid">' +
+        renderRuleChecks("prohibition", "PROIBIÇÕES", selectedDeity.prohibitions) +
+        renderRuleChecks("vow", "VOTOS / JURAMENTOS", selectedDeity.vows) +
+      '</div>' +
+      '<div class="faith-taboo"><strong>TABU ABSOLUTO</strong><label class="faith-rule-check"><input type="checkbox" data-faith-rule="' + selectedDeity.id + ':taboo:0" ' + (ruleChecks.includes(selectedDeity.id + ":taboo:0") ? "checked" : "") + '><span>' + escapeHtml(selectedDeity.taboo) + '</span></label><small>O checkbox registra que o personagem conhece e assumiu o tabu; não registra uma violação.</small></div>' +
+      '<div class="faith-grace"><span>GRAÇA DIVINA — ' + escapeHtml(selectedDeity.graceName) + '</span><p>' + escapeHtml(selectedDeity.graceEffect) + '</p></div>' +
+    '</div>'
+  ) : '<p class="section-sub">Escolha uma divindade para consultar seus princípios, tabu e Graça. A opção Descrente segue as limitações descritas no manual.</p>';
+  const ownedSacredFeats = new Set(character.feats.map((feat) => feat.id));
+  const sacredFeatsHtml = SACRED_MIRACLE_FEATS.map((feat) => {
+    const owned = ownedSacredFeats.has(feat.id);
+    return '<article class="faith-feat-card ' + (owned ? "is-owned" : "") + '"><div><strong>' + escapeHtml(feat.name) + '</strong><small>Pré-requisito: ' + escapeHtml(feat.prereq) + '</small><p>' + escapeHtml(feat.effect) + '</p></div><button type="button" class="btn ' + (owned ? "btn-dark" : "btn-amber") + '" data-sacred-feat="' + feat.id + '" ' + (owned ? "disabled" : "") + '>' + (owned ? "ADQUIRIDO" : "+ ADICIONAR") + '</button></article>';
+  }).join("");
+  const cat = renderPowerCatalogBox({
+    traditions: ["Milagre"],
+    title: "SELECIONAR MILAGRE DO LIVRO",
+    searchId: "mir-cat-search",
+    selectId: "mir-cat-select",
+    addBtnId: "btn-add-cat-mir",
+    query: miracleCatalogQuery,
+    selectedId: selectedMiracleCatalogId
+  });
+  selectedMiracleCatalogId = cat.resolvedSelectedId;
+
+  return `
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">DEVOÇÃO, GRAÇA &amp; MILAGRES DIVINOS</h2>
+          <p class="section-sub">FÉ: ${faithValue} • Graça derivada (FÉ ÷ 4): ${calculatedGrace} • Religião: ${relTotal}%</p>
+        </div>
+        <button id="btn-roll-religiao" type="button" class="btn btn-crimson">🎲 Canalizar Milagre (${relTotal}%)</button>
+      </div>
+      <div class="grid-3">
+        <div class="field-group"><label>GRAÇA ATUAL</label><input id="mir-grace-cur" type="number" value="${character.gracePoints}" /></div>
+        <div class="field-group"><label>GRAÇA MÁXIMA</label><input id="mir-grace-max" type="number" value="${character.graceMax}" /></div>
+        <div class="field-group"><label>GRAÇA CALCULADA PELO MANUAL</label><input type="number" value="${calculatedGrace}" disabled /><small>FÉ ÷ 4. O valor atual permanece editável para registrar ajustes definidos pelo Mestre.</small></div>
+      </div>
+    </section>
+    <section class="panel-card">
+      <div class="panel-header"><div><h2 class="section-title">DIVINDADE, PRINCÍPIOS &amp; TABUS</h2><p class="section-sub">Escolha sua divindade. Marque os princípios assumidos para acompanhar a devoção na ficha.</p></div></div>
+      <div class="field-group"><label>DIVINDADE ESCOLHIDA</label><select id="mir-deity-select"><option value="">— Selecione uma divindade —</option>${deityOptions}<option value="descrente" ${character.faithDeityId === "descrente" ? "selected" : ""}>Descrente — sem divindade</option><option value="personalizada" ${character.faithDeityId === "personalizada" ? "selected" : ""}>Outra / personalizada</option></select></div>
+      <div class="field-group ${character.faithDeityId === "personalizada" ? "" : "hidden"}" id="mir-custom-deity-wrap"><label>NOME DA DIVINDADE / DOGMA</label><input id="mir-deity-custom" type="text" value="${escapeHtml(character.deityOrPatron)}" placeholder="Nome da divindade" /></div>
+      <div id="faith-deity-details">${deityDetails}</div>
+      ${character.faithDeityId === "descrente" ? '<div class="faith-warning"><strong>Descrente:</strong> possui 1 milagre a menos e recebe +1 voto, +1 proibição e +1 tabu adicionais. Recebe 4 marcos livres, que se comportam como a Graça de uma divindade.</div>' : ""}
+    </section>
+    <section class="panel-card">
+      <div class="panel-header"><div><h2 class="section-title">FEITOS SAGRADOS — MILAGRES POR SI SÓ</h2><p class="section-sub">Estes feitos concedem efeitos classificados pelo manual como milagres por si só. A aquisição é registrada na lista de feitos da personagem.</p></div></div>
+      <div class="faith-feat-list">${sacredFeatsHtml}</div>
+    </section>
+    <section class="panel-card">
+      <div class="panel-header"><div><h2 class="section-title">MILAGRES CONCEDIDOS</h2><p class="section-sub">Pesquise milagres existentes no manual e adicione automaticamente à ficha.</p></div><button id="btn-add-mir-manual" type="button" class="btn btn-dark">+ Novo Milagre Manual</button></div>
+      ${cat.html}
+      <div class="item-list">${renderPowerListCards(["Milagre"], "Nenhum milagre registrado ainda.")}</div>
+    </section>
+  `;
+}
+
+function bindTabMilagresEvents() {
+  const relSkill = character.skills.find((s) => s.name === "Religião" || s.name === "Religião & Cultos");
+  document.getElementById("btn-roll-religiao")?.addEventListener("click", () => {
+    rollD100Check("Canalizar Milagre (Religião)", relSkill ? getSkillTotal(relSkill, character) : 10);
   });
 
-  document.getElementById("btn-add-feat")?.addEventListener("click", () => {
-    const defaultCat = featCategoryFilter === "Todas" ? "Geral" : featCategoryFilter;
-    character.feats.push({
-      id: `ft_${Date.now()}`,
-      name: "",
-      category: defaultCat,
-      prereq: "",
-      effect: ""
-    });
+  const gCur = document.getElementById("mir-grace-cur") as HTMLInputElement | null;
+  gCur?.addEventListener("input", () => {
+    character.gracePoints = parseInt(gCur.value, 10) || 0;
+    updateKPIs();
+    scheduleSave();
+  });
+  const gMax = document.getElementById("mir-grace-max") as HTMLInputElement | null;
+  gMax?.addEventListener("input", () => {
+    character.graceMax = parseInt(gMax.value, 10) || 0;
+    scheduleSave();
+  });
+
+  const deitySelect = document.getElementById("mir-deity-select") as HTMLSelectElement | null;
+  deitySelect?.addEventListener("change", () => {
+    const selected = FAITH_DEITIES.find((deity) => deity.id === deitySelect.value);
+    character.faithDeityId = deitySelect.value;
+    if (selected) character.deityOrPatron = selected.name;
+    else if (deitySelect.value === "descrente") character.deityOrPatron = "Descrente";
+    else if (deitySelect.value === "personalizada") character.deityOrPatron = "";
+    else character.deityOrPatron = "";
+    character.faithRuleChecks = [];
     renderTabContent();
     scheduleSave();
-    recordAudit("ADD", "Feitos", `Novo feito manual criado (${defaultCat})`);
+    recordAudit("MODIFY", "Milagres & Fé", "Divindade alterada para " + (character.deityOrPatron || "não definida"));
   });
-
-  document.querySelectorAll<HTMLElement>("[data-feat-field]").forEach((el) => {
-    el.addEventListener("input", () => {
-      const ft = character.feats.find((f) => f.id === el.dataset.featId);
-      if (!ft) return;
-      const field = el.dataset.featField as "name" | "category" | "prereq" | "effect";
-      ft[field] = (el as HTMLInputElement).value;
+  const customDeity = document.getElementById("mir-deity-custom") as HTMLInputElement | null;
+  customDeity?.addEventListener("input", () => {
+    character.deityOrPatron = customDeity.value;
+    scheduleSave();
+  });
+  document.querySelectorAll<HTMLInputElement>("[data-faith-rule]").forEach((input) => {
+    input.addEventListener("change", () => {
+      const key = input.dataset.faithRule || "";
+      const checks = new Set(character.faithRuleChecks || []);
+      if (input.checked) checks.add(key); else checks.delete(key);
+      character.faithRuleChecks = [...checks];
       scheduleSave();
     });
   });
 
-  document.querySelectorAll<HTMLElement>("[data-del-feat]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const ft = character.feats.find((f) => f.id === btn.dataset.delFeat);
-      character.feats = character.feats.filter((f) => f.id !== btn.dataset.delFeat);
+  document.querySelectorAll<HTMLButtonElement>("[data-sacred-feat]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const feat = SACRED_MIRACLE_FEATS.find((entry) => entry.id === button.dataset.sacredFeat);
+      if (!feat || character.feats.some((entry) => entry.id === feat.id)) return;
+      character.feats.push({ id: feat.id, name: feat.name, category: "Sagrado", prereq: feat.prereq, effect: feat.effect });
       renderTabContent();
       scheduleSave();
-      recordAudit("REMOVE", "Feitos", `Feito removido: "${ft?.name || "Sem nome"}"`);
+      recordAudit("ADD", "Feitos Sagrados", 'Feito "' + feat.name + '" adicionado');
     });
   });
-}
 
-/* ---------------------------------------------------------
-   HELPER DE CATÁLOGO DE PODERES (MAGIA, MILAGRES, PACTOS, ENCARNADO)
---------------------------------------------------------- */
-function renderPowerCatalogBox(params: {
-  traditions: Array<"Arcana" | "Milagre" | "Pacto" | "Usurpação" | "Encarnado">;
-  title: string;
-  searchId: string;
-  selectId: string;
-  addBtnId: string;
-  query: string;
-  selectedId: string;
-}): { html: string; resolvedSelectedId: string } {
-  const list = POWER_CATALOG.filter((p) => {
-    if (!params.traditions.includes(p.tradition)) return false;
-    const q = params.query.toLowerCase();
-    return (
-      p.name.toLowerCase().includes(q) ||
-      p.tierOrDomain.toLowerCase().includes(q) ||
-      p.effect.toLowerCase().includes(q)
-    );
+  const searchEl = document.getElementById("mir-cat-search") as HTMLInputElement | null;
+  searchEl?.addEventListener("input", () => { miracleCatalogQuery = searchEl.value; renderTabContent(); });
+  const selEl = document.getElementById("mir-cat-select") as HTMLSelectElement | null;
+  selEl?.addEventListener("change", () => { selectedMiracleCatalogId = selEl.value; renderTabContent(); });
+  document.getElementById("btn-add-cat-mir")?.addEventListener("click", () => {
+    const found = POWER_CATALOG.find((p) => p.id === selectedMiracleCatalogId);
+    if (!found) return;
+    character.magics.push({ id: `mg_${Date.now()}`, name: found.name, type: "Milagre", cost: found.cost, effect: `${found.tierOrDomain} — ${found.effect}` });
+    renderTabContent(); scheduleSave(); recordAudit("ADD", "Milagres & Fé", `Milagre "${found.name}" adicionado do livro`);
   });
-
-  const resolvedSelectedId =
-    list.find((p) => p.id === params.selectedId)?.id || list[0]?.id || "";
-  const active = list.find((p) => p.id === resolvedSelectedId);
-
-  const options =
-    list.length > 0
-      ? list
-          .map(
-            (p) =>
-              `<option value="${p.id}" ${p.id === resolvedSelectedId ? "selected" : ""}>[${p.tradition}] ${escapeHtml(p.name)} (${escapeHtml(p.cost)})</option>`
-          )
-          .join("")
-      : `<option value="">Nenhum registro encontrado</option>`;
-
-  const html = `
-    <div class="catalog-box">
-      <div class="catalog-header">
-        <span class="catalog-title">📖 ${escapeHtml(params.title)}</span>
-        <div class="catalog-controls">
-          <input id="${params.searchId}" type="text" style="width:190px;" placeholder="Pesquisar no livro..." value="${escapeHtml(params.query)}" />
-          <select id="${params.selectId}" style="width:280px;">${options}</select>
-          <button id="${params.addBtnId}" type="button" class="btn btn-amber" ${active ? "" : "disabled"}>
-            + Adicionar à Ficha
-          </button>
-        </div>
-      </div>
-      ${
-        active
-          ? `<div class="catalog-preview">
-              <strong>${escapeHtml(active.name)}</strong> (${escapeHtml(active.tierOrDomain)} • Custo: ${escapeHtml(active.cost)}): ${escapeHtml(active.effect)}
-            </div>`
-          : ""
-      }
-    </div>
-  `;
-
-  return { html, resolvedSelectedId };
+  document.getElementById("btn-add-mir-manual")?.addEventListener("click", () => {
+    character.magics.push({ id: `mg_${Date.now()}`, name: "", type: "Milagre", cost: "2 Graça", effect: "" });
+    renderTabContent(); scheduleSave(); recordAudit("ADD", "Milagres & Fé", "Novo milagre manual criado");
+  });
+  bindCommonPowerListEvents("Milagres & Fé");
 }
 
-function renderArcaneDetails(mg: MagicEntry): string {
-  const fields: Array<[keyof MagicEntry, string]> = [
-    ["magicClass", "ESCOLA / CATEGORIA"], ["circle", "CÍRCULO / GRAU"],
-    ["castingTime", "TEMPO DE CONJURAÇÃO"], ["preparationTime", "TEMPO DE PREPARAÇÃO / MEMORIZAÇÃO"],
-    ["range", "ALCANCE"], ["area", "ÁREA / RAIO / VOLUME"], ["duration", "DURAÇÃO"], ["targets", "ALVOS / QUANTIDADE DE ALVOS"],
-    ["sigils", "SIGILOS (QUANTIDADE / TIPOS)"], ["runes", "RUNAS (QUANTIDADE / SEQUÊNCIA)"], ["elements", "ELEMENTOS"], ["damage", "DANO / FÓRMULA / TIPO DE DANO"],
-    ["difficulty", "DIFICULDADE"], ["resistance", "RESISTÊNCIA / TESTE OPOSITOR"], ["components", "COMPONENTES / MATERIAIS"], ["gestures", "GESTOS / MOVIMENTOS"],
+S"], ["gestures", "GESTOS / MOVIMENTOS"],
     ["words", "PALAVRAS / IDIOMA / ALFABETO"], ["maintenance", "MANUTENÇÃO / SUSTENTAÇÃO"], ["requirements", "REQUISITOS / CONDIÇÕES"], ["limitations", "LIMITES / RESTRIÇÕES"],
     ["source", "FONTE / REFERÊNCIA NO LIVRO"]
   ];
