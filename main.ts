@@ -3116,17 +3116,6 @@ function getIncarnateAttackStats(attack: CicatrizesCharacter["incarnateAttacks"]
 }
 
 function renderTabEncarnado(): string {
-  const cat = renderPowerCatalogBox({
-    traditions: ["Encarnado"],
-    title: "SELECIONAR TÉCNICA DE MEIO-ENCARNADO DO LIVRO",
-    searchId: "enc-cat-search",
-    selectId: "enc-cat-select",
-    addBtnId: "btn-add-cat-enc",
-    query: incarnateCatalogQuery,
-    selectedId: selectedIncarnateCatalogId
-  });
-  selectedIncarnateCatalogId = cat.resolvedSelectedId;
-
   const vigor = getIncarnateVigor();
   const calculatedEE = Math.floor((vigor + character.attributes.CAR) / 2);
   character.elementalEnergyMax = calculatedEE;
@@ -3206,11 +3195,7 @@ function renderTabEncarnado(): string {
       ${attackCards || '<p class="section-sub">Nenhum preset criado. Adicione um ataque para salvar seus parâmetros.</p>'}
     </section>
 
-    <section class="panel-card">
-      <div class="panel-header"><div><h2 class="section-title">MANIFESTAÇÕES &amp; TÉCNICAS ELEMENTAIS</h2><p class="section-sub">Técnicas do catálogo e registros manuais vinculados ao personagem.</p></div><button id="btn-add-enc-manual" type="button" class="btn btn-dark">+ Nova Técnica Manual</button></div>
-      ${cat.html}
-      <div class="item-list">${renderPowerListCards(["Encarnado"], "Nenhuma técnica de meio-encarnado cadastrada ainda.")}</div>
-    </section>
+
   `;
 }
 
@@ -3286,34 +3271,7 @@ function bindTabEncarnadoEvents() {
     });
   });
 
-  const searchEl = document.getElementById("enc-cat-search") as HTMLInputElement | null;
-  searchEl?.addEventListener("input", () => {
-    incarnateCatalogQuery = searchEl.value;
-    renderTabContent();
-  });
-  const selEl = document.getElementById("enc-cat-select") as HTMLSelectElement | null;
-  selEl?.addEventListener("change", () => {
-    selectedIncarnateCatalogId = selEl.value;
-    renderTabContent();
-  });
 
-  document.getElementById("btn-add-cat-enc")?.addEventListener("click", () => {
-    const found = POWER_CATALOG.find((p) => p.id === selectedIncarnateCatalogId);
-    if (!found) return;
-    character.magics.push({ id: `mg_${Date.now()}`, name: found.name, type: "Encarnado", cost: found.cost, effect: `${found.tierOrDomain} — ${found.effect}` });
-    renderTabContent();
-    scheduleSave();
-    recordAudit("ADD", "Meio-Encarnado", `Técnica "${found.name}" adicionada do livro`);
-  });
-
-  document.getElementById("btn-add-enc-manual")?.addEventListener("click", () => {
-    character.magics.push({ id: `mg_${Date.now()}`, name: "", type: "Encarnado", cost: "2 EE", effect: "" });
-    renderTabContent();
-    scheduleSave();
-    recordAudit("ADD", "Meio-Encarnado", "Nova técnica elemental manual criada");
-  });
-
-  bindCommonPowerListEvents("Meio-Encarnado");
 }
 
 /* ---------------------------------------------------------
