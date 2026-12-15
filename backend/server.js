@@ -70,12 +70,13 @@ app.post("/api/roll", async (req, res) => {
     title: cleanText(body.characterName, "Mercenário", 180) + " — " + cleanText(body.label, "Rolagem", 120),
     color,
     fields: [
+      { name: "Jogador", value: "**" + cleanText(body.playerName, "Jogador", 100) + "**", inline: true },
       { name: "Resultado", value: "**" + total + "**", inline: true },
       { name: "Fórmula", value: cleanText(body.formula, "1d100", 100), inline: true },
       ...(outcome ? [{ name: "Grau", value: "**" + outcome + "**", inline: true }] : []),
       ...(rolls.length ? [{ name: "Dados", value: "[" + rolls.join(", ") + "]", inline: false }] : [])
     ],
-    footer: { text: "Cicatrizes v0.9 • Jogador: " + cleanText(body.playerName, "Mesa", 100) },
+    footer: { text: "Cicatrizes v0.9" },
     timestamp: new Date().toISOString()
   };
 
