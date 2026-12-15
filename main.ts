@@ -31,6 +31,7 @@ import {
   getAttributeBonus,
   getAttributePointsSpent,
   getCraftTotal,
+  getPointsSpentForIncrease,
   getEffectiveRaceProfile,
   getIncreaseFromPointsSpent,
   getRaceDefinition,
