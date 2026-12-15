@@ -3528,9 +3528,9 @@ function renderTransferPanel(): string {
       </div>
       <div class="grid-3" style="align-items:end;">
         <div class="field-group">
-          <label>ENVIAR PARA</label>
+          <label>ENVIAR PARA TOKEN</label>
           <select id="trade-recipient" ${partyRoster.length ? "" : "disabled"}>
-            <option value="">Selecione um jogador...</option>
+            <option value="">Selecione um token...</option>
             ${playerOptions}
           </select>
         </div>
@@ -3577,7 +3577,7 @@ async function refreshTradeParty(): Promise<void> {
       const rawSheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
       if (!rawSheet) return [];
       const sheet = hydrateCharacter(rawSheet);
-      if (sheet.characterType !== "PLAYER") return [];
+      if (sheet.characterType !== "PLAYER" || token.id === activeTokenId) return [];
       return [{
         id: token.id,
         name: token.name?.trim() || sheet.name?.trim() || "Token sem nome",
