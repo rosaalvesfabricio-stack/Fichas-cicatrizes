@@ -1940,6 +1940,16 @@ function renderTabCombate(): string {
   const firstWeapon = weaponCrafts[0];
   const firstWeaponItem = firstWeapon ? character.items.find((item) => item.itemType === "Arma" && item.name.trim().toLowerCase() === firstWeapon.name.trim().toLowerCase()) : undefined;
   const firstIncarnateAttack = !firstWeapon ? character.incarnateAttacks?.[0] : undefined;
+  const firstIncarnateCraft = firstIncarnateAttack
+    ? character.crafts.find((entry) => entry.type === "Ofício" && entry.name.trim().toLocaleLowerCase("pt-BR") === (character.incarnateAxis || "").trim().toLocaleLowerCase("pt-BR"))
+    : undefined;
+  const initialAttackSkill = firstWeapon
+    ? getCraftTotal(firstWeapon, character)
+    : firstIncarnateCraft
+      ? getCraftTotal(firstIncarnateCraft, character)
+      : firstIncarnateAttack
+        ? character.attributes.CAR
+        : 50;
   const firstIncarnateStats = firstIncarnateAttack ? getIncarnateAttackStats(firstIncarnateAttack) : undefined;
   const firstIncarnateBde = firstIncarnateAttack ? getIncarnateBde(character.elementalEnergyMax) : "";
   const firstDamageFormula = firstWeapon
@@ -1995,7 +2005,7 @@ function renderTabCombate(): string {
           </div>
           <div class="field-group">
             <label>PERÍCIA DE ATAQUE (%)</label>
-            <input id="atk-skill-val" type="number" value="${character.crafts[0] ? getCraftTotal(character.crafts[0], character) : 50}" />
+            <input id="atk-skill-val" type="number" value="${initialAttackSkill}" />
           </div>
         </div>
 
