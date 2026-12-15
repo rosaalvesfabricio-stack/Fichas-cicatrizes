@@ -84,6 +84,8 @@ let playerName = "Jogador";
 let hideHpBarsForPlayers = false;
 let lastSceneCharacterSignature = "";
 const pendingSheetTokenIds = new Set<string>();
+// IDs recentes evitam que a rolagem do próprio Mestre seja enviada duas vezes ao Discord.
+const discordForwardedRollIds = new Set<string>();
 
 // Filtros e estados de listas abertas
 let skillSearchQuery = "";
@@ -631,8 +633,14 @@ function initOwlbearSDK() {
 
     OBR.broadcast.onMessage(BROADCAST_CHANNEL, (event) => {
       const entry = event.data as RollLogEntry;
-      if (entry && entry.label) {
-        showRollToast(entry);
+      if (!entry || !entry.label) return;
+      showRollToast(entry);
+
+      // A instância do Mestre recebe as rolagens dos demais participantes
+      // e as encaminha ao Discord. O ID impede duplicar a rolagem do próprio GM.
+      if (playerRole === "GM" && !discordForwardedRollIds.has(entry.id)) {
+        rememberDiscordForwardedRoll(entry.id);
+        void sendRollToDiscord(entry);
       }
     });
 
@@ -1003,13 +1011,37 @@ async function triggerRoll(params: {
     }
   }
 
+  // O Mestre centraliza o envio ao Discord. Jogadores apenas transmitem a rolagem
+  // pelo broadcast da sala; assim não precisam configurar o backend individualmente.
+  if (playerRole === "GM") {
+    rememberDiscordForwardedRoll(entry.id);
+    void sendRollToDiscord(entry);
+  }
+}
+
+function rememberDiscordForwardedRoll(id: string) {
+  discordForwardedRollIds.add(id);
+  if (discordForwardedRollIds.size > 100) {
+    const oldest = discordForwardedRollIds.values().next().value;
+    if (oldest) discordForwardedRollIds.delete(oldest);
+  }
+}
+
+async function sendRollToDiscord(entry: RollLogEntry) {
   const backendUrl = localStorage.getItem(STORAGE_BACKEND_URL)?.trim();
-  if (backendUrl) {
-    fetch(`${backendUrl.replace(/\/$/, "")}/api/roll`, {
+  if (!backendUrl) {
+    console.warn("[Cicatrizes] URL do backend Discord não configurada neste cliente do Mestre.");
+    return;
+  }
+  try {
+    const response = await fetch(`${backendUrl.replace(/\/$/, "")}/api/roll`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(entry)
-    }).catch(() => {});
+    });
+    if (!response.ok) console.warn("[Cicatrizes] Backend recusou o envio ao Discord:", response.status);
+  } catch (error) {
+    console.warn("[Cicatrizes] Não foi possível encaminhar a rolagem ao Discord:", error);
   }
 }
 
