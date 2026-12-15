@@ -58,13 +58,13 @@ function githubHeaders() {
 
 function safeBestiaryId(value) {
   return String(value || "")
-    .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
     .slice(0, 70);
 }
 
 function hasValidUploadKey(req) {
-  const supplied = String(req.headers.authorization || "").replace(/^Bearer\\s+/i, "");
+  const supplied = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
   if (!BESTIARY_UPLOAD_KEY || !supplied || supplied.length !== BESTIARY_UPLOAD_KEY.length) return false;
   return crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(BESTIARY_UPLOAD_KEY));
 }
@@ -76,7 +76,7 @@ app.get("/api/bestiary", async (_req, res) => {
     if (!response.ok) return res.status(502).json({ error: "Não foi possível consultar a pasta do bestiário no GitHub." });
     const entries = await response.json();
     const files = Array.isArray(entries) ? entries.filter(item => item.type === "file" && item.name.endsWith(".json"))
-      .map(item => ({ id: item.name.replace(/\\.json$/i, ""), name: item.name.replace(/\\.json$/i, "").replace(/[-_]/g, " "), path: item.path })) : [];
+      .map(item => ({ id: item.name.replace(/\.json$/i, ""), name: item.name.replace(/\.json$/i, "").replace(/[-_]/g, " "), path: item.path })) : [];
     return res.json({ files });
   } catch {
     return res.status(502).json({ error: "Falha ao consultar o bestiário no GitHub." });
