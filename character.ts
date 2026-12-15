@@ -52,6 +52,12 @@ export interface CraftSkillEntry {
   bonus: number;
   notes: string;
   includeBD?: boolean;
+  /** Identifica ataques sincronizados automaticamente a partir de outra seção da ficha. */
+  attackSourceKey?: string;
+  /** Fórmula de dano estruturada, separada das notas descritivas. */
+  attackDamage?: string;
+  /** Ataques em área podem dispensar teste de acerto, conforme cadastro da habilidade. */
+  attackMode?: "normal" | "automatic";
 }
 
 export interface ScarEntry {
