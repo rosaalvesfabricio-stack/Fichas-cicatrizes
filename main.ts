@@ -294,6 +294,10 @@ function initOwlbearSDK() {
     const params = new URLSearchParams(window.location.search);
     const paramToken = params.get("tokenId");
     const selection = await OBR.player.getSelection();
+    OBR.player.onChange((player) => {
+      const selectedIds = player.selection || [];
+      void updateQuickTokenControls(selectedIds.length === 1 ? selectedIds[0] : null);
+    });
     if (paramToken) {
       activeTokenId = paramToken;
     } else if (selection && selection.length > 0) {
@@ -370,6 +374,95 @@ function initOwlbearSDK() {
   });
 }
 
+async function updateQuickTokenControls(tokenId: string | null) {
+  const existing = document.getElementById("cicatrizes-token-quick-controls");
+  if (!tokenId || !obrReady) {
+    existing?.remove();
+    return;
+  }
+
+  try {
+    const [token] = await OBR.scene.items.getItems((item: Item) =>
+      item.id === tokenId && item.layer === "CHARACTER"
+    );
+    const sheet = token?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+    if (!token || !sheet) {
+      existing?.remove();
+      return;
+    }
+
+    const panel = existing || document.createElement("section");
+    panel.id = "cicatrizes-token-quick-controls";
+    panel.style.cssText = [
+      "position:fixed", "z-index:99999", "left:12px", "bottom:12px",
+      "width:min(340px,calc(100vw - 24px))", "padding:12px",
+      "background:#17191d", "border:1px solid #9b7136", "border-radius:10px",
+      "box-shadow:0 8px 28px #0009", "color:#f2e7d2",
+      "font:13px Inter,Arial,sans-serif"
+    ].join(";");
+    const hpMax = calculateDerivedStats(hydrateCharacter(sheet)).hpMax;
+    panel.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
+        <strong style="font-family:Cinzel,Georgia,serif;letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(sheet.name || token.name || "Token")}</strong>
+        <button id="cicatrizes-quick-close" type="button" aria-label="Fechar" style="background:transparent;color:#d8c6a7;border:0;font-size:18px;cursor:pointer">×</button>
+      </div>
+      <div style="display:flex;align-items:end;gap:8px">
+        <label style="flex:1;display:grid;gap:4px;color:#c9b99e">HP atual
+          <input id="cicatrizes-quick-hp-current" type="number" value="${Number(sheet.hpCurrent) || 0}" style="box-sizing:border-box;width:100%;padding:8px;background:#25282d;color:#fff;border:1px solid #66543c;border-radius:6px">
+        </label>
+        <span style="padding-bottom:9px;color:#b89b6b">/</span>
+        <label style="flex:1;display:grid;gap:4px;color:#c9b99e">HP máximo
+          <input id="cicatrizes-quick-hp-max" type="number" min="1" value="${hpMax}" style="box-sizing:border-box;width:100%;padding:8px;background:#25282d;color:#fff;border:1px solid #66543c;border-radius:6px">
+        </label>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button id="cicatrizes-quick-hp-save" type="button" style="flex:1;padding:8px;background:#754b2d;color:#fff;border:1px solid #b47d43;border-radius:6px;cursor:pointer">Salvar HP</button>
+        <button id="cicatrizes-quick-hp-bar" type="button" style="flex:1;padding:8px;background:#30343a;color:#fff;border:1px solid #75664f;border-radius:6px;cursor:pointer">${sheet.showHpBar ? "Esconder barra" : "Revelar barra"}</button>
+      </div>`;
+    if (!existing) document.body.appendChild(panel);
+
+    panel.querySelector("#cicatrizes-quick-close")?.addEventListener("click", () => panel.remove());
+    panel.querySelector("#cicatrizes-quick-hp-save")?.addEventListener("click", async () => {
+      const currentInput = panel.querySelector("#cicatrizes-quick-hp-current") as HTMLInputElement | null;
+      const maxInput = panel.querySelector("#cicatrizes-quick-hp-max") as HTMLInputElement | null;
+      const current = Number(currentInput?.value);
+      const maximum = Math.max(1, Math.floor(Number(maxInput?.value)));
+      if (!Number.isFinite(current) || !Number.isFinite(maximum)) {
+        showSimpleToast("HP inválido", "Informe valores numéricos para a vida atual e máxima.");
+        return;
+      }
+      await updateTokenHp(tokenId, current, maximum);
+      showSimpleToast("HP atualizado", `${current} / ${maximum} PV`);
+    });
+    panel.querySelector("#cicatrizes-quick-hp-bar")?.addEventListener("click", async () => {
+      await OBR.scene.items.updateItems([tokenId], (items) => {
+        for (const item of items) {
+          const latest = hydrateCharacter(item.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
+          latest.showHpBar = !latest.showHpBar;
+          item.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latest));
+        }
+      });
+      await syncAllHpBars();
+      await updateQuickTokenControls(tokenId);
+    });
+  } catch (error) {
+    console.warn("[Cicatrizes] Não foi possível exibir os controles rápidos de HP.", error);
+  }
+}
+
+async function updateTokenHp(tokenId: string, current: number, maximum: number) {
+  await OBR.scene.items.updateItems([tokenId], (items) => {
+    for (const item of items) {
+      const updated = hydrateCharacter(item.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
+      const base = calculateDerivedStats({ ...updated, hpBonus: 0 }).hpMax;
+      updated.hpBonus = maximum - base;
+      updated.hpCurrent = current;
+      item.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(updated));
+    }
+  });
+  await refreshSceneTokens();
+}
+
 async function syncAllHpBars() {
   if (!obrReady) return;
   try {
@@ -432,8 +525,8 @@ async function syncAllHpBars() {
       const fillWidth = Math.max(0.5, barWidth * hpRatio);
       const fillColor = hpRatio <= 0.25 ? "#dc2626" : hpRatio <= 0.5 ? "#ea8a24" : hpRatio <= 0.75 ? "#d6b72c" : "#36a86b";
       const layout = [
-        { part: "background", width: barWidth, x: bounds.center.x, color: "#171717" },
-        { part: "fill", width: fillWidth, x: bounds.center.x, color: fillColor }
+        { part: "background", width: barWidth, x: token.position.x, color: "#171717" },
+        { part: "fill", width: fillWidth, x: token.position.x, color: fillColor }
       ];
       const shouldShowShared = !hideForPlayers;
       const shouldShowLocal = hideForPlayers && playerRole === "GM";
