@@ -1284,7 +1284,108 @@ function renderBasicColumn() {
 /* =========================================================
    RENDERIZAÇÃO DAS 10 ABAS
 ========================================================= */
+/**
+ * Mantém em Perícias de Ofício uma entrada para cada fonte de dano da ficha.
+ * As entradas geradas preservam pontos/bônus enquanto a fonte existir e são
+ * removidas quando o ataque original é removido.
+ */
+function syncDamageAttacksToCrafts() {
+  const sources: Array<{
+    key: string; name: string; attr: CraftSkillEntry["attr"]; damage: string;
+    notes: string; automatic: boolean; type: CraftSkillEntry["type"];
+  }> = [];
+  const hasDamage = (text: string) =>
+    /(?:causa(?:m|r)?|cause|causando|inflige(?:m|ir)?|sofre(?:m)?\\s+\\d).{0,70}(?:dano|pv|vida)|(?:dano|pv)\\s*(?:de|igual a|adicional|extra)|\\b\\d+d(?:4|6|8|10|12|20)\\b/i.test(text);
+  const isArea = (text: string) =>
+    /área|area|cone|linha|raio|explos(?:ão|ao)|múltiplos alvos|todos os alvos|alvos adjacentes|em volta/i.test(text);
+  const damageFormula = (text: string) =>
+    text.match(/\\b\\d+d(?:4|6|8|10|12|20)(?:\\s*[+-]\\s*(?:\\d+d(?:4|6|8|10|12|20)|\\d+))?(?:\\s*\\+\\s*BD)?/i)?.[0] || "";
+
+  for (const item of character.items || []) {
+    if (item.itemType !== "Arma" || !item.name.trim()) continue;
+    const alreadyHasManualSkill = character.crafts.some((craft) =>
+      !craft.attackSourceKey && craft.type === "Arma" &&
+      craft.name.trim().toLocaleLowerCase() === item.name.trim().toLocaleLowerCase()
+    );
+    if (alreadyHasManualSkill) continue;
+    sources.push({
+      key: `item:${item.id}`, name: item.name, type: "Arma",
+      attr: item.weaponAttr || "FOR", damage: item.damage || "",
+      notes: [item.damageType, item.range, ...(item.traits || [])].filter(Boolean).join(" • "),
+      automatic: false
+    });
+  }
+
+  for (const feat of character.feats || []) {
+    const text = `${feat.effect || ""} ${feat.prereq || ""}`;
+    if (!feat.name.trim() || !hasDamage(text)) continue;
+    const automatic = isArea(text);
+    sources.push({
+      key: `feat:${feat.id}`, name: feat.name, type: "Ofício", attr: "",
+      damage: damageFormula(text),
+      notes: `${automatic ? "ACERTO AUTOMÁTICO (100%) — efeito em área; não exige teste de acerto. " : ""}${feat.effect || ""}`,
+      automatic
+    });
+  }
+
+  for (const magic of character.magics || []) {
+    const text = [magic.damage, magic.effect, magic.area, magic.range].filter(Boolean).join(" • ");
+    if (!magic.name.trim() || !hasDamage(text)) continue;
+    const automatic = isArea(`${magic.area || ""} ${magic.effect || ""}`);
+    const attr: CraftSkillEntry["attr"] =
+      magic.type === "Arcana" || magic.type === "Usurpação" ? "INT" :
+      magic.type === "Milagre" ? "FE" : "CAR";
+    sources.push({
+      key: `magic:${magic.id}`, name: magic.name, type: "Ofício", attr,
+      damage: damageFormula(text),
+      notes: `${automatic ? "ACERTO AUTOMÁTICO (100%) — efeito em área; não exige teste de acerto. " : ""}${text}`,
+      automatic
+    });
+  }
+
+  for (const attack of character.incarnateAttacks || []) {
+    if (!attack.name.trim()) continue;
+    const stats = getIncarnateAttackStats(attack);
+    if (stats.damage === "Sem dano definido") continue;
+    const automatic = (attack.areaBand || 0) > 0;
+    const areaLabel = INCARNATE_AREA_BANDS[statsAreaIndex(attack.areaBand)].label;
+    const distanceLabel = INCARNATE_DISTANCE_BANDS[statsDistanceIndex(attack.distanceBand)].label;
+    sources.push({
+      key: `incarnate:${attack.id}`, name: attack.name, type: "Ofício", attr: "CAR",
+      damage: stats.damage,
+      notes: `${automatic ? "ACERTO AUTOMÁTICO (100%) — efeito em área; não exige teste de acerto. " : ""}Dano elemental: ${stats.damage} • Área: ${areaLabel} • Distância: ${distanceLabel} • EE: ${stats.totalCost}${attack.notes ? ` • ${attack.notes}` : ""}`,
+      automatic
+    });
+  }
+
+  const sourceKeys = new Set(sources.map((source) => source.key));
+  character.crafts = character.crafts.filter((craft) =>
+    !craft.attackSourceKey || sourceKeys.has(craft.attackSourceKey)
+  );
+  for (const source of sources) {
+    const existing = character.crafts.find((craft) => craft.attackSourceKey === source.key);
+    if (existing) {
+      existing.name = source.name;
+      existing.type = source.type;
+      existing.attr = source.attr;
+      existing.notes = source.notes;
+      existing.attackDamage = source.damage;
+      existing.attackMode = source.automatic ? "automatic" : "normal";
+      continue;
+    }
+    character.crafts.push({
+      id: `auto_${source.key.replace(/[^a-zA-Z0-9_-]/g, "_")}`,
+      name: source.name, type: source.type, attr: source.attr,
+      points: 0, bonus: 0, notes: source.notes,
+      attackSourceKey: source.key, attackDamage: source.damage,
+      attackMode: source.automatic ? "automatic" : "normal",
+      includeBD: /\\bBD\\b/i.test(source.damage)
+    });
+  }
+}
+
 function renderTabContent() {
+  syncDamageAttacksToCrafts();
   const root = document.getElementById("tab-content");
   if (!root) return;
 
@@ -1634,7 +1735,7 @@ function renderTabCrafts(): string {
         <div class="list-card craft-skill-card">
           <div class="grid-4 craft-skill-grid">
             <div class="field-group">
-              <label>ARMA / OFÍCIO / ESCUDO</label>
+              <label>ATAQUE / ARMA / OFÍCIO / ESCUDO</label>
               <input type="text" data-craft-field="name" data-craft-id="${cr.id}" value="${escapeHtml(cr.name)}" placeholder="Ex: Espada Longa / Ferreiro" />
             </div>
             <div class="field-group">
@@ -1665,7 +1766,7 @@ function renderTabCrafts(): string {
               <label>NOTAS / DANO / TRAÇOS</label>
               <div style="display:flex; gap:6px;">
                 <input type="text" data-craft-field="notes" data-craft-id="${cr.id}" value="${escapeHtml(cr.notes)}" placeholder="Ex: 1d8 + BD • Corte" />
-                <button type="button" class="btn-danger-mini" data-del-craft="${cr.id}">✕</button>
+                <button type="button" class="btn-danger-mini" data-del-craft="${cr.id}" ${cr.attackSourceKey ? 'disabled title="Este ataque é sincronizado com sua origem; remova a habilidade original para excluí-lo."' : ""}>✕</button>
               </div>
               ${cr.type === "Arma" ? `<label class="craft-bd-toggle"><input type="checkbox" data-craft-include-bd="${cr.id}" ${(cr.includeBD ?? /\bBD\b/i.test(cr.notes || "")) ? "checked" : ""} /> Somar Bônus de Dano (BD) ao dano desta arma</label>` : ""}
               </div>
@@ -1944,7 +2045,7 @@ function bindTabCraftEvents() {
    ABA 2: COMBATE & CICATRIZES
 --------------------------------------------------------- */
 function getCraftDamageFormula(craft: CraftSkillEntry, itemFormula?: string): string {
-  const originalFormula = (itemFormula || craft.notes || "").trim();
+  const originalFormula = (craft.attackDamage || itemFormula || craft.notes || "").trim();
   const hadBD = /\\bBD\\b/i.test(originalFormula);
   let formula = originalFormula.replace(/\\s*\\+?\\s*BD\\b/gi, "").replace(/\\s*([+])\\s*$/, "").trim();
   const includeBD = craft.includeBD ?? hadBD;
@@ -1968,9 +2069,9 @@ function renderTabCombate(): string {
   const targetOptions = eligibleTargets
     .map((token) => `<option value="${token.id}">${escapeHtml(token.name)}</option>`)
     .join("");
-  const weaponCrafts = character.crafts.filter((c) => c.type === "Arma");
+  const weaponCrafts = character.crafts.filter((c) => c.type === "Arma" || !!c.attackSourceKey);
   const weaponOptions = weaponCrafts
-    .map((c) => `<option value="${c.id}">${escapeHtml(c.name || "Arma")} (${getCraftTotal(c, character)}%)</option>`)
+    .map((c) => `<option value="${c.id}">${escapeHtml(c.name || "Ataque")} (${c.attackMode === "automatic" ? "100% automático" : `${getCraftTotal(c, character)}%`})</option>`)
     .join("");
   const incarnateOptions = (character.incarnateAttacks || [])
     .map((attack) => `<option value="inc:${attack.id}">${escapeHtml(attack.name || "Ataque elemental sem nome")} — ${escapeHtml(character.incarnateAxis || "Elemento não definido")}</option>`)
@@ -2061,7 +2162,7 @@ function renderTabCombate(): string {
           <input id="atk-damage-formula" type="text" value="${escapeHtml(firstDamageFormula)}" placeholder="Ex: 1d8 BD" />
         </div>
         <div class="grid-2">
-          <button id="btn-roll-attack" type="button" class="btn btn-crimson" style="width:100%;justify-content:center;">⚔ Rolar Ataque d100</button>
+          <button id="btn-roll-attack" type="button" class="btn btn-crimson" style="width:100%;justify-content:center;">⚔ Rolar Ataque / Aplicar Acerto</button>
           <button id="btn-roll-attack-damage" type="button" class="btn btn-amber" style="width:100%;justify-content:center;" disabled>🎲 Rolar Dano / Aplicar ao Alvo</button>
         </div>
       </section>
@@ -2180,7 +2281,7 @@ function bindTabCombateEvents() {
     }
     const craft = character.crafts.find((entry) => entry.id === selected);
     if (!craft) return;
-    if (skillInp) skillInp.value = String(getCraftTotal(craft, character));
+    if (skillInp) skillInp.value = craft.attackMode === "automatic" ? "100" : String(getCraftTotal(craft, character));
     const item = character.items.find((entry) => entry.itemType === "Arma" && entry.name.trim().toLowerCase() === craft.name.trim().toLowerCase());
     if (damageFormulaInput) damageFormulaInput.value = getCraftDamageFormula(craft, item?.damage);
   };
