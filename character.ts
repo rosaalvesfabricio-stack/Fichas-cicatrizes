@@ -75,6 +75,30 @@ export interface MagicEntry {
   type: "Arcana" | "Milagre" | "Pacto" | "Usurpação" | "Encarnado";
   cost: string;
   effect: string;
+  // Campos opcionais para cadastro detalhado de fórmulas arcanas.
+  magicClass?: string;
+  circle?: string;
+  castingTime?: string;
+  preparationTime?: string;
+  range?: string;
+  area?: string;
+  duration?: string;
+  targets?: string;
+  sigils?: string;
+  runes?: string;
+  elements?: string;
+  damage?: string;
+  difficulty?: string;
+  resistance?: string;
+  components?: string;
+  gestures?: string;
+  words?: string;
+  maintenance?: string;
+  requirements?: string;
+  limitations?: string;
+  formula?: string;
+  notes?: string;
+  source?: string;
 }
 
 export interface ItemEntry {
