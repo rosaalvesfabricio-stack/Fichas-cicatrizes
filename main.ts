@@ -16,6 +16,7 @@ import {
   CicatrizesCharacter,
   CraftSkillEntry,
   ItemEntry,
+  MagicEntry,
   RACES_LIST,
   RollLogEntry,
   SheetAuditEntry,
