@@ -3412,25 +3412,6 @@ function bindTabMilagresEvents() {
   bindCommonPowerListEvents("Milagres & Fé");
 }
 
-S"], ["gestures", "GESTOS / MOVIMENTOS"],
-    ["words", "PALAVRAS / IDIOMA / ALFABETO"], ["maintenance", "MANUTENÇÃO / SUSTENTAÇÃO"], ["requirements", "REQUISITOS / CONDIÇÕES"], ["limitations", "LIMITES / RESTRIÇÕES"],
-    ["source", "FONTE / REFERÊNCIA NO LIVRO"]
-  ];
-  const controls = fields.map(([field, label]) =>
-    '<div class="field-group"><label>' + label + '</label><input type="text" data-mg-field="' + field +
-    '" data-mg-id="' + mg.id + '" value="' + escapeHtml(String(mg[field] || "")) + '" /></div>'
-  ).join("");
-  return '<details class="arcane-details" open style="margin-top:12px;">' +
-    '<summary class="section-title" style="cursor:pointer;">DETALHES COMPLETOS DA FÓRMULA ARCANA</summary>' +
-    '<div class="grid-4" style="margin-top:12px;">' + controls +
-    '<div class="field-group" style="grid-column:1/-1;"><label>FÓRMULA / ESTRUTURA RÚNICA COMPLETA</label>' +
-    '<textarea rows="3" data-mg-field="formula" data-mg-id="' + mg.id + '" placeholder="Registre a composição ou sequência exata da fórmula...">' +
-    escapeHtml(mg.formula || "") + '</textarea></div>' +
-    '<div class="field-group" style="grid-column:1/-1;"><label>OBSERVAÇÕES, VARIAÇÕES E REGRAS ESPECIAIS</label>' +
-    '<textarea rows="3" data-mg-field="notes" data-mg-id="' + mg.id + '" placeholder="Anotações livres, modificadores e detalhes definidos pelo manual...">' +
-    escapeHtml(mg.notes || "") + '</textarea></div></div></details>';
-}
-
 function renderPowerListCards(
   traditions: Array<"Arcana" | "Milagre" | "Pacto" | "Usurpação" | "Encarnado">,
   emptyMsg: string
