@@ -5639,7 +5639,28 @@ function bindTabItensEvents() {
    ABA 9: ORIGEM & NOTAS
 --------------------------------------------------------- */
 function renderTabOrigem(): string {
+  const portrait = character.notes.portraitImage || "";
+  const safePortrait = /^(https?:\\/\\/|data:image\\/)/i.test(portrait) ? portrait : "";
   return `
+    <section class="panel-card character-portrait-panel">
+      <div class="panel-header">
+        <div><h2 class="section-title">RETRATO DO PERSONAGEM</h2><p class="section-sub">Importe uma imagem ou informe um link para identificar visualmente seu mercenário.</p></div>
+      </div>
+      <div class="character-portrait-layout">
+        <div class="character-portrait-preview">${safePortrait ? `<img src="${escapeHtml(safePortrait)}" alt="Retrato de ${escapeHtml(character.name || "personagem")}" />` : '<span class="portrait-placeholder">Sem retrato</span>'}</div>
+        <div class="character-portrait-controls">
+          <label class="field-group"><span>LINK DA IMAGEM</span><input id="nt-portrait-url" type="url" value="${safePortrait.startsWith("http") ? escapeHtml(safePortrait) : ""}" placeholder="https://site.com/imagem.jpg" /></label>
+          <div class="portrait-actions">
+            <label class="btn btn-amber portrait-file-label" for="nt-portrait-file">Importar arquivo</label>
+            <input id="nt-portrait-file" type="file" accept="image/*" hidden />
+            <button id="nt-portrait-apply-url" type="button" class="btn btn-dark">Usar link</button>
+            <button id="nt-portrait-remove" type="button" class="btn-danger-mini" ${safePortrait ? "" : "disabled"}>Remover foto</button>
+          </div>
+          <p class="section-sub">Arquivos são redimensionados e comprimidos antes de serem salvos na ficha. Imagens por link dependem de permanecerem disponíveis no endereço informado.</p>
+          <p id="nt-portrait-status" class="section-sub" role="status"></p>
+        </div>
+      </div>
+    </section>
     <div class="grid-2">
       <section class="panel-card">
         <div class="panel-header">
@@ -5673,6 +5694,56 @@ function renderTabOrigem(): string {
 }
 
 function bindTabOrigemEvents() {
+  const fileInput = document.getElementById("nt-portrait-file") as HTMLInputElement | null;
+  const urlInput = document.getElementById("nt-portrait-url") as HTMLInputElement | null;
+  const status = document.getElementById("nt-portrait-status");
+  const setPortrait = (value: string) => {
+    character.notes.portraitImage = value;
+    scheduleSave();
+    renderTabContent();
+  };
+  document.getElementById("nt-portrait-apply-url")?.addEventListener("click", () => {
+    const value = urlInput?.value.trim() || "";
+    if (!/^https?:\\/\\//i.test(value)) {
+      if (status) status.textContent = "Informe um endereço de imagem iniciado por http:// ou https://.";
+      return;
+    }
+    setPortrait(value);
+  });
+  fileInput?.addEventListener("change", () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      if (status) status.textContent = "Selecione um arquivo de imagem.";
+      fileInput.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => { if (status) status.textContent = "Não foi possível ler o arquivo."; };
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = () => { if (status) status.textContent = "Imagem inválida ou não suportada."; };
+      image.onload = () => {
+        const maxDimension = 900;
+        const scale = Math.min(1, maxDimension / Math.max(image.width, image.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const context = canvas.getContext("2d");
+        if (!context) { if (status) status.textContent = "Não foi possível processar a imagem."; return; }
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const compressed = canvas.toDataURL("image/jpeg", 0.78);
+        if (compressed.length > 900_000) {
+          if (status) status.textContent = "A imagem ainda ficou muito grande. Escolha uma imagem menor.";
+          return;
+        }
+        setPortrait(compressed);
+      };
+      image.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
+  document.getElementById("nt-portrait-remove")?.addEventListener("click", () => setPortrait(""));
   const bindNote = (id: string, key: keyof CicatrizesCharacter["notes"]) => {
     const el = document.getElementById(id) as HTMLTextAreaElement | null;
     el?.addEventListener("input", () => {
