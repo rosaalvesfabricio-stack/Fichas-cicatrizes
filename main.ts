@@ -1,4 +1,4 @@
-import OBR, { Item, buildShape } from "@owlbear-rodeo/sdk";
+import OBR, { Item, buildShape, buildText } from "@owlbear-rodeo/sdk";
 import {
   CatalogItem,
   FEAT_CATALOG,
@@ -51,6 +51,7 @@ const ROOM_LOG_KEY = `${EXT_ID}/roll-log`;
 const ROOM_AUDIT_KEY = `${EXT_ID}/sheet-audit-log`;
 const ROOM_HP_BAR_SETTINGS_KEY = `${EXT_ID}/hp-bar-settings`;
 const HP_BAR_META_KEY = `${EXT_ID}/hp-bar`;
+const DEATH_MARKER_META_KEY = `${EXT_ID}/death-marker`;
 const COMBAT_META_KEY = `${EXT_ID}/combat`;
 const BROADCAST_CHANNEL = `${EXT_ID}/roll-event`;
 const SHEET_SELECT_CHANNEL = `${EXT_ID}/select-sheet`;
@@ -825,6 +826,62 @@ async function syncAllHpBarsInternal() {
           await OBR.scene.local.deleteItems(tokenLocalBars.map((bar) => bar.id));
         }
       }
+    }
+
+    // Marca visual compartilhada: só aparece quando os PV chegam ao limiar
+    // de morte definido pelo sistema (não apenas quando ficam abaixo do máximo).
+    const deathMarkers = await OBR.scene.items.getItems((item: Item) =>
+      Boolean(item.metadata[DEATH_MARKER_META_KEY])
+    );
+    const aliveOrMissing = new Set<string>();
+    const deadTokens = tokens.filter((token) => {
+      const sheet = hydrateCharacter(token.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
+      const threshold = calculateDerivedStats(sheet).deathThreshold;
+      return sheet.hpCurrent <= threshold;
+    });
+    const deadTokenIds = new Set(deadTokens.map((token) => token.id));
+    const keptMarkerTokenIds = new Set<string>();
+    const obsoleteMarkers = deathMarkers.filter((marker) => {
+      const data = marker.metadata[DEATH_MARKER_META_KEY] as { tokenId?: string } | undefined;
+      const tokenId = data?.tokenId;
+      if (!tokenId || !deadTokenIds.has(tokenId) || keptMarkerTokenIds.has(tokenId)) return true;
+      keptMarkerTokenIds.add(tokenId);
+      return false;
+    });
+    if (obsoleteMarkers.length) {
+      await OBR.scene.items.deleteItems(obsoleteMarkers.map((marker) => marker.id));
+    }
+
+    for (const token of deadTokens) {
+      if (keptMarkerTokenIds.has(token.id)) continue;
+      const bounds = await OBR.scene.items.getItemBounds([token.id]);
+      const markerSize = Math.max(24, Math.min(bounds.width, bounds.height) * 0.62);
+      const marker = buildText()
+        .plainText("☠")
+        .fontFamily("Arial")
+        .fontSize(markerSize * 0.82)
+        .fontWeight(900)
+        .fillColor("#ff1f35")
+        .fillOpacity(1)
+        .strokeColor("#260008")
+        .strokeOpacity(1)
+        .strokeWidth(Math.max(2, markerSize * 0.055))
+        .textAlign("CENTER")
+        .textAlignVertical("MIDDLE")
+        .width(markerSize)
+        .height(markerSize)
+        .padding(0)
+        .position({
+          x: bounds.min.x + (bounds.width - markerSize) / 2,
+          y: bounds.min.y + (bounds.height - markerSize) / 2
+        })
+        .attachedTo(token.id)
+        .layer("ATTACHMENT")
+        .disableHit(true)
+        .disableAutoZIndex(true)
+        .metadata({ [DEATH_MARKER_META_KEY]: { tokenId: token.id } })
+        .build();
+      await OBR.scene.items.addItems([marker]);
     }
   } catch (error) {
     console.warn("[Cicatrizes] Não foi possível sincronizar as barras de HP.", error);
