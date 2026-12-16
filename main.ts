@@ -288,6 +288,29 @@ function initAttackEditor(tokenId: string | null) {
     const content = document.getElementById("attack-editor-content");
     const status = document.getElementById("attack-editor-status");
     document.getElementById("attack-editor-close")?.addEventListener("click", () => void OBR.popover.close(`${EXT_ID}/attack-popover`));
+    const dragCard = app.querySelector(".attack-editor-card") as HTMLElement | null;
+    const dragHandle = app.querySelector(".hp-editor-header") as HTMLElement | null;
+    if (dragCard && dragHandle) {
+      let startX = 0, startY = 0, offsetX = 0, offsetY = 0;
+      dragHandle.style.cursor = "move";
+      dragHandle.addEventListener("pointerdown", event => {
+        if ((event.target as HTMLElement).closest("button")) return;
+        startX = event.clientX; startY = event.clientY;
+        const matrix = new DOMMatrixReadOnly(getComputedStyle(dragCard).transform);
+        offsetX = matrix.m41; offsetY = matrix.m42;
+        dragHandle.setPointerCapture(event.pointerId);
+      });
+      dragHandle.addEventListener("pointermove", event => {
+        if (!dragHandle.hasPointerCapture(event.pointerId)) return;
+        const maxX = Math.max(0, app.clientWidth - dragCard.offsetWidth);
+        const maxY = Math.max(0, app.clientHeight - dragCard.offsetHeight);
+        const x = Math.max(-dragCard.offsetLeft, Math.min(maxX - dragCard.offsetLeft, offsetX + event.clientX - startX));
+        const y = Math.max(-dragCard.offsetTop, Math.min(maxY - dragCard.offsetTop, offsetY + event.clientY - startY));
+        dragCard.style.transform = `translate(${x}px, ${y}px)`;
+      });
+      const finishDrag = event => { if (dragHandle.hasPointerCapture(event.pointerId)) dragHandle.releasePointerCapture(event.pointerId); };
+      dragHandle.addEventListener("pointerup", finishDrag); dragHandle.addEventListener("pointercancel", finishDrag);
+    }
     try {
       const [sourceItems, allTokens, scale] = await Promise.all([
         OBR.scene.items.getItems([tokenId]), OBR.scene.items.getItems(item => item.layer === "CHARACTER"), OBR.scene.grid.getScale()
@@ -315,6 +338,11 @@ function initAttackEditor(tokenId: string | null) {
       if (content) content.innerHTML = `
         <label class="field-group"><span>ATAQUE OU MAGIA</span><select id="attack-action-select">${actions.map(action => `<option value="${escapeHtml(action.id)}">${escapeHtml(action.name || action.kind)} — ${action.kind}</option>`).join("")}</select></label>
         <div id="attack-action-summary" class="attack-action-summary"></div>
+        <div class="grid-3">
+          <label class="field-group"><span>VANTAGENS</span><input id="attack-advantage-count" type="number" min="0" max="20" value="0"/></label>
+          <label class="field-group"><span>DESVANTAGENS</span><input id="attack-disadvantage-count" type="number" min="0" max="20" value="0"/></label>
+          <label class="field-group"><span>BÔNUS DE DANO</span><input id="attack-damage-bonus" type="number" value="0"/></label>
+        </div>
         <label class="field-group"><span>ALVO INIMIGO</span><select id="attack-target-select"><option value="">Selecione um alvo</option>${targetRows.map(({target,distance}) => {
           const sheet = hydrateCharacter(target.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
           return `<option value="${escapeHtml(target.id)}" data-distance="${distance}">${escapeHtml(sheet.name || target.name)} — ${distance.toFixed(1)} m</option>`;
@@ -327,7 +355,10 @@ function initAttackEditor(tokenId: string | null) {
       const refreshAction = () => {
         const action = actions.find(entry => entry.id === actionSelect.value);
         if (!action || !summary) return;
-        summary.innerHTML = `<strong>${escapeHtml(action.name || action.kind)}</strong><span>${action.skillValue}% + ${action.bonus} • ${action.attacks} ataque(s) • ${action.rollMode === "advantage" ? "Vantagem" : action.rollMode === "disadvantage" ? "Desvantagem" : "Normal"}</span><span>Dano: ${escapeHtml(action.damageFormula || "não definido")} • Alcance: ${action.rangeMeters} m</span>${action.description ? `<small>${escapeHtml(action.description)}</small>` : ""}`;
+        summary.innerHTML = `<strong>${escapeHtml(action.name || action.kind)}</strong><span>${action.skillValue}% + ${action.bonus} • ${action.attacks} ataque(s)</span><span>Dano: ${escapeHtml(action.damageFormula || "não definido")} • Alcance: ${action.rangeMeters} m</span>${action.description ? `<small>${escapeHtml(action.description)}</small>` : ""}`;
+        (document.getElementById("attack-advantage-count") as HTMLInputElement).value = String(action.advantageCount ?? (action.rollMode === "advantage" ? 1 : 0));
+        (document.getElementById("attack-disadvantage-count") as HTMLInputElement).value = String(action.disadvantageCount ?? (action.rollMode === "disadvantage" ? 1 : 0));
+        (document.getElementById("attack-damage-bonus") as HTMLInputElement).value = String(action.damageBonus || 0);
         Array.from(targetSelect.options).forEach(option => {
           if (!option.value) return;
           const distance = Number(option.dataset.distance);
@@ -354,19 +385,23 @@ function initAttackEditor(tokenId: string | null) {
           const distance = await distanceMeters(targetItem);
           if (distance > action.rangeMeters) throw new Error(`Alvo fora do alcance (${distance.toFixed(1)} m / ${action.rangeMeters} m).`);
           const defense = calculateDerivedStats(targetSheet).defesaTotal;
+          const advantageCount = Math.max(0, Math.min(20, Number((document.getElementById("attack-advantage-count") as HTMLInputElement).value) || 0));
+          const disadvantageCount = Math.max(0, Math.min(20, Number((document.getElementById("attack-disadvantage-count") as HTMLInputElement).value) || 0));
+          const netRolls = Math.max(-20, Math.min(20, advantageCount - disadvantageCount));
+          const damageBonus = Number((document.getElementById("attack-damage-bonus") as HTMLInputElement).value) || 0;
           const chance = Math.max(1, Math.min(100, action.skillValue + action.bonus - defense));
+          const damageFormula = action.damageFormula.trim() + (damageBonus ? `${damageBonus > 0 ? "+" : ""}${damageBonus}` : "");
           const logs: string[] = []; const allRolls: number[] = []; let totalDamage = 0;
           const rank: Record<string, number> = { "ERRO CRÍTICO":0, FALHA:1, SUCESSO:2, ÓTIMO:3, CRÍTICO:4 };
           let best: NonNullable<RollLogEntry["outcome"]> = "FALHA";
           for (let n=0;n<action.attacks;n++) {
-            const dice = [Math.floor(Math.random()*100)+1];
-            if (action.rollMode !== "normal") dice.push(Math.floor(Math.random()*100)+1);
-            const roll = action.rollMode === "advantage" ? Math.min(...dice) : action.rollMode === "disadvantage" ? Math.max(...dice) : dice[0];
+            const dice = Array.from({length: Math.max(1, Math.abs(netRolls) + 1)}, () => Math.floor(Math.random()*100)+1);
+            const roll = netRolls > 0 ? Math.min(...dice) : netRolls < 0 ? Math.max(...dice) : dice[0];
             const outcome = (evaluateD100(roll,chance) ?? "FALHA") as NonNullable<RollLogEntry["outcome"]>; allRolls.push(...dice);
             if (rank[outcome] > rank[best]) best = outcome;
-            if (["CRÍTICO","ÓTIMO","SUCESSO"].includes(outcome) && action.damageFormula.trim()) {
-              const damage = rollWeaponDamage(action.damageFormula,source);
-              if (!damage) throw new Error(`Fórmula de dano inválida: ${action.damageFormula}`);
+            if (["CRÍTICO","ÓTIMO","SUCESSO"].includes(outcome) && damageFormula.trim()) {
+              const damage = rollWeaponDamage(damageFormula,source);
+              if (!damage) throw new Error(`Fórmula de dano inválida: ${damageFormula}`);
               const rd = outcome === "ÓTIMO" ? 0 : Math.max(0,targetSheet.armorRD||0);
               const applied = Math.max(0,damage.total-rd);
               allRolls.push(...damage.rolls);
@@ -382,7 +417,7 @@ function initAttackEditor(tokenId: string | null) {
             await syncAllHpBars(); await refreshSceneTokens();
           }
           triggerRoll({ label: `${action.kind}: ${action.name} → ${targetSheet.name || targetItem.name}`,
-            formula: `Chance ${chance}% • Defesa ${defense} • Distância ${distance.toFixed(1)} m • ${logs.join(" | ")}`,
+            formula: `Chance ${chance}% • Defesa ${defense} • Distância ${distance.toFixed(1)} m • Vantagens ${advantageCount} / Desvantagens ${disadvantageCount} • ${logs.join(" | ")}`,
             rolls: allRolls, total: totalDamage, target: chance, outcome: best });
           if (status) status.textContent = `${logs.join(" | ")}. Dano total: ${totalDamage} PV.`;
         } catch (error) { if (status) status.textContent = error instanceof Error ? error.message : "Falha ao executar ataque."; }
@@ -2462,7 +2497,7 @@ function renderTabCrafts(): string {
                 <input type="text" data-craft-field="notes" data-craft-id="${cr.id}" value="${escapeHtml(cr.notes)}" placeholder="Ex: 1d8 + BD • Corte" />
                 <button type="button" class="btn-danger-mini" data-del-craft="${cr.id}" ${cr.attackSourceKey ? 'disabled title="Este ataque é sincronizado com sua origem; remova a habilidade original para excluí-lo."' : ""}>✕</button>
               </div>
-              ${cr.type === "Arma" ? `<label class="craft-bd-toggle"><input type="checkbox" data-craft-include-bd="${cr.id}" ${(cr.includeBD ?? /\bBD\b/i.test(cr.notes || "")) ? "checked" : ""} /> Somar Bônus de Dano (BD) ao dano desta arma</label>` : ""}
+              ${cr.type === "Arma" ? `<label class="craft-bd-toggle"><input type="checkbox" data-craft-include-bd="${cr.id}" ${(cr.includeBD ?? /\bBD\b/i.test(cr.notes || "")) ? "checked" : ""} /> Somar Bônus de Dano (BD) ao dano desta arma</label><button type="button" class="btn btn-dark" data-craft-to-action="${cr.id}">＋ Enviar para ataques</button>` : ""}
               </div>
             </div>
           </div>
@@ -2725,6 +2760,24 @@ function bindTabCraftEvents() {
       scheduleSave();
     });
   });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-craft-to-action]").forEach(button => button.addEventListener("click", () => {
+    const craft = character.crafts.find(entry => entry.id === button.dataset.craftToAction);
+    if (!craft || craft.type !== "Arma") return;
+    const item = character.items.find(entry => entry.itemType === "Arma" && entry.name.trim().toLowerCase() === craft.name.trim().toLowerCase());
+    const existing = (character.combatActions || []).find(entry => entry.sourceCraftId === craft.id);
+    const action: CombatActionEntry = {
+      id: existing?.id || `act_${Date.now()}_${craft.id}`, name: craft.name || "Ataque sem nome", kind: "Ataque",
+      skillValue: craft.attackMode === "automatic" ? 100 : getCraftTotal(craft, character), bonus: 0, attacks: 1,
+      rollMode: "normal", advantageCount: 0, disadvantageCount: 0, damageBonus: 0,
+      damageFormula: getCraftDamageFormula(craft, item?.damage), rangeMeters: 1.5, damageType: "",
+      description: craft.notes || "", sourceCraftId: craft.id
+    };
+    character.combatActions ||= [];
+    if (existing) Object.assign(existing, action); else character.combatActions.push(action);
+    scheduleSave();
+    showSimpleToast("Ataque salvo", `"${action.name}" foi ${existing ? "atualizado" : "adicionado"} à lista de ataques. Ajuste alcance e detalhes na aba Combate.`);
+  }));
 
   document.querySelectorAll<HTMLInputElement>("[data-craft-include-bd]").forEach((input) => {
     input.addEventListener("change", () => {
