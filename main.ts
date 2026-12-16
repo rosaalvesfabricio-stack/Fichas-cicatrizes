@@ -442,6 +442,7 @@ function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacte
     chain: Math.max(0, Math.min(10, Number(raw.usurpationAffinities?.chain) || 0))
   };
   merged.magics = Array.isArray(raw.magics) ? raw.magics.map((entry) => ({ ...entry })) : [];
+  merged.combatActionsCollapsed = raw.combatActionsCollapsed === true;
   merged.combatActions = Array.isArray(raw.combatActions) ? raw.combatActions.map((entry) => ({
     id: String(entry.id || ("act_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6))),
     name: String(entry.name || ""), kind: entry.kind === "Magia" ? "Magia" : "Ataque",
@@ -449,7 +450,10 @@ function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacte
     attacks: Math.max(1, Math.min(20, Math.floor(Number(entry.attacks) || 1))),
     rollMode: entry.rollMode === "advantage" || entry.rollMode === "disadvantage" ? entry.rollMode : "normal",
     damageFormula: String(entry.damageFormula || ""), rangeMeters: Math.max(0, Number(entry.rangeMeters) || 0),
-    damageType: String(entry.damageType || ""), description: String(entry.description || "")
+    damageType: String(entry.damageType || ""), description: String(entry.description || ""),
+    advantageCount: Math.max(0, Math.min(20, Math.floor(Number(entry.advantageCount) || (entry.rollMode === "advantage" ? 1 : 0)))),
+    disadvantageCount: Math.max(0, Math.min(20, Math.floor(Number(entry.disadvantageCount) || (entry.rollMode === "disadvantage" ? 1 : 0)))),
+    damageBonus: Number(entry.damageBonus) || 0, sourceCraftId: typeof entry.sourceCraftId === "string" ? entry.sourceCraftId : undefined
   })) : [];
 
   // Migra fichas antigas para os 27 nomes oficiais, preservando pontos e bônus
@@ -2815,7 +2819,8 @@ function renderTabCombate(): string {
 
   const actionCards = (character.combatActions || []).map(action => `
     <article class="list-card combat-action-card">
-      <div class="panel-header"><strong>${escapeHtml(action.name || "Ação sem nome")}</strong><button type="button" class="btn-danger-mini" data-delete-combat-action="${escapeHtml(action.id)}">Excluir</button></div>
+      <div class="panel-header"><strong>${escapeHtml(action.name || "Ação sem nome")}</strong><div class="combat-action-card-tools"><button type="button" class="btn-icon" data-toggle-combat-action-details="${escapeHtml(action.id)}">Detalhes</button><button type="button" class="btn-danger-mini" data-delete-combat-action="${escapeHtml(action.id)}">Excluir</button></div></div>
+      <div class="combat-action-details" ${character.combatActionsCollapsed ? "hidden" : ""}>
       <div class="grid-3">
         <label class="field-group"><span>NOME</span><input data-combat-action-field="name" data-action-id="${escapeHtml(action.id)}" value="${escapeHtml(action.name)}" placeholder="Golpe / magia"/></label>
         <label class="field-group"><span>TIPO</span><select data-combat-action-field="kind" data-action-id="${escapeHtml(action.id)}"><option value="Ataque" ${action.kind==="Ataque"?"selected":""}>Ataque</option><option value="Magia" ${action.kind==="Magia"?"selected":""}>Magia</option></select></label>
@@ -2824,15 +2829,19 @@ function renderTabCombate(): string {
       <div class="grid-3">
         <label class="field-group"><span>BÔNUS</span><input type="number" data-combat-action-field="bonus" data-action-id="${escapeHtml(action.id)}" value="${action.bonus}"/></label>
         <label class="field-group"><span>QUANTIDADE DE ATAQUES</span><input type="number" min="1" max="20" data-combat-action-field="attacks" data-action-id="${escapeHtml(action.id)}" value="${action.attacks}"/></label>
-        <label class="field-group"><span>ROLAGEM</span><select data-combat-action-field="rollMode" data-action-id="${escapeHtml(action.id)}"><option value="normal" ${action.rollMode==="normal"?"selected":""}>Normal</option><option value="advantage" ${action.rollMode==="advantage"?"selected":""}>Vantagem</option><option value="disadvantage" ${action.rollMode==="disadvantage"?"selected":""}>Desvantagem</option></select></label>
+        <label class="field-group"><span>ROLAGEM PADRÃO</span><select data-combat-action-field="rollMode" data-action-id="${escapeHtml(action.id)}"><option value="normal" ${action.rollMode==="normal"?"selected":""}>Normal</option><option value="advantage" ${action.rollMode==="advantage"?"selected":""}>Vantagem</option><option value="disadvantage" ${action.rollMode==="disadvantage"?"selected":""}>Desvantagem</option></select></label>
+        <label class="field-group"><span>VANTAGENS</span><input type="number" min="0" max="20" data-combat-action-field="advantageCount" data-action-id="${escapeHtml(action.id)}" value="${action.advantageCount ?? (action.rollMode==="advantage"?1:0)}"/></label>
+        <label class="field-group"><span>DESVANTAGENS</span><input type="number" min="0" max="20" data-combat-action-field="disadvantageCount" data-action-id="${escapeHtml(action.id)}" value="${action.disadvantageCount ?? (action.rollMode==="disadvantage"?1:0)}"/></label>
       </div>
       <div class="grid-2">
         <label class="field-group"><span>DANO (FÓRMULA)</span><input data-combat-action-field="damageFormula" data-action-id="${escapeHtml(action.id)}" value="${escapeHtml(action.damageFormula)}" placeholder="1d8+BD"/></label>
+        <label class="field-group"><span>BÔNUS FIXO DE DANO</span><input type="number" data-combat-action-field="damageBonus" data-action-id="${escapeHtml(action.id)}" value="${action.damageBonus || 0}"/></label>
         <label class="field-group"><span>ALCANCE (METROS)</span><input type="number" min="0" step="0.5" data-combat-action-field="rangeMeters" data-action-id="${escapeHtml(action.id)}" value="${action.rangeMeters}"/></label>
       </div>
       <div class="grid-2">
         <label class="field-group"><span>TIPO DE DANO</span><input data-combat-action-field="damageType" data-action-id="${escapeHtml(action.id)}" value="${escapeHtml(action.damageType)}" placeholder="Corte, fogo, frio..."/></label>
         <label class="field-group"><span>EFEITO / DESCRIÇÃO</span><input data-combat-action-field="description" data-action-id="${escapeHtml(action.id)}" value="${escapeHtml(action.description)}" placeholder="Efeitos adicionais"/></label>
+      </div>
       </div>
     </article>`).join("");
 
@@ -2953,6 +2962,7 @@ function renderTabCombate(): string {
 
     <section class="panel-card">
       <div class="panel-header"><div><h2 class="section-title">ATAQUES &amp; MAGIAS CADASTRADOS</h2><p class="section-sub">Defina perícia, bônus, número de ataques, vantagem/desvantagem, dano e alcance. As configurações ficam salvas nesta ficha.</p></div><button id="btn-add-combat-action" type="button" class="btn btn-amber">+ Novo ataque / magia</button></div>
+      <div class="combat-actions-toolbar"><label><input type="checkbox" id="combat-actions-collapse-all" ${character.combatActionsCollapsed ? "checked" : ""}/> Ocultar detalhes dos ataques</label></div>
       <div class="derived-list">${actionCards || '<p class="section-sub">Nenhum ataque ou magia cadastrado.</p>'}</div>
     </section>
 
@@ -3138,7 +3148,7 @@ function bindTabCombateEvents() {
 
   document.getElementById("btn-add-combat-action")?.addEventListener("click", () => {
     character.combatActions ||= [];
-    character.combatActions.push({ id: `act_${Date.now()}`, name: "", kind: "Ataque", skillValue: 50, bonus: 0, attacks: 1, rollMode: "normal", damageFormula: "1d6", rangeMeters: 1.5, damageType: "", description: "" });
+    character.combatActions.push({ id: `act_${Date.now()}`, name: "", kind: "Ataque", skillValue: 50, bonus: 0, attacks: 1, rollMode: "normal", advantageCount: 0, disadvantageCount: 0, damageBonus: 0, damageFormula: "1d6", rangeMeters: 1.5, damageType: "", description: "" });
     renderTabContent(); scheduleSave();
   });
   document.querySelectorAll<HTMLElement>("[data-combat-action-field]").forEach(element => {
@@ -3151,12 +3161,27 @@ function bindTabCombateEvents() {
       else if (field === "bonus") action.bonus = Number(input.value) || 0;
       else if (field === "attacks") action.attacks = Math.max(1, Math.min(20, Math.floor(Number(input.value) || 1)));
       else if (field === "rangeMeters") action.rangeMeters = Math.max(0, Number(input.value) || 0);
+      else if (field === "advantageCount") action.advantageCount = Math.max(0, Math.min(20, Math.floor(Number(input.value) || 0)));
+      else if (field === "disadvantageCount") action.disadvantageCount = Math.max(0, Math.min(20, Math.floor(Number(input.value) || 0)));
+      else if (field === "damageBonus") action.damageBonus = Number(input.value) || 0;
       else if (field === "kind") action.kind = input.value === "Magia" ? "Magia" : "Ataque";
       else if (field === "rollMode") action.rollMode = input.value === "advantage" || input.value === "disadvantage" ? input.value : "normal";
       else if (field === "name" || field === "damageFormula" || field === "damageType" || field === "description") action[field] = input.value;
       scheduleSave();
     };
     element.addEventListener(element instanceof HTMLSelectElement ? "change" : "input", handler);
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-toggle-combat-action-details]").forEach(button => button.addEventListener("click", () => {
+    const details = button.closest(".combat-action-card")?.querySelector(".combat-action-details") as HTMLElement | null;
+    if (!details) return;
+    details.hidden = !details.hidden;
+    button.textContent = details.hidden ? "Detalhes +" : "Detalhes −";
+  }));
+  document.getElementById("combat-actions-collapse-all")?.addEventListener("change", event => {
+    character.combatActionsCollapsed = (event.currentTarget as HTMLInputElement).checked;
+    document.querySelectorAll<HTMLElement>(".combat-action-details").forEach(details => { details.hidden = character.combatActionsCollapsed === true; });
+    document.querySelectorAll<HTMLButtonElement>("[data-toggle-combat-action-details]").forEach(button => { button.textContent = character.combatActionsCollapsed ? "Detalhes +" : "Detalhes −"; });
+    scheduleSave();
   });
   document.querySelectorAll<HTMLButtonElement>("[data-delete-combat-action]").forEach(button => button.addEventListener("click", () => {
     character.combatActions = (character.combatActions || []).filter(entry => entry.id !== button.dataset.deleteCombatAction);
