@@ -5775,12 +5775,16 @@ async function pasteSelectedSavedGroup() {
   const selected = savedGroupRosters.find(group => group.id === selectedSavedGroupId);
   if (!selected || !selected.members.length) { showSimpleToast("Grupo vazio", "Este modelo não possui tokens para colar."); return; }
   try {
-    const copies = selected.members.map((saved,index) => {
-      const item = JSON.parse(JSON.stringify(saved)) as Item;
-      item.id = createSavedGroupId();
-      item.position = { x:saved.position.x + (index % 5) * 35, y:saved.position.y + Math.floor(index / 5) * 35 };
-      item.metadata = { ...item.metadata, [TOKEN_GROUP_KEY]:true };
-      return item;
+    const copies = selected.members.map((saved,index) => ({
+      ...JSON.parse(JSON.stringify(saved)),
+      id: createSavedGroupId(),
+      position: { x:saved.position.x + (index % 5) * 35, y:saved.position.y + Math.floor(index / 5) * 35 },
+      metadata: { ...saved.metadata, [TOKEN_GROUP_KEY]:true }
+    } as Item));
+    // A formação colada passa a ser a formação atual da aba Grupo.
+    const currentTokens = await OBR.scene.items.getItems(item => item.layer === "CHARACTER");
+    if (currentTokens.length) await OBR.scene.items.updateItems(currentTokens, drafts => {
+      for (const draft of drafts) draft.metadata[TOKEN_GROUP_KEY] = false;
     });
     await OBR.scene.items.addItems(copies);
     for (const item of copies) lastKnownTokenPositions.set(item.id,{ ...item.position });
