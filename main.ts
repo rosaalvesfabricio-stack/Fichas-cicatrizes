@@ -357,12 +357,12 @@ function initAttackEditor(tokenId: string | null) {
           const chance = Math.max(1, Math.min(100, action.skillValue + action.bonus - defense));
           const logs: string[] = []; const allRolls: number[] = []; let totalDamage = 0;
           const rank: Record<string, number> = { "ERRO CRÍTICO":0, FALHA:1, SUCESSO:2, ÓTIMO:3, CRÍTICO:4 };
-          let best: RollLogEntry["outcome"] = "FALHA";
+          let best: NonNullable<RollLogEntry["outcome"]> = "FALHA";
           for (let n=0;n<action.attacks;n++) {
             const dice = [Math.floor(Math.random()*100)+1];
             if (action.rollMode !== "normal") dice.push(Math.floor(Math.random()*100)+1);
             const roll = action.rollMode === "advantage" ? Math.min(...dice) : action.rollMode === "disadvantage" ? Math.max(...dice) : dice[0];
-            const outcome = evaluateD100(roll,chance) || "FALHA"; allRolls.push(...dice);
+            const outcome = (evaluateD100(roll,chance) ?? "FALHA") as NonNullable<RollLogEntry["outcome"]>; allRolls.push(...dice);
             if (rank[outcome] > rank[best]) best = outcome;
             if (["CRÍTICO","ÓTIMO","SUCESSO"].includes(outcome) && action.damageFormula.trim()) {
               const damage = rollWeaponDamage(action.damageFormula,source);
