@@ -1919,6 +1919,10 @@ function bindTopbarEvents() {
   const modal = document.getElementById("settings-modal");
   const urlInput = document.getElementById("discord-backend-url") as HTMLInputElement | null;
   const bestiaryKeyInput = document.getElementById("bestiary-upload-key") as HTMLInputElement | null;
+  document.getElementById("btn-close-sheet")?.addEventListener("click", () => {
+    if (obrReady) void OBR.action.close();
+  });
+
   document.getElementById("btn-settings")?.addEventListener("click", () => {
     if (urlInput) urlInput.value = localStorage.getItem(STORAGE_BACKEND_URL) || "";
     if (bestiaryKeyInput) bestiaryKeyInput.value = localStorage.getItem(STORAGE_BESTIARY_UPLOAD_KEY) || "";
