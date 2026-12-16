@@ -5640,7 +5640,7 @@ function bindTabItensEvents() {
 --------------------------------------------------------- */
 function renderTabOrigem(): string {
   const portrait = character.notes.portraitImage || "";
-  const safePortrait = /^(https?:\\/\\/|data:image\\/)/i.test(portrait) ? portrait : "";
+  const safePortrait = /^(https?:\/\/|data:image\/)/i.test(portrait) ? portrait : "";
   return `
     <section class="panel-card character-portrait-panel">
       <div class="panel-header">
@@ -5704,7 +5704,7 @@ function bindTabOrigemEvents() {
   };
   document.getElementById("nt-portrait-apply-url")?.addEventListener("click", () => {
     const value = urlInput?.value.trim() || "";
-    if (!/^https?:\\/\\//i.test(value)) {
+    if (!/^https?:\/\//i.test(value)) {
       if (status) status.textContent = "Informe um endereço de imagem iniciado por http:// ou https://.";
       return;
     }
