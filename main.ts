@@ -5144,17 +5144,36 @@ function updateGmButtonVisibility() {
   document.getElementById("btn-mestre")?.classList.toggle("hidden", !obrReady || playerRole !== "GM");
 }
 
+function parseHpAdjustment(expression: string): { delta: number; formula: string; rolls: number[] } | null {
+  const clean = expression.replace(/\\s+/g, "").toLowerCase();
+  if (!clean) return null;
+  const sign = clean.startsWith("-") ? -1 : 1;
+  const unsigned = clean.startsWith("+") || clean.startsWith("-") ? clean.slice(1) : clean;
+  if (/^\\d+$/.test(unsigned)) {
+    const amount = Number(unsigned);
+    return Number.isSafeInteger(amount) ? { delta: sign * amount, formula: clean, rolls: [] } : null;
+  }
+  const rolled = parseAndRollDice(unsigned);
+  if (!rolled) return null;
+  return { delta: sign * rolled.total, formula: clean, rolls: rolled.rolls };
+}
+
 function renderTabMesa(): string {
   const rows = sceneTokens.filter(t => t.inBattle && t.hasSheet && t.sheet).map(t => {
     const s=t.sheet!;
     const st=calculateDerivedStats(s);
     const npc=s.characterType==="NPC";
     const canSee=playerRole==="GM" || !npc;
+    const canEditHp=playerRole==="GM" || canAccessCharacterSheet(s,t.ownerId);
+    const hpControl = canEditHp
+      ? `<label class="initiative-hp-edit">PV <input type="number" step="1" data-initiative-hp="${escapeHtml(t.id)}" value="${s.hpCurrent}" aria-label="HP atual de ${escapeHtml(s.name || t.name)}"/> / ${st.hpMax}</label>
+         <span class="initiative-hp-adjust"><input type="text" data-hp-adjustment="${escapeHtml(t.id)}" placeholder="+5 ou -1d8" aria-label="Fórmula de ajuste de HP"/><button type="button" class="mini-d100" data-apply-hp-adjustment="${escapeHtml(t.id)}">Aplicar</button></span>`
+      : `Vida: ${s.hpCurrent}/${st.hpMax}`;
     return { initiative:st.iniciativa, html:`
-      <div class="derived-row">
-        <div><span class="derived-title">${escapeHtml(s.name || t.name)} <span class="panel-tag">${npc ? "NPC" : "JOGADOR"}</span></span>
-        <span class="derived-formula">Iniciativa: <strong>${st.iniciativa}</strong>${canSee ? ` | Vida: ${s.hpCurrent}/${st.hpMax} | Defesa: ${st.defesaTotal} | RD: ${s.armorRD || 0}${s.rdDamageType ? ` (${escapeHtml(s.rdDamageType)})` : ""}` : " | Dados vitais ocultos"}</span></div>
-        ${playerRole === "GM" || !npc ? `<button type="button" class="mini-d100" data-open-party-token="${t.id}">Abrir Ficha</button>` : ""}
+      <div class="derived-row initiative-row">
+        <div class="initiative-info"><span class="derived-title">${escapeHtml(s.name || t.name)} <span class="panel-tag">${npc ? "NPC" : "JOGADOR"}</span></span>
+        <span class="derived-formula">Iniciativa: <strong>${st.iniciativa}</strong>${canSee ? ` | ${hpControl} | Defesa: ${st.defesaTotal} | RD: ${s.armorRD || 0}${s.rdDamageType ? ` (${escapeHtml(s.rdDamageType)})` : ""}` : " | Dados vitais ocultos"}</span></div>
+        ${playerRole === "GM" || !npc ? `<button type="button" class="mini-d100" data-open-party-token="${escapeHtml(t.id)}">Abrir Ficha</button>` : ""}
       </div>`};
   }).sort((a,b)=>b.initiative-a.initiative).map(x=>x.html).join("");
   const logRows=rollLog.map(r=>`
@@ -5423,6 +5442,31 @@ function bindTabMesaEvents() {
     if(res)triggerRoll({label:`Dado Rápido (${expr})`,formula:res.clean,rolls:res.rolls,total:res.total});
   }));
   document.getElementById("btn-refresh-party")?.addEventListener("click",()=>void refreshSceneTokens());
+  document.querySelectorAll<HTMLInputElement>("[data-initiative-hp]").forEach(input=>input.addEventListener("change",async()=>{
+    if(playerRole!=="GM" && !sceneTokens.some(t=>t.id===input.dataset.initiativeHp && canAccessCharacterSheet(t.sheet,t.ownerId)))return;
+    const token=sceneTokens.find(t=>t.id===input.dataset.initiativeHp);
+    if(!token?.sheet)return;
+    const current=Number(input.value);
+    if(!Number.isFinite(current)){showSimpleToast("HP inválido","Informe um valor numérico.");return;}
+    try {
+      await updateTokenHp(token.id,Math.max(0,Math.floor(current)),calculateDerivedStats(token.sheet).hpMax);
+      showSimpleToast("HP atualizado",`${token.name}: ${Math.max(0,Math.floor(current))} PV.`);
+    } catch { showSimpleToast("Erro ao salvar","Não foi possível atualizar o HP do token."); }
+  }));
+  document.querySelectorAll<HTMLButtonElement>("[data-apply-hp-adjustment]").forEach(button=>button.addEventListener("click",async()=>{
+    const tokenId=button.dataset.applyHpAdjustment!;
+    const token=sceneTokens.find(t=>t.id===tokenId);
+    if(!token?.sheet || (playerRole!=="GM" && !canAccessCharacterSheet(token.sheet,token.ownerId)))return;
+    const field=document.querySelector<HTMLInputElement>(`[data-hp-adjustment="${tokenId}"]`);
+    const adjustment=parseHpAdjustment(field?.value || "");
+    if(!adjustment){showSimpleToast("Fórmula inválida","Use +5, -8, +1d8 ou -2d6+3.");return;}
+    const next=Math.max(0,Math.min(calculateDerivedStats(token.sheet).hpMax,token.sheet.hpCurrent+adjustment.delta));
+    try {
+      await updateTokenHp(tokenId,next,calculateDerivedStats(token.sheet).hpMax);
+      const rollText=adjustment.rolls.length ? ` (dados: ${adjustment.rolls.join(", ")})` : "";
+      showSimpleToast("HP ajustado",`${token.name}: ${token.sheet.hpCurrent} → ${next} PV${rollText}.`);
+    } catch { showSimpleToast("Erro ao salvar","Não foi possível aplicar o ajuste de HP."); }
+  }));
   document.querySelectorAll<HTMLElement>("[data-open-party-token]").forEach(btn=>btn.addEventListener("click",()=>{
     const found=sceneTokens.find(t=>t.id===btn.dataset.openPartyToken);if(!found?.sheet)return;
     activeTokenId=found.id;character=hydrateCharacter(found.sheet);currentTab="base";
