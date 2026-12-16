@@ -679,7 +679,7 @@ function initOwlbearSDK() {
     OBR.party.onChange(() => void refreshTradeParty());
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
-    const iconUrl = new URL("./icon.svg", window.location.href).href;
+    const iconUrl = new URL("./icon.svg?v=0.9.32", window.location.href).href;
 
     // Atalho separado na barra de ferramentas do Owlbear para abrir direto na aba Mesa.
     // A Action principal do manifest continua abrindo a ficha normalmente.
