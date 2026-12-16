@@ -2060,3 +2060,19 @@ textarea {
 @media (max-width: 640px) {
   .btn-close-sheet { flex: 1 1 100%; }
 }
+
+
+/* Temas adicionais */
+:root[data-theme="blood"] {--bg-obsidian:#100809;--bg-panel:#211113;--bg-card:#2c171b;--bg-input:#160b0e;--border-subtle:#593039;--border-gold:#8f3947;--gold-bright:#ffb0ad;--gold-muted:#ce777b;--amber-accent:#c34b57;--crimson-hover:#ff7777;--text-main:#f7e8e8;--text-muted:#c19a9d;--bg-glow:#32151c;--bg-topbar:#281116;--header-highlight:rgba(195,75,87,.16);--button-dark:#382026;--button-dark-hover:#512a33;--button-primary-top:#c34b57;--button-primary-bottom:#822c3a;--button-primary-border:#ed8790;--button-danger-top:#b82020;--button-danger-bottom:#861313;--button-danger-border:#e04848;}
+:root[data-theme="abyss"] {--bg-obsidian:#050b12;--bg-panel:#0d1925;--bg-card:#142536;--bg-input:#08121c;--border-subtle:#263e52;--border-gold:#315d78;--gold-bright:#8de4ef;--gold-muted:#70b8c8;--amber-accent:#269db4;--crimson-hover:#d35e75;--text-main:#e5f4f8;--text-muted:#91aebc;--bg-glow:#10283a;--bg-topbar:#102233;--header-highlight:rgba(38,157,180,.16);--button-dark:#1a3041;--button-dark-hover:#26465d;--button-primary-top:#269db4;--button-primary-bottom:#17657d;--button-primary-border:#78d5e2;}
+:root[data-theme="violet"] {--bg-obsidian:#0d0915;--bg-panel:#191225;--bg-card:#241a34;--bg-input:#100b19;--border-subtle:#443354;--border-gold:#694b88;--gold-bright:#d9b5ff;--gold-muted:#b18bd6;--amber-accent:#9c68c8;--crimson-hover:#db6d91;--text-main:#f1eafa;--text-muted:#b4a4c5;--bg-glow:#29183b;--bg-topbar:#21162f;--header-highlight:rgba(156,104,200,.16);--button-dark:#30233e;--button-dark-hover:#433052;--button-primary-top:#9c68c8;--button-primary-bottom:#68418e;--button-primary-border:#c6a0eb;}
+:root[data-theme="ashen"] {--bg-obsidian:#111315;--bg-panel:#202326;--bg-card:#2b3034;--bg-input:#171a1c;--border-subtle:#454b50;--border-gold:#777f85;--gold-bright:#d6dadd;--gold-muted:#aeb6bb;--amber-accent:#929da4;--crimson-hover:#d16b65;--text-main:#edf0f1;--text-muted:#aab2b7;--bg-glow:#343a3e;--bg-topbar:#292e32;--header-highlight:rgba(146,157,164,.16);--button-dark:#343a3e;--button-dark-hover:#454d52;--button-primary-top:#929da4;--button-primary-bottom:#626d74;--button-primary-border:#c3cbd0;}
+
+/* Recolhimento de ataques separado dos botões de cada cartão. */
+.combat-actions-toolbar{justify-content:flex-start;margin:8px 0 12px;padding:8px 10px;border:1px solid var(--border-subtle);border-radius:6px;background:var(--bg-card);font-size:.82rem;}
+.combat-actions-toolbar label{display:inline-flex;align-items:center;gap:9px;width:auto;max-width:100%;line-height:1.35;white-space:normal;}
+.combat-actions-toolbar input{flex:0 0 auto;width:16px;height:16px;margin:0;}
+.combat-action-card > .panel-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+.combat-action-card > .panel-header > strong{flex:1 1 180px;min-width:0;overflow-wrap:anywhere;}
+.combat-action-card-tools{display:flex;flex:0 0 auto;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;}
+.combat-action-card-tools > button{position:static;flex:0 0 auto;min-width:64px;}
