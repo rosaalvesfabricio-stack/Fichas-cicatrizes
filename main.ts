@@ -5448,9 +5448,11 @@ function bindTabMesaEvents() {
     if(!token?.sheet)return;
     const current=Number(input.value);
     if(!Number.isFinite(current)){showSimpleToast("HP inválido","Informe um valor numérico.");return;}
+    const maximum=calculateDerivedStats(token.sheet).hpMax;
+    const normalized=Math.max(0,Math.min(maximum,Math.floor(current)));
     try {
-      await updateTokenHp(token.id,Math.max(0,Math.floor(current)),calculateDerivedStats(token.sheet).hpMax);
-      showSimpleToast("HP atualizado",`${token.name}: ${Math.max(0,Math.floor(current))} PV.`);
+      await updateTokenHp(token.id,normalized,maximum);
+      showSimpleToast("HP atualizado",`${token.name}: ${normalized} PV.`);
     } catch { showSimpleToast("Erro ao salvar","Não foi possível atualizar o HP do token."); }
   }));
   document.querySelectorAll<HTMLButtonElement>("[data-apply-hp-adjustment]").forEach(button=>button.addEventListener("click",async()=>{
