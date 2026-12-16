@@ -2029,3 +2029,34 @@ textarea {
 #attack-editor-status { color: var(--text-main); font-size: .82rem; line-height: 1.45; }
 
 .combat-action-card-tools{display:flex;align-items:center;gap:6px}.combat-action-details[hidden]{display:none!important}.combat-actions-toolbar{display:flex;justify-content:flex-end;margin:-4px 0 12px;color:var(--text-muted);font-size:.75rem}.combat-actions-toolbar label{display:flex;align-items:center;gap:7px;cursor:pointer}.combat-actions-toolbar input{accent-color:var(--gold-bright)}
+
+
+/* Botão para fechar a ficha pelo próprio painel da extensão Owlbear. */
+.btn-close-sheet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid rgba(190, 65, 55, .72);
+  border-radius: 6px;
+  background: linear-gradient(180deg, #572522, #321715);
+  color: #f4d7d2;
+  font: 700 .72rem var(--font-sans);
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, transform .15s ease;
+}
+.btn-close-sheet > span:first-child { font-size: 1rem; line-height: 1; }
+.btn-close-sheet:hover {
+  border-color: #ef766b;
+  background: linear-gradient(180deg, #71302b, #48201d);
+  transform: translateY(-1px);
+}
+.btn-close-sheet:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .btn-close-sheet { flex: 1 1 100%; }
+}
