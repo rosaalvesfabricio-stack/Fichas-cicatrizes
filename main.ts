@@ -3248,7 +3248,7 @@ function bindTabCombateEvents() {
       else if (field === "disadvantageCount") action.disadvantageCount = Math.max(0, Math.min(20, Math.floor(Number(input.value) || 0)));
       else if (field === "damageBonus") action.damageBonus = Number(input.value) || 0;
       else if (field === "kind") action.kind = input.value === "Magia" ? "Magia" : "Ataque";
-      else if (field === "rollMode") action.rollMode = input.value === "advantage" || input.value === "disadvantage" ? input.value : "normal";
+      else if (field === "rollMode") { action.rollMode = input.value === "advantage" || input.value === "disadvantage" ? input.value : "normal"; action.advantageCount = action.rollMode === "advantage" ? 1 : 0; action.disadvantageCount = action.rollMode === "disadvantage" ? 1 : 0; }
       else if (field === "name" || field === "damageFormula" || field === "damageType" || field === "description") action[field] = input.value;
       scheduleSave();
     };
