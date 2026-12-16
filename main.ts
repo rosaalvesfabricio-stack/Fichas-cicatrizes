@@ -855,22 +855,42 @@ async function upsertHpBarParts(
     });
     const position = { x: part.x, y };
     if (found) {
-      await updateItems([found.id], (drafts) => {
-        for (const draft of drafts) {
-          const shape = draft as unknown as {
-            width: number;
-            height: number;
-            position: { x: number; y: number };
-            style: { fillColor: string };
-            visible: boolean;
-          };
-          shape.width = part.width;
-          shape.height = height;
-          shape.position = position;
-          shape.style.fillColor = part.color;
-          shape.visible = visible;
-        }
-      });
+      const current = found as unknown as {
+        width: number;
+        height: number;
+        position: { x: number; y: number };
+        style: { fillColor: string };
+        visible: boolean;
+      };
+      // OBR emite onChange também para atualizações de shapes. Regravar a barra
+      // em toda sincronização provoca redesenho contínuo (efeito de piscada).
+      // Só atualizamos quando algum valor visual realmente mudou.
+      const nearlyEqual = (a: number, b: number) => Math.abs(a - b) < 0.1;
+      const unchanged =
+        nearlyEqual(current.width, part.width) &&
+        nearlyEqual(current.height, height) &&
+        nearlyEqual(current.position?.x ?? Number.NaN, position.x) &&
+        nearlyEqual(current.position?.y ?? Number.NaN, position.y) &&
+        current.style?.fillColor === part.color &&
+        current.visible === visible;
+      if (!unchanged) {
+        await updateItems([found.id], (drafts) => {
+          for (const draft of drafts) {
+            const shape = draft as unknown as {
+              width: number;
+              height: number;
+              position: { x: number; y: number };
+              style: { fillColor: string };
+              visible: boolean;
+            };
+            shape.width = part.width;
+            shape.height = height;
+            shape.position = position;
+            shape.style.fillColor = part.color;
+            shape.visible = visible;
+          }
+        });
+      }
     } else {
       const shape = buildShape()
         .shapeType("RECTANGLE")
