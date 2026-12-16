@@ -85,7 +85,7 @@ type TabId =
 let currentTab: TabId = "base";
 let character: CicatrizesCharacter = loadLocalSheet();
 let activeTokenId: string | null = null;
-let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; inBattle: boolean; ownerId?: string; sheet?: CicatrizesCharacter }> = [];
+let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; inBattle: boolean; ownerId?: string; sheet?: CicatrizesCharacter; conditions?: CombatCondition[] }> = [];
 type CombatCondition = { id: string; name: string; emoji: string; remainingTurns: number | null; createdAt: number };
 type CombatTurnState = { active: boolean; round: number; groupIndex: number; groups: string[][]; updatedAt: number };
 let combatTurnState: CombatTurnState = { active: false, round: 1, groupIndex: 0, groups: [], updatedAt: 0 };
@@ -788,7 +788,7 @@ async function advanceCombatTurn() {
 
 async function stopCombatTurns() {
   if (playerRole !== "GM" || !combatTurnState.active) return;
-  await persistCombatTurnState({ active: false, round: combatTurnState.round, groupIndex: 0, groups: [] });
+  await persistCombatTurnState({ active: false, round: combatTurnState.round, groupIndex: 0, groups: [], updatedAt: Date.now() });
   showSimpleToast("Combate encerrado", "O movimento livre foi liberado.");
 }
 
@@ -1607,7 +1607,7 @@ function bindTopbarEvents() {
     character = createBlankCharacter();
     if (activeTokenId) {
       const token = sceneTokens.find(item => item.id === activeTokenId);
-      if (token) character.name = getTokenText(token) || token.name;
+      if (token) character.name = token.name;
     }
     renderAll();
     scheduleSave();
