@@ -637,6 +637,23 @@ function initOwlbearSDK() {
   OBR.onReady(async () => {
     obrReady = true;
 
+    // Ao fechar a ficha pelo botão lateral (inclusive por clique fora),
+    // encerra popovers auxiliares da extensão. Sem isso, um iframe auxiliar
+    // pode continuar sobre a mesa e interceptar cliques nas ferramentas do Owlbear.
+    OBR.action.onOpenChange((isOpen) => {
+      if (isOpen) return;
+      const popoverIds = [
+        HP_EDITOR_POPOVER_ID,
+        `${EXT_ID}/attack-popover`,
+        `${EXT_ID}/mesa-popover`
+      ];
+      for (const popoverId of popoverIds) {
+        void OBR.popover.close(popoverId).catch(() => {
+          // Ignora popovers que já foram fechados pelo próprio Owlbear.
+        });
+      }
+    });
+
     // manifest.json define limites máximos; a Action API ajusta o tamanho
     // efetivo do popover aberto. Aplicar aqui evita depender do tamanho padrão
     // escolhido pelo Owlbear ao carregar a extensão.
