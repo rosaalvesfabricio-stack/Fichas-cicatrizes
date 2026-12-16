@@ -450,7 +450,7 @@ function initAttackEditor(tokenId: string | null) {
 function bindThemeSelector() {
   const selector = document.getElementById("theme-selector") as HTMLSelectElement | null;
   if (!selector) return;
-  const allowedThemes = ["ember", "forest", "steel", "parchment"];
+  const allowedThemes = ["ember", "forest", "steel", "parchment", "blood", "abyss", "violet", "ashen"];
   const savedTheme = localStorage.getItem(STORAGE_THEME);
   const theme = savedTheme && allowedThemes.includes(savedTheme) ? savedTheme : "ember";
 
@@ -2383,6 +2383,28 @@ function renderTabBase(): string {
       ` : ""}
     </section>
 
+    <section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">PERÍCIAS (A PARTIR DO MÍNIMO RACIAL)</h2>
+          <p class="section-sub">Até 50, cada ponto investido compra +1%. Acima de 50, cada +1% custa 2 pontos. O contador soma os pontos realmente gastos.</p>
+        </div>
+        <div class="skills-toolbar">
+          <span id="skills-pts-counter" class="panel-tag">Pontos Gastos (Perícias + Ofícios): ${stats.skillPointsSpent}</span>
+          <input id="skill-search" class="skills-search" type="text" placeholder="Filtrar perícia..." value="${escapeHtml(skillSearchQuery)}" />
+          <select id="skill-cat-filter" style="width:150px;">
+            ${["Todas", "Combate", "Física", "Exploração", "Mística", "Social"]
+              .map((c) => `<option value="${c}" ${skillCategoryFilter === c ? "selected" : ""}>${c}</option>`)
+              .join("")}
+          </select>
+        </div>
+      </div>
+
+      <div class="skills-grid">
+        ${skillsHtml}
+      </div>
+    </section>
+
     <section class="split-attr-derived">
       <div class="panel-card">
         <div class="panel-header">
@@ -2468,27 +2490,7 @@ function renderTabBase(): string {
       </div>
     </section>
 
-    <section class="panel-card">
-      <div class="panel-header">
-        <div>
-          <h2 class="section-title">PERÍCIAS (A PARTIR DO MÍNIMO RACIAL)</h2>
-          <p class="section-sub">Até 50, cada ponto investido compra +1%. Acima de 50, cada +1% custa 2 pontos. O contador soma os pontos realmente gastos.</p>
-        </div>
-        <div class="skills-toolbar">
-          <span id="skills-pts-counter" class="panel-tag">Pontos Gastos (Perícias + Ofícios): ${stats.skillPointsSpent}</span>
-          <input id="skill-search" class="skills-search" type="text" placeholder="Filtrar perícia..." value="${escapeHtml(skillSearchQuery)}" />
-          <select id="skill-cat-filter" style="width:150px;">
-            ${["Todas", "Combate", "Física", "Exploração", "Mística", "Social"]
-              .map((c) => `<option value="${c}" ${skillCategoryFilter === c ? "selected" : ""}>${c}</option>`)
-              .join("")}
-          </select>
-        </div>
-      </div>
 
-      <div class="skills-grid">
-        ${skillsHtml}
-      </div>
-    </section>
 
   `;
 }
