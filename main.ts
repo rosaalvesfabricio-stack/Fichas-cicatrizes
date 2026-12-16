@@ -308,7 +308,7 @@ function initAttackEditor(tokenId: string | null) {
         const y = Math.max(-dragCard.offsetTop, Math.min(maxY - dragCard.offsetTop, offsetY + event.clientY - startY));
         dragCard.style.transform = `translate(${x}px, ${y}px)`;
       });
-      const finishDrag = event => { if (dragHandle.hasPointerCapture(event.pointerId)) dragHandle.releasePointerCapture(event.pointerId); };
+      const finishDrag = (event: PointerEvent) => { if (dragHandle.hasPointerCapture(event.pointerId)) dragHandle.releasePointerCapture(event.pointerId); };
       dragHandle.addEventListener("pointerup", finishDrag); dragHandle.addEventListener("pointercancel", finishDrag);
     }
     try {
