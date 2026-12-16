@@ -310,6 +310,8 @@ export interface CicatrizesCharacter {
   };
 
   notes: {
+    /** URL http(s) ou imagem comprimida em data URL. */
+    portraitImage?: string;
     concept: string;
     vowsAndTaboos: string;
     contacts: string;
