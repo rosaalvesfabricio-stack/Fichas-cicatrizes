@@ -1947,3 +1947,49 @@ textarea {
 .faith-feat-card p{margin:5px 0 0;font-size:.74rem;line-height:1.5}
 .faith-feat-card button{flex:0 0 auto;min-width:110px}
 @media(max-width:700px){.faith-rules-grid{grid-template-columns:minmax(0,1fr)}.faith-feat-card{flex-direction:column}.faith-feat-card button{width:100%}}
+
+
+/* Controles de vida diretamente na ordem de iniciativa. */
+.initiative-info { min-width: 0; flex: 1; }
+.initiative-hp-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.initiative-hp-edit input {
+  width: 58px;
+  min-width: 0;
+  padding: 3px 5px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: var(--bg-input);
+  color: var(--text-main);
+  font: 600 0.72rem var(--font-mono);
+  text-align: center;
+}
+.initiative-hp-adjust {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 5px;
+}
+.initiative-hp-adjust input {
+  width: 105px;
+  min-width: 0;
+  padding: 3px 5px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: var(--bg-input);
+  color: var(--text-main);
+  font: 0.68rem var(--font-mono);
+}
+.initiative-hp-adjust .mini-d100 {
+  padding: 4px 7px;
+}
+@media (max-width: 640px) {
+  .initiative-row { align-items: flex-start; }
+  .initiative-info .derived-formula { line-height: 1.9; }
+  .initiative-hp-adjust { margin-left: 0; }
+}
