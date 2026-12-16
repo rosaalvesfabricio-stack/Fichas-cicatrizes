@@ -24,7 +24,6 @@ import {
   SheetAuditEntry,
   calculateDerivedStats,
   createBlankCharacter,
-  createExampleCharacter,
   enforceRaceMinimums,
   evaluateD100,
   formatSigned,
@@ -369,7 +368,7 @@ function loadLocalSheet(): CicatrizesCharacter {
       // tenta a chave legada antes de usar a ficha de exemplo
     }
   }
-  return createExampleCharacter();
+  return createBlankCharacter();
 }
 
 function saveLocalSheet(char: CicatrizesCharacter) {
@@ -1131,7 +1130,7 @@ function renderTokenSelector() {
   select.disabled = isPlayerInRoom && available.length === 0;
   if (!activeTokenId && !isPlayerInRoom) select.value = "local";
 
-  const playerOnlyHide = ["btn-new", "btn-example", "btn-import"];
+  const playerOnlyHide = ["btn-new", "btn-import"];
   for (const id of playerOnlyHide) {
     const button = document.getElementById(id);
     if (button) button.hidden = isPlayerInRoom;
@@ -1420,19 +1419,23 @@ function bindTopbarEvents() {
   });
 
   document.getElementById("btn-new")?.addEventListener("click", () => {
-    character = createBlankCharacter();
-    renderAll();
-    scheduleSave();
-    recordAudit("ADD", "Ficha", "Nova ficha em branco criada");
-    showSimpleToast("Nova Ficha Criada", "Atributos iniciados nos mínimos da raça e sub-raça.");
-  });
+    const targetName = activeTokenId
+      ? sceneTokens.find(token => token.id === activeTokenId)?.name || "token selecionado"
+      : "ficha local deste navegador";
+    const confirmed = window.confirm(
+      `Criar uma ficha nova em branco para ${targetName}?\n\nOs dados atuais desta ficha serão substituídos permanentemente.`
+    );
+    if (!confirmed) return;
 
-  document.getElementById("btn-example")?.addEventListener("click", () => {
-    character = createExampleCharacter();
+    character = createBlankCharacter();
+    if (activeTokenId) {
+      const token = sceneTokens.find(item => item.id === activeTokenId);
+      if (token) character.name = getTokenText(token) || token.name;
+    }
     renderAll();
     scheduleSave();
-    recordAudit("MODIFY", "Ficha", "Ficha de exemplo (Kaelen de Thur) carregada");
-    showSimpleToast("Exemplo Carregado", "Ficha de Kaelen de Thur preenchida.");
+    recordAudit("ADD", "Ficha", "Ficha atual limpa e reiniciada em branco após confirmação");
+    showSimpleToast("Nova Ficha Criada", "A ficha foi limpa e reiniciada com os valores mínimos.");
   });
 
   document.getElementById("btn-export")?.addEventListener("click", () => {
