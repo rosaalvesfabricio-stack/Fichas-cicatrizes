@@ -199,6 +199,20 @@ export interface IncarnateAttackEntry {
   notes: string;
 }
 
+export interface CombatActionEntry {
+  id: string;
+  name: string;
+  kind: "Ataque" | "Magia";
+  skillValue: number;
+  bonus: number;
+  attacks: number;
+  rollMode: "normal" | "advantage" | "disadvantage";
+  damageFormula: string;
+  rangeMeters: number;
+  damageType: string;
+  description: string;
+}
+
 export interface CicatrizesCharacter {
   version: string;
   /** Versão do modelo de investimento: 2 = custo dobrado acima de 50. */
@@ -253,6 +267,7 @@ export interface CicatrizesCharacter {
   incarnateAxis: string;
   incarnateCorruption: number;
   incarnateAttacks: IncarnateAttackEntry[];
+  combatActions?: CombatActionEntry[];
 
   skills: SkillEntry[];
   crafts: CraftSkillEntry[];
@@ -621,6 +636,7 @@ export function createBlankCharacter(raceName = "Humano", subraceName?: string):
     incarnateAxis: "",
     incarnateCorruption: 0,
     incarnateAttacks: [],
+    combatActions: [],
 
     skills: createDefaultSkills(),
     crafts: [],
