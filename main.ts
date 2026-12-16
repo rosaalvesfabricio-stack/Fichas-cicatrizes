@@ -849,12 +849,19 @@ async function syncConditionLabels(tokens: Item[]) {
     const conditions = Array.isArray(token.metadata[TOKEN_CONDITIONS_KEY]) ? token.metadata[TOKEN_CONDITIONS_KEY] as CombatCondition[] : [];
     conditions.forEach((condition,index) => desired.set(token.id + "-cicatrizes-condition-" + condition.id, { token, condition, index }));
   }
-  const obsolete = labels.filter(label => !desired.has(label.id));
+  const existing = new Map(labels.map(label => [label.id, label]));
+  const obsolete = labels.filter(label => {
+    const entry = desired.get(label.id);
+    if (!entry) return true;
+    const data = label.metadata[CONDITION_LABEL_META_KEY] as { labelText?: string } | undefined;
+    const text = entry.condition.emoji + " " + entry.condition.name + (entry.condition.remainingTurns === null ? "" : " (" + entry.condition.remainingTurns + ")");
+    return data?.labelText !== text;
+  });
   if (obsolete.length) await OBR.scene.items.deleteItems(obsolete.map(label => label.id));
-  const existing = new Set(labels.filter(label => desired.has(label.id)).map(label => label.id));
+  const replacedIds = new Set(obsolete.map(label => label.id));
   const additions: Item[] = [];
   for (const [id, entry] of desired) {
-    if (existing.has(id)) continue;
+    if (existing.has(id) && !replacedIds.has(id)) continue;
     const bounds = await OBR.scene.items.getItemBounds([entry.token.id]);
     const text = entry.condition.emoji + " " + entry.condition.name + (entry.condition.remainingTurns === null ? "" : " (" + entry.condition.remainingTurns + ")");
     const label = buildLabel().id(id).plainText(text).fontFamily("Arial").fontSize(14).fontWeight(700)
@@ -862,7 +869,7 @@ async function syncConditionLabels(tokens: Item[]) {
       .pointerHeight(0).pointerDirection("UP")
       .position({ x: bounds.min.x, y: bounds.min.y - 18 - entry.index * 19 })
       .attachedTo(entry.token.id).layer("TEXT").locked(true).disableHit(true)
-      .metadata({ [CONDITION_LABEL_META_KEY]: { tokenId: entry.token.id, conditionId: entry.condition.id } })
+      .metadata({ [CONDITION_LABEL_META_KEY]: { tokenId: entry.token.id, conditionId: entry.condition.id, labelText: text } })
       .visible(entry.token.visible).build();
     additions.push(label);
   }
