@@ -668,7 +668,7 @@ function initOwlbearSDK() {
         // Barras e marcadores estão anexados ao token e acompanham movimento,
         // escala e rotação nativamente. Não sincronizar a ficha a cada frame
         // de arraste evita uma fila de atualizações concorrentes e flicker.
-        return [item.id, item.name, getTokenText(item), item.createdUserId, sheet?.name, sheet?.hpCurrent, sheet ? calculateDerivedStats(sheet).hpMax : null, sheet?.hideHpBarForPlayers, sheet?.showHpBar, sheet?.characterType, item.metadata[COMBAT_META_KEY] !== undefined];
+        return [item.id, item.name, getTokenText(item), item.createdUserId, sheet?.name, sheet?.hpCurrent, sheet ? calculateDerivedStats(sheet).hpMax : null, sheet?.hideHpBarForPlayers, sheet?.showHpBar, sheet?.characterType, item.metadata[COMBAT_META_KEY] !== undefined, JSON.stringify(item.metadata[TOKEN_CONDITIONS_KEY] || [])];
       }).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
       if (signature !== lastSceneCharacterSignature) {
         lastSceneCharacterSignature = signature;
@@ -857,7 +857,7 @@ async function syncConditionLabels(tokens: Item[]) {
     const bounds = await OBR.scene.items.getItemBounds([entry.token.id]);
     const text = entry.condition.emoji + " " + entry.condition.name + (entry.condition.remainingTurns === null ? "" : " (" + entry.condition.remainingTurns + ")");
     const label = buildLabel().id(id).plainText(text).fontFamily("Arial").fontSize(14).fontWeight(700)
-      .fillColor("#ffffff").fillOpacity(1).backgroundOpacity(0.88).padding(4).cornerRadius(4)
+      .fillOpacity(1).backgroundOpacity(0.88).padding(4).cornerRadius(4)
       .pointerHeight(0).pointerDirection("UP")
       .position({ x: bounds.min.x, y: bounds.min.y - 18 - entry.index * 19 })
       .attachedTo(entry.token.id).layer("TEXT").locked(true).disableHit(true)
