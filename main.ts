@@ -5339,6 +5339,7 @@ function parseHpAdjustment(expression: string): { delta: number; formula: string
 }
 
 function renderTabMesa(): string {
+  const activeGroup = combatTurnState.groups[combatTurnState.groupIndex] || [];
   const rows = sceneTokens.filter(t => t.inBattle && t.hasSheet && t.sheet).map(t => {
     const s=t.sheet!;
     const st=calculateDerivedStats(s);
@@ -5349,10 +5350,14 @@ function renderTabMesa(): string {
       ? `<label class="initiative-hp-edit">PV <input type="number" step="1" data-initiative-hp="${escapeHtml(t.id)}" value="${s.hpCurrent}" aria-label="HP atual de ${escapeHtml(s.name || t.name)}"/> / ${st.hpMax}</label>
          <span class="initiative-hp-adjust"><input type="text" data-hp-adjustment="${escapeHtml(t.id)}" placeholder="+5 ou -1d8" aria-label="Fórmula de ajuste de HP"/><button type="button" class="mini-d100" data-apply-hp-adjustment="${escapeHtml(t.id)}">Aplicar</button></span>`
       : `Vida: ${s.hpCurrent}/${st.hpMax}`;
+    const conditionHtml = (t.conditions || []).map(c => `<span class="condition-chip">${escapeHtml(c.emoji)} ${escapeHtml(c.name)}${c.remainingTurns === null ? " • permanente" : ` • ${c.remainingTurns} turno(s)`}${playerRole === "GM" ? ` <button type="button" data-remove-condition="${escapeHtml(t.id)}:${escapeHtml(c.id)}">×</button>` : ""}</span>`).join("");
+    const conditionControl = playerRole === "GM" ? `<div class="condition-controls"><select data-condition-name="${escapeHtml(t.id)}">${CONDITION_PRESETS.map(c => `<option value="${escapeHtml(c.name)}">${c.emoji} ${escapeHtml(c.name)}</option>`).join("")}<option value="custom">Personalizada…</option></select><input type="number" min="1" max="99" value="1" data-condition-duration="${escapeHtml(t.id)}" aria-label="Duração em turnos"/><button type="button" class="mini-d100" data-add-condition="${escapeHtml(t.id)}">Aplicar</button></div>` : "";
+    const active = activeGroup.includes(t.id);
     return { initiative:st.iniciativa, html:`
-      <div class="derived-row initiative-row">
-        <div class="initiative-info"><span class="derived-title">${escapeHtml(s.name || t.name)} <span class="panel-tag">${npc ? "NPC" : "JOGADOR"}</span></span>
-        <span class="derived-formula">Iniciativa: <strong>${st.iniciativa}</strong>${canSee ? ` | ${hpControl} | Defesa: ${st.defesaTotal} | RD: ${s.armorRD || 0}${s.rdDamageType ? ` (${escapeHtml(s.rdDamageType)})` : ""}` : " | Dados vitais ocultos"}</span></div>
+      <div class="derived-row initiative-row ${combatTurnState.active && active ? "initiative-active-turn" : ""}">
+        <div class="initiative-info"><span class="derived-title">${escapeHtml(s.name || t.name)} <span class="panel-tag">${npc ? "NPC" : "JOGADOR"}</span>${combatTurnState.active && active ? '<span class="turn-active-tag">TURNO ATIVO</span>' : ""}</span>
+        <span class="derived-formula">Iniciativa: <strong>${st.iniciativa}</strong>${canSee ? ` | ${hpControl} | Defesa: ${st.defesaTotal} | RD: ${s.armorRD || 0}${s.rdDamageType ? ` (${escapeHtml(s.rdDamageType)})` : ""}` : " | Dados vitais ocultos"}</span>
+        ${conditionHtml ? `<div class="condition-list">${conditionHtml}</div>` : ""}${conditionControl}</div>
         ${playerRole === "GM" || !npc ? `<button type="button" class="mini-d100" data-open-party-token="${escapeHtml(t.id)}">Abrir Ficha</button>` : ""}
       </div>`};
   }).sort((a,b)=>b.initiative-a.initiative).map(x=>x.html).join("");
@@ -5361,7 +5366,8 @@ function renderTabMesa(): string {
     <span class="derived-formula">${escapeHtml(r.playerName || "Jogador")} • ${escapeHtml(r.formula)} • Dados: [${r.rolls.join(", ")}]</span></div>
     <div style="display:flex;align-items:center;gap:8px"><strong style="font-size:1rem;color:var(--gold-bright)">${r.total}</strong>${r.outcome ? `<span class="panel-tag">${r.outcome}</span>` : ""}</div></div>`).join("");
   return `
-    <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">INICIATIVA DA MESA</h2><p class="section-sub">Todos veem a ordem. Vida, Defesa e RD são exibidas para fichas JOGADOR; dados de NPCs ficam restritos ao Mestre.</p></div><button id="btn-refresh-party" type="button" class="btn btn-dark">↻ Atualizar</button></div>
+    <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">INICIATIVA DA MESA</h2><p class="section-sub">Jogadores consecutivos agem juntos; inimigos interrompem a sequência. Condições expiram no fim do turno do próprio alvo.</p></div><button id="btn-refresh-party" type="button" class="btn btn-dark">↻ Atualizar</button></div>
+    ${playerRole === "GM" ? `<div class="turn-controls"><div><strong>${combatTurnState.active ? `Rodada ${combatTurnState.round} — turno ${combatTurnState.groupIndex + 1}/${combatTurnState.groups.length}` : "Combate não iniciado"}</strong><small>${combatTurnState.active ? `Em ação: ${activeGroup.map(id => sceneTokens.find(t => t.id === id)?.name || id).join(", ")}` : "Inicie o combate para ativar os turnos e restringir o movimento dos jogadores."}</small></div><div class="turn-buttons">${combatTurnState.active ? '<button id="btn-next-turn" type="button" class="btn btn-amber">Encerrar turno / Próximo</button><button id="btn-stop-combat" type="button" class="btn btn-dark">Encerrar combate</button>' : '<button id="btn-start-combat" type="button" class="btn btn-amber">Iniciar combate</button>'}</div></div>` : `<div class="turn-status">${combatTurnState.active ? `Rodada ${combatTurnState.round} — turno de ${activeGroup.map(id => sceneTokens.find(t => t.id === id)?.name || id).join(", ")}` : "Aguardando o Mestre iniciar o combate."}</div>`}
     <div class="derived-list">${rows || '<p class="section-sub">Nenhum token foi adicionado à batalha. O Mestre pode adicionar tokens pelo menu de contexto do mapa.</p>'}</div></section>
     <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">ROLADOR DE DADOS LIVRE</h2><p class="section-sub">As rolagens são compartilhadas com a sala.</p></div></div>
     <div style="display:flex;gap:8px;margin-bottom:10px"><input id="free-dice-expr" type="text" value="1d8+2" placeholder="Ex: 2d6+3, 1d10, 1d100"/><input id="free-dice-label" type="text" value="Rolagem Livre" placeholder="Descrição"/><button id="btn-roll-free" type="button" class="btn btn-amber">Rolar</button></div>
@@ -5610,6 +5616,11 @@ function bindTabMestreEvents() {
 }
 
 function bindTabMesaEvents() {
+  document.getElementById("btn-start-combat")?.addEventListener("click",()=>void startCombatTurns());
+  document.getElementById("btn-next-turn")?.addEventListener("click",()=>void advanceCombatTurn());
+  document.getElementById("btn-stop-combat")?.addEventListener("click",()=>void stopCombatTurns());
+  document.querySelectorAll<HTMLButtonElement>("[data-add-condition]").forEach(button=>button.addEventListener("click",()=>void addCombatCondition(button.dataset.addCondition!)));
+  document.querySelectorAll<HTMLButtonElement>("[data-remove-condition]").forEach(button=>button.addEventListener("click",()=>{const [tokenId,conditionId]=button.dataset.removeCondition!.split(":");void removeCombatCondition(tokenId,conditionId);}));
   document.getElementById("btn-roll-free")?.addEventListener("click",()=>{
     const expr=(document.getElementById("free-dice-expr") as HTMLInputElement)?.value||"1d6";
     const label=(document.getElementById("free-dice-label") as HTMLInputElement)?.value||"Rolagem Livre";
