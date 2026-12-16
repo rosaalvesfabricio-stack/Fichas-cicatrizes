@@ -1,4 +1,4 @@
-import OBR, { Item, buildCurve, buildShape, buildText } from "@owlbear-rodeo/sdk";
+import OBR, { Item, buildCurve, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
 import {
   CatalogItem,
   FEAT_CATALOG,
@@ -52,6 +52,9 @@ const ROOM_HP_BAR_SETTINGS_KEY = `${EXT_ID}/hp-bar-settings`;
 const HP_BAR_META_KEY = `${EXT_ID}/hp-bar`;
 const DEATH_MARKER_META_KEY = `${EXT_ID}/death-marker`;
 const COMBAT_META_KEY = `${EXT_ID}/combat`;
+const ROOM_COMBAT_TURN_KEY = `${EXT_ID}/combat-turn-state`;
+const TOKEN_CONDITIONS_KEY = `${EXT_ID}/conditions`;
+const CONDITION_LABEL_META_KEY = `${EXT_ID}/condition-label`;
 const BROADCAST_CHANNEL = `${EXT_ID}/roll-event`;
 const SHEET_SELECT_CHANNEL = `${EXT_ID}/select-sheet`;
 const TRADE_CHANNEL = `${EXT_ID}/item-trade`;
@@ -83,6 +86,12 @@ let currentTab: TabId = "base";
 let character: CicatrizesCharacter = loadLocalSheet();
 let activeTokenId: string | null = null;
 let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; inBattle: boolean; ownerId?: string; sheet?: CicatrizesCharacter }> = [];
+type CombatCondition = { id: string; name: string; emoji: string; remainingTurns: number | null; createdAt: number };
+type CombatTurnState = { active: boolean; round: number; groupIndex: number; groups: string[][]; updatedAt: number };
+let combatTurnState: CombatTurnState = { active: false, round: 1, groupIndex: 0, groups: [], updatedAt: 0 };
+const lastKnownTokenPositions = new Map<string, { x: number; y: number }>();
+const movementRollbackIds = new Set<string>();
+const CONDITION_PRESETS = [{name:"Sangrando",emoji:"🩸"},{name:"Atordoado",emoji:"😵‍💫"},{name:"Amedrontado",emoji:"😱"},{name:"Agarrado",emoji:"🤜"},{name:"Caído",emoji:"🦦"},{name:"Imobilizado",emoji:"⛓️"},{name:"Lento",emoji:"🐌"},{name:"Provocado",emoji:"🫵"},{name:"Enfraquecido",emoji:"😫"},{name:"Cego",emoji:"🙈"},{name:"Surdo",emoji:"🙉"},{name:"Envenenado",emoji:"🐍"},{name:"Paralisado",emoji:"⚡"},{name:"Petrificado",emoji:"🪨"},{name:"Inconsciente",emoji:"😴"},{name:"Exausto",emoji:"🥀"}] as const;
 let rollLog: RollLogEntry[] = [];
 let auditLog: SheetAuditEntry[] = loadLocalAudit();
 let obrReady = false;
@@ -1074,7 +1083,8 @@ async function refreshSceneTokens() {
         hasSheet: Boolean(sheet),
         inBattle: item.metadata[COMBAT_META_KEY] !== undefined,
         ownerId: item.createdUserId,
-        sheet
+        sheet,
+        conditions: Array.isArray(item.metadata[TOKEN_CONDITIONS_KEY]) ? item.metadata[TOKEN_CONDITIONS_KEY] as CombatCondition[] : []
       };
     });
 
