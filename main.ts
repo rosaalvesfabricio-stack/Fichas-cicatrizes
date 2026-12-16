@@ -14,6 +14,7 @@ import {
   ARCHETYPES_LIST,
   AttributeKey,
   CicatrizesCharacter,
+  CombatActionEntry,
   CraftSkillEntry,
   ItemEntry,
   MagicEntry,
@@ -170,6 +171,10 @@ document.addEventListener("DOMContentLoaded", () => {
     initHpEditor(hpEditorParams.get("tokenId"));
     return;
   }
+  if (hpEditorParams.get("attackEditor") === "1") {
+    initAttackEditor(hpEditorParams.get("tokenId"));
+    return;
+  }
 
   // O tamanho inicial do iframe pode ser menor que o tamanho final do popover.
   // Reavalia o modo responsivo sempre que o Owlbear redimensionar a janela.
@@ -265,6 +270,120 @@ function initHpEditor(tokenId: string | null) {
   });
 }
 
+function initAttackEditor(tokenId: string | null) {
+  const app = document.getElementById("app");
+  if (!app || !tokenId || !OBR.isAvailable) { if (app) app.innerHTML = '<div class="hp-editor-error">Token não identificado.</div>'; return; }
+  document.body.classList.add("hp-editor-mode");
+  app.innerHTML = `<section class="hp-editor-card attack-editor-card">
+    <header class="hp-editor-header"><span class="hp-editor-emblem">⚔</span><strong>ATACAR</strong><button type="button" id="attack-editor-close">×</button></header>
+    <div id="attack-editor-content" class="attack-editor-content"><p>Carregando...</p></div><p id="attack-editor-status" aria-live="polite"></p>
+  </section>`;
+  OBR.onReady(async () => {
+    const content = document.getElementById("attack-editor-content");
+    const status = document.getElementById("attack-editor-status");
+    document.getElementById("attack-editor-close")?.addEventListener("click", () => void OBR.popover.close(`${EXT_ID}/attack-popover`));
+    try {
+      const [sourceItems, allTokens, scale] = await Promise.all([
+        OBR.scene.items.getItems([tokenId]), OBR.scene.items.getItems(item => item.layer === "CHARACTER"), OBR.scene.grid.getScale()
+      ]);
+      const sourceItem = sourceItems[0];
+      const rawSource = sourceItem?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+      if (!sourceItem || !rawSource) throw new Error("Ficha do token não encontrada.");
+      if (playerRole !== "GM" && !canAccessCharacterSheet(rawSource, sourceItem.createdUserId)) throw new Error("Você não tem permissão para usar esta ficha.");
+      const source = hydrateCharacter(rawSource);
+      const actions = source.combatActions || [];
+      if (!actions.length) { if (content) content.innerHTML = '<p class="section-sub">Nenhum ataque ou magia cadastrado. Abra a ficha, entre em Combate & Cicatrizes e cadastre suas ações.</p>'; return; }
+      const unit = String(scale?.parsed?.unit || "").toLowerCase();
+      const multiplier = Number(scale?.parsed?.multiplier) || 0;
+      const factors: Record<string, number> = { m:1, meter:1, meters:1, metro:1, metros:1, km:1000, cm:0.01, mm:0.001, ft:0.3048, feet:0.3048, foot:0.3048, in:0.0254, inch:0.0254, inches:0.0254 };
+      if (!multiplier || !factors[unit]) throw new Error("Configure a escala da grade da cena em metros ou pés para validar o alcance.");
+      const distanceMeters = async (target: Item) => Number(await OBR.scene.grid.getDistance(sourceItem.position, target.position)) * multiplier * factors[unit];
+      const isEnemy = (target: Item) => {
+        if (target.id === tokenId || target.layer !== "CHARACTER" || target.metadata[COMBAT_META_KEY] === undefined) return false;
+        const raw = target.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+        return Boolean(raw && hydrateCharacter(raw).characterType !== source.characterType);
+      };
+      const enemies = allTokens.filter(isEnemy);
+      const targetRows = await Promise.all(enemies.map(async target => ({ target, distance: await distanceMeters(target) })));
+      if (content) content.innerHTML = `
+        <label class="field-group"><span>ATAQUE OU MAGIA</span><select id="attack-action-select">${actions.map(action => `<option value="${escapeHtml(action.id)}">${escapeHtml(action.name || action.kind)} — ${action.kind}</option>`).join("")}</select></label>
+        <div id="attack-action-summary" class="attack-action-summary"></div>
+        <label class="field-group"><span>ALVO INIMIGO</span><select id="attack-target-select"><option value="">Selecione um alvo</option>${targetRows.map(({target,distance}) => {
+          const sheet = hydrateCharacter(target.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
+          return `<option value="${escapeHtml(target.id)}" data-distance="${distance}">${escapeHtml(sheet.name || target.name)} — ${distance.toFixed(1)} m</option>`;
+        }).join("")}</select></label>
+        <button id="btn-execute-token-attack" type="button" class="btn btn-crimson" style="width:100%;justify-content:center">⚔ Executar ataque</button>
+        <p class="section-sub">Apenas inimigos adicionados à iniciativa aparecem. A distância é medida pela grade da cena.</p>`;
+      const actionSelect = document.getElementById("attack-action-select") as HTMLSelectElement;
+      const targetSelect = document.getElementById("attack-target-select") as HTMLSelectElement;
+      const summary = document.getElementById("attack-action-summary");
+      const refreshAction = () => {
+        const action = actions.find(entry => entry.id === actionSelect.value);
+        if (!action || !summary) return;
+        summary.innerHTML = `<strong>${escapeHtml(action.name || action.kind)}</strong><span>${action.skillValue}% + ${action.bonus} • ${action.attacks} ataque(s) • ${action.rollMode === "advantage" ? "Vantagem" : action.rollMode === "disadvantage" ? "Desvantagem" : "Normal"}</span><span>Dano: ${escapeHtml(action.damageFormula || "não definido")} • Alcance: ${action.rangeMeters} m</span>${action.description ? `<small>${escapeHtml(action.description)}</small>` : ""}`;
+        Array.from(targetSelect.options).forEach(option => {
+          if (!option.value) return;
+          const distance = Number(option.dataset.distance);
+          const out = distance > action.rangeMeters;
+          option.disabled = out;
+          const target = enemies.find(item => item.id === option.value);
+          const sheet = target ? hydrateCharacter(target.metadata[TOKEN_META_KEY] as CicatrizesCharacter) : null;
+          option.textContent = `${sheet?.name || target?.name || "Inimigo"} — ${distance.toFixed(1)} m${out ? " (fora do alcance)" : ""}`;
+        });
+        if (targetSelect.selectedOptions[0]?.disabled) targetSelect.value = "";
+      };
+      actionSelect.addEventListener("change", refreshAction); refreshAction();
+      document.getElementById("btn-execute-token-attack")?.addEventListener("click", async () => {
+        const action = actions.find(entry => entry.id === actionSelect.value);
+        const targetId = targetSelect.value;
+        if (!action || !targetId || targetSelect.selectedOptions[0]?.disabled) { if (status) status.textContent = "Selecione um inimigo dentro do alcance."; return; }
+        const button = document.getElementById("btn-execute-token-attack") as HTMLButtonElement; button.disabled = true;
+        try {
+          const [targetItems] = await Promise.all([OBR.scene.items.getItems([targetId])]);
+          const targetItem = targetItems[0];
+          const rawTarget = targetItem?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+          if (!targetItem || !rawTarget) throw new Error("Ficha do alvo não encontrada.");
+          const targetSheet = hydrateCharacter(rawTarget);
+          const distance = await distanceMeters(targetItem);
+          if (distance > action.rangeMeters) throw new Error(`Alvo fora do alcance (${distance.toFixed(1)} m / ${action.rangeMeters} m).`);
+          const defense = calculateDerivedStats(targetSheet).defesaTotal;
+          const chance = Math.max(1, Math.min(100, action.skillValue + action.bonus - defense));
+          const logs: string[] = []; const allRolls: number[] = []; let totalDamage = 0;
+          const rank: Record<string, number> = { "ERRO CRÍTICO":0, FALHA:1, SUCESSO:2, ÓTIMO:3, CRÍTICO:4 };
+          let best: RollLogEntry["outcome"] = "FALHA";
+          for (let n=0;n<action.attacks;n++) {
+            const dice = [Math.floor(Math.random()*100)+1];
+            if (action.rollMode !== "normal") dice.push(Math.floor(Math.random()*100)+1);
+            const roll = action.rollMode === "advantage" ? Math.min(...dice) : action.rollMode === "disadvantage" ? Math.max(...dice) : dice[0];
+            const outcome = evaluateD100(roll,chance); allRolls.push(...dice);
+            if (rank[outcome] > rank[best]) best = outcome;
+            if (["CRÍTICO","ÓTIMO","SUCESSO"].includes(outcome) && action.damageFormula.trim()) {
+              const damage = rollWeaponDamage(action.damageFormula,source);
+              if (!damage) throw new Error(`Fórmula de dano inválida: ${action.damageFormula}`);
+              const rd = outcome === "ÓTIMO" ? 0 : Math.max(0,targetSheet.armorRD||0);
+              const applied = Math.max(0,damage.total-rd);
+              targetSheet.hpCurrent -= applied; totalDamage += applied;
+              logs.push(`Golpe ${n+1}: ${outcome} [${dice.join("/")}] • dano ${applied} (RD ${rd})`);
+            } else logs.push(`Golpe ${n+1}: ${outcome} [${dice.join("/")}] ${action.damageFormula ? "" : "• sem dano configurado"}`);
+          }
+          if (totalDamage > 0) {
+            await OBR.scene.items.updateItems([targetId], drafts => { for (const draft of drafts) {
+              const latest = hydrateCharacter(draft.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
+              latest.hpCurrent = targetSheet.hpCurrent; draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latest));
+            }});
+            await syncAllHpBars(); await refreshSceneTokens();
+          }
+          triggerRoll({ label: `${action.kind}: ${action.name} → ${targetSheet.name || targetItem.name}`,
+            formula: `Chance ${chance}% • Defesa ${defense} • Distância ${distance.toFixed(1)} m • ${logs.join(" | ")}`,
+            rolls: allRolls, total: totalDamage, target: chance, outcome: best });
+          if (status) status.textContent = `${logs.join(" | ")}. Dano total: ${totalDamage} PV.`;
+        } catch (error) { if (status) status.textContent = error instanceof Error ? error.message : "Falha ao executar ataque."; }
+        finally { button.disabled = false; }
+      });
+    } catch (error) { if (content) content.innerHTML = `<p class="section-sub">${escapeHtml(error instanceof Error ? error.message : "Falha ao carregar ações.")}</p>`; }
+  });
+}
+
 function bindThemeSelector() {
   const selector = document.getElementById("theme-selector") as HTMLSelectElement | null;
   if (!selector) return;
@@ -315,6 +434,15 @@ function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacte
     chain: Math.max(0, Math.min(10, Number(raw.usurpationAffinities?.chain) || 0))
   };
   merged.magics = Array.isArray(raw.magics) ? raw.magics.map((entry) => ({ ...entry })) : [];
+  merged.combatActions = Array.isArray(raw.combatActions) ? raw.combatActions.map((entry) => ({
+    id: String(entry.id || ("act_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6))),
+    name: String(entry.name || ""), kind: entry.kind === "Magia" ? "Magia" : "Ataque",
+    skillValue: Math.max(1, Math.min(100, Number(entry.skillValue) || 50)), bonus: Number(entry.bonus) || 0,
+    attacks: Math.max(1, Math.min(20, Math.floor(Number(entry.attacks) || 1))),
+    rollMode: entry.rollMode === "advantage" || entry.rollMode === "disadvantage" ? entry.rollMode : "normal",
+    damageFormula: String(entry.damageFormula || ""), rangeMeters: Math.max(0, Number(entry.rangeMeters) || 0),
+    damageType: String(entry.damageType || ""), description: String(entry.description || "")
+  })) : [];
 
   // Migra fichas antigas para os 27 nomes oficiais, preservando pontos e bônus
   // sempre que o nome antigo possui correspondência direta no Manual v0.9.
@@ -639,6 +767,25 @@ function initOwlbearSDK() {
           anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
           transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
         });
+      }
+    });
+
+    await OBR.contextMenu.create({
+      id: `${EXT_ID}/attack-context-menu`,
+      icons: [{ icon: iconUrl, label: "ATACAR", filter: { max: 1, every: [{ key: "layer", value: "CHARACTER" }] } }],
+      async onClick(context) {
+        const token = context.items.find(item => item.layer === "CHARACTER");
+        if (!token) return;
+        const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+        if (!sheet) { showSimpleToast("Ficha ausente", "Este token ainda não possui uma ficha Cicatrizes."); return; }
+        if (playerRole !== "GM" && !canAccessCharacterSheet(sheet, token.createdUserId)) {
+          showSimpleToast("Acesso negado", "Você só pode usar os ataques do token vinculado a você."); return;
+        }
+        const attackUrl = new URL("./index.html", window.location.href);
+        attackUrl.searchParams.set("attackEditor", "1"); attackUrl.searchParams.set("tokenId", token.id);
+        await OBR.popover.open({ id: `${EXT_ID}/attack-popover`, url: attackUrl.toString(), width: 440, height: 680,
+          anchorElementId: token.id, anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+          transformOrigin: { horizontal: "CENTER", vertical: "TOP" } });
       }
     });
 
@@ -2658,6 +2805,29 @@ function renderTabCombate(): string {
       ? `${firstIncarnateStats.damage}${firstIncarnateBde}`
       : "";
 
+  const actionCards = (character.combatActions || []).map(action => `
+    <article class="list-card combat-action-card">
+      <div class="panel-header"><strong>${escapeHtml(action.name || "Ação sem nome")}</strong><button type="button" class="btn-danger-mini" data-delete-combat-action="${escapeHtml(action.id)}">Excluir</button></div>
+      <div class="grid-3">
+        <label class="field-group"><span>NOME</span><input data-combat-action-field="name" data-action-id="${escapeHtml(action.id)}" value="${escapeHtml(action.name)}" placeholder="Golpe / magia"/></label>
+        <label class="field-group"><span>TIPO</span><select data-combat-action-field="kind" data-action-id="${escapeHtml(action.id)}"><option value="Ataque" ${action.kind==="Ataque"?"selected":""}>Ataque</option><option value="Magia" ${action.kind==="Magia"?"selected":""}>Magia</option></select></label>
+        <label class="field-group"><span>PERÍCIA (%)</span><input type="number" min="1" max="100" data-combat-action-field="skillValue" data-action-id="${escapeHtml(action.id)}" value="${action.skillValue}"/></label>
+      </div>
+      <div class="grid-3">
+        <label class="field-group"><span>BÔNUS</span><input type="number" data-combat-action-field="bonus" data-action-id="${escapeHtml(action.id)}" value="${action.bonus}"/></label>
+        <label class="field-group"><span>QUANTIDADE DE ATAQUES</span><input type="number" min="1" max="20" data-combat-action-field="attacks" data-action-id="${escapeHtml(action.id)}" value="${action.attacks}"/></label>
+        <label class="field-group"><span>ROLAGEM</span><select data-combat-action-field="rollMode" data-action-id="${escapeHtml(action.id)}"><option value="normal" ${action.rollMode==="normal"?"selected":""}>Normal</option><option value="advantage" ${action.rollMode==="advantage"?"selected":""}>Vantagem</option><option value="disadvantage" ${action.rollMode==="disadvantage"?"selected":""}>Desvantagem</option></select></label>
+      </div>
+      <div class="grid-2">
+        <label class="field-group"><span>DANO (FÓRMULA)</span><input data-combat-action-field="damageFormula" data-action-id="${escapeHtml(action.id)}" value="${escapeHtml(action.damageFormula)}" placeholder="1d8+BD"/></label>
+        <label class="field-group"><span>ALCANCE (METROS)</span><input type="number" min="0" step="0.5" data-combat-action-field="rangeMeters" data-action-id="${escapeHtml(action.id)}" value="${action.rangeMeters}"/></label>
+      </div>
+      <div class="grid-2">
+        <label class="field-group"><span>TIPO DE DANO</span><input data-combat-action-field="damageType" data-action-id="${escapeHtml(action.id)}" value="${escapeHtml(action.damageType)}" placeholder="Corte, fogo, frio..."/></label>
+        <label class="field-group"><span>EFEITO / DESCRIÇÃO</span><input data-combat-action-field="description" data-action-id="${escapeHtml(action.id)}" value="${escapeHtml(action.description)}" placeholder="Efeitos adicionais"/></label>
+      </div>
+    </article>`).join("");
+
   const scarsHtml = character.scars
     .map(
       (sc) => `
@@ -2772,6 +2942,11 @@ function renderTabCombate(): string {
         </div>
       </section>
     </div>
+
+    <section class="panel-card">
+      <div class="panel-header"><div><h2 class="section-title">ATAQUES &amp; MAGIAS CADASTRADOS</h2><p class="section-sub">Defina perícia, bônus, número de ataques, vantagem/desvantagem, dano e alcance. As configurações ficam salvas nesta ficha.</p></div><button id="btn-add-combat-action" type="button" class="btn btn-amber">+ Novo ataque / magia</button></div>
+      <div class="derived-list">${actionCards || '<p class="section-sub">Nenhum ataque ou magia cadastrado.</p>'}</div>
+    </section>
 
     <section class="panel-card">
       <div class="panel-header">
@@ -2952,6 +3127,33 @@ function bindTabCombateEvents() {
   bindCNum("c-armor-init", "armorInitPenalty");
   bindCNum("c-armor-move", "armorMovePenalty");
   bindCNum("c-attacks-turn", "attacksPerTurn");
+
+  document.getElementById("btn-add-combat-action")?.addEventListener("click", () => {
+    character.combatActions ||= [];
+    character.combatActions.push({ id: `act_${Date.now()}`, name: "", kind: "Ataque", skillValue: 50, bonus: 0, attacks: 1, rollMode: "normal", damageFormula: "1d6", rangeMeters: 1.5, damageType: "", description: "" });
+    renderTabContent(); scheduleSave();
+  });
+  document.querySelectorAll<HTMLElement>("[data-combat-action-field]").forEach(element => {
+    const handler = () => {
+      const input = element as HTMLInputElement | HTMLSelectElement;
+      const action = (character.combatActions || []).find(entry => entry.id === input.dataset.actionId);
+      if (!action) return;
+      const field = input.dataset.combatActionField as keyof CombatActionEntry;
+      if (field === "skillValue") action.skillValue = Math.max(1, Math.min(100, Number(input.value) || 1));
+      else if (field === "bonus") action.bonus = Number(input.value) || 0;
+      else if (field === "attacks") action.attacks = Math.max(1, Math.min(20, Math.floor(Number(input.value) || 1)));
+      else if (field === "rangeMeters") action.rangeMeters = Math.max(0, Number(input.value) || 0);
+      else if (field === "kind") action.kind = input.value === "Magia" ? "Magia" : "Ataque";
+      else if (field === "rollMode") action.rollMode = input.value === "advantage" || input.value === "disadvantage" ? input.value : "normal";
+      else if (field === "name" || field === "damageFormula" || field === "damageType" || field === "description") action[field] = input.value;
+      scheduleSave();
+    };
+    element.addEventListener(element instanceof HTMLSelectElement ? "change" : "input", handler);
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-delete-combat-action]").forEach(button => button.addEventListener("click", () => {
+    character.combatActions = (character.combatActions || []).filter(entry => entry.id !== button.dataset.deleteCombatAction);
+    renderTabContent(); scheduleSave();
+  }));
 
   const condEl = document.getElementById("c-conditions") as HTMLInputElement | null;
   condEl?.addEventListener("input", () => {
