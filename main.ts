@@ -362,7 +362,7 @@ function initAttackEditor(tokenId: string | null) {
             const dice = [Math.floor(Math.random()*100)+1];
             if (action.rollMode !== "normal") dice.push(Math.floor(Math.random()*100)+1);
             const roll = action.rollMode === "advantage" ? Math.min(...dice) : action.rollMode === "disadvantage" ? Math.max(...dice) : dice[0];
-            const outcome = evaluateD100(roll,chance); allRolls.push(...dice);
+            const outcome = evaluateD100(roll,chance) || "FALHA"; allRolls.push(...dice);
             if (rank[outcome] > rank[best]) best = outcome;
             if (["CRÍTICO","ÓTIMO","SUCESSO"].includes(outcome) && action.damageFormula.trim()) {
               const damage = rollWeaponDamage(action.damageFormula,source);
