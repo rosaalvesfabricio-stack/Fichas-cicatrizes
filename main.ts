@@ -840,7 +840,8 @@ async function decrementConditionsAtTurnEnd(tokenId: string) {
 }
 
 async function syncConditionLabels(tokens: Item[]) {
-  if (!obrReady) return;
+  // Os rótulos são objetos compartilhados: somente o Mestre os cria/remove para evitar colisões entre clientes.
+  if (!obrReady || playerRole !== "GM") return;
   const labels = await OBR.scene.items.getItems((item: Item) => Boolean(item.metadata[CONDITION_LABEL_META_KEY]));
   const desired = new Map<string, { token: Item; condition: CombatCondition; index: number }>();
   for (const token of tokens) {
