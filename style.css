@@ -2076,3 +2076,14 @@ textarea {
 .combat-action-card > .panel-header > strong{flex:1 1 180px;min-width:0;overflow-wrap:anywhere;}
 .combat-action-card-tools{display:flex;flex:0 0 auto;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;}
 .combat-action-card-tools > button{position:static;flex:0 0 auto;min-width:64px;}
+
+
+.character-portrait-layout{display:flex;align-items:flex-start;gap:18px;flex-wrap:wrap}
+.character-portrait-preview{width:168px;height:210px;flex:0 0 168px;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--border-gold);border-radius:8px;background:var(--bg-input);color:var(--text-muted)}
+.character-portrait-preview img{width:100%;height:100%;object-fit:cover}
+.portrait-placeholder{font:600 .78rem var(--font-sans);letter-spacing:.04em;text-transform:uppercase}
+.character-portrait-controls{flex:1 1 260px;min-width:0}
+.portrait-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}
+.portrait-file-label{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+#nt-portrait-status{min-height:1em;margin-top:8px}
+@media(max-width:520px){.character-portrait-layout{gap:12px}.character-portrait-preview{width:120px;height:150px;flex-basis:120px}.character-portrait-controls{flex-basis:100%}}
