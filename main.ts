@@ -288,28 +288,32 @@ function initAttackEditor(tokenId: string | null) {
     const content = document.getElementById("attack-editor-content");
     const status = document.getElementById("attack-editor-status");
     document.getElementById("attack-editor-close")?.addEventListener("click", () => void OBR.popover.close(`${EXT_ID}/attack-popover`));
-    const dragCard = app.querySelector(".attack-editor-card") as HTMLElement | null;
+    // Arrasta a janela inteira (raiz da interface), não apenas o cartão interno.
     const dragHandle = app.querySelector(".hp-editor-header") as HTMLElement | null;
-    if (dragCard && dragHandle) {
-      let startX = 0, startY = 0, offsetX = 0, offsetY = 0;
+    if (dragHandle) {
+      let startX = 0, startY = 0, originLeft = 0, originTop = 0;
       dragHandle.style.cursor = "move";
+      dragHandle.style.touchAction = "none";
       dragHandle.addEventListener("pointerdown", event => {
         if ((event.target as HTMLElement).closest("button")) return;
+        const rect = app.getBoundingClientRect();
         startX = event.clientX; startY = event.clientY;
-        const matrix = new DOMMatrixReadOnly(getComputedStyle(dragCard).transform);
-        offsetX = matrix.m41; offsetY = matrix.m42;
+        originLeft = rect.left; originTop = rect.top;
         dragHandle.setPointerCapture(event.pointerId);
+        event.preventDefault();
       });
       dragHandle.addEventListener("pointermove", event => {
         if (!dragHandle.hasPointerCapture(event.pointerId)) return;
-        const maxX = Math.max(0, app.clientWidth - dragCard.offsetWidth);
-        const maxY = Math.max(0, app.clientHeight - dragCard.offsetHeight);
-        const x = Math.max(-dragCard.offsetLeft, Math.min(maxX - dragCard.offsetLeft, offsetX + event.clientX - startX));
-        const y = Math.max(-dragCard.offsetTop, Math.min(maxY - dragCard.offsetTop, offsetY + event.clientY - startY));
-        dragCard.style.transform = `translate(${x}px, ${y}px)`;
+        const maxLeft = Math.max(0, window.innerWidth - app.offsetWidth);
+        const maxTop = Math.max(0, window.innerHeight - app.offsetHeight);
+        const left = Math.max(0, Math.min(maxLeft, originLeft + event.clientX - startX));
+        const top = Math.max(0, Math.min(maxTop, originTop + event.clientY - startY));
+        app.style.left = `${left}px`;
+        app.style.top = `${top}px`;
       });
       const finishDrag = (event: PointerEvent) => { if (dragHandle.hasPointerCapture(event.pointerId)) dragHandle.releasePointerCapture(event.pointerId); };
-      dragHandle.addEventListener("pointerup", finishDrag); dragHandle.addEventListener("pointercancel", finishDrag);
+      dragHandle.addEventListener("pointerup", finishDrag);
+      dragHandle.addEventListener("pointercancel", finishDrag);
     }
     try {
       const [sourceItems, allTokens, scale] = await Promise.all([
