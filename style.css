@@ -1993,3 +1993,8 @@ textarea {
   .initiative-info .derived-formula { line-height: 1.9; }
   .initiative-hp-adjust { margin-left: 0; }
 }
+
+/* Turnos, condições e marcadores de status na iniciativa */
+.turn-controls,.turn-status{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px;margin:10px 0;border:1px solid var(--border-gold);border-radius:7px;background:var(--bg-card)}
+.turn-controls>div:first-child{display:grid;gap:4px}.turn-controls strong{color:var(--gold-bright);font:700 .8rem var(--font-display)}.turn-controls small,.turn-status{color:var(--text-muted);font-size:.74rem}.turn-buttons{display:flex;gap:7px;flex-wrap:wrap}.initiative-active-turn{border-color:var(--gold-bright);box-shadow:inset 3px 0 0 var(--gold-bright)}.turn-active-tag{display:inline-block;margin-left:7px;padding:2px 5px;border-radius:3px;background:rgba(217,155,62,.16);color:var(--gold-bright);font-size:.6rem}.condition-list{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}.condition-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border:1px solid rgba(190,65,55,.5);border-radius:4px;background:rgba(120,30,25,.16);color:var(--text-main);font-size:.67rem}.condition-chip button{border:0;background:transparent;color:#e58a78;font-weight:800;cursor:pointer}.condition-controls{display:flex;gap:5px;margin-top:7px;max-width:390px}.condition-controls select{min-width:0;flex:1;padding:4px 6px;font-size:.7rem}.condition-controls input{width:48px;min-width:0;padding:4px;font-size:.7rem;text-align:center}.condition-controls .mini-d100{padding:4px 7px}
+@media(max-width:640px){.turn-controls{align-items:stretch;flex-direction:column}.turn-buttons{display:grid;grid-template-columns:1fr}.condition-controls{max-width:100%}}
