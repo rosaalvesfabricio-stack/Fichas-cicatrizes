@@ -857,7 +857,7 @@ async function syncConditionLabels(tokens: Item[]) {
     const bounds = await OBR.scene.items.getItemBounds([entry.token.id]);
     const text = entry.condition.emoji + " " + entry.condition.name + (entry.condition.remainingTurns === null ? "" : " (" + entry.condition.remainingTurns + ")");
     const label = buildLabel().id(id).plainText(text).fontFamily("Arial").fontSize(14).fontWeight(700)
-      .fillOpacity(1).backgroundOpacity(0.88).padding(4).cornerRadius(4)
+      .fillColor("#ffffff").fillOpacity(1).backgroundColor("#6f1d1b").backgroundOpacity(0.92).padding(4).cornerRadius(4)
       .pointerHeight(0).pointerDirection("UP")
       .position({ x: bounds.min.x, y: bounds.min.y - 18 - entry.index * 19 })
       .attachedTo(entry.token.id).layer("TEXT").locked(true).disableHit(true)
