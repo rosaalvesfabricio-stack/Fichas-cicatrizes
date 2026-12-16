@@ -2888,6 +2888,7 @@ function renderTabCombate(): string {
               <option value="50">Selecionar arma cadastrada...</option>
               ${weaponOptions ? `<optgroup label="Armas cadastradas">${weaponOptions}</optgroup>` : ""}
               ${incarnateOptions ? `<optgroup label="Ataques de Meio-Encarnado">${incarnateOptions}</optgroup>` : ""}
+              ${(character.combatActions || []).length ? `<optgroup label="Ataques e magias salvos">${character.combatActions!.map(action => `<option value="act:${escapeHtml(action.id)}">${escapeHtml(action.name || action.kind)} — ${action.kind}</option>`).join("")}</optgroup>` : ""}
             </select>
           </div>
           <div class="field-group">
@@ -2896,6 +2897,11 @@ function renderTabCombate(): string {
           </div>
         </div>
 
+        <div class="grid-3" style="margin-bottom:10px;">
+          <div class="field-group"><label>VANTAGENS</label><input id="atk-advantage-count" type="number" min="0" max="20" value="0"/></div>
+          <div class="field-group"><label>DESVANTAGENS</label><input id="atk-disadvantage-count" type="number" min="0" max="20" value="0"/></div>
+          <div class="field-group"><label>BÔNUS DE DANO</label><input id="atk-damage-bonus" type="number" value="0"/></div>
+        </div>
         <div class="field-group" style="margin-bottom: 10px;">
           <label>ALVO DO TESTE DE ATAQUE (OPCIONAL)</label>
           <select id="atk-target-token"><option value="">Sem alvo selecionado</option>${targetOptions}</select>
@@ -3028,6 +3034,22 @@ function bindTabCombateEvents() {
 
   const syncWeapon = () => {
     const selected = wSelect?.value || "";
+    const advantageInput = document.getElementById("atk-advantage-count") as HTMLInputElement | null;
+    const disadvantageInput = document.getElementById("atk-disadvantage-count") as HTMLInputElement | null;
+    const damageBonusInput = document.getElementById("atk-damage-bonus") as HTMLInputElement | null;
+    if (selected.startsWith("act:")) {
+      const action = (character.combatActions || []).find(entry => entry.id === selected.slice(4));
+      if (!action) return;
+      if (skillInp) skillInp.value = String(action.skillValue);
+      if (advantageInput) advantageInput.value = String(action.advantageCount ?? (action.rollMode === "advantage" ? 1 : 0));
+      if (disadvantageInput) disadvantageInput.value = String(action.disadvantageCount ?? (action.rollMode === "disadvantage" ? 1 : 0));
+      if (damageBonusInput) damageBonusInput.value = String(action.damageBonus || 0);
+      if (damageFormulaInput) damageFormulaInput.value = action.damageFormula;
+      return;
+    }
+    if (advantageInput) advantageInput.value = "0";
+    if (disadvantageInput) disadvantageInput.value = "0";
+    if (damageBonusInput) damageBonusInput.value = "0";
     if (selected.startsWith("inc:")) {
       const attack = character.incarnateAttacks.find((entry) => entry.id === selected.slice(4));
       if (!attack) return;
@@ -3053,13 +3075,19 @@ function bindTabCombateEvents() {
   });
 
   document.getElementById("btn-roll-attack")?.addEventListener("click", () => {
-    const selectedCraft = character.crafts.find((entry) => entry.id === (wSelect?.value || ""));
+    const selectedValue = wSelect?.value || "";
+    const savedAction = selectedValue.startsWith("act:") ? (character.combatActions || []).find(entry => entry.id === selectedValue.slice(4)) : undefined;
+    const selectedCraft = character.crafts.find((entry) => entry.id === selectedValue);
     const automaticHit = selectedCraft?.attackMode === "automatic";
     const atkSkill = parseInt(skillInp?.value || "50", 10);
     const targetDef = parseInt(targetDefInput?.value || "0", 10);
     const mod = parseInt((document.getElementById("atk-mod") as HTMLInputElement)?.value || "0", 10);
-    const chanceFinal = automaticHit ? 100 : atkSkill - targetDef + mod;
-    const roll = automaticHit ? 0 : Math.floor(Math.random() * 100) + 1;
+    const chanceFinal = automaticHit ? 100 : atkSkill + (savedAction?.bonus || 0) - targetDef + mod;
+    const advantageCount = Math.max(0, Math.min(20, Number((document.getElementById("atk-advantage-count") as HTMLInputElement | null)?.value) || 0));
+    const disadvantageCount = Math.max(0, Math.min(20, Number((document.getElementById("atk-disadvantage-count") as HTMLInputElement | null)?.value) || 0));
+    const netRolls = Math.max(-20, Math.min(20, advantageCount - disadvantageCount));
+    const dice = automaticHit ? [] : Array.from({length: Math.max(1, Math.abs(netRolls) + 1)}, () => Math.floor(Math.random() * 100) + 1);
+    const roll = automaticHit ? 0 : netRolls > 0 ? Math.min(...dice) : netRolls < 0 ? Math.max(...dice) : dice[0];
     let outcome: RollLogEntry["outcome"] = automaticHit ? "SUCESSO" : "FALHA";
     if (!automaticHit) {
       if (roll <= 5) outcome = "CRÍTICO";
@@ -3074,14 +3102,16 @@ function bindTabCombateEvents() {
       label: automaticHit ? "Ataque em área (acerto automático 100%)" : `Ataque (Chance ${chanceFinal}%)`,
       formula: automaticHit
         ? `Acerto automático (100%)${lastAttackTargetId ? " • Alvo: " + (sceneTokens.find((entry) => entry.id === lastAttackTargetId)?.name || "Token") : ""}`
-        : `1d100 vs ${atkSkill}% - Def ${targetDef}${lastAttackTargetId ? " • Alvo: " + (sceneTokens.find((entry) => entry.id === lastAttackTargetId)?.name || "Token") : ""}`,
-      rolls: automaticHit ? [] : [roll], total: automaticHit ? 100 : roll, target: chanceFinal, outcome
+        : `${dice.length}d100 [${dice.join(", ")}] ${netRolls > 0 ? "com vantagem" : netRolls < 0 ? "com desvantagem" : "normal"} vs ${chanceFinal}%${lastAttackTargetId ? " • Alvo: " + (sceneTokens.find((entry) => entry.id === lastAttackTargetId)?.name || "Token") : ""}`,
+      rolls: dice, total: automaticHit ? 100 : roll, target: chanceFinal, outcome
     });
   });
 
   damageButton?.addEventListener("click", async () => {
     if (!lastAttackOutcome || !["CRÍTICO", "ÓTIMO", "SUCESSO"].includes(lastAttackOutcome)) return;
-    const formula = damageFormulaInput?.value.trim() || "";
+    let formula = damageFormulaInput?.value.trim() || "";
+    const damageBonus = Number((document.getElementById("atk-damage-bonus") as HTMLInputElement | null)?.value) || 0;
+    if (damageBonus) formula += `${damageBonus > 0 ? "+" : ""}${damageBonus}`;
     const rolledDamage = rollWeaponDamage(formula, character);
     if (!rolledDamage) {
       showSimpleToast("Fórmula inválida", "Use uma fórmula como 1d8 BD, 1d6+2 ou 2d6.");
