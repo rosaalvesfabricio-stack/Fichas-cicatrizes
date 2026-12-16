@@ -56,6 +56,7 @@ const COMBAT_META_KEY = `${EXT_ID}/combat`;
 const ROOM_COMBAT_TURN_KEY = `${EXT_ID}/combat-turn-state`;
 const TOKEN_CONDITIONS_KEY = `${EXT_ID}/conditions`;
 const TOKEN_GROUP_KEY = `${EXT_ID}/in-group`;
+const ROOM_SAVED_GROUPS_KEY = `${EXT_ID}/saved-groups`;
 const CONDITION_LABEL_META_KEY = `${EXT_ID}/condition-label`;
 const BROADCAST_CHANNEL = `${EXT_ID}/roll-event`;
 const SHEET_SELECT_CHANNEL = `${EXT_ID}/select-sheet`;
@@ -91,6 +92,9 @@ let activeTokenId: string | null = null;
 let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; inBattle: boolean; inGroup: boolean; ownerId?: string; sheet?: CicatrizesCharacter; conditions?: CombatCondition[] }> = [];
 type CombatCondition = { id: string; name: string; emoji: string; remainingTurns: number | null; createdAt: number };
 type CombatTurnState = { active: boolean; round: number; groupIndex: number; groups: string[][]; updatedAt: number };
+type SavedGroupRoster = { id: string; name: string; createdAt: number; updatedAt: number; members: Item[] };
+let savedGroupRosters: SavedGroupRoster[] = [];
+let selectedSavedGroupId = "";
 let combatTurnState: CombatTurnState = { active: false, round: 1, groupIndex: 0, groups: [], updatedAt: 0 };
 const lastKnownTokenPositions = new Map<string, { x: number; y: number }>();
 const movementRollbackIds = new Set<string>();
@@ -927,6 +931,11 @@ function initOwlbearSDK() {
       auditLog = meta[ROOM_AUDIT_KEY] as SheetAuditEntry[];
       saveLocalAudit(auditLog);
     }
+    const storedGroups = meta[ROOM_SAVED_GROUPS_KEY];
+    if (Array.isArray(storedGroups)) {
+      savedGroupRosters = storedGroups as SavedGroupRoster[];
+      selectedSavedGroupId = savedGroupRosters[0]?.id || "";
+    }
     const hpBarSettings = meta[ROOM_HP_BAR_SETTINGS_KEY] as { hideForPlayers?: boolean } | undefined;
     hideHpBarsForPlayers = hpBarSettings?.hideForPlayers === true;
 
@@ -940,6 +949,12 @@ function initOwlbearSDK() {
         rollLog = newMeta[ROOM_LOG_KEY] as RollLogEntry[];
         updateLogBadge();
         if (currentTab === "mesa") renderTabContent();
+      }
+      const incomingSavedGroups = newMeta[ROOM_SAVED_GROUPS_KEY];
+      if (Array.isArray(incomingSavedGroups)) {
+        savedGroupRosters = incomingSavedGroups as SavedGroupRoster[];
+        if (!savedGroupRosters.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = savedGroupRosters[0]?.id || "";
+        if (currentTab === "grupo") renderTabContent();
       }
       if (Array.isArray(newMeta[ROOM_AUDIT_KEY])) {
         auditLog = newMeta[ROOM_AUDIT_KEY] as SheetAuditEntry[];
@@ -5672,9 +5687,10 @@ function renderTabGrupo(): string {
         </div>
       </article>`;
   }).join("");
+  const selectedSavedGroup = savedGroupRosters.find(group => group.id === selectedSavedGroupId);
   const manager = playerRole === "GM" ? `
     <section class="panel-card group-manager">
-      <div class="panel-header"><div><h2 class="section-title">GERENCIAR MEMBROS</h2><p class="section-sub">Marque jogadores e NPCs que devem aparecer no quadro do grupo. A seleção é compartilhada com todos na sala.</p></div></div>
+      <div class="panel-header"><div><h2 class="section-title">GERENCIAR MEMBROS</h2><p class="section-sub">Marque jogadores e NPCs para montar a formação atual. Depois salve como um grupo ou atualize um modelo existente.</p></div></div>
       <div class="group-manager-list">
         ${sceneTokens.filter(token => token.hasSheet && token.sheet).map(token => `
           <label class="group-manager-row">
@@ -5682,6 +5698,20 @@ function renderTabGrupo(): string {
             <span><strong>${escapeHtml(token.sheet!.name || token.name)}</strong><small>${token.sheet!.characterType === "NPC" ? "NPC" : "Jogador"} · ${escapeHtml(token.sheet!.archetype || "Sem arquétipo")}</small></span>
             <em>${token.inGroup ? "No grupo" : "Fora do grupo"}</em>
           </label>`).join("") || '<p class="section-sub">Nenhum token com ficha foi encontrado na cena.</p>'}
+      </div>
+      <div class="saved-group-tools">
+        <h3 class="section-title">GRUPOS SALVOS</h3>
+        <div class="saved-group-create"><input id="saved-group-name" type="text" maxlength="48" placeholder="Nome do novo grupo (ex.: Companhia da Fenda)"/><button class="btn btn-amber" id="btn-save-new-group" type="button">SALVAR GRUPO</button></div>
+        <div class="saved-group-select-row">
+          <select id="saved-group-select"><option value="">Selecione um grupo salvo</option>${savedGroupRosters.map(group => `<option value="${escapeHtml(group.id)}" ${group.id === selectedSavedGroupId ? "selected" : ""}>${escapeHtml(group.name)} · ${group.members.length} tokens</option>`).join("")}</select>
+          <button class="btn btn-secondary" id="btn-paste-saved-group" type="button" ${selectedSavedGroup ? "" : "disabled"}>COLAR NA MESA</button>
+        </div>
+        <div class="saved-group-actions">
+          <button class="btn btn-secondary" id="btn-update-saved-group" type="button" ${selectedSavedGroup ? "" : "disabled"}>ATUALIZAR COM SELEÇÃO ATUAL</button>
+          <button class="btn btn-danger" id="btn-delete-saved-group" type="button" ${selectedSavedGroup ? "" : "disabled"}>EXCLUIR GRUPO</button>
+        </div>
+        ${selectedSavedGroup ? `<div class="saved-group-member-editor"><strong>MEMBROS DO MODELO: ${escapeHtml(selectedSavedGroup.name)}</strong><p class="section-sub">Remova integrantes salvos individualmente ou atualize o modelo usando a seleção de tokens presentes na cena.</p><div class="saved-group-member-list">${selectedSavedGroup.members.map((item,index) => { const sheet=item.metadata[TOKEN_META_KEY] as CicatrizesCharacter|undefined; return `<div class="saved-group-member"><span>${escapeHtml(sheet?.name || item.name || "Token sem nome")} <small>${sheet?.characterType === "NPC" ? "NPC" : "Jogador"}</small></span><button type="button" class="btn-icon" data-remove-saved-member="${index}" title="Remover deste grupo">×</button></div>`; }).join("") || '<p class="section-sub">Este grupo não possui integrantes.</p>'}</div></div>` : ""}
+        <p class="section-sub saved-group-note">Os modelos ficam salvos na sala, mesmo quando os tokens são removidos da cena. Colar cria cópias independentes dos tokens e das fichas.</p>
       </div>
     </section>` : "";
   return `
@@ -5692,6 +5722,95 @@ function renderTabGrupo(): string {
     </section>`;
 }
 
+function createSavedGroupId(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `group-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,10)}`;
+}
+
+async function persistSavedGroupRosters(next: SavedGroupRoster[]) {
+  if (playerRole !== "GM" || !obrReady) throw new Error("Somente o Mestre pode salvar grupos.");
+  // Evita gravar modelos vazios ou estruturas corrompidas.
+  if (next.length > 30 || next.some(group => !group.id || !group.name || !Array.isArray(group.members) || group.members.length > 50)) {
+    throw new Error("Limite ou estrutura inválida dos grupos salvos.");
+  }
+  await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: next });
+  savedGroupRosters = next;
+  if (!savedGroupRosters.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = savedGroupRosters[0]?.id || "";
+  if (currentTab === "grupo") renderTabContent();
+}
+
+async function saveNewGroupRoster() {
+  const nameInput = document.getElementById("saved-group-name") as HTMLInputElement | null;
+  const name = nameInput?.value.trim();
+  if (!name) { showSimpleToast("Nome obrigatório", "Informe um nome para o grupo antes de salvar."); nameInput?.focus(); return; }
+  const tokens = await OBR.scene.items.getItems(item => item.layer === "CHARACTER" && item.metadata[TOKEN_GROUP_KEY] === true && Boolean(item.metadata[TOKEN_META_KEY]));
+  if (!tokens.length) { showSimpleToast("Grupo vazio", "Marque ao menos um jogador ou NPC na lista de membros."); return; }
+  if (savedGroupRosters.length >= 30) { showSimpleToast("Limite atingido", "A sala pode manter até 30 grupos salvos."); return; }
+  const members = tokens.map(item => JSON.parse(JSON.stringify(item)) as Item);
+  const next: SavedGroupRoster = { id:createSavedGroupId(), name, createdAt:Date.now(), updatedAt:Date.now(), members };
+  try {
+    await persistSavedGroupRosters([...savedGroupRosters,next]);
+    selectedSavedGroupId = next.id;
+    renderTabContent();
+    showSimpleToast("Grupo salvo", `“${name}” foi salvo com ${members.length} token(s), incluindo fichas e retratos.`);
+  } catch (error) { showSimpleToast("Falha ao salvar", error instanceof Error ? error.message : "Não foi possível salvar os tokens nos metadados da sala."); }
+}
+
+async function updateSelectedSavedGroup() {
+  const selected = savedGroupRosters.find(group => group.id === selectedSavedGroupId);
+  if (!selected) return;
+  const tokens = await OBR.scene.items.getItems(item => item.layer === "CHARACTER" && item.metadata[TOKEN_GROUP_KEY] === true && Boolean(item.metadata[TOKEN_META_KEY]));
+  if (!tokens.length) { showSimpleToast("Grupo vazio", "Marque os integrantes desejados antes de atualizar o modelo."); return; }
+  const next = savedGroupRosters.map(group => group.id === selected.id
+    ? { ...group, members:tokens.map(item => JSON.parse(JSON.stringify(item)) as Item), updatedAt:Date.now() }
+    : group);
+  try {
+    await persistSavedGroupRosters(next);
+    showSimpleToast("Grupo atualizado", `“${selected.name}” agora possui ${tokens.length} integrante(s).`);
+  } catch (error) { showSimpleToast("Falha ao atualizar", error instanceof Error ? error.message : "Não foi possível atualizar o grupo."); }
+}
+
+async function pasteSelectedSavedGroup() {
+  const selected = savedGroupRosters.find(group => group.id === selectedSavedGroupId);
+  if (!selected || !selected.members.length) { showSimpleToast("Grupo vazio", "Este modelo não possui tokens para colar."); return; }
+  try {
+    const copies = selected.members.map((saved,index) => {
+      const item = JSON.parse(JSON.stringify(saved)) as Item;
+      item.id = createSavedGroupId();
+      item.position = { x:saved.position.x + (index % 5) * 35, y:saved.position.y + Math.floor(index / 5) * 35 };
+      item.metadata = { ...item.metadata, [TOKEN_GROUP_KEY]:true };
+      return item;
+    });
+    await OBR.scene.items.addItems(copies);
+    for (const item of copies) lastKnownTokenPositions.set(item.id,{ ...item.position });
+    await refreshSceneTokens();
+    showSimpleToast("Grupo colado na mesa", `Foram inseridos ${copies.length} token(s) de “${selected.name}”. As cópias possuem fichas independentes.`);
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao colar grupo salvo.",error);
+    showSimpleToast("Não foi possível colar", "O Owlbear recusou a inserção dos tokens. Confira se os itens salvos ainda possuem imagens acessíveis.");
+  }
+}
+
+async function deleteSelectedSavedGroup() {
+  const selected = savedGroupRosters.find(group => group.id === selectedSavedGroupId);
+  if (!selected || !window.confirm(`Excluir o modelo “${selected.name}”? Os tokens que já estão na mesa não serão removidos.`)) return;
+  try {
+    await persistSavedGroupRosters(savedGroupRosters.filter(group => group.id !== selected.id));
+    showSimpleToast("Grupo excluído","Somente o modelo salvo foi removido; os tokens da cena foram preservados.");
+  } catch { showSimpleToast("Falha ao excluir","Não foi possível atualizar os grupos salvos."); }
+}
+
+async function removeSavedGroupMember(index: number) {
+  const selected = savedGroupRosters.find(group => group.id === selectedSavedGroupId);
+  if (!selected || !selected.members[index]) return;
+  const next = savedGroupRosters.map(group => group.id === selected.id
+    ? { ...group, members:group.members.filter((_,memberIndex)=>memberIndex!==index), updatedAt:Date.now() }
+    : group);
+  try { await persistSavedGroupRosters(next); showSimpleToast("Integrante removido","O token foi removido apenas do modelo salvo."); }
+  catch { showSimpleToast("Falha ao editar","Não foi possível atualizar o modelo."); }
+}
+
 function bindTabGrupoEvents() {
   if (playerRole !== "GM") return;
   document.querySelectorAll<HTMLInputElement>("[data-group-token]").forEach(input => {
@@ -5700,19 +5819,24 @@ function bindTabGrupoEvents() {
       if (!tokenId) return;
       input.disabled = true;
       try {
-        await OBR.scene.items.updateItems([tokenId], items => {
-          for (const item of items) item.metadata[TOKEN_GROUP_KEY] = input.checked;
-        });
+        await OBR.scene.items.updateItems([tokenId], items => { for (const item of items) item.metadata[TOKEN_GROUP_KEY] = input.checked; });
         await refreshSceneTokens();
-        showSimpleToast(input.checked ? "Adicionado ao grupo" : "Removido do grupo", "A lista do grupo foi atualizada para todos os participantes.");
-      } catch (error) {
+        showSimpleToast(input.checked ? "Adicionado à formação atual" : "Removido da formação atual", "Salve um novo modelo ou atualize o selecionado para registrar esta composição.");
+      } catch {
         input.checked = !input.checked;
         showSimpleToast("Não foi possível atualizar", "Verifique se o token ainda está na cena.");
-      } finally {
-        input.disabled = false;
-      }
+      } finally { input.disabled = false; }
     });
   });
+  document.getElementById("btn-save-new-group")?.addEventListener("click",()=>void saveNewGroupRoster());
+  document.getElementById("saved-group-select")?.addEventListener("change",event=>{
+    selectedSavedGroupId=(event.currentTarget as HTMLSelectElement).value;
+    renderTabContent();
+  });
+  document.getElementById("btn-update-saved-group")?.addEventListener("click",()=>void updateSelectedSavedGroup());
+  document.getElementById("btn-paste-saved-group")?.addEventListener("click",()=>void pasteSelectedSavedGroup());
+  document.getElementById("btn-delete-saved-group")?.addEventListener("click",()=>void deleteSelectedSavedGroup());
+  document.querySelectorAll<HTMLButtonElement>("[data-remove-saved-member]").forEach(button=>button.addEventListener("click",()=>void removeSavedGroupMember(Number(button.dataset.removeSavedMember))));
 }
 
 /* ---------------------------------------------------------
