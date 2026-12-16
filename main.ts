@@ -655,7 +655,10 @@ function initOwlbearSDK() {
       const characterItems = items.filter((item) => item.layer === "CHARACTER");
       const signature = JSON.stringify(characterItems.map((item) => {
         const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-        return [item.id, item.name, getTokenText(item), item.createdUserId, item.position.x, item.position.y, item.scale.x, item.scale.y, item.rotation, sheet?.name, sheet?.hpCurrent, sheet ? calculateDerivedStats(sheet).hpMax : null, sheet?.hideHpBarForPlayers, sheet?.showHpBar, sheet?.characterType, item.metadata[COMBAT_META_KEY] !== undefined];
+        // Barras e marcadores estão anexados ao token e acompanham movimento,
+        // escala e rotação nativamente. Não sincronizar a ficha a cada frame
+        // de arraste evita uma fila de atualizações concorrentes e flicker.
+        return [item.id, item.name, getTokenText(item), item.createdUserId, sheet?.name, sheet?.hpCurrent, sheet ? calculateDerivedStats(sheet).hpMax : null, sheet?.hideHpBarForPlayers, sheet?.showHpBar, sheet?.characterType, item.metadata[COMBAT_META_KEY] !== undefined];
       }).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
       if (signature !== lastSceneCharacterSignature) {
         lastSceneCharacterSignature = signature;
