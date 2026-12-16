@@ -280,6 +280,22 @@ function initAttackEditor(tokenId: string | null) {
   </section>`;
   OBR.onReady(async () => {
     obrReady = true;
+
+    // O popover principal da ficha pode ser fechado pelo clique fora (click-away).
+    // Nesse caso, encerra também qualquer janela auxiliar da extensão para não
+    // deixar iframes transparentes capturando os próximos cliques no Owlbear.
+    OBR.action.onOpenChange((isOpen) => {
+      if (isOpen) return;
+      const transientPopoverIds = [
+        HP_EDITOR_POPOVER_ID,
+        `${EXT_ID}/attack-popover`,
+      ];
+      for (const popoverId of transientPopoverIds) {
+        void OBR.popover.close(popoverId).catch(() => {
+          // O popover pode já ter sido fechado pelo próprio Owlbear.
+        });
+      }
+    });
     playerRole = await OBR.player.getRole();
     playerName = await OBR.player.getName();
     playerId = await OBR.player.getId();
@@ -679,7 +695,7 @@ function initOwlbearSDK() {
     OBR.party.onChange(() => void refreshTradeParty());
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
-    const iconUrl = new URL("./icon.svg?v=0.9.32", window.location.href).href;
+    const iconUrl = new URL("./icon.svg?v=0.9.33", window.location.href).href;
 
     // Atalho separado na barra de ferramentas do Owlbear para abrir direto na aba Mesa.
     // A Action principal do manifest continua abrindo a ficha normalmente.
