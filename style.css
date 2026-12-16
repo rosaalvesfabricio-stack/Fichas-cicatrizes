@@ -2003,7 +2003,19 @@ textarea {
 /* Ataques e magias configuráveis */
 .combat-action-card { margin-bottom: 10px; }
 .combat-action-card .field-group { min-width: 0; }
-.attack-editor-card { width: calc(100% - 20px); margin: 0 10px; box-sizing: border-box; }
+/* A janela inteira é posicionada e arrastada dentro do viewport do popover. */
+.hp-editor-mode #app {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  width: min(420px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  box-sizing: border-box;
+  z-index: 10;
+  scrollbar-width: thin;
+}
+.attack-editor-card { width: 100%; margin: 0; box-sizing: border-box; }
 .attack-editor-content { display: flex; flex-direction: column; gap: 12px; }
 .attack-action-summary { display: flex; flex-direction: column; gap: 5px; padding: 12px; border: 1px solid var(--border-gold); border-radius: 8px; background: rgba(0,0,0,.18); }
 .attack-action-summary strong { color: var(--gold-bright); font-family: Cinzel, serif; }
