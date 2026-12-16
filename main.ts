@@ -833,7 +833,6 @@ async function syncAllHpBarsInternal() {
     const deathMarkers = await OBR.scene.items.getItems((item: Item) =>
       Boolean(item.metadata[DEATH_MARKER_META_KEY])
     );
-    const aliveOrMissing = new Set<string>();
     const deadTokens = tokens.filter((token) => {
       const sheet = hydrateCharacter(token.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
       const threshold = calculateDerivedStats(sheet).deathThreshold;
