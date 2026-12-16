@@ -1,4 +1,4 @@
-import OBR, { Item, buildShape, buildText } from "@owlbear-rodeo/sdk";
+import OBR, { Item, buildCurve, buildShape, buildText } from "@owlbear-rodeo/sdk";
 import {
   CatalogItem,
   FEAT_CATALOG,
@@ -753,93 +753,74 @@ async function syncAllHpBarsInternal() {
     const tokens = await OBR.scene.items.getItems((item: Item) =>
       item.layer === "CHARACTER" && Boolean(item.metadata[TOKEN_META_KEY])
     );
-    const sharedBars = await OBR.scene.items.getItems((item: Item) =>
-      Boolean(item.metadata[HP_BAR_META_KEY])
-    );
+
+    // Migração: versões anteriores gravavam barras na cena compartilhada.
+    // O GM remove esses objetos antigos; as barras novas são locais por cliente.
+    if (playerRole === "GM") {
+      const legacySharedBars = await OBR.scene.items.getItems((item: Item) =>
+        Boolean(item.metadata[HP_BAR_META_KEY])
+      );
+      if (legacySharedBars.length) {
+        await OBR.scene.items.deleteItems(legacySharedBars.map((bar) => bar.id));
+      }
+    }
+
     const localBars = await OBR.scene.local.getItems((item: Item) =>
       Boolean(item.metadata[HP_BAR_META_KEY])
     );
-
-    const validTokenIds = new Set(tokens.map((token) => token.id));
-    const staleShared = sharedBars.filter((bar) => {
-      const data = bar.metadata[HP_BAR_META_KEY] as { tokenId?: string } | undefined;
-      return !data?.tokenId || !validTokenIds.has(data.tokenId);
-    });
-    if (staleShared.length) {
-      await OBR.scene.items.deleteItems(staleShared.map((bar) => bar.id));
-    }
-
     const tokenById = new Map(tokens.map((token) => [token.id, token]));
-    const staleLocal = localBars.filter((bar) => {
+    const obsoleteLocal = localBars.filter((bar) => {
       const data = bar.metadata[HP_BAR_META_KEY] as { tokenId?: string } | undefined;
-      const linkedToken = data?.tokenId ? tokenById.get(data.tokenId) : undefined;
-      const linkedSheet = linkedToken?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-      const shouldKeepForGm = playerRole === "GM" && Boolean(linkedSheet?.showHpBar) &&
-        (hideHpBarsForPlayers || linkedSheet?.hideHpBarForPlayers === true);
-      return !shouldKeepForGm;
+      const token = data?.tokenId ? tokenById.get(data.tokenId) : undefined;
+      const sheet = token?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+      const shouldDisplay = Boolean(sheet?.showHpBar) &&
+        (!(hideHpBarsForPlayers || sheet?.hideHpBarForPlayers === true) || playerRole === "GM");
+      return !token || !shouldDisplay;
     });
-    if (staleLocal.length) {
-      await OBR.scene.local.deleteItems(staleLocal.map((bar) => bar.id));
+    if (obsoleteLocal.length) {
+      await OBR.scene.local.deleteItems(obsoleteLocal.map((bar) => bar.id));
     }
 
     for (const token of tokens) {
       const sheet = hydrateCharacter(token.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
-      if (!sheet.showHpBar) {
-        const sharedForToken = await OBR.scene.items.getItems((item: Item) => {
+      const hideForPlayers = hideHpBarsForPlayers || sheet.hideHpBarForPlayers === true;
+      const shouldShowLocally = sheet.showHpBar && (!hideForPlayers || playerRole === "GM");
+
+      if (!shouldShowLocally) {
+        const tokenBars = await OBR.scene.local.getItems((item: Item) => {
           const data = item.metadata[HP_BAR_META_KEY] as { tokenId?: string } | undefined;
           return data?.tokenId === token.id;
         });
-        if (sharedForToken.length) await OBR.scene.items.deleteItems(sharedForToken.map((item) => item.id));
-        const localForToken = await OBR.scene.local.getItems((item: Item) => {
-          const data = item.metadata[HP_BAR_META_KEY] as { tokenId?: string } | undefined;
-          return data?.tokenId === token.id;
-        });
-        if (localForToken.length) await OBR.scene.local.deleteItems(localForToken.map((item) => item.id));
+        if (tokenBars.length) {
+          await OBR.scene.local.deleteItems(tokenBars.map((bar) => bar.id));
+        }
         continue;
       }
-      const hideForPlayers = hideHpBarsForPlayers || sheet.hideHpBarForPlayers === true;
+
       const bounds = await OBR.scene.items.getItemBounds([token.id]);
-      // Barra larga e legível, posicionada dentro da borda inferior do token.
       const barWidth = Math.max(2, bounds.width * 0.90);
       const barHeight = Math.max(6, Math.min(14, bounds.height * 0.09));
-      // OBR posiciona retângulos pela coordenada superior/esquerda, não pelo centro.
-      // Calcular a borda esquerda evita deslocar a barra metade da largura do token.
       const barX = bounds.min.x + (bounds.width - barWidth) / 2;
       const barY = bounds.max.y - barHeight * 1.7;
       const hpMax = Math.max(1, calculateDerivedStats(sheet).hpMax);
       const hpRatio = Math.max(0, Math.min(1, sheet.hpCurrent / hpMax));
-      const fillWidth = Math.max(0.01, barWidth * hpRatio);
+      const fillWidth = barWidth * hpRatio;
       const layout = [
         { part: "background", width: barWidth, x: barX, color: "#050505" },
-        // O preenchimento começa sempre na mesma borda esquerda do fundo.
         { part: "fill", width: fillWidth, x: barX, color: "#16d34a" }
       ];
-      const shouldShowShared = !hideForPlayers;
-      const shouldShowLocal = hideForPlayers && playerRole === "GM";
 
-      await upsertHpBarParts(false, token.id, layout, barHeight, barY, shouldShowShared);
-      if (shouldShowLocal) {
-        await upsertHpBarParts(true, token.id, layout, barHeight, barY, true);
-      } else {
-        const tokenLocalBars = await OBR.scene.local.getItems((item: Item) => {
-          const data = item.metadata[HP_BAR_META_KEY] as { tokenId?: string } | undefined;
-          return data?.tokenId === token.id;
-        });
-        if (tokenLocalBars.length) {
-          await OBR.scene.local.deleteItems(tokenLocalBars.map((bar) => bar.id));
-        }
-      }
+      await upsertHpBarParts(true, token.id, layout, barHeight, barY, true);
     }
 
-    // Marca visual compartilhada: só aparece quando os PV chegam ao limiar
-    // de morte definido pelo sistema (não apenas quando ficam abaixo do máximo).
+    // A caveira permanece compartilhada, pois representa o estado de morte
+    // do personagem para todos os participantes da sala.
     const deathMarkers = await OBR.scene.items.getItems((item: Item) =>
       Boolean(item.metadata[DEATH_MARKER_META_KEY])
     );
     const deadTokens = tokens.filter((token) => {
       const sheet = hydrateCharacter(token.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
-      const threshold = calculateDerivedStats(sheet).deathThreshold;
-      return sheet.hpCurrent <= threshold;
+      return sheet.hpCurrent <= calculateDerivedStats(sheet).deathThreshold;
     });
     const deadTokenIds = new Set(deadTokens.map((token) => token.id));
     const keptMarkerTokenIds = new Set<string>();
@@ -890,6 +871,27 @@ async function syncAllHpBarsInternal() {
   }
 }
 
+function createHpBarPoints(width: number, height: number): Array<{ x: number; y: number }> {
+  const radius = Math.min(height / 2, width / 2);
+  const points: Array<{ x: number; y: number }> = [];
+  const corners = [
+    { cx: width - radius, cy: radius, start: -Math.PI / 2 },
+    { cx: width - radius, cy: height - radius, start: 0 },
+    { cx: radius, cy: height - radius, start: Math.PI / 2 },
+    { cx: radius, cy: radius, start: Math.PI }
+  ];
+  for (const corner of corners) {
+    for (let step = 0; step <= 5; step++) {
+      const angle = corner.start + (Math.PI / 2) * (step / 5);
+      points.push({
+        x: corner.cx + radius * Math.cos(angle),
+        y: corner.cy + radius * Math.sin(angle)
+      });
+    }
+  }
+  return points;
+}
+
 async function upsertHpBarParts(
   local: boolean,
   tokenId: string,
@@ -898,6 +900,8 @@ async function upsertHpBarParts(
   y: number,
   visible: boolean
 ) {
+  // Bubbles-style: barras são itens locais e anexados ao token. O Owlbear
+  // movimenta esses anexos junto com o token sem atualizações por frame.
   const getItems = local ? OBR.scene.local.getItems.bind(OBR.scene.local) : OBR.scene.items.getItems.bind(OBR.scene.items);
   const updateItems = local ? OBR.scene.local.updateItems.bind(OBR.scene.local) : OBR.scene.items.updateItems.bind(OBR.scene.items);
   const addItems = local ? OBR.scene.local.addItems.bind(OBR.scene.local) : OBR.scene.items.addItems.bind(OBR.scene.items);
@@ -913,68 +917,66 @@ async function upsertHpBarParts(
       return data?.part === part.part;
     });
     const position = { x: part.x, y };
+    const points = createHpBarPoints(Math.max(0.01, part.width), height);
     if (found) {
       const current = found as unknown as {
-        width: number;
-        height: number;
         position: { x: number; y: number };
+        points: Array<{ x: number; y: number }>;
         style: { fillColor: string };
         visible: boolean;
       };
-      // OBR emite onChange também para atualizações de shapes. Regravar a barra
-      // em toda sincronização provoca redesenho contínuo (efeito de piscada).
-      // Só atualizamos quando algum valor visual realmente mudou.
       const nearlyEqual = (a: number, b: number) => Math.abs(a - b) < 0.1;
+      const samePoints = Array.isArray(current.points) &&
+        current.points.length === points.length &&
+        current.points.every((point, index) =>
+          nearlyEqual(point.x, points[index].x) && nearlyEqual(point.y, points[index].y)
+        );
       const unchanged =
-        nearlyEqual(current.width, part.width) &&
-        nearlyEqual(current.height, height) &&
         nearlyEqual(current.position?.x ?? Number.NaN, position.x) &&
         nearlyEqual(current.position?.y ?? Number.NaN, position.y) &&
+        samePoints &&
         current.style?.fillColor === part.color &&
         current.visible === visible;
       if (!unchanged) {
         await updateItems([found.id], (drafts) => {
           for (const draft of drafts) {
-            const shape = draft as unknown as {
-              width: number;
-              height: number;
+            const curve = draft as unknown as {
               position: { x: number; y: number };
+              points: Array<{ x: number; y: number }>;
               style: { fillColor: string };
               visible: boolean;
             };
-            shape.width = part.width;
-            shape.height = height;
-            shape.position = position;
-            shape.style.fillColor = part.color;
-            shape.visible = visible;
+            curve.position = position;
+            curve.points = points;
+            curve.style.fillColor = part.color;
+            curve.visible = visible;
           }
         });
       }
     } else {
-      const shape = buildShape()
-        .shapeType("RECTANGLE")
-        .width(part.width)
-        .height(height)
+      const curve = buildCurve()
         .fillColor(part.color)
-        .fillOpacity(0.96)
-        .strokeColor("#090909")
-        .strokeOpacity(0.95)
-        .strokeWidth(1)
+        .fillOpacity(part.part === "background" ? 0.96 : 1)
         .position(position)
         .attachedTo(tokenId)
         .layer("ATTACHMENT")
+        .locked(true)
+        .disableAttachmentBehavior(["ROTATION", "COPY"])
         .disableHit(true)
         .disableAutoZIndex(true)
+        .strokeWidth(0)
+        .tension(0)
+        .closed(true)
+        .points(points)
         .visible(visible)
         .metadata({ [HP_BAR_META_KEY]: { tokenId, part: part.part } })
         .build();
-      toAdd.push(shape);
+      toAdd.push(curve);
     }
   }
 
   if (toAdd.length) await addItems(toAdd);
 }
-
 async function activateTokenFromContext(tokenId: string) {
   if (!obrReady) return;
   try {
