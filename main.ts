@@ -279,6 +279,12 @@ function initAttackEditor(tokenId: string | null) {
     <div id="attack-editor-content" class="attack-editor-content"><p>Carregando...</p></div><p id="attack-editor-status" aria-live="polite"></p>
   </section>`;
   OBR.onReady(async () => {
+    obrReady = true;
+    playerRole = await OBR.player.getRole();
+    playerName = await OBR.player.getName();
+    playerId = await OBR.player.getId();
+    const roomMetadata = await OBR.room.getMetadata();
+    if (Array.isArray(roomMetadata[ROOM_LOG_KEY])) rollLog = roomMetadata[ROOM_LOG_KEY] as RollLogEntry[];
     const content = document.getElementById("attack-editor-content");
     const status = document.getElementById("attack-editor-status");
     document.getElementById("attack-editor-close")?.addEventListener("click", () => void OBR.popover.close(`${EXT_ID}/attack-popover`));
@@ -291,6 +297,7 @@ function initAttackEditor(tokenId: string | null) {
       if (!sourceItem || !rawSource) throw new Error("Ficha do token não encontrada.");
       if (playerRole !== "GM" && !canAccessCharacterSheet(rawSource, sourceItem.createdUserId)) throw new Error("Você não tem permissão para usar esta ficha.");
       const source = hydrateCharacter(rawSource);
+      character = source;
       const actions = source.combatActions || [];
       if (!actions.length) { if (content) content.innerHTML = '<p class="section-sub">Nenhum ataque ou magia cadastrado. Abra a ficha, entre em Combate & Cicatrizes e cadastre suas ações.</p>'; return; }
       const unit = String(scale?.parsed?.unit || "").toLowerCase();
@@ -362,6 +369,7 @@ function initAttackEditor(tokenId: string | null) {
               if (!damage) throw new Error(`Fórmula de dano inválida: ${action.damageFormula}`);
               const rd = outcome === "ÓTIMO" ? 0 : Math.max(0,targetSheet.armorRD||0);
               const applied = Math.max(0,damage.total-rd);
+              allRolls.push(...damage.rolls);
               targetSheet.hpCurrent -= applied; totalDamage += applied;
               logs.push(`Golpe ${n+1}: ${outcome} [${dice.join("/")}] • dano ${applied} (RD ${rd})`);
             } else logs.push(`Golpe ${n+1}: ${outcome} [${dice.join("/")}] ${action.damageFormula ? "" : "• sem dano configurado"}`);
