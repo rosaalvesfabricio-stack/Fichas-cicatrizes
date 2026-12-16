@@ -5652,7 +5652,7 @@ function renderTabGrupo(): string {
     const sheet = hydrateCharacter(token.sheet!);
     const stats = calculateDerivedStats(sheet);
     const portrait = sheet.notes.portraitImage || "";
-    const safePortrait = /^(https?:\\/\\/|data:image\\/)/i.test(portrait) ? portrait : "";
+    const safePortrait = /^(https?:\/\/|data:image\/)/i.test(portrait) ? portrait : "";
     const about = (sheet.notes.concept || sheet.notes.backstory || "").trim();
     const kind = sheet.characterType === "NPC" ? "NPC" : "JOGADOR";
     const hpPercent = Math.max(0, Math.min(100, stats.hpMax > 0 ? (sheet.hpCurrent / stats.hpMax) * 100 : 0));
