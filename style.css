@@ -2009,3 +2009,5 @@ textarea {
 .attack-action-summary strong { color: var(--gold-bright); font-family: Cinzel, serif; }
 .attack-action-summary span, .attack-action-summary small { color: var(--text-muted); font-size: .82rem; }
 #attack-editor-status { color: var(--text-main); font-size: .82rem; line-height: 1.45; }
+
+.combat-action-card-tools{display:flex;align-items:center;gap:6px}.combat-action-details[hidden]{display:none!important}.combat-actions-toolbar{display:flex;justify-content:flex-end;margin:-4px 0 12px;color:var(--text-muted);font-size:.75rem}.combat-actions-toolbar label{display:flex;align-items:center;gap:7px;cursor:pointer}.combat-actions-toolbar input{accent-color:var(--gold-bright)}
