@@ -660,6 +660,8 @@ function initOwlbearSDK() {
         if (created) void refreshSceneTokens();
       });
 
+      void enforceTurnMovement(items);
+      void syncConditionLabels(items);
       const characterItems = items.filter((item) => item.layer === "CHARACTER");
       const signature = JSON.stringify(characterItems.map((item) => {
         const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
@@ -677,9 +679,13 @@ function initOwlbearSDK() {
     // Também cobre tokens que já estavam na sala antes de abrir a extensão.
     const initialTokens = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
     await ensureCharacterSheets(initialTokens);
+    for (const token of initialTokens) lastKnownTokenPositions.set(token.id, { ...token.position });
     await refreshSceneTokens();
 
     const meta = await OBR.room.getMetadata();
+    const savedTurns = meta[ROOM_COMBAT_TURN_KEY] as CombatTurnState | undefined;
+    if (savedTurns && typeof savedTurns.active === "boolean" && Array.isArray(savedTurns.groups)) combatTurnState = savedTurns;
+    await syncConditionLabels(initialTokens);
     if (Array.isArray(meta[ROOM_LOG_KEY])) {
       rollLog = meta[ROOM_LOG_KEY] as RollLogEntry[];
       updateLogBadge();
@@ -692,6 +698,11 @@ function initOwlbearSDK() {
     hideHpBarsForPlayers = hpBarSettings?.hideForPlayers === true;
 
     OBR.room.onMetadataChange((newMeta) => {
+      const incomingTurns = newMeta[ROOM_COMBAT_TURN_KEY] as CombatTurnState | undefined;
+      if (incomingTurns && typeof incomingTurns.active === "boolean" && Array.isArray(incomingTurns.groups)) {
+        combatTurnState = incomingTurns;
+        if (currentTab === "mesa") renderTabContent();
+      }
       if (Array.isArray(newMeta[ROOM_LOG_KEY])) {
         rollLog = newMeta[ROOM_LOG_KEY] as RollLogEntry[];
         updateLogBadge();
@@ -730,6 +741,162 @@ function initOwlbearSDK() {
       if (data?.tokenId) void activateTokenFromContext(data.tokenId);
     });
   });
+}
+
+
+function buildTurnGroups(): string[][] {
+  const ordered = sceneTokens.filter(t => t.inBattle && t.hasSheet && t.sheet)
+    .map(t => ({ id: t.id, npc: t.sheet!.characterType === "NPC", initiative: calculateDerivedStats(t.sheet!).iniciativa }))
+    .sort((a,b) => b.initiative-a.initiative || a.id.localeCompare(b.id));
+  const groups: string[][] = [];
+  for (const token of ordered) {
+    const last = groups[groups.length - 1];
+    const previousId = last && last[last.length - 1];
+    const previous = ordered.find(t => t.id === previousId);
+    if (!token.npc && previous && !previous.npc) last.push(token.id);
+    else groups.push([token.id]);
+  }
+  return groups;
+}
+
+async function persistCombatTurnState(next: CombatTurnState) {
+  combatTurnState = { ...next, updatedAt: Date.now() };
+  await OBR.room.setMetadata({ [ROOM_COMBAT_TURN_KEY]: combatTurnState });
+  if (currentTab === "mesa") renderTabContent();
+}
+
+async function startCombatTurns() {
+  if (playerRole !== "GM" || !obrReady) return;
+  await refreshSceneTokens();
+  const groups = buildTurnGroups();
+  if (!groups.length) { showSimpleToast("Sem combatentes", "Adicione tokens à iniciativa antes de iniciar."); return; }
+  await persistCombatTurnState({ active: true, round: 1, groupIndex: 0, groups, updatedAt: Date.now() });
+  const items = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
+  for (const item of items) lastKnownTokenPositions.set(item.id, { ...item.position });
+  showSimpleToast("Combate iniciado", "O movimento dos jogadores agora segue o turno ativo.");
+}
+
+async function advanceCombatTurn() {
+  if (playerRole !== "GM" || !combatTurnState.active) return;
+  const ending = combatTurnState.groups[combatTurnState.groupIndex] || [];
+  for (const tokenId of ending) await decrementConditionsAtTurnEnd(tokenId);
+  let index = combatTurnState.groupIndex + 1;
+  let round = combatTurnState.round;
+  if (index >= combatTurnState.groups.length) { index = 0; round += 1; }
+  await persistCombatTurnState({ ...combatTurnState, groupIndex: index, round });
+}
+
+async function stopCombatTurns() {
+  if (playerRole !== "GM" || !combatTurnState.active) return;
+  await persistCombatTurnState({ active: false, round: combatTurnState.round, groupIndex: 0, groups: [] });
+  showSimpleToast("Combate encerrado", "O movimento livre foi liberado.");
+}
+
+async function addCombatCondition(tokenId: string) {
+  if (playerRole !== "GM") return;
+  const token = sceneTokens.find(t => t.id === tokenId);
+  if (!token) return;
+  const select = document.querySelector<HTMLSelectElement>('[data-condition-name="' + tokenId + '"]');
+  const durationInput = document.querySelector<HTMLInputElement>('[data-condition-duration="' + tokenId + '"]');
+  let name = "";
+  let emoji = "✦";
+  const preset = CONDITION_PRESETS.find(c => c.name === select?.value);
+  if (preset) { name = preset.name; emoji = preset.emoji; }
+  else if (select?.value === "custom") name = (window.prompt("Nome da condição:") || "").trim().slice(0,40);
+  if (!name) return;
+  const duration = Math.max(1, Math.min(99, Number(durationInput?.value) || 1));
+  const conditions = [...(token.conditions || []), { id: "cond_" + Date.now() + "_" + Math.random().toString(36).slice(2,7), name, emoji, remainingTurns: duration, createdAt: Date.now() }];
+  await OBR.scene.items.updateItems([tokenId], items => {
+    for (const item of items) item.metadata[TOKEN_CONDITIONS_KEY] = conditions;
+  });
+  await refreshSceneTokens();
+  const updated = await OBR.scene.items.getItems((item: Item) => item.id === tokenId);
+  await syncConditionLabels(updated);
+}
+
+async function removeCombatCondition(tokenId: string, conditionId: string) {
+  if (playerRole !== "GM") return;
+  await OBR.scene.items.updateItems([tokenId], items => {
+    for (const item of items) {
+      const current = Array.isArray(item.metadata[TOKEN_CONDITIONS_KEY]) ? item.metadata[TOKEN_CONDITIONS_KEY] as CombatCondition[] : [];
+      item.metadata[TOKEN_CONDITIONS_KEY] = current.filter(c => c.id !== conditionId);
+    }
+  });
+  await refreshSceneTokens();
+  const updated = await OBR.scene.items.getItems((item: Item) => item.id === tokenId);
+  await syncConditionLabels(updated);
+}
+
+async function decrementConditionsAtTurnEnd(tokenId: string) {
+  const token = sceneTokens.find(t => t.id === tokenId);
+  if (!token?.conditions?.length) return;
+  const conditions = token.conditions.map(c => ({ ...c, remainingTurns: c.remainingTurns === null ? null : c.remainingTurns - 1 }))
+    .filter(c => c.remainingTurns === null || c.remainingTurns > 0);
+  await OBR.scene.items.updateItems([tokenId], items => {
+    for (const item of items) item.metadata[TOKEN_CONDITIONS_KEY] = conditions;
+  });
+  const updated = await OBR.scene.items.getItems((item: Item) => item.id === tokenId);
+  await syncConditionLabels(updated);
+}
+
+async function syncConditionLabels(tokens: Item[]) {
+  if (!obrReady) return;
+  const labels = await OBR.scene.items.getItems((item: Item) => Boolean(item.metadata[CONDITION_LABEL_META_KEY]));
+  const desired = new Map<string, { token: Item; condition: CombatCondition; index: number }>();
+  for (const token of tokens) {
+    if (token.layer !== "CHARACTER") continue;
+    const conditions = Array.isArray(token.metadata[TOKEN_CONDITIONS_KEY]) ? token.metadata[TOKEN_CONDITIONS_KEY] as CombatCondition[] : [];
+    conditions.forEach((condition,index) => desired.set(token.id + "-cicatrizes-condition-" + condition.id, { token, condition, index }));
+  }
+  const obsolete = labels.filter(label => !desired.has(label.id));
+  if (obsolete.length) await OBR.scene.items.deleteItems(obsolete.map(label => label.id));
+  const existing = new Set(labels.filter(label => desired.has(label.id)).map(label => label.id));
+  const additions: Item[] = [];
+  for (const [id, entry] of desired) {
+    if (existing.has(id)) continue;
+    const bounds = await OBR.scene.items.getItemBounds([entry.token.id]);
+    const text = entry.condition.emoji + " " + entry.condition.name + (entry.condition.remainingTurns === null ? "" : " (" + entry.condition.remainingTurns + ")");
+    const label = buildLabel().id(id).plainText(text).fontFamily("Arial").fontSize(14).fontWeight(700)
+      .fillColor("#ffffff").fillOpacity(1).backgroundOpacity(0.88).padding(4).cornerRadius(4)
+      .pointerHeight(0).pointerDirection("UP")
+      .position({ x: bounds.min.x, y: bounds.min.y - 18 - entry.index * 19 })
+      .attachedTo(entry.token.id).layer("TEXT").locked(true).disableHit(true)
+      .metadata({ [CONDITION_LABEL_META_KEY]: { tokenId: entry.token.id, conditionId: entry.condition.id } })
+      .visible(entry.token.visible).build();
+    additions.push(label);
+  }
+  if (additions.length) await OBR.scene.items.addItems(additions);
+}
+
+async function enforceTurnMovement(items: Item[]) {
+  if (!combatTurnState.active) {
+    for (const item of items) if (item.layer === "CHARACTER") lastKnownTokenPositions.set(item.id, { ...item.position });
+    return;
+  }
+  const corrections: Array<{ id: string; position: { x: number; y: number } }> = [];
+  for (const item of items) {
+    if (item.layer !== "CHARACTER") continue;
+    const previous = lastKnownTokenPositions.get(item.id);
+    const current = { ...item.position };
+    if (!previous) { lastKnownTokenPositions.set(item.id, current); continue; }
+    const moved = Math.abs(previous.x-current.x) > 0.01 || Math.abs(previous.y-current.y) > 0.01;
+    if (!moved) continue;
+    const token = sceneTokens.find(t => t.id === item.id);
+    const allowed = Boolean(token && token.sheet?.characterType !== "NPC" && token.ownerId === playerId &&
+      (combatTurnState.groups[combatTurnState.groupIndex] || []).includes(item.id));
+    if (playerRole !== "GM" && !allowed && !movementRollbackIds.has(item.id)) {
+      corrections.push({ id: item.id, position: previous });
+      movementRollbackIds.add(item.id);
+    } else lastKnownTokenPositions.set(item.id, current);
+  }
+  for (const correction of corrections) {
+    lastKnownTokenPositions.set(correction.id, { ...correction.position });
+    try {
+      await OBR.scene.items.updateItems([correction.id], drafts => {
+        for (const draft of drafts) draft.position = { ...correction.position };
+      });
+    } finally { movementRollbackIds.delete(correction.id); }
+  }
 }
 
 async function updateTokenHp(tokenId: string, current: number, maximum: number) {
