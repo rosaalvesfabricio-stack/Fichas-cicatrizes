@@ -211,6 +211,10 @@ export interface CombatActionEntry {
   rangeMeters: number;
   damageType: string;
   description: string;
+  advantageCount?: number;
+  disadvantageCount?: number;
+  damageBonus?: number;
+  sourceCraftId?: string;
 }
 
 export interface CicatrizesCharacter {
@@ -268,6 +272,7 @@ export interface CicatrizesCharacter {
   incarnateCorruption: number;
   incarnateAttacks: IncarnateAttackEntry[];
   combatActions?: CombatActionEntry[];
+  combatActionsCollapsed?: boolean;
 
   skills: SkillEntry[];
   crafts: CraftSkillEntry[];
