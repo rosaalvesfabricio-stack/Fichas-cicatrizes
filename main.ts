@@ -55,6 +55,7 @@ const DEATH_MARKER_META_KEY = `${EXT_ID}/death-marker`;
 const COMBAT_META_KEY = `${EXT_ID}/combat`;
 const ROOM_COMBAT_TURN_KEY = `${EXT_ID}/combat-turn-state`;
 const TOKEN_CONDITIONS_KEY = `${EXT_ID}/conditions`;
+const TOKEN_GROUP_KEY = `${EXT_ID}/in-group`;
 const CONDITION_LABEL_META_KEY = `${EXT_ID}/condition-label`;
 const BROADCAST_CHANNEL = `${EXT_ID}/roll-event`;
 const SHEET_SELECT_CHANNEL = `${EXT_ID}/select-sheet`;
@@ -80,13 +81,14 @@ type TabId =
   | "encarnado"
   | "itens"
   | "origem"
+  | "grupo"
   | "mesa"
   | "mestre";
 
 let currentTab: TabId = "base";
 let character: CicatrizesCharacter = loadLocalSheet();
 let activeTokenId: string | null = null;
-let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; inBattle: boolean; ownerId?: string; sheet?: CicatrizesCharacter; conditions?: CombatCondition[] }> = [];
+let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; inBattle: boolean; inGroup: boolean; ownerId?: string; sheet?: CicatrizesCharacter; conditions?: CombatCondition[] }> = [];
 type CombatCondition = { id: string; name: string; emoji: string; remainingTurns: number | null; createdAt: number };
 type CombatTurnState = { active: boolean; round: number; groupIndex: number; groups: string[][]; updatedAt: number };
 let combatTurnState: CombatTurnState = { active: false, round: 1, groupIndex: 0, groups: [], updatedAt: 0 };
@@ -899,7 +901,7 @@ function initOwlbearSDK() {
         // Barras e marcadores estão anexados ao token e acompanham movimento,
         // escala e rotação nativamente. Não sincronizar a ficha a cada frame
         // de arraste evita uma fila de atualizações concorrentes e flicker.
-        return [item.id, item.name, getTokenText(item), item.createdUserId, sheet?.name, sheet?.hpCurrent, sheet ? calculateDerivedStats(sheet).hpMax : null, sheet?.hideHpBarForPlayers, sheet?.showHpBar, sheet?.characterType, item.metadata[COMBAT_META_KEY] !== undefined, JSON.stringify(item.metadata[TOKEN_CONDITIONS_KEY] || [])];
+        return [item.id, item.name, getTokenText(item), item.createdUserId, sheet?.name, sheet?.hpCurrent, sheet ? calculateDerivedStats(sheet).hpMax : null, sheet?.hideHpBarForPlayers, sheet?.showHpBar, sheet?.characterType, item.metadata[COMBAT_META_KEY] !== undefined, item.metadata[TOKEN_GROUP_KEY] === true, JSON.stringify(item.metadata[TOKEN_CONDITIONS_KEY] || [])];
       }).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
       if (signature !== lastSceneCharacterSignature) {
         lastSceneCharacterSignature = signature;
@@ -1488,6 +1490,7 @@ async function refreshSceneTokens() {
         name: sheet?.name || item.name || "Token sem nome",
         hasSheet: Boolean(sheet),
         inBattle: item.metadata[COMBAT_META_KEY] !== undefined,
+        inGroup: item.metadata[TOKEN_GROUP_KEY] === true,
         ownerId: item.createdUserId,
         sheet,
         conditions: Array.isArray(item.metadata[TOKEN_CONDITIONS_KEY]) ? item.metadata[TOKEN_CONDITIONS_KEY] as CombatCondition[] : []
@@ -2198,6 +2201,10 @@ function renderTabContent() {
     case "origem":
       root.innerHTML = renderTabOrigem();
       bindTabOrigemEvents();
+      break;
+    case "grupo":
+      root.innerHTML = renderTabGrupo();
+      bindTabGrupoEvents();
       break;
     case "mesa":
       root.innerHTML = renderTabMesa();
@@ -5633,6 +5640,79 @@ function bindTabItensEvents() {
   bindMountNum("mt-hp-max", "hpMax");
   bindMountNum("mt-rd", "rd");
   bindMountNum("mt-saddle", "saddleReserve");
+}
+
+
+/* ---------------------------------------------------------
+   ABA: GRUPO — fichas escolhidas pelo Mestre
+--------------------------------------------------------- */
+function renderTabGrupo(): string {
+  const members = sceneTokens.filter(token => token.hasSheet && token.inGroup && token.sheet);
+  const cards = members.map(token => {
+    const sheet = hydrateCharacter(token.sheet!);
+    const stats = calculateDerivedStats(sheet);
+    const portrait = sheet.notes.portraitImage || "";
+    const safePortrait = /^(https?:\\/\\/|data:image\\/)/i.test(portrait) ? portrait : "";
+    const about = (sheet.notes.concept || sheet.notes.backstory || "").trim();
+    const kind = sheet.characterType === "NPC" ? "NPC" : "JOGADOR";
+    const hpPercent = Math.max(0, Math.min(100, stats.hpMax > 0 ? (sheet.hpCurrent / stats.hpMax) * 100 : 0));
+    return `
+      <article class="group-member-card">
+        <div class="group-member-portrait">
+          ${safePortrait ? `<img src="${escapeHtml(safePortrait)}" alt="Retrato de ${escapeHtml(sheet.name)}"/>` : `<span>${escapeHtml((sheet.name || "?").trim().charAt(0).toUpperCase())}</span>`}
+        </div>
+        <div class="group-member-main">
+          <div class="group-member-heading">
+            <h3>${escapeHtml(sheet.name || token.name)}</h3>
+            <span class="group-member-kind ${kind === "NPC" ? "npc" : "player"}">${kind}</span>
+          </div>
+          <p class="group-member-meta">${escapeHtml(sheet.archetype || "Sem arquétipo")} · ${escapeHtml(sheet.subrace ? `${sheet.race} — ${sheet.subrace}` : sheet.race || "Raça não definida")}</p>
+          <div class="group-member-hp"><div class="group-member-hp-track"><span style="width:${hpPercent}%"></span></div><strong>${sheet.hpCurrent} / ${stats.hpMax} PV</strong></div>
+          <div class="group-member-about"><strong>SOBRE MIM</strong><p>${about ? escapeHtml(about) : '<span class="group-empty-about">Nenhuma apresentação cadastrada.</span>'}</p></div>
+        </div>
+      </article>`;
+  }).join("");
+  const manager = playerRole === "GM" ? `
+    <section class="panel-card group-manager">
+      <div class="panel-header"><div><h2 class="section-title">GERENCIAR MEMBROS</h2><p class="section-sub">Marque jogadores e NPCs que devem aparecer no quadro do grupo. A seleção é compartilhada com todos na sala.</p></div></div>
+      <div class="group-manager-list">
+        ${sceneTokens.filter(token => token.hasSheet && token.sheet).map(token => `
+          <label class="group-manager-row">
+            <input type="checkbox" data-group-token="${escapeHtml(token.id)}" ${token.inGroup ? "checked" : ""}/>
+            <span><strong>${escapeHtml(token.sheet!.name || token.name)}</strong><small>${token.sheet!.characterType === "NPC" ? "NPC" : "Jogador"} · ${escapeHtml(token.sheet!.archetype || "Sem arquétipo")}</small></span>
+            <em>${token.inGroup ? "No grupo" : "Fora do grupo"}</em>
+          </label>`).join("") || '<p class="section-sub">Nenhum token com ficha foi encontrado na cena.</p>'}
+      </div>
+    </section>` : "";
+  return `
+    <section class="group-roster">
+      <div class="group-roster-header"><div><h2 class="section-title">O GRUPO</h2><p class="section-sub">Sobreviventes, aliados e criaturas que acompanham a companhia.</p></div><span class="group-member-count">${members.length} ${members.length === 1 ? "MEMBRO" : "MEMBROS"}</span></div>
+      ${cards ? `<div class="group-member-grid">${cards}</div>` : '<div class="panel-card group-empty"><strong>O grupo ainda está vazio.</strong><p>O Mestre pode adicionar personagens e NPCs pelo gerenciamento de membros.</p></div>'}
+      ${manager}
+    </section>`;
+}
+
+function bindTabGrupoEvents() {
+  if (playerRole !== "GM") return;
+  document.querySelectorAll<HTMLInputElement>("[data-group-token]").forEach(input => {
+    input.addEventListener("change", async () => {
+      const tokenId = input.dataset.groupToken;
+      if (!tokenId) return;
+      input.disabled = true;
+      try {
+        await OBR.scene.items.updateItems([tokenId], items => {
+          for (const item of items) item.metadata[TOKEN_GROUP_KEY] = input.checked;
+        });
+        await refreshSceneTokens();
+        showSimpleToast(input.checked ? "Adicionado ao grupo" : "Removido do grupo", "A lista do grupo foi atualizada para todos os participantes.");
+      } catch (error) {
+        input.checked = !input.checked;
+        showSimpleToast("Não foi possível atualizar", "Verifique se o token ainda está na cena.");
+      } finally {
+        input.disabled = false;
+      }
+    });
+  });
 }
 
 /* ---------------------------------------------------------
