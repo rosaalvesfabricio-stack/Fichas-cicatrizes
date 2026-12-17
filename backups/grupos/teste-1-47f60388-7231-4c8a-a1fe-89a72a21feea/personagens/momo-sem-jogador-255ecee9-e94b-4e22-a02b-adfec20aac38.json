@@ -8,7 +8,7 @@
   "playerName": "",
   "characterName": "MOMO",
   "characterType": "PLAYER",
-  "savedAt": "2026-12-17T20:27:31.729Z",
+  "savedAt": "2026-12-17T20:28:05.953Z",
   "sheet": {
     "version": "0.9",
     "pointCostVersion": 2,
@@ -733,7 +733,7 @@
       "com.rosaalvesfabricio.cicatrizes/in-group": true,
       "com.rosaalvesfabricio.cicatrizes/saved-group-member-id": "255ecee9-e94b-4e22-a02b-adfec20aac38",
       "com.rosaalvesfabricio.cicatrizes/edit-access-player-ids": [
-        "1ef22190-1c81-4320-a20b-70913e606553"
+        "b559eb7b-86d0-4548-882f-b17117305d35"
       ]
     },
     "position": {
