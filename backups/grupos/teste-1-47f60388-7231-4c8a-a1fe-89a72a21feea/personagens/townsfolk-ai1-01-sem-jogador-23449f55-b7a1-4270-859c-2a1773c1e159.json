@@ -8,7 +8,7 @@
   "playerName": "",
   "characterName": "Townsfolk AI1 01",
   "characterType": "PLAYER",
-  "savedAt": "2026-12-17T03:27:11.316Z",
+  "savedAt": "2026-12-17T04:00:34.369Z",
   "sheet": {
     "version": "0.9",
     "name": "Townsfolk AI1 01",
@@ -755,7 +755,8 @@
         "addedAt": 1797335744369
       },
       "com.rosaalvesfabricio.cicatrizes/in-group": true,
-      "com.rosaalvesfabricio.cicatrizes/saved-group-member-id": "23449f55-b7a1-4270-859c-2a1773c1e159"
+      "com.rosaalvesfabricio.cicatrizes/saved-group-member-id": "23449f55-b7a1-4270-859c-2a1773c1e159",
+      "com.rosaalvesfabricio.cicatrizes/edit-access-player-ids": []
     },
     "image": {
       "width": 240,

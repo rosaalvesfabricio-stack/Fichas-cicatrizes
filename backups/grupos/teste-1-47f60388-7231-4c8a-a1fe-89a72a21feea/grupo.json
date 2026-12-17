@@ -5,7 +5,7 @@
     "id": "47f60388-7231-4c8a-a1fe-89a72a21feea",
     "name": "teste 1",
     "createdAt": 1797478033055,
-    "updatedAt": 1797478033055
+    "updatedAt": 1797480036281
   },
   "memberCount": 4,
   "members": [
@@ -42,5 +42,5 @@
       "file": "backups/grupos/teste-1-47f60388-7231-4c8a-a1fe-89a72a21feea/personagens/townsfolk-au1-01-sem-jogador-c50cf964-e14c-4b14-a87b-10753535a754.json"
     }
   ],
-  "savedAt": "2026-12-17T03:27:11.317Z"
+  "savedAt": "2026-12-17T04:00:34.369Z"
 }
