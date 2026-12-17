@@ -8,7 +8,7 @@
   "playerName": "",
   "characterName": "Token 1 11",
   "characterType": "PLAYER",
-  "savedAt": "2026-12-17T22:13:59.242Z",
+  "savedAt": "2026-12-17T22:14:06.099Z",
   "sheet": {
     "version": "0.9",
     "pointCostVersion": 2,
@@ -734,7 +734,10 @@
         "combatActionsCollapsed": false
       },
       "com.rosaalvesfabricio.cicatrizes/in-group": true,
-      "com.rosaalvesfabricio.cicatrizes/saved-group-member-id": "7bf074b8-2739-4885-ada2-26132d60e738"
+      "com.rosaalvesfabricio.cicatrizes/saved-group-member-id": "7bf074b8-2739-4885-ada2-26132d60e738",
+      "com.rosaalvesfabricio.cicatrizes/edit-access-player-ids": [
+        "b559eb7b-86d0-4548-882f-b17117305d35"
+      ]
     },
     "image": {
       "width": 256,
