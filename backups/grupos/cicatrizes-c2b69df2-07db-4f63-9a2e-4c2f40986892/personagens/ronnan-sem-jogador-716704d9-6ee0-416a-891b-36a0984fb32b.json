@@ -3,12 +3,12 @@
   "groupId": "c2b69df2-07db-4f63-9a2e-4c2f40986892",
   "groupName": "Cicatrizes",
   "memberId": "716704d9-6ee0-416a-891b-36a0984fb32b",
-  "tokenId": "716704d9-6ee0-416a-891b-36a0984fb32b",
+  "tokenId": "8d55e81f-7163-4b32-a474-154a0801cf5e",
   "tokenName": "Token 2",
   "playerName": "",
   "characterName": "Ronnan",
   "characterType": "PLAYER",
-  "savedAt": "2026-12-17T23:12:44.742Z",
+  "savedAt": "2026-12-17T23:13:50.808Z",
   "sheet": {
     "version": "0.9",
     "name": "Ronnan",
@@ -67,7 +67,7 @@
         "name": "Visão",
         "attr": "INT",
         "base": 25,
-        "points": 0,
+        "points": 119,
         "tempBonus": 0,
         "category": "Exploração"
       },
@@ -385,11 +385,11 @@
   },
   "token": {
     "type": "IMAGE",
-    "id": "716704d9-6ee0-416a-891b-36a0984fb32b",
+    "id": "8d55e81f-7163-4b32-a474-154a0801cf5e",
     "name": "Token 2",
     "position": {
-      "x": 2864.585497374608,
-      "y": 1874.773137417014
+      "x": 3300,
+      "y": 2400
     },
     "rotation": 0,
     "scale": {
@@ -399,8 +399,8 @@
     "visible": true,
     "locked": false,
     "createdUserId": "3ad582b9-f779-4385-9a6c-41ad88aed302",
-    "zIndex": 1790386964926,
-    "lastModified": "2026-12-17T23:11:21.298Z",
+    "zIndex": 1797549193619,
+    "lastModified": "2026-12-17T23:13:37.065Z",
     "lastModifiedUserId": "77664a52-8c24-418c-8ef6-1b79df561706",
     "metadata": {
       "com.battle-system.forge/name": "Ronnan",
@@ -676,7 +676,7 @@
             "name": "Visão",
             "attr": "INT",
             "base": 25,
-            "points": 0,
+            "points": 119,
             "tempBonus": 0,
             "category": "Exploração"
           },

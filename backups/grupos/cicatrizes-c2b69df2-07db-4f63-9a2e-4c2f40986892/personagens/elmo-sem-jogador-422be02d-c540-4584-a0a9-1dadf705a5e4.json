@@ -3,12 +3,12 @@
   "groupId": "c2b69df2-07db-4f63-9a2e-4c2f40986892",
   "groupName": "Cicatrizes",
   "memberId": "422be02d-c540-4584-a0a9-1dadf705a5e4",
-  "tokenId": "422be02d-c540-4584-a0a9-1dadf705a5e4",
+  "tokenId": "eec046c6-4c03-4892-90c3-c8b3680a671d",
   "tokenName": "Token_1 (2)",
   "playerName": "",
   "characterName": "Elmo",
   "characterType": "PLAYER",
-  "savedAt": "2026-12-17T23:12:44.742Z",
+  "savedAt": "2026-12-17T23:13:50.808Z",
   "sheet": {
     "version": "0.9",
     "name": "Elmo",
@@ -363,7 +363,7 @@
   },
   "token": {
     "createdUserId": "ba23ee74-3183-4bb1-b994-c7b38ddcfe1a",
-    "id": "422be02d-c540-4584-a0a9-1dadf705a5e4",
+    "id": "eec046c6-4c03-4892-90c3-c8b3680a671d",
     "name": "Token_1 (2)",
     "zIndex": 1790386962504,
     "lastModified": "2026-12-17T22:30:59.033Z",
@@ -913,8 +913,8 @@
       "com.rosaalvesfabricio.cicatrizes/saved-group-member-id": "422be02d-c540-4584-a0a9-1dadf705a5e4"
     },
     "position": {
-      "x": 2621.0593330681218,
-      "y": 1875.3996500491373
+      "x": 3000.000000000001,
+      "y": 2412.3137087599544
     },
     "rotation": 0,
     "scale": {
