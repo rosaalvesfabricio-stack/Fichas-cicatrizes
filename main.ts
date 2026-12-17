@@ -5852,10 +5852,9 @@ async function pasteSelectedSavedGroup() {
       ...JSON.parse(JSON.stringify(saved)),
       id: createSavedGroupId(),
       // Mantém o identificador lógico do integrante para sincronizar edições entre grupos e cenas.
-      metadata: { ...saved.metadata, [GROUP_MEMBER_ID_KEY]: String(saved.metadata[GROUP_MEMBER_ID_KEY] || saved.id) },
       // Todos os integrantes são inseridos no mesmo ponto, sem espaçamento automático.
       position: { x: placementPoint.x, y: placementPoint.y },
-      metadata: { ...saved.metadata, [TOKEN_GROUP_KEY]:true }
+      metadata: { ...saved.metadata, [GROUP_MEMBER_ID_KEY]: String(saved.metadata[GROUP_MEMBER_ID_KEY] || saved.id), [TOKEN_GROUP_KEY]: true }
     } as Item));
     // A formação colada passa a ser a formação atual da aba Grupo.
     const currentTokens = await OBR.scene.items.getItems(item => item.layer === "CHARACTER");
