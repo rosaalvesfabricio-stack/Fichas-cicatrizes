@@ -49,3 +49,8 @@ O endpoint de gravação aceita apenas fichas classificadas como NPC. O endpoint
 Quando um jogador abre e edita sua própria ficha pela aba **Grupo**, a extensão sincroniza a alteração com os grupos salvos e envia uma cópia ao backend. O backend grava/atualiza `backups/fichas-jogadores/<id-do-integrante>.json` no GitHub. Cada atualização gera um commit, preservando as versões anteriores no histórico do Git.
 
 O backend usa o `GITHUB_TOKEN` configurado como variável secreta no Render; esse token nunca é enviado à extensão. O Mestre compartilha a URL do backend com a sala ao salvá-la nas Configurações. O endpoint de backup aceita apenas fichas do tipo Jogador, tem limite por IP e grava somente na pasta de backups.
+
+
+## Backup completo de grupos no GitHub
+
+Ao salvar ou atualizar um grupo, a extensão cria um backup versionado em `backups/grupos/<nome-do-grupo>-<id>/`. Cada grupo contém `grupo.json` (manifesto com o nome do grupo e a lista de integrantes) e uma pasta `personagens/` com um JSON individual para cada integrante. Cada arquivo individual inclui nome do personagem, nome do jogador, ficha completa e os dados do token, incluindo referências de imagem/retrato e metadados. A edição de uma ficha integrante também atualiza os backups de todos os grupos que contêm aquele personagem. Todos os arquivos de uma atualização são gravados em um único commit Git.
