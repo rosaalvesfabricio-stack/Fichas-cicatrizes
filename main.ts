@@ -1624,6 +1624,17 @@ async function backupSavedGroupMemberToGithub(sheet: CicatrizesCharacter, editin
   return result.path || "";
 }
 
+async function backupGroupsForSavedMember(editing: EditingSavedGroupMember) {
+  const groups = savedGroupRosters.filter(group => group.members.some(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === editing.memberId));
+  if (!groups.length) throw new Error("Nenhum grupo salvo contém este personagem.");
+  const paths: string[] = [];
+  for (const group of groups) {
+    const result = await backupSavedGroupRosterToGithub(group);
+    paths.push(result.path);
+  }
+  return paths;
+}
+
 function queueSavedGroupGithubBackup(sheet: CicatrizesCharacter, editing: EditingSavedGroupMember) {
   pendingSavedGroupBackup = { sheet: JSON.parse(JSON.stringify(sheet)) as CicatrizesCharacter, editing: { ...editing } };
   if (savedGroupBackupTimer !== null) window.clearTimeout(savedGroupBackupTimer);
@@ -1631,8 +1642,10 @@ function queueSavedGroupGithubBackup(sheet: CicatrizesCharacter, editing: Editin
     savedGroupBackupTimer = null;
     const pending = pendingSavedGroupBackup; pendingSavedGroupBackup = null;
     if (!pending) return;
-    void backupSavedGroupMemberToGithub(pending.sheet, pending.editing).then(path => console.info("[Cicatrizes] Backup salvo no GitHub:", path)).catch(error => console.warn("[Cicatrizes] Backup pendente:", error));
-  }, 1600);
+    void backupGroupsForSavedMember(pending.editing)
+      .then(paths => console.info("[Cicatrizes] Backup dos grupos salvo no GitHub:", paths))
+      .catch(error => { console.warn("[Cicatrizes] Backup dos grupos pendente:", error); showSimpleToast("Ficha salva; backup pendente", error instanceof Error ? error.message : "Verifique a conexão do backend."); });
+  }, 1800);
 }
 async function persistSavedGroupMemberSheet(notify = false) {
   const editing = editingSavedGroupMember;
@@ -1651,11 +1664,6 @@ async function persistSavedGroupMemberSheet(notify = false) {
   if (!found) { showSimpleToast("Modelo não encontrado", "Este integrante não está mais nos grupos salvos."); return; }
   await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: next });
   savedGroupRosters = next;
-  const changedGroups = next.filter(group => group.members.some(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === editing.memberId));
-  for (const group of changedGroups) {
-    try { const result = await backupSavedGroupRosterToGithub(group); console.info("[Cicatrizes] Backup do grupo atualizado:", result.path); }
-    catch (error) { console.warn("[Cicatrizes] Backup do grupo pendente:", error); showSimpleToast("Ficha salva; backup do grupo pendente", error instanceof Error ? error.message : "Não foi possível enviar o grupo ao GitHub."); }
-  }
   // Atualiza também cópias do mesmo integrante que estejam na cena atualmente aberta.
   const sceneCopies = await OBR.scene.items.getItems(item => item.layer === "CHARACTER" && String(item.metadata[GROUP_MEMBER_ID_KEY] || item.id) === editing.memberId);
   if (sceneCopies.length) {
@@ -1668,8 +1676,8 @@ async function persistSavedGroupMemberSheet(notify = false) {
     if (savedGroupBackupTimer !== null) window.clearTimeout(savedGroupBackupTimer);
     savedGroupBackupTimer = null; pendingSavedGroupBackup = null;
     try {
-      const path = await backupSavedGroupMemberToGithub(updatedSheet, editing);
-      showSimpleToast("Ficha e backup salvos", `Alterações sincronizadas com os grupos e gravadas em ${path} no GitHub.`);
+      const paths = await backupGroupsForSavedMember(editing);
+      showSimpleToast("Ficha e grupos salvos", `Alterações gravadas nos backups: ${paths.join(", ")}.`);
     } catch (error) {
       console.warn("[Cicatrizes] Falha no backup final:", error);
       showSimpleToast("Ficha salva; backup pendente", error instanceof Error ? error.message : "Verifique a conexão do backend.");
