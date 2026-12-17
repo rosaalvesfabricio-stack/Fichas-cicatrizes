@@ -181,6 +181,12 @@ app.use("/api/sheet-backup", (req, res, next) => {
   next();
 });
 function safeSheetBackupId(value) { const id = String(value || ""); return /^[a-zA-Z0-9_-]{1,100}$/.test(id) ? id : ""; }
+function sheetBackupFingerprint(character) {
+  const value = JSON.stringify(character || {});
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
+  return (hash >>> 0).toString(16);
+}
 const groupBackupBuckets = new Map();
 app.use("/api/group-backup", (req, res, next) => {
   const now = Date.now(); const ip = req.ip || req.socket.remoteAddress || "unknown";
@@ -304,7 +310,7 @@ app.get("/api/sheet-backup/:memberId", async (req, res) => {
     const file = await response.json();
     if (!file.content || file.encoding !== "base64") return res.status(502).json({ error: "O arquivo de backup retornado pelo GitHub está inválido." });
     const document = JSON.parse(Buffer.from(file.content, "base64").toString("utf8"));
-    return res.json({ ok: true, saved: true, path, savedAt: document.savedAt || null, character: document.character || null });
+    return res.json({ ok: true, saved: true, path, savedAt: document.savedAt || null, fingerprint: sheetBackupFingerprint(document.character) });
   } catch (error) {
     console.error("[Cicatrizes] Erro ao consultar backup de ficha:", error);
     return res.status(502).json({ error: "Falha ao consultar o backup da ficha no GitHub." });
