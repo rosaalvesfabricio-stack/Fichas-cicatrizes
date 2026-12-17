@@ -5,9 +5,9 @@
     "id": "c2b69df2-07db-4f63-9a2e-4c2f40986892",
     "name": "Cicatrizes",
     "createdAt": 1797546630974,
-    "updatedAt": 1797548302678
+    "updatedAt": 1797548418034
   },
-  "memberCount": 4,
+  "memberCount": 3,
   "members": [
     {
       "memberId": "422be02d-c540-4584-a0a9-1dadf705a5e4",
@@ -32,15 +32,7 @@
       "tokenName": "Aleijadinho",
       "characterType": "PLAYER",
       "file": "backups/grupos/cicatrizes-c2b69df2-07db-4f63-9a2e-4c2f40986892/personagens/aleijadinho-sem-jogador-776c9381-95ab-4baa-914c-d6a7111e92ce.json"
-    },
-    {
-      "memberId": "08344834-a614-4c36-918e-eb74edabf69d",
-      "characterName": "Draguiin",
-      "playerName": "",
-      "tokenName": "Token Em Brancoss",
-      "characterType": "PLAYER",
-      "file": "backups/grupos/cicatrizes-c2b69df2-07db-4f63-9a2e-4c2f40986892/personagens/draguiin-sem-jogador-08344834-a614-4c36-918e-eb74edabf69d.json"
     }
   ],
-  "savedAt": "2026-12-17T22:58:27.701Z"
+  "savedAt": "2026-12-17T23:00:22.169Z"
 }
