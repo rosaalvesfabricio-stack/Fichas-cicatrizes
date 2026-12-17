@@ -206,7 +206,6 @@ document.addEventListener("DOMContentLoaded", () => {
   if (requestedTab === "mesa" || requestedTab === "grupo" || requestedTab === "meus-personagens") {
     currentTab = requestedTab;
     document.body.classList.toggle("group-window-mode", requestedTab === "grupo");
-    document.body.classList.toggle("my-characters-window-mode", requestedTab === "meus-personagens");
     document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((button) => {
       button.classList.toggle("active", button.dataset.tab === requestedTab);
     });
