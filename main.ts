@@ -194,15 +194,15 @@ async function refreshGithubSaveStatus() {
   const fingerprint = getCharacterFingerprint();
   const checkKey = memberId + ":" + fingerprint;
   if (githubStatusCheckKey === checkKey) return;
+  const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
+  if (!backendUrl) { setGithubSaveState("unknown", "Configure o backend para consultar o status no GitHub."); return; }
   githubStatusCheckKey = checkKey;
   try {
-    const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
-    if (!backendUrl) { setGithubSaveState("unknown", "Configure o backend para consultar o status no GitHub."); return; }
     const response = await fetch(backendUrl + "/api/sheet-backup/" + encodeURIComponent(memberId));
-    const result = await response.json().catch(() => ({})) as { ok?: boolean; saved?: boolean; character?: CicatrizesCharacter; savedAt?: string; error?: string };
+    const result = await response.json().catch(() => ({})) as { ok?: boolean; saved?: boolean; fingerprint?: string; savedAt?: string; error?: string };
     if (!response.ok || !result.ok) throw new Error(result.error || "Não foi possível consultar o backup.");
     if ((editingSavedGroupMember?.memberId || activeTokenId || "") !== memberId || getCharacterFingerprint() !== fingerprint) return;
-    if (result.saved && result.character && JSON.stringify(result.character) === fingerprint) {
+    if (result.saved && result.fingerprint === fingerprint) {
       githubSavedFingerprint = fingerprint;
       githubSavedMemberId = memberId;
       setGithubSaveState("saved", result.savedAt ? "Último backup: " + new Date(result.savedAt).toLocaleString("pt-BR") : "Backup encontrado no GitHub.");
@@ -211,6 +211,7 @@ async function refreshGithubSaveStatus() {
       setGithubSaveState("dirty", result.saved ? "Existe um backup anterior, mas a ficha atual tem alterações." : "Esta ficha ainda não possui backup no GitHub.");
     }
   } catch (error) {
+    githubStatusCheckKey = "";
     setGithubSaveState("unknown", error instanceof Error ? error.message : "Não foi possível verificar o GitHub.");
   }
 }
