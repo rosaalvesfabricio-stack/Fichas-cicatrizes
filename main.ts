@@ -5911,11 +5911,15 @@ function ensureSavedGroupEditBanner() {
     const layout = document.getElementById("sheet-layout");
     layout?.parentElement?.insertBefore(banner, layout);
   }
+  const tokenSelector = document.getElementById("token-selector") as HTMLSelectElement | null;
+  if (tokenSelector) tokenSelector.disabled = true;
   banner.innerHTML = `<strong>EDITANDO FICHA DE GRUPO — ${escapeHtml(editingSavedGroupMember?.displayName || character.name)}</strong><span>Salvamento automático nos grupos salvos.</span><button type="button" id="btn-exit-saved-group-edit">VOLTAR AO GRUPO</button>`;
   document.getElementById("btn-exit-saved-group-edit")?.addEventListener("click", () => {
     if (saveTimer) window.clearTimeout(saveTimer);
     void persistSavedGroupMemberSheet(true);
     editingSavedGroupMember = null;
+    const tokenSelector = document.getElementById("token-selector") as HTMLSelectElement | null;
+    if (tokenSelector) tokenSelector.disabled = false;
     currentTab = "grupo";
     document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach(tab => tab.classList.toggle("active", tab.dataset.tab === "grupo"));
     banner?.remove();
