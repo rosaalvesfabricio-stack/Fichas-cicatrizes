@@ -5981,7 +5981,7 @@ async function saveSavedMemberEditAccess(memberIndex: number) {
   if (!group || !member || !select) return;
   const allowedIds = Array.from(select.selectedOptions).map(option => option.value).filter(Boolean);
   const memberId = String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id);
-  const next = savedGroupRosters.map(entry => entry.id !== group.id ? entry : ({ ...entry, updatedAt: Date.now(), members: entry.members.map(saved => String(saved.metadata[GROUP_MEMBER_ID_KEY] || saved.id) === memberId ? { ...saved, metadata: { ...saved.metadata, [EDIT_ACCESS_KEY]: allowedIds } } as Item : saved) }));
+  const next = savedGroupRosters.map(entry => { const hasMember = entry.members.some(saved => String(saved.metadata[GROUP_MEMBER_ID_KEY] || saved.id) === memberId); return hasMember ? { ...entry, updatedAt: Date.now(), members: entry.members.map(saved => String(saved.metadata[GROUP_MEMBER_ID_KEY] || saved.id) === memberId ? { ...saved, metadata: { ...saved.metadata, [EDIT_ACCESS_KEY]: allowedIds } } as Item : saved) } : entry; });
   try {
     await persistSavedGroupRosters(next);
     const copies = await OBR.scene.items.getItems(item => item.layer === "CHARACTER" && String(item.metadata[GROUP_MEMBER_ID_KEY] || item.id) === memberId);
