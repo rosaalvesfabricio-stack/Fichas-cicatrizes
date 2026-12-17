@@ -2138,3 +2138,10 @@ textarea {
 
 
 .saved-group-member-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.saved-group-edit-banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;margin:8px 0;border:1px solid var(--gold,#9d7134);border-radius:8px;background:rgba(80,53,25,.28);color:var(--text-primary,#eee)}.saved-group-edit-banner span{color:var(--text-muted,#aaa);font-size:.85rem}.saved-group-edit-banner button{margin-left:auto;border:1px solid var(--gold,#9d7134);border-radius:6px;padding:7px 10px;background:transparent;color:inherit;cursor:pointer}
+
+
+/* Acesso rápido dos jogadores aos grupos salvos que possuem suas fichas. */
+.my-groups-control[hidden]{display:none!important}
+.my-groups-control{white-space:nowrap}
+.my-saved-group-session{scroll-margin-top:14px}
+@media(max-width:768px){.my-groups-control{width:100%;justify-content:center}}
