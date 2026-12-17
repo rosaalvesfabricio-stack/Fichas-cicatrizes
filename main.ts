@@ -763,7 +763,8 @@ function initOwlbearSDK() {
 
     // Atalho da Mesa permanece separado da navegação da ficha.
     // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
-    if (new URLSearchParams(window.location.search).get("tab") !== "mesa") {
+    const openedTab = new URLSearchParams(window.location.search).get("tab");
+    if (openedTab !== "mesa" && openedTab !== "meus-personagens") {
       await OBR.tool.create({
         id: `${EXT_ID}/mesa-shortcut`,
         icons: [{ icon: iconUrl, label: "Abrir Mesa Cicatrizes" }],
