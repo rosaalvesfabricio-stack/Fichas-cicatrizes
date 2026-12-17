@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "source": "Backup automático de grupo — Cicatrizes",
+  "group": {
+    "id": "c2b69df2-07db-4f63-9a2e-4c2f40986892",
+    "name": "Cicatrizes",
+    "createdAt": 1797546630974,
+    "updatedAt": 1797546630974
+  },
+  "memberCount": 4,
+  "members": [
+    {
+      "memberId": "422be02d-c540-4584-a0a9-1dadf705a5e4",
+      "characterName": "Elmo",
+      "playerName": "",
+      "tokenName": "Token_1 (2)",
+      "characterType": "NPC",
+      "file": "backups/grupos/cicatrizes-c2b69df2-07db-4f63-9a2e-4c2f40986892/personagens/elmo-sem-jogador-422be02d-c540-4584-a0a9-1dadf705a5e4.json"
+    },
+    {
+      "memberId": "716704d9-6ee0-416a-891b-36a0984fb32b",
+      "characterName": "Ronnan",
+      "playerName": "",
+      "tokenName": "Token 2",
+      "characterType": "PLAYER",
+      "file": "backups/grupos/cicatrizes-c2b69df2-07db-4f63-9a2e-4c2f40986892/personagens/ronnan-sem-jogador-716704d9-6ee0-416a-891b-36a0984fb32b.json"
+    },
+    {
+      "memberId": "776c9381-95ab-4baa-914c-d6a7111e92ce",
+      "characterName": "Aleijadinho",
+      "playerName": "",
+      "tokenName": "Aleijadinho",
+      "characterType": "PLAYER",
+      "file": "backups/grupos/cicatrizes-c2b69df2-07db-4f63-9a2e-4c2f40986892/personagens/aleijadinho-sem-jogador-776c9381-95ab-4baa-914c-d6a7111e92ce.json"
+    },
+    {
+      "memberId": "08344834-a614-4c36-918e-eb74edabf69d",
+      "characterName": "Draguiin",
+      "playerName": "",
+      "tokenName": "Token Em Brancoss",
+      "characterType": "PLAYER",
+      "file": "backups/grupos/cicatrizes-c2b69df2-07db-4f63-9a2e-4c2f40986892/personagens/draguiin-sem-jogador-08344834-a614-4c36-918e-eb74edabf69d.json"
+    }
+  ],
+  "savedAt": "2026-12-17T22:30:35.198Z"
+}

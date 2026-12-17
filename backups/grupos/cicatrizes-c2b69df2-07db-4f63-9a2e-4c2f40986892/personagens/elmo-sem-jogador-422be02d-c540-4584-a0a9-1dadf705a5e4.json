@@ -1,0 +1,969 @@
+{
+  "schemaVersion": 1,
+  "groupId": "c2b69df2-07db-4f63-9a2e-4c2f40986892",
+  "groupName": "Cicatrizes",
+  "memberId": "422be02d-c540-4584-a0a9-1dadf705a5e4",
+  "tokenId": "422be02d-c540-4584-a0a9-1dadf705a5e4",
+  "tokenName": "Token_1 (2)",
+  "playerName": "",
+  "characterName": "Elmo",
+  "characterType": "NPC",
+  "savedAt": "2026-12-17T22:30:35.197Z",
+  "sheet": {
+    "version": "0.9",
+    "name": "Elmo",
+    "player": "",
+    "race": "Humano",
+    "subrace": "",
+    "archetype": "Bárbaro",
+    "porteMode": "auto",
+    "deityOrPatron": "",
+    "origin": "",
+    "racialPassives": "Adaptabilidade Humana (+20 pontos iniciais de atributo; +1 Feito Inicial extra).",
+    "attributes": {
+      "FOR": 20,
+      "DES": 20,
+      "CON": 20,
+      "INT": 20,
+      "EDU": 20,
+      "CAR": 20,
+      "FE": 20,
+      "TAM": 50
+    },
+    "hpCurrent": 7,
+    "hpBonus": 0,
+    "hideHpBarForPlayers": false,
+    "showHpBar": false,
+    "characterType": "NPC",
+    "defBonus": 0,
+    "armorDef": 0,
+    "shieldDef": 0,
+    "armorRD": 0,
+    "rdDamageType": "",
+    "armorPenalties": "",
+    "initBonus": 0,
+    "armorInitPenalty": 0,
+    "moveBonus": 0,
+    "armorMovePenalty": 0,
+    "dmgBonusOverride": "",
+    "attacksPerTurn": 1,
+    "gracePoints": 10,
+    "graceMax": 10,
+    "sigilsCurrent": 6,
+    "sigilsMax": 6,
+    "formulasMaxBonus": 0,
+    "pactTitle": "",
+    "pactPayments": "",
+    "pactAffinity": 0,
+    "elementalEnergyCurrent": 0,
+    "elementalEnergyMax": 0,
+    "elementalStyle": "",
+    "incarnateAxis": "",
+    "incarnateCorruption": 0,
+    "incarnateAttacks": [],
+    "skills": [
+      {
+        "id": "sk_1",
+        "name": "Visão",
+        "attr": "INT",
+        "base": 25,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_2",
+        "name": "Ouvir",
+        "attr": "INT",
+        "base": 20,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_3",
+        "name": "Furtividade",
+        "attr": "DES",
+        "base": 20,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_4",
+        "name": "Atletismo",
+        "attr": "FOR",
+        "base": 20,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Física"
+      },
+      {
+        "id": "sk_5",
+        "name": "Acrobacia",
+        "attr": "DES",
+        "base": 15,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Física"
+      },
+      {
+        "id": "sk_6",
+        "name": "Sobrevivência",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_7",
+        "name": "Navegação",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_8",
+        "name": "Rastreamento",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_9",
+        "name": "Esquiva",
+        "attr": "DES",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Combate"
+      },
+      {
+        "id": "sk_10",
+        "name": "Vigor",
+        "attr": "CON",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Física"
+      },
+      {
+        "id": "sk_11",
+        "name": "Persuasão",
+        "attr": "CAR",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_12",
+        "name": "Enganação",
+        "attr": "CAR",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_13",
+        "name": "Intimidação",
+        "attr": "CAR",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_14",
+        "name": "Intuição",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_15",
+        "name": "Etiqueta",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_16",
+        "name": "Liderança",
+        "attr": "CAR",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_17",
+        "name": "Religião",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_18",
+        "name": "Ocultismo",
+        "attr": "INT",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_19",
+        "name": "Arcano",
+        "attr": "INT",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_20",
+        "name": "História",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_21",
+        "name": "Natureza",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_22",
+        "name": "Investigação",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_23",
+        "name": "Idiomas",
+        "attr": "EDU",
+        "base": 1,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_24",
+        "name": "Primeiros Socorros",
+        "attr": "EDU",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_25",
+        "name": "Medicina",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_26",
+        "name": "Arrombamento",
+        "attr": "DES",
+        "base": 1,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_27",
+        "name": "Arremesso",
+        "attr": "DES",
+        "base": 15,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Combate"
+      }
+    ],
+    "crafts": [],
+    "scars": [],
+    "conditions": "",
+    "marcosTemp": 0,
+    "marcos": {
+      "Combatente": 0,
+      "Batedor": 0,
+      "Social": 0,
+      "Geral": 0,
+      "Sagrado": 0,
+      "Encarnado": 0,
+      "Erudito": 0,
+      "Arcano": 0,
+      "Livre": 0,
+      "DadosMelhoria": 0
+    },
+    "feats": [],
+    "magics": [],
+    "coins": {
+      "po": 10,
+      "pl": 0,
+      "pp": 0,
+      "pc": 0
+    },
+    "items": [],
+    "mount": {
+      "name": "",
+      "type": "",
+      "hpCurrent": 0,
+      "hpMax": 0,
+      "rd": 0,
+      "move": "15 m",
+      "saddleReserve": 0
+    },
+    "notes": {
+      "concept": "",
+      "vowsAndTaboos": "",
+      "contacts": "",
+      "backstory": ""
+    },
+    "sessionMarks": {
+      "skills": [],
+      "crafts": [],
+      "craftNotes": ""
+    },
+    "pointCostVersion": 2,
+    "pactPatrons": [],
+    "usurpationAffinities": {
+      "natural": 0,
+      "fragment": 0,
+      "chain": 0
+    }
+  },
+  "token": {
+    "createdUserId": "ba23ee74-3183-4bb1-b994-c7b38ddcfe1a",
+    "id": "422be02d-c540-4584-a0a9-1dadf705a5e4",
+    "name": "Token_1 (2)",
+    "zIndex": 1790386962504,
+    "lastModified": "2026-12-17T22:30:03.929Z",
+    "lastModifiedUserId": "77664a52-8c24-418c-8ef6-1b79df561706",
+    "locked": false,
+    "metadata": {
+      "com.battle-system.forge/name": "Elmo",
+      "com.battle-system.forge/fabd": true,
+      "com.battle-system.forge/Z004": "Felino",
+      "com.battle-system.forge/Z017": "60",
+      "com.battle-system.forge/Z018": "60",
+      "com.battle-system.forge/Z019": "50",
+      "com.battle-system.forge/Z44": "20",
+      "com.battle-system.forge/Z021": "15",
+      "com.battle-system.forge/Z022": "20",
+      "com.battle-system.forge/F1F": "20",
+      "com.battle-system.forge/Z042": "60",
+      "com.battle-system.forge/234": "-15",
+      "com.battle-system.forge/345": "4",
+      "com.battle-system.forge/Z044": "1d4",
+      "com.battle-system.forge/Z014": [
+        {
+          "id": "d786115d-e12f-40fa-a9e9-e7c0d0970ba8",
+          "name": "Sangue de Gigante",
+          "description": "Feito Inicial\nRequisito narrativo: Descender de uma linhagem grande, brutal ou anormalmente robusta.\nEfeito: Você é maior que os outros membros da sua raça, caso seja de uma raça media, considere seu tamanho como grande."
+        },
+        {
+          "id": "fb24b5ee-ede4-4076-97be-6072c8ca6a87",
+          "name": "Ferido, Não Quebrado",
+          "description": "Feito Inicial\nRequisito narrativo: Ter sobrevivido a uma derrota esmagadora, massacre, escravidão, tortura ou ruína pessoal sem desistir da vida.\nEfeito: Seus pontos de vida negativos maximos antes da morte sao 50% maiores."
+        },
+        {
+          "id": "cc4dae9a-a92d-4cb9-90cc-48aecf81f6c0",
+          "name": "Camponês",
+          "description": "Feito Inicial\nRequisito narrativo: Ter vindo de lavoura, servidão, trabalho braçal, aldeia pobre, campo de guerra abandonado ou comunidade de subsistência.\nEfeito: Você começa com 1d6 + 2 moedas de ouro. Além disso, recebe +5 em uma pericia que utilize forca ou destreza. Contudo, não recebe nenhum benefício ligado a educação formal, etiqueta ou acesso social."
+        },
+        {
+          "id": "d3d7bdfd-0093-4d0a-bd3b-2539e3c25198",
+          "name": "Quebra-Guarda",
+          "description": "Pré-requisitos: 1 Marco de Combatente\nEfeito: Quando acertar um golpe corpo a corpo, o alvo sofre -5 na defesa total para o proximo ataque que tiver ele como alvo antes do inicio do seu proximo turno."
+        },
+        {
+          "id": "7183b2b2-5753-4819-843f-b203dfe9d135",
+          "name": "Pressão Implacável",
+          "description": "Pré-requisitos: 3 Marcos de Combatente, Quebra-Guarda\nEfeito: Quando acerta o mesmo alvo em ataques consecutivos durante o mesmo turno, do segundo ataque em diante causam +1d4 de dano adicional."
+        },
+        {
+          "id": "2ec83840-e5b4-4f3c-a0ae-63cd4960e609",
+          "name": "Treinado na Dor",
+          "description": "Pré-requisitos: 1 Marcos de Combatente\nEfeito: Você recebe +10 para qualquer testes que envolvam aguentar a dor fisica."
+        },
+        {
+          "id": "b34c51d0-433d-4cea-a373-1a3a97000c0a",
+          "name": "Sobrevivente Obstinado",
+          "description": "Pré-requisitos: 1 Marco Geral\nEfeito: Sua Vida máxima aumenta em +2."
+        },
+        {
+          "id": "41199eb1-2cb2-43b8-8c28-c724fd79c0d4",
+          "name": "Duelista Atento",
+          "description": "Pré-requisitos: 1 Marco de Combatente\nEfeito: Uma vez por cena, quando estiver com espada, sabre, florete ou lâmina semelhante em uma das mãos, você recebe +5 em Defesa contra um único inimigo proximo a você."
+        },
+        {
+          "id": "c02be10b-5ff2-4b25-a2f3-ef5ec9778f03",
+          "name": "Fôlego de Guerra",
+          "description": "Pré-requisitos: 3 Marcos de Combatente, Treinado na Dor ou Corpo de Campanha\nEfeito: 1 vez por cena, como Ação Rápida, você ganha 1d4 de Vida temporario e recebe +10 no próximo teste de vigor, em 10 minutos ambos os efeitos terminam."
+        },
+        {
+          "id": "343f9fe4-9efa-4e5a-aaa0-5d58692c4fdf",
+          "name": "Estilo Marcial",
+          "description": "Pré-requisitos: 3 Marcos de Combatente, Treino Marcial\nEfeito: Escolha 1 estilo abaixo quando adquirir este Feito. O estilo escolhido não pode ser trocado depois sem treino narrativo relevante.\n\nDefesa. Enquanto estiver usando armadura, você recebe +5 em Defesa."
+        },
+        {
+          "id": "9aa91635-0a71-4df4-9202-cd8af17b9d69",
+          "name": "Quadril ou coluna lesionados",
+          "description": "Deslocamento reduzido em 25% e –15 em testes de Força, Atletismo ou equivalentes que exijam esforço corporal."
+        },
+        {
+          "id": "18fb5e97-2d96-4d62-9d8d-5d2ce2be7566",
+          "name": "Fúria Controlada",
+          "description": "Pré-requisitos: 4 Marcos de Combatente, Golpe Preciso\nEfeito: 1 vez por cena, quando ficar com menos da metade da Vida, você entra em um estado de agressividade controlada até o fim da cena. Durante esse tempo, recebe +10 em ataques corpo a corpo e testes de Atletismo, mas sofre -10 em testes sociais, este beneficio dura por um minuto."
+        },
+        {
+          "id": "ca10d956-af66-4f13-9548-d3783e3300dd",
+          "name": "Leitor de Gente",
+          "description": "Pré-requisitos: 1 Marco Social\nEfeito: Você recebe +10 em testes para perceber mentiras, hesitação, medo ou segundas intenções."
+        }
+      ],
+      "com.battle-system.forge/Z040": [
+        {
+          "id": "1acc973c-ab2d-42dd-8c09-d0955642558c",
+          "name": "Escudo de Assalto Aprimorado",
+          "description": "Escudo de Assalto\nRD: +4\nReação de Escudo (20+): +8 Defesa Extra.",
+          "inUse": false
+        },
+        {
+          "id": "da09fc3a-222f-472c-8628-be8d80a52763",
+          "name": "Cota de Malha",
+          "description": "HP atual; 9/11",
+          "inUse": false
+        },
+        {
+          "id": "32675621-1aac-4fdb-a6a3-0cdd9849cc8e",
+          "name": "Cimitarra Longa",
+          "description": "Acerto:69\nDano:1d6+1\nLeve, cortante\nTalho Violento. Em acerto que IGNORE RD, cause +2 de dano fixo.\nHP Atual; 6/8",
+          "inUse": false
+        },
+        {
+          "id": "8e124baf-0832-40f5-9a3a-0849b18fbe55",
+          "name": "Kit Básico",
+          "description": "Usos:10/10",
+          "inUse": false
+        },
+        {
+          "id": "c8b4fdcc-3b28-42ee-82d6-6b6a7936e219",
+          "name": "Chifre de Yeti",
+          "description": "2 Unidades",
+          "inUse": false
+        },
+        {
+          "id": "6aad582c-31a2-46f9-a79f-354870a4ce17",
+          "name": "Espada Longa Aprimorada",
+          "description": "Acerto:70\n1d6+1/2",
+          "inUse": false
+        },
+        {
+          "id": "ab6e1264-35dd-470a-a087-60c234724e13",
+          "name": "Tochas",
+          "description": "15 Unidades",
+          "inUse": false
+        },
+        {
+          "id": "5d0f19ac-fc0a-421f-bed8-db50038581f2",
+          "name": "Talas",
+          "description": "Def:13\nRD:4 corte, perfuração\nHp:13/13\npenalidades:-15 furt,",
+          "inUse": false
+        }
+      ],
+      "com.battle-system.forge/Z045": "8",
+      "com.battle-system.forge/Z007": "18(13+5)",
+      "com.battle-system.forge/Z008": "10,5m",
+      "com.battle-system.forge/15E": "56",
+      "com.battle-system.forge/213": "38",
+      "com.battle-system.forge/D12": "20",
+      "com.battle-system.forge/213D": "44",
+      "com.battle-system.forge/SAD": "15",
+      "com.battle-system.forge/FE": "10",
+      "com.battle-system.forge/ASD": "10",
+      "com.battle-system.forge/SAFS": "10",
+      "com.battle-system.forge/SADW": "40",
+      "com.battle-system.forge/WEDA": "11",
+      "com.battle-system.forge/DFR": "10",
+      "com.battle-system.forge/TTJH": "5",
+      "com.battle-system.forge/DRTE": "10",
+      "com.battle-system.forge/SDDW": "10",
+      "com.battle-system.forge/XFEG": "5",
+      "com.battle-system.forge/45TR": "5",
+      "com.battle-system.forge/XRT": "5",
+      "com.battle-system.forge/EEGE": "1",
+      "com.battle-system.forge/ESFG": "10",
+      "com.battle-system.forge/SDFF": "10",
+      "com.battle-system.forge/QWE": "5",
+      "com.battle-system.forge/VDFG": "5",
+      "com.battle-system.forge/GFJH": "5",
+      "com.battle-system.forge/ESFS": "10",
+      "com.battle-system.forge/DSFS": "5",
+      "com.battle-system.forge/GEGE": "1",
+      "com.battle-system.forge/DAFE": "15",
+      "com.battle-system.forge/Z005": "15",
+      "com.battle-system.forge/init": 1,
+      "com.battle-system.forge/Z006": "15",
+      "com.battle-system.smoke/hasVision": true,
+      "com.battle-system.smoke/visionRange": "10",
+      "com.battle-system.smoke/visionSourceRange": "0",
+      "com.battle-system.smoke/visionFallOff": "1",
+      "com.battle-system.smoke/visionInAngle": "360",
+      "com.battle-system.smoke/visionOutAngle": "360",
+      "com.battle-system.smoke/visionDark": "0",
+      "com.sewef.flankwatch": {
+        "isFlanked": false
+      },
+      "com.battle-system.forge/in-party": true,
+      "de.resident-uhlig.keep-the-party-going/party": true,
+      "com.party-continuity/metadata": {
+        "type": "TOKEN",
+        "id": "mtmwhke700t2dzcpq6xi",
+        "partyRoomId": "e0511b37993caa99f950eeaa921095b2ba7edd5d3e120a054a9892eed59e4da4"
+      },
+      "com.battle-system.forge/on-list": true,
+      "com.battle-system.forge/124D": "2",
+      "com.battle-system.forge/HYBN": "4",
+      "com.sewef.flankyou": {
+        "isFlanked": false
+      },
+      "com.rosaalvesfabricio.cicatrizes/sheet": {
+        "version": "0.9",
+        "name": "Elmo",
+        "player": "",
+        "race": "Humano",
+        "subrace": "",
+        "archetype": "Bárbaro",
+        "porteMode": "auto",
+        "deityOrPatron": "",
+        "origin": "",
+        "racialPassives": "Adaptabilidade Humana (+20 pontos iniciais de atributo; +1 Feito Inicial extra).",
+        "attributes": {
+          "FOR": 20,
+          "DES": 20,
+          "CON": 20,
+          "INT": 20,
+          "EDU": 20,
+          "CAR": 20,
+          "FE": 20,
+          "TAM": 50
+        },
+        "hpCurrent": 7,
+        "hpBonus": 0,
+        "hideHpBarForPlayers": false,
+        "showHpBar": false,
+        "characterType": "NPC",
+        "defBonus": 0,
+        "armorDef": 0,
+        "shieldDef": 0,
+        "armorRD": 0,
+        "rdDamageType": "",
+        "armorPenalties": "",
+        "initBonus": 0,
+        "armorInitPenalty": 0,
+        "moveBonus": 0,
+        "armorMovePenalty": 0,
+        "dmgBonusOverride": "",
+        "attacksPerTurn": 1,
+        "gracePoints": 10,
+        "graceMax": 10,
+        "sigilsCurrent": 6,
+        "sigilsMax": 6,
+        "formulasMaxBonus": 0,
+        "pactTitle": "",
+        "pactPayments": "",
+        "pactAffinity": 0,
+        "elementalEnergyCurrent": 0,
+        "elementalEnergyMax": 0,
+        "elementalStyle": "",
+        "incarnateAxis": "",
+        "incarnateCorruption": 0,
+        "incarnateAttacks": [],
+        "skills": [
+          {
+            "id": "sk_1",
+            "name": "Visão",
+            "attr": "INT",
+            "base": 25,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_2",
+            "name": "Ouvir",
+            "attr": "INT",
+            "base": 20,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_3",
+            "name": "Furtividade",
+            "attr": "DES",
+            "base": 20,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_4",
+            "name": "Atletismo",
+            "attr": "FOR",
+            "base": 20,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Física"
+          },
+          {
+            "id": "sk_5",
+            "name": "Acrobacia",
+            "attr": "DES",
+            "base": 15,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Física"
+          },
+          {
+            "id": "sk_6",
+            "name": "Sobrevivência",
+            "attr": "INT",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_7",
+            "name": "Navegação",
+            "attr": "INT",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_8",
+            "name": "Rastreamento",
+            "attr": "INT",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_9",
+            "name": "Esquiva",
+            "attr": "DES",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Combate"
+          },
+          {
+            "id": "sk_10",
+            "name": "Vigor",
+            "attr": "CON",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Física"
+          },
+          {
+            "id": "sk_11",
+            "name": "Persuasão",
+            "attr": "CAR",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Social"
+          },
+          {
+            "id": "sk_12",
+            "name": "Enganação",
+            "attr": "CAR",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Social"
+          },
+          {
+            "id": "sk_13",
+            "name": "Intimidação",
+            "attr": "CAR",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Social"
+          },
+          {
+            "id": "sk_14",
+            "name": "Intuição",
+            "attr": "INT",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Social"
+          },
+          {
+            "id": "sk_15",
+            "name": "Etiqueta",
+            "attr": "EDU",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Social"
+          },
+          {
+            "id": "sk_16",
+            "name": "Liderança",
+            "attr": "CAR",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Social"
+          },
+          {
+            "id": "sk_17",
+            "name": "Religião",
+            "attr": "EDU",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_18",
+            "name": "Ocultismo",
+            "attr": "INT",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_19",
+            "name": "Arcano",
+            "attr": "INT",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_20",
+            "name": "História",
+            "attr": "EDU",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_21",
+            "name": "Natureza",
+            "attr": "INT",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_22",
+            "name": "Investigação",
+            "attr": "INT",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_23",
+            "name": "Idiomas",
+            "attr": "EDU",
+            "base": 1,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_24",
+            "name": "Primeiros Socorros",
+            "attr": "EDU",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_25",
+            "name": "Medicina",
+            "attr": "EDU",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_26",
+            "name": "Arrombamento",
+            "attr": "DES",
+            "base": 1,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_27",
+            "name": "Arremesso",
+            "attr": "DES",
+            "base": 15,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Combate"
+          }
+        ],
+        "crafts": [],
+        "scars": [],
+        "conditions": "",
+        "marcosTemp": 0,
+        "marcos": {
+          "Combatente": 0,
+          "Batedor": 0,
+          "Social": 0,
+          "Geral": 0,
+          "Sagrado": 0,
+          "Encarnado": 0,
+          "Erudito": 0,
+          "Arcano": 0,
+          "Livre": 0,
+          "DadosMelhoria": 0
+        },
+        "feats": [],
+        "magics": [],
+        "coins": {
+          "po": 10,
+          "pl": 0,
+          "pp": 0,
+          "pc": 0
+        },
+        "items": [],
+        "mount": {
+          "name": "",
+          "type": "",
+          "hpCurrent": 0,
+          "hpMax": 0,
+          "rd": 0,
+          "move": "15 m",
+          "saddleReserve": 0
+        },
+        "notes": {
+          "concept": "",
+          "vowsAndTaboos": "",
+          "contacts": "",
+          "backstory": ""
+        },
+        "sessionMarks": {
+          "skills": [],
+          "crafts": [],
+          "craftNotes": ""
+        },
+        "pointCostVersion": 2,
+        "pactPatrons": [],
+        "usurpationAffinities": {
+          "natural": 0,
+          "fragment": 0,
+          "chain": 0
+        }
+      },
+      "com.rosaalvesfabricio.cicatrizes/in-group": true,
+      "com.rosaalvesfabricio.cicatrizes/saved-group-member-id": "422be02d-c540-4584-a0a9-1dadf705a5e4"
+    },
+    "position": {
+      "x": 2621.0593330681218,
+      "y": 1875.3996500491373
+    },
+    "rotation": 0,
+    "scale": {
+      "x": 0.9442699476501676,
+      "y": 0.9442699476501676
+    },
+    "type": "IMAGE",
+    "visible": true,
+    "layer": "CHARACTER",
+    "image": {
+      "width": 256,
+      "height": 256,
+      "mime": "image/webp",
+      "url": "https://images.owlbear.rodeo/77664a52-8c24-418c-8ef6-1b79df561706/items/8e8be926-8d6e-410a-9947-f69bc38b9787.webp"
+    },
+    "grid": {
+      "dpi": 256,
+      "offset": {
+        "x": 128,
+        "y": 128
+      }
+    },
+    "text": {
+      "richText": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": ""
+            }
+          ]
+        }
+      ],
+      "plainText": "Elmo",
+      "style": {
+        "padding": 8,
+        "fontFamily": "Roboto",
+        "fontSize": 24,
+        "fontWeight": 400,
+        "textAlign": "CENTER",
+        "textAlignVertical": "BOTTOM",
+        "fillColor": "#ffffff",
+        "fillOpacity": 1,
+        "strokeColor": "#ffffff",
+        "strokeOpacity": 1,
+        "strokeWidth": 0,
+        "lineHeight": 1.5
+      },
+      "type": "PLAIN",
+      "width": "AUTO",
+      "height": "AUTO"
+    },
+    "textItemType": "LABEL",
+    "description": ""
+  }
+}

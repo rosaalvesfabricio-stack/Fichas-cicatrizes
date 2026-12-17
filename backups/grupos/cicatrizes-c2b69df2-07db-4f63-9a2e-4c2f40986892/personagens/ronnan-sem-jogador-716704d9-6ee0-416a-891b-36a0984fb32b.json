@@ -1,0 +1,1040 @@
+{
+  "schemaVersion": 1,
+  "groupId": "c2b69df2-07db-4f63-9a2e-4c2f40986892",
+  "groupName": "Cicatrizes",
+  "memberId": "716704d9-6ee0-416a-891b-36a0984fb32b",
+  "tokenId": "716704d9-6ee0-416a-891b-36a0984fb32b",
+  "tokenName": "Token 2",
+  "playerName": "",
+  "characterName": "Ronnan",
+  "characterType": "PLAYER",
+  "savedAt": "2026-12-17T22:30:35.197Z",
+  "sheet": {
+    "version": "0.9",
+    "name": "Ronnan",
+    "player": "",
+    "race": "Humano",
+    "subrace": "",
+    "archetype": "Bárbaro",
+    "porteMode": "auto",
+    "deityOrPatron": "",
+    "origin": "",
+    "racialPassives": "Adaptabilidade Humana (+20 pontos iniciais de atributo; +1 Feito Inicial extra).",
+    "attributes": {
+      "FOR": 20,
+      "DES": 20,
+      "CON": 20,
+      "INT": 20,
+      "EDU": 20,
+      "CAR": 20,
+      "FE": 20,
+      "TAM": 50
+    },
+    "hpCurrent": 7,
+    "hpBonus": 0,
+    "hideHpBarForPlayers": false,
+    "showHpBar": false,
+    "characterType": "PLAYER",
+    "defBonus": 0,
+    "armorDef": 0,
+    "shieldDef": 0,
+    "armorRD": 0,
+    "rdDamageType": "",
+    "armorPenalties": "",
+    "initBonus": 0,
+    "armorInitPenalty": 0,
+    "moveBonus": 0,
+    "armorMovePenalty": 0,
+    "dmgBonusOverride": "",
+    "attacksPerTurn": 1,
+    "gracePoints": 10,
+    "graceMax": 10,
+    "sigilsCurrent": 6,
+    "sigilsMax": 6,
+    "formulasMaxBonus": 0,
+    "pactTitle": "",
+    "pactPayments": "",
+    "pactAffinity": 0,
+    "elementalEnergyCurrent": 0,
+    "elementalEnergyMax": 0,
+    "elementalStyle": "",
+    "incarnateAxis": "",
+    "incarnateCorruption": 0,
+    "incarnateAttacks": [],
+    "skills": [
+      {
+        "id": "sk_1",
+        "name": "Visão",
+        "attr": "INT",
+        "base": 25,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_2",
+        "name": "Ouvir",
+        "attr": "INT",
+        "base": 20,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_3",
+        "name": "Furtividade",
+        "attr": "DES",
+        "base": 20,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_4",
+        "name": "Atletismo",
+        "attr": "FOR",
+        "base": 20,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Física"
+      },
+      {
+        "id": "sk_5",
+        "name": "Acrobacia",
+        "attr": "DES",
+        "base": 15,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Física"
+      },
+      {
+        "id": "sk_6",
+        "name": "Sobrevivência",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_7",
+        "name": "Navegação",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_8",
+        "name": "Rastreamento",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_9",
+        "name": "Esquiva",
+        "attr": "DES",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Combate"
+      },
+      {
+        "id": "sk_10",
+        "name": "Vigor",
+        "attr": "CON",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Física"
+      },
+      {
+        "id": "sk_11",
+        "name": "Persuasão",
+        "attr": "CAR",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_12",
+        "name": "Enganação",
+        "attr": "CAR",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_13",
+        "name": "Intimidação",
+        "attr": "CAR",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_14",
+        "name": "Intuição",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_15",
+        "name": "Etiqueta",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_16",
+        "name": "Liderança",
+        "attr": "CAR",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_17",
+        "name": "Religião",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_18",
+        "name": "Ocultismo",
+        "attr": "INT",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_19",
+        "name": "Arcano",
+        "attr": "INT",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_20",
+        "name": "História",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_21",
+        "name": "Natureza",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_22",
+        "name": "Investigação",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_23",
+        "name": "Idiomas",
+        "attr": "EDU",
+        "base": 1,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_24",
+        "name": "Primeiros Socorros",
+        "attr": "EDU",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_25",
+        "name": "Medicina",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_26",
+        "name": "Arrombamento",
+        "attr": "DES",
+        "base": 1,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_27",
+        "name": "Arremesso",
+        "attr": "DES",
+        "base": 15,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Combate"
+      }
+    ],
+    "crafts": [
+      {
+        "id": "auto_magic_mg_1797354251617",
+        "name": "Promessa de Autoridade",
+        "type": "Ofício",
+        "attr": "CAR",
+        "points": 0,
+        "bonus": 0,
+        "notes": "Pacto Infernal • Melhoria — Categoria: Melhoria; Pagamento: • Patrono Nível 1: Entregue 200 moedas de ouro, um favor social relevante ou prometer servir ao infernal.. • Patrono Nível 2: +100 moedas de ouro ou um favor adicional que comprometa sua reputação local. • Patrono Nível 3: +250 moedas de ouro e um favor que envolva corromper ou manipular uma figura de autoridade. • Patrono Nível 4: +500 moedas de ouro, um juramento vinculante de obediência política e a entrega de um segredo comprometedor seu ou de um aliado. • Patrono Nível 5: +1.000 moedas de ouro, servidão contratual permanente ao infernal e a obrigação de arruinar socialmente um inocente ou aliado. Efeito: Escolha 1 perícia social ao adquirir este pacto. • No nível 1, essa perícia recebe +10. • No nível 3, o bônus sobe para +15. • No nível 5, o bônus sobe para +20 e você pode com uma açao padrao impor uma ordem simples que não o cause dano direto com uma ação padrão de duração em um alvo a até 6 metros que falhe em um teste de carisma. • No nível 7, o bônus sobe para +25 e vantagem, e você pode com uma açao padrão impor uma ordem que não o cause dano direto com uma ação padrão de duração em um alvo a até 9 metros que falhe em um teste de carisma com desvantagem. • No nível 9, o bônus sobe para +30 e vantagem, e você pode com uma ação padrao impor uma ordem simples que não o cause dano direto com um turno completo de duração em um alvo a até 9 metros que falhe em um teste de carisma com desvantagem.",
+        "attackSourceKey": "magic:mg_1797354251617",
+        "attackDamage": "",
+        "attackMode": "normal",
+        "includeBD": false
+      }
+    ],
+    "scars": [],
+    "conditions": "",
+    "marcosTemp": 0,
+    "marcos": {
+      "Combatente": 0,
+      "Batedor": 0,
+      "Social": 0,
+      "Geral": 0,
+      "Sagrado": 0,
+      "Encarnado": 0,
+      "Erudito": 0,
+      "Arcano": 0,
+      "Livre": 0,
+      "DadosMelhoria": 0
+    },
+    "feats": [],
+    "magics": [
+      {
+        "id": "mg_1797354251617",
+        "name": "Promessa de Autoridade",
+        "type": "Pacto",
+        "cost": "Pagamento variável por nível do patrono",
+        "effect": "Pacto Infernal • Melhoria — Categoria: Melhoria; Pagamento: • Patrono Nível 1: Entregue 200 moedas de ouro, um favor social relevante ou prometer servir ao infernal.. • Patrono Nível 2: +100 moedas de ouro ou um favor adicional que comprometa sua reputação local. • Patrono Nível 3: +250 moedas de ouro e um favor que envolva corromper ou manipular uma figura de autoridade. • Patrono Nível 4: +500 moedas de ouro, um juramento vinculante de obediência política e a entrega de um segredo comprometedor seu ou de um aliado. • Patrono Nível 5: +1.000 moedas de ouro, servidão contratual permanente ao infernal e a obrigação de arruinar socialmente um inocente ou aliado. Efeito: Escolha 1 perícia social ao adquirir este pacto. • No nível 1, essa perícia recebe +10. • No nível 3, o bônus sobe para +15. • No nível 5, o bônus sobe para +20 e você pode com uma açao padrao impor uma ordem simples que não o cause dano direto com uma ação padrão de duração em um alvo a até 6 metros que falhe em um teste de carisma. • No nível 7, o bônus sobe para +25 e vantagem, e você pode com uma açao padrão impor uma ordem que não o cause dano direto com uma ação padrão de duração em um alvo a até 9 metros que falhe em um teste de carisma com desvantagem. • No nível 9, o bônus sobe para +30 e vantagem, e você pode com uma ação padrao impor uma ordem simples que não o cause dano direto com um turno completo de duração em um alvo a até 9 metros que falhe em um teste de carisma com desvantagem."
+      }
+    ],
+    "coins": {
+      "po": 10,
+      "pl": 0,
+      "pp": 0,
+      "pc": 0
+    },
+    "items": [],
+    "mount": {
+      "name": "",
+      "type": "",
+      "hpCurrent": 0,
+      "hpMax": 0,
+      "rd": 0,
+      "move": "15 m",
+      "saddleReserve": 0
+    },
+    "notes": {
+      "concept": "",
+      "vowsAndTaboos": "",
+      "contacts": "",
+      "backstory": ""
+    },
+    "pactPatrons": [],
+    "usurpationAffinities": {
+      "natural": 0,
+      "fragment": 0,
+      "chain": 0
+    },
+    "sessionMarks": {
+      "skills": [],
+      "crafts": [],
+      "craftNotes": ""
+    },
+    "pointCostVersion": 2
+  },
+  "token": {
+    "type": "IMAGE",
+    "id": "716704d9-6ee0-416a-891b-36a0984fb32b",
+    "name": "Token 2",
+    "position": {
+      "x": 2864.585497374608,
+      "y": 1874.773137417014
+    },
+    "rotation": 0,
+    "scale": {
+      "x": 0.9442699476501661,
+      "y": 0.9442699476501661
+    },
+    "visible": true,
+    "locked": false,
+    "createdUserId": "3ad582b9-f779-4385-9a6c-41ad88aed302",
+    "zIndex": 1790386964926,
+    "lastModified": "2026-12-17T22:30:11.984Z",
+    "lastModifiedUserId": "77664a52-8c24-418c-8ef6-1b79df561706",
+    "metadata": {
+      "com.battle-system.forge/name": "Ronnan",
+      "com.battle-system.forge/fabd": true,
+      "com.battle-system.forge/Z004": "Santo",
+      "com.battle-system.forge/Z017": "50",
+      "com.battle-system.forge/Z042": "30",
+      "com.battle-system.forge/213F": "Fiel",
+      "com.battle-system.forge/Z018": "20",
+      "com.battle-system.forge/Z019": "40",
+      "com.battle-system.forge/Z44": "20",
+      "com.battle-system.forge/F1F": "60",
+      "com.battle-system.forge/Z022": "20",
+      "com.battle-system.forge/Z021": "45",
+      "com.battle-system.forge/Z014": [
+        {
+          "id": "ea379c4b-1abb-4480-ad2e-14252f69ad0a",
+          "name": "Testemunha do Milagre ",
+          "description": "para fins de quantidade de\nmilagres, voce tem 10 pontos de graça adicionais, mas\nnao pode ter milagres de mais que 2 dominios."
+        },
+        {
+          "id": "775aec0c-f28d-45ce-a62a-fdd65da801f7",
+          "name": "Seguidor fervoroso",
+          "description": "Você pode realizar milagres. Para fins de pré-\nrequisito, este feito conta como Iniciado dos Milagres.\nEscolha uma divindade para receber seus benefícios e\npenalidades; você também escolhe 1 domínio de\nmilagres. Em vez disso, você pode escolher ser um\nDescrente, recebendo as limitações normais dessa\ncondição."
+        },
+        {
+          "id": "b7cb36ea-35be-47cc-9b82-79fe70abf836",
+          "name": "Mestre dos Arquétipos",
+          "description": "Você recebe 1 Feito Inicial extra de arquétipo"
+        },
+        {
+          "id": "5676af6f-01d6-4fca-848e-e5e0f2b232ee",
+          "name": "Rosto Conhecido",
+          "description": "Em territórios onde esse nome ainda tenha peso,\nvocê recebe +20 em testes para pedir audiência, obter\nrespeito inicial ou evitar ser tratado como completo\ndesconhecido."
+        },
+        {
+          "id": "0354369a-097e-42ec-a20d-5ae40b9bfff3",
+          "name": "Iniciado dos Milagres",
+          "description": "Você passa a poder aprender e usar milagres.\r\nEscolha uma divindade e dominio, e assuma seus\r\nprincípios, ou declare-se Descrente e assuma suas\r\nlimitações. Você recebe 1 milagre de até nível 5 de um\r\ndomínio ao qual tenha escolhido. Se já puder usar\r\nmilagres, em vez disso recebe 1 milagre adicional de\r\nnível 1 do seu domínio principal."
+        },
+        {
+          "id": "37f9e602-338c-4e4c-af8c-82b0a71ef741",
+          "name": "Passo do Peregrino",
+          "description": "1 vez por dia, com uma ação padrão, escolha um\r\naliado a até 4,5 metros. Pelos próximos 5 turnos, o\r\npróximo teste dele recebe vantagem. Este efeito é um\r\nmilagre por si só."
+        },
+        {
+          "id": "8ce5235f-27a6-4d52-97fe-207357bb2c4d",
+          "name": "Escudo Vivo",
+          "description": "Escolha um benefio para receber ao utilizar\r\nescudos: Você garante +5 de defesa a um aliado\r\nadjacente ou receber até 1d10 de dano no lugar dele."
+        },
+        {
+          "id": "c192c5da-b68d-480e-84f4-6e3367b0ae8a",
+          "name": "Sobrevivente Obstinado",
+          "description": "Sua Vida máxima aumenta em +2."
+        },
+        {
+          "id": "d0358023-de02-423f-b5c5-657f9a92afcf",
+          "name": "Devoto do panteão",
+          "description": "Voce nao recebe nenhuma penalidade\r\npara ter milagres de mais de um arquetipo"
+        },
+        {
+          "id": "d5b3c767-266d-4c9c-af1f-0ef4b1a48095",
+          "name": "Passos Silenciosos",
+          "description": "Você recebe +10 em testes de Furtividade em sombras, ruínas, matas ou ambientes semelhantes."
+        },
+        {
+          "id": "bf8823f4-9e2d-4780-96ab-17b60a45ea05",
+          "name": "Olhos de Caçador",
+          "description": "Você recebe +10 em testes para perceber rastros, emboscadas, criaturas escondidas e armadilhas."
+        },
+        {
+          "id": "dba8f2e0-9f14-4d0c-b343-ad95c7e78f22",
+          "name": "\tTrauma interno grave",
+          "description": "Reduza os Pontos de Vida máximos em 20% e sofra –5 em testes de resistência física, mesmo abaixo do minimo."
+        },
+        {
+          "id": "224ebee4-0ddb-4387-9f3b-1ec130a102ee",
+          "name": "Olho de Pesquisador",
+          "description": "Efeito: Você recebe +10 em testes para examinar documentos, inscrições, mapas, pistas escritas e objetos de função incerta."
+        },
+        {
+          "id": "b833f5ef-290f-4d1f-b844-960fe8f25e2f",
+          "name": "Mochila",
+          "description": " 2 PO\n8 peças de platina "
+        },
+        {
+          "id": "2c1c098a-20a2-4b67-80be-c09042ab4d81",
+          "name": "",
+          "description": "Efeito: Você recebe +10 em testes para perceber mentiras, hesitação, medo ou segundas intenções"
+        }
+      ],
+      "com.battle-system.forge/234": "-15",
+      "com.battle-system.forge/345": "0",
+      "com.battle-system.forge/15E": "69",
+      "com.battle-system.forge/213": "44",
+      "com.battle-system.forge/D12": "20",
+      "com.battle-system.forge/213D": "20",
+      "com.battle-system.forge/SAD": "15",
+      "com.battle-system.forge/FE": "12",
+      "com.battle-system.forge/ASD": "10",
+      "com.battle-system.forge/SAFS": "10",
+      "com.battle-system.forge/SADW": "32",
+      "com.battle-system.forge/WEDA": "22",
+      "com.battle-system.forge/DFR": "10",
+      "com.battle-system.forge/TTJH": "5",
+      "com.battle-system.forge/DRTE": "10",
+      "com.battle-system.forge/SDDW": "37",
+      "com.battle-system.forge/XFEG": "5",
+      "com.battle-system.forge/45TR": "5",
+      "com.battle-system.forge/XRT": "20",
+      "com.battle-system.forge/SDFF": "10",
+      "com.battle-system.forge/ESFG": "27",
+      "com.battle-system.forge/EEGE": "11",
+      "com.battle-system.forge/QWE": "5",
+      "com.battle-system.forge/VDFG": "5",
+      "com.battle-system.forge/GFJH": "5",
+      "com.battle-system.forge/ESFS": "10",
+      "com.battle-system.forge/DSFS": "14",
+      "com.battle-system.forge/GEGE": "1",
+      "com.battle-system.forge/DAFE": "15",
+      "com.battle-system.forge/Z040": [
+        {
+          "id": "320725ec-3ec8-4221-a34a-5ca6f033d5ca",
+          "name": "2 escudos comuns ",
+          "description": "",
+          "inUse": false
+        },
+        {
+          "id": "e1bd9f4e-0ad9-4191-9ee7-9785475a6745",
+          "name": "1 armadura cota de anéis ",
+          "description": "HO ATUAL: 8/10",
+          "inUse": false
+        },
+        {
+          "id": "a15574e1-a32d-4847-bdb4-5f5a76f7c920",
+          "name": "Mochila",
+          "description": "2 PO\n2 peças de platina",
+          "inUse": false
+        }
+      ],
+      "com.battle-system.forge/THTY": [
+        {
+          "id": "b3420922-7509-4ed6-8040-257db52e70bf",
+          "name": "Escudo comun",
+          "description": "40 pontos "
+        },
+        {
+          "id": "996f5e2d-d235-4977-b3a4-3d2655e8fe37",
+          "name": "Armadura",
+          "description": "30 "
+        }
+      ],
+      "com.battle-system.forge/Z008": "6",
+      "com.battle-system.forge/Z007": "12",
+      "com.battle-system.forge/Z045": "7",
+      "com.battle-system.forge/4": [
+        {
+          "id": "669c431c-44af-44f2-9ef0-cad9de4fcc49",
+          "name": "Cura Aperfeiçoada",
+          "description": "Você pode remover condições de um grau superior,\r\ndesde que ainda estejam dentro do limite permitido por\r\nsua Graça.",
+          "inUse": false
+        },
+        {
+          "id": "42bea333-6419-4938-b3c5-1895ec32d4de",
+          "name": "Toque Curativo",
+          "description": "Voce faz com que sua Fé aja de maneira mais rapida em\r\nmomentos criticos de combate, ao usar esta habilidade,\r\nvocê deve usar sua ação padrão. Você toca uma criatura\r\ne restaura 1 ponto de vida.\r\nFora de combate, esta cura continua existindo, mas\r\napenas 1 ponto de vida pode ser restaurado a cada 3\r\nminutos.",
+          "inUse": false
+        },
+        {
+          "id": "eacdb876-7026-433e-8a48-0a13fd8714b0",
+          "name": "Regenerar Aperfeiçoado",
+          "description": "A RD concedida por Regenerar aumenta para +2 por 5 turnos",
+          "inUse": false
+        },
+        {
+          "id": "9a216db8-adc0-4745-881c-bccd4fb7cebd",
+          "name": "Presença Inspiradora",
+          "description": "Enquanto estiver a até 6 metros do Fiel, todos os\r\naliados recebem 5 em testes de perícia, incluindo\r\nataques.",
+          "inUse": false
+        },
+        {
+          "id": "666d98a0-075b-4f69-a304-62478909c841",
+          "name": "Manto de Proteção Aprimorado",
+          "description": "Com uma ação padrão, você escolhe um aliado a até 6\nmetros. Por 10 turnos, a Armadura dele aumenta em\n10.",
+          "inUse": false
+        },
+        {
+          "id": "02ce4ecb-881d-4abe-8d4a-79590b08158a",
+          "name": "Unção Bélica",
+          "description": "Efeito: 1 vez por dia, como ação rápida, você imbui uma arma que tocar com poder sagrado. Por 5 turnos, ela causa +2 de dano. Este efeito é um milagre por si só.",
+          "inUse": false
+        }
+      ],
+      "com.battle-system.forge/Z005": "9",
+      "com.battle-system.forge/Z006": "9",
+      "com.battle-system.smoke/hasVision": true,
+      "com.battle-system.smoke/visionRange": "10",
+      "com.battle-system.smoke/visionSourceRange": "0",
+      "com.battle-system.smoke/visionFallOff": "1",
+      "com.battle-system.smoke/visionInAngle": "360",
+      "com.battle-system.smoke/visionOutAngle": "360",
+      "com.battle-system.smoke/visionDark": "0",
+      "com.sewef.flankwatch": {
+        "isFlanked": false
+      },
+      "com.battle-system.forge/in-party": true,
+      "de.resident-uhlig.keep-the-party-going/party": true,
+      "com.party-continuity/metadata": {
+        "type": "TOKEN",
+        "id": "mtmwhi5p0049keqouzp2",
+        "partyRoomId": "e0511b37993caa99f950eeaa921095b2ba7edd5d3e120a054a9892eed59e4da4"
+      },
+      "com.battle-system.forge/on-list": true,
+      "com.battle-system.forge/init": 1,
+      "com.sewef.flankyou": {
+        "isFlanked": false
+      },
+      "com.rosaalvesfabricio.cicatrizes/sheet": {
+        "version": "0.9",
+        "name": "Ronnan",
+        "player": "",
+        "race": "Humano",
+        "subrace": "",
+        "archetype": "Bárbaro",
+        "porteMode": "auto",
+        "deityOrPatron": "",
+        "origin": "",
+        "racialPassives": "Adaptabilidade Humana (+20 pontos iniciais de atributo; +1 Feito Inicial extra).",
+        "attributes": {
+          "FOR": 20,
+          "DES": 20,
+          "CON": 20,
+          "INT": 20,
+          "EDU": 20,
+          "CAR": 20,
+          "FE": 20,
+          "TAM": 50
+        },
+        "hpCurrent": 7,
+        "hpBonus": 0,
+        "hideHpBarForPlayers": false,
+        "showHpBar": false,
+        "characterType": "PLAYER",
+        "defBonus": 0,
+        "armorDef": 0,
+        "shieldDef": 0,
+        "armorRD": 0,
+        "rdDamageType": "",
+        "armorPenalties": "",
+        "initBonus": 0,
+        "armorInitPenalty": 0,
+        "moveBonus": 0,
+        "armorMovePenalty": 0,
+        "dmgBonusOverride": "",
+        "attacksPerTurn": 1,
+        "gracePoints": 10,
+        "graceMax": 10,
+        "sigilsCurrent": 6,
+        "sigilsMax": 6,
+        "formulasMaxBonus": 0,
+        "pactTitle": "",
+        "pactPayments": "",
+        "pactAffinity": 0,
+        "elementalEnergyCurrent": 0,
+        "elementalEnergyMax": 0,
+        "elementalStyle": "",
+        "incarnateAxis": "",
+        "incarnateCorruption": 0,
+        "incarnateAttacks": [],
+        "skills": [
+          {
+            "id": "sk_1",
+            "name": "Visão",
+            "attr": "INT",
+            "base": 25,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_2",
+            "name": "Ouvir",
+            "attr": "INT",
+            "base": 20,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_3",
+            "name": "Furtividade",
+            "attr": "DES",
+            "base": 20,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_4",
+            "name": "Atletismo",
+            "attr": "FOR",
+            "base": 20,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Física"
+          },
+          {
+            "id": "sk_5",
+            "name": "Acrobacia",
+            "attr": "DES",
+            "base": 15,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Física"
+          },
+          {
+            "id": "sk_6",
+            "name": "Sobrevivência",
+            "attr": "INT",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_7",
+            "name": "Navegação",
+            "attr": "INT",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_8",
+            "name": "Rastreamento",
+            "attr": "INT",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_9",
+            "name": "Esquiva",
+            "attr": "DES",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Combate"
+          },
+          {
+            "id": "sk_10",
+            "name": "Vigor",
+            "attr": "CON",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Física"
+          },
+          {
+            "id": "sk_11",
+            "name": "Persuasão",
+            "attr": "CAR",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Social"
+          },
+          {
+            "id": "sk_12",
+            "name": "Enganação",
+            "attr": "CAR",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Social"
+          },
+          {
+            "id": "sk_13",
+            "name": "Intimidação",
+            "attr": "CAR",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Social"
+          },
+          {
+            "id": "sk_14",
+            "name": "Intuição",
+            "attr": "INT",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Social"
+          },
+          {
+            "id": "sk_15",
+            "name": "Etiqueta",
+            "attr": "EDU",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Social"
+          },
+          {
+            "id": "sk_16",
+            "name": "Liderança",
+            "attr": "CAR",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Social"
+          },
+          {
+            "id": "sk_17",
+            "name": "Religião",
+            "attr": "EDU",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_18",
+            "name": "Ocultismo",
+            "attr": "INT",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_19",
+            "name": "Arcano",
+            "attr": "INT",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_20",
+            "name": "História",
+            "attr": "EDU",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_21",
+            "name": "Natureza",
+            "attr": "INT",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_22",
+            "name": "Investigação",
+            "attr": "INT",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_23",
+            "name": "Idiomas",
+            "attr": "EDU",
+            "base": 1,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_24",
+            "name": "Primeiros Socorros",
+            "attr": "EDU",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_25",
+            "name": "Medicina",
+            "attr": "EDU",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_26",
+            "name": "Arrombamento",
+            "attr": "DES",
+            "base": 1,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_27",
+            "name": "Arremesso",
+            "attr": "DES",
+            "base": 15,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Combate"
+          }
+        ],
+        "crafts": [
+          {
+            "id": "auto_magic_mg_1797354251617",
+            "name": "Promessa de Autoridade",
+            "type": "Ofício",
+            "attr": "CAR",
+            "points": 0,
+            "bonus": 0,
+            "notes": "Pacto Infernal • Melhoria — Categoria: Melhoria; Pagamento: • Patrono Nível 1: Entregue 200 moedas de ouro, um favor social relevante ou prometer servir ao infernal.. • Patrono Nível 2: +100 moedas de ouro ou um favor adicional que comprometa sua reputação local. • Patrono Nível 3: +250 moedas de ouro e um favor que envolva corromper ou manipular uma figura de autoridade. • Patrono Nível 4: +500 moedas de ouro, um juramento vinculante de obediência política e a entrega de um segredo comprometedor seu ou de um aliado. • Patrono Nível 5: +1.000 moedas de ouro, servidão contratual permanente ao infernal e a obrigação de arruinar socialmente um inocente ou aliado. Efeito: Escolha 1 perícia social ao adquirir este pacto. • No nível 1, essa perícia recebe +10. • No nível 3, o bônus sobe para +15. • No nível 5, o bônus sobe para +20 e você pode com uma açao padrao impor uma ordem simples que não o cause dano direto com uma ação padrão de duração em um alvo a até 6 metros que falhe em um teste de carisma. • No nível 7, o bônus sobe para +25 e vantagem, e você pode com uma açao padrão impor uma ordem que não o cause dano direto com uma ação padrão de duração em um alvo a até 9 metros que falhe em um teste de carisma com desvantagem. • No nível 9, o bônus sobe para +30 e vantagem, e você pode com uma ação padrao impor uma ordem simples que não o cause dano direto com um turno completo de duração em um alvo a até 9 metros que falhe em um teste de carisma com desvantagem.",
+            "attackSourceKey": "magic:mg_1797354251617",
+            "attackDamage": "",
+            "attackMode": "normal",
+            "includeBD": false
+          }
+        ],
+        "scars": [],
+        "conditions": "",
+        "marcosTemp": 0,
+        "marcos": {
+          "Combatente": 0,
+          "Batedor": 0,
+          "Social": 0,
+          "Geral": 0,
+          "Sagrado": 0,
+          "Encarnado": 0,
+          "Erudito": 0,
+          "Arcano": 0,
+          "Livre": 0,
+          "DadosMelhoria": 0
+        },
+        "feats": [],
+        "magics": [
+          {
+            "id": "mg_1797354251617",
+            "name": "Promessa de Autoridade",
+            "type": "Pacto",
+            "cost": "Pagamento variável por nível do patrono",
+            "effect": "Pacto Infernal • Melhoria — Categoria: Melhoria; Pagamento: • Patrono Nível 1: Entregue 200 moedas de ouro, um favor social relevante ou prometer servir ao infernal.. • Patrono Nível 2: +100 moedas de ouro ou um favor adicional que comprometa sua reputação local. • Patrono Nível 3: +250 moedas de ouro e um favor que envolva corromper ou manipular uma figura de autoridade. • Patrono Nível 4: +500 moedas de ouro, um juramento vinculante de obediência política e a entrega de um segredo comprometedor seu ou de um aliado. • Patrono Nível 5: +1.000 moedas de ouro, servidão contratual permanente ao infernal e a obrigação de arruinar socialmente um inocente ou aliado. Efeito: Escolha 1 perícia social ao adquirir este pacto. • No nível 1, essa perícia recebe +10. • No nível 3, o bônus sobe para +15. • No nível 5, o bônus sobe para +20 e você pode com uma açao padrao impor uma ordem simples que não o cause dano direto com uma ação padrão de duração em um alvo a até 6 metros que falhe em um teste de carisma. • No nível 7, o bônus sobe para +25 e vantagem, e você pode com uma açao padrão impor uma ordem que não o cause dano direto com uma ação padrão de duração em um alvo a até 9 metros que falhe em um teste de carisma com desvantagem. • No nível 9, o bônus sobe para +30 e vantagem, e você pode com uma ação padrao impor uma ordem simples que não o cause dano direto com um turno completo de duração em um alvo a até 9 metros que falhe em um teste de carisma com desvantagem."
+          }
+        ],
+        "coins": {
+          "po": 10,
+          "pl": 0,
+          "pp": 0,
+          "pc": 0
+        },
+        "items": [],
+        "mount": {
+          "name": "",
+          "type": "",
+          "hpCurrent": 0,
+          "hpMax": 0,
+          "rd": 0,
+          "move": "15 m",
+          "saddleReserve": 0
+        },
+        "notes": {
+          "concept": "",
+          "vowsAndTaboos": "",
+          "contacts": "",
+          "backstory": ""
+        },
+        "pactPatrons": [],
+        "usurpationAffinities": {
+          "natural": 0,
+          "fragment": 0,
+          "chain": 0
+        },
+        "sessionMarks": {
+          "skills": [],
+          "crafts": [],
+          "craftNotes": ""
+        },
+        "pointCostVersion": 2
+      },
+      "com.rosaalvesfabricio.cicatrizes/in-group": true,
+      "com.rosaalvesfabricio.cicatrizes/saved-group-member-id": "716704d9-6ee0-416a-891b-36a0984fb32b"
+    },
+    "image": {
+      "width": 256,
+      "height": 256,
+      "mime": "image/webp",
+      "url": "https://images.owlbear.rodeo/77664a52-8c24-418c-8ef6-1b79df561706/items/c01076b3-3790-4b39-8ddf-78b32fcd88af.webp"
+    },
+    "grid": {
+      "dpi": 256,
+      "offset": {
+        "x": 128,
+        "y": 128
+      }
+    },
+    "text": {
+      "richText": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": ""
+            }
+          ]
+        }
+      ],
+      "plainText": "Ronnan",
+      "style": {
+        "padding": 8,
+        "fontFamily": "Roboto",
+        "fontSize": 24,
+        "fontWeight": 400,
+        "textAlign": "CENTER",
+        "textAlignVertical": "BOTTOM",
+        "fillColor": "#ffffff",
+        "fillOpacity": 1,
+        "strokeColor": "#ffffff",
+        "strokeOpacity": 1,
+        "strokeWidth": 0,
+        "lineHeight": 1.5
+      },
+      "type": "PLAIN",
+      "width": "AUTO",
+      "height": "AUTO"
+    },
+    "textItemType": "LABEL",
+    "layer": "CHARACTER"
+  }
+}
