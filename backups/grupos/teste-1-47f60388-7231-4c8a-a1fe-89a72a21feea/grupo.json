@@ -5,42 +5,34 @@
     "id": "47f60388-7231-4c8a-a1fe-89a72a21feea",
     "name": "teste 1",
     "createdAt": 1797478033055,
-    "updatedAt": 1797480118041
+    "updatedAt": 1797480534748
   },
-  "memberCount": 4,
+  "memberCount": 3,
   "members": [
     {
-      "memberId": "23449f55-b7a1-4270-859c-2a1773c1e159",
-      "characterName": "Townsfolk AI1 01",
+      "memberId": "255ecee9-e94b-4e22-a02b-adfec20aac38",
+      "characterName": "MOMO",
+      "playerName": "",
+      "tokenName": "Token 3",
+      "characterType": "PLAYER",
+      "file": "backups/grupos/teste-1-47f60388-7231-4c8a-a1fe-89a72a21feea/personagens/momo-sem-jogador-255ecee9-e94b-4e22-a02b-adfec20aac38.json"
+    },
+    {
+      "memberId": "b2a5ffdf-85b2-4907-a1a2-7c39a085bbeb",
+      "characterName": "Pidão",
       "playerName": "Ettin",
-      "tokenName": "Townsfolk AI1 01",
+      "tokenName": "Token_2 (3)",
       "characterType": "PLAYER",
-      "file": "backups/grupos/teste-1-47f60388-7231-4c8a-a1fe-89a72a21feea/personagens/townsfolk-ai1-01-ettin-23449f55-b7a1-4270-859c-2a1773c1e159.json"
+      "file": "backups/grupos/teste-1-47f60388-7231-4c8a-a1fe-89a72a21feea/personagens/pidao-ettin-b2a5ffdf-85b2-4907-a1a2-7c39a085bbeb.json"
     },
     {
-      "memberId": "c8839fd8-ed8b-406d-a2b6-43b013c4423a",
-      "characterName": "Townsfolk AF 01",
-      "playerName": "",
-      "tokenName": "Townsfolk AF 01",
-      "characterType": "PLAYER",
-      "file": "backups/grupos/teste-1-47f60388-7231-4c8a-a1fe-89a72a21feea/personagens/townsfolk-af-01-sem-jogador-c8839fd8-ed8b-406d-a2b6-43b013c4423a.json"
-    },
-    {
-      "memberId": "effd134f-d14c-4b3d-a94d-a70e5cc3dd8b",
-      "characterName": "Yannik",
-      "playerName": "",
-      "tokenName": "Yannik",
-      "characterType": "PLAYER",
-      "file": "backups/grupos/teste-1-47f60388-7231-4c8a-a1fe-89a72a21feea/personagens/yannik-sem-jogador-effd134f-d14c-4b3d-a94d-a70e5cc3dd8b.json"
-    },
-    {
-      "memberId": "c50cf964-e14c-4b14-a87b-10753535a754",
-      "characterName": "Townsfolk AU1 01",
-      "playerName": "",
-      "tokenName": "Townsfolk AU1 01",
-      "characterType": "PLAYER",
-      "file": "backups/grupos/teste-1-47f60388-7231-4c8a-a1fe-89a72a21feea/personagens/townsfolk-au1-01-sem-jogador-c50cf964-e14c-4b14-a87b-10753535a754.json"
+      "memberId": "ea634ecd-9f4f-42bb-bf4d-f4694b486750",
+      "characterName": "JOsé Medeiro Lima",
+      "playerName": "Draguiin",
+      "tokenName": "Jao",
+      "characterType": "NPC",
+      "file": "backups/grupos/teste-1-47f60388-7231-4c8a-a1fe-89a72a21feea/personagens/jose-medeiro-lima-draguiin-ea634ecd-9f4f-42bb-bf4d-f4694b486750.json"
     }
   ],
-  "savedAt": "2026-12-17T04:01:57.984Z"
+  "savedAt": "2026-12-17T04:08:53.235Z"
 }
