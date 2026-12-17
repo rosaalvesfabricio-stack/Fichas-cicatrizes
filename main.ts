@@ -980,6 +980,8 @@ function initOwlbearSDK() {
       savedGroupRosters = storedGroups as SavedGroupRoster[];
       selectedSavedGroupId = savedGroupRosters[0]?.id || "";
     }
+    // Recupera os modelos do GitHub ao entrar em qualquer sala; não depende da metadata local.
+    void restoreSavedGroupsFromGithub(false);
     const hpBarSettings = meta[ROOM_HP_BAR_SETTINGS_KEY] as { hideForPlayers?: boolean } | undefined;
     hideHpBarsForPlayers = hpBarSettings?.hideForPlayers === true;
 
@@ -5921,6 +5923,7 @@ function renderTabGrupo(): string {
           <select id="saved-group-select"><option value="">Selecione um grupo salvo</option>${savedGroupRosters.map(group => `<option value="${escapeHtml(group.id)}" ${group.id === selectedSavedGroupId ? "selected" : ""}>${escapeHtml(group.name)} · ${group.members.length} tokens</option>`).join("")}</select>
           <button class="btn btn-secondary" id="btn-paste-saved-group" type="button" ${selectedSavedGroup ? "" : "disabled"}>COLAR NA MESA</button>
         </div>
+        <button class="btn btn-secondary saved-group-github-sync" id="btn-sync-github-groups" type="button">↻ RECUPERAR GRUPOS DO GITHUB</button>
         <div class="saved-group-actions">
           <button class="btn btn-secondary" id="btn-update-saved-group" type="button" ${selectedSavedGroup ? "" : "disabled"}>ATUALIZAR COM SELEÇÃO ATUAL</button>
           <button class="btn btn-danger" id="btn-delete-saved-group" type="button" ${selectedSavedGroup ? "" : "disabled"}>EXCLUIR GRUPO</button>
@@ -5959,6 +5962,48 @@ async function backupSavedGroupRosterToGithub(group: SavedGroupRoster) {
   if (!response.ok || !result.ok) throw new Error(result.error || "O backend não conseguiu salvar o grupo no GitHub.");
   return { path: result.path || "", files: result.files || members.length };
 }
+async function restoreSavedGroupsFromGithub(showFeedback = false) {
+  const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
+  if (!backendUrl) {
+    if (showFeedback) showSimpleToast("Backend não configurado", "Configure o endereço do backend nas configurações para recuperar grupos do GitHub.");
+    return;
+  }
+  try {
+    const response = await fetch(backendUrl + "/api/group-backups", { headers: { "Accept": "application/json" } });
+    const result = await response.json().catch(() => ({})) as { ok?: boolean; groups?: SavedGroupRoster[]; error?: string };
+    if (!response.ok || !result.ok || !Array.isArray(result.groups)) throw new Error(result.error || "Não foi possível recuperar os grupos do GitHub.");
+    const merged = new Map<string, SavedGroupRoster>();
+    for (const group of savedGroupRosters) if (group?.id) merged.set(group.id, group);
+    for (const remote of result.groups) {
+      if (!remote?.id || !remote.name || !Array.isArray(remote.members) || !remote.members.length) continue;
+      const normalizedMembers = remote.members.filter(member => member && typeof member === "object" && member.metadata && typeof member.metadata === "object").map(member => {
+        const copy = JSON.parse(JSON.stringify(member)) as Item;
+        const memberId = String(copy.metadata[GROUP_MEMBER_ID_KEY] || copy.id);
+        copy.metadata[GROUP_MEMBER_ID_KEY] = memberId;
+        return copy;
+      });
+      if (!normalizedMembers.length) continue;
+      const normalized = { ...remote, members: normalizedMembers };
+      const local = merged.get(normalized.id);
+      if (!local || (Number(normalized.updatedAt) || 0) > (Number(local.updatedAt) || 0)) merged.set(normalized.id, normalized);
+    }
+    const next = Array.from(merged.values()).sort((a,b) => a.name.localeCompare(b.name, "pt-BR"));
+    const changed = JSON.stringify(next) !== JSON.stringify(savedGroupRosters);
+    savedGroupRosters = next;
+    if (!savedGroupRosters.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = savedGroupRosters[0]?.id || "";
+    if (changed && playerRole === "GM" && obrReady) {
+      // O Mestre replica os modelos recuperados na metadata da sala atual;
+      // jogadores apenas leem o backup e não sobrescrevem a sala.
+      await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: savedGroupRosters });
+    }
+    if (currentTab === "grupo") renderTabContent();
+    if (showFeedback) showSimpleToast("Grupos recuperados", `${savedGroupRosters.length} grupo(s) disponíveis, incluindo os backups do GitHub.`);
+  } catch (error) {
+    console.warn("[Cicatrizes] Falha ao recuperar grupos do GitHub:", error);
+    if (showFeedback) showSimpleToast("Falha ao recuperar grupos", error instanceof Error ? error.message : "Verifique o backend e tente novamente.");
+  }
+}
+
 async function persistSavedGroupRosters(next: SavedGroupRoster[]) {
   if (playerRole !== "GM" || !obrReady) throw new Error("Somente o Mestre pode salvar grupos.");
   // Evita gravar modelos vazios ou estruturas corrompidas.
@@ -6158,6 +6203,7 @@ function bindTabGrupoEvents() {
     });
   });
   document.getElementById("btn-save-new-group")?.addEventListener("click",()=>void saveNewGroupRoster());
+  document.getElementById("btn-sync-github-groups")?.addEventListener("click",()=>void restoreSavedGroupsFromGithub(true));
   document.getElementById("btn-update-saved-group")?.addEventListener("click",()=>void updateSelectedSavedGroup());
   document.getElementById("btn-paste-saved-group")?.addEventListener("click",()=>void pasteSelectedSavedGroup());
   document.getElementById("btn-delete-saved-group")?.addEventListener("click",()=>void deleteSelectedSavedGroup());
