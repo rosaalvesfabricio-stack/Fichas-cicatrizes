@@ -947,7 +947,7 @@ function initOwlbearSDK() {
         // Barras e marcadores estão anexados ao token e acompanham movimento,
         // escala e rotação nativamente. Não sincronizar a ficha a cada frame
         // de arraste evita uma fila de atualizações concorrentes e flicker.
-        return [item.id, item.name, getTokenText(item), item.createdUserId, sheet?.name, sheet?.hpCurrent, sheet ? calculateDerivedStats(sheet).hpMax : null, sheet?.hideHpBarForPlayers, sheet?.showHpBar, sheet?.characterType, item.metadata[COMBAT_META_KEY] !== undefined, item.metadata[TOKEN_GROUP_KEY] === true, JSON.stringify(item.metadata[TOKEN_CONDITIONS_KEY] || [])];
+        return [item.id, item.name, getTokenText(item), item.createdUserId, sheet?.name, sheet?.hpCurrent, sheet ? calculateDerivedStats(sheet).hpMax : null, sheet?.hideHpBarForPlayers, sheet?.showHpBar, sheet?.characterType, JSON.stringify(item.metadata[EDIT_ACCESS_KEY] || []), item.metadata[COMBAT_META_KEY] !== undefined, item.metadata[TOKEN_GROUP_KEY] === true, JSON.stringify(item.metadata[TOKEN_CONDITIONS_KEY] || [])];
       }).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
       if (signature !== lastSceneCharacterSignature) {
         lastSceneCharacterSignature = signature;
@@ -1717,24 +1717,39 @@ async function persistSavedGroupMemberSheet(notify = false) {
 async function persistToOwlbearToken(notify = false) {
   saveLocalSheet(character);
   if (!obrReady || !activeTokenId) {
-    if (notify) {
-      showSimpleToast("Ficha salva localmente", "Os dados foram gravados no navegador.");
-    }
+    if (notify) showSimpleToast("Ficha salva localmente", "Os dados foram gravados no navegador.");
     return;
   }
 
+  const tokenId = activeTokenId;
   try {
-    await OBR.scene.items.updateItems([activeTokenId], (items) => {
-      for (const item of items) {
-        item.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(character));
+    const latestItems = await OBR.scene.items.getItems([tokenId]);
+    const latestToken = latestItems[0];
+    const latestSheet = latestToken?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+    const grants = latestToken && Array.isArray(latestToken.metadata[EDIT_ACCESS_KEY])
+      ? latestToken.metadata[EDIT_ACCESS_KEY] as string[]
+      : [];
+    if (!latestToken || !canAccessCharacterSheet(latestSheet, latestToken.createdUserId, grants)) {
+      throw new Error("Acesso negado ou permissão removida pelo Mestre.");
+    }
+
+    await OBR.scene.items.updateItems([tokenId], drafts => {
+      const item = drafts.find(draft => draft.id === tokenId);
+      if (!item) throw new Error("O token não está mais disponível nesta cena.");
+      const currentSheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+      const currentGrants = Array.isArray(item.metadata[EDIT_ACCESS_KEY]) ? item.metadata[EDIT_ACCESS_KEY] as string[] : [];
+      if (!canAccessCharacterSheet(currentSheet, item.createdUserId, currentGrants)) {
+        throw new Error("Acesso negado. O Mestre removeu sua permissão para editar esta ficha.");
       }
+      item.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(character));
     });
     await syncAllHpBars();
-    if (notify) {
-      showSimpleToast("Sincronizado com o Token", `Ficha de ${character.name || "Mercenário"} salva na cena.`);
+    if (notify) showSimpleToast("Ficha sincronizada", `Ficha de ${character.name || "Mercenário"} salva no token.`);
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao salvar ficha no token:", error);
+    if (notify || playerRole !== "GM") {
+      showSimpleToast("Não foi possível salvar", error instanceof Error ? error.message : "O Owlbear recusou a atualização da ficha.");
     }
-  } catch {
-    // erro de permissão
   }
 }
 
