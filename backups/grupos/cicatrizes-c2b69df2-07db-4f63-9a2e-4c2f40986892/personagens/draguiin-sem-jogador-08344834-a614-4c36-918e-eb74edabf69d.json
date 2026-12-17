@@ -8,7 +8,7 @@
   "playerName": "",
   "characterName": "Draguiin",
   "characterType": "PLAYER",
-  "savedAt": "2026-12-17T22:30:35.198Z",
+  "savedAt": "2026-12-17T22:30:48.575Z",
   "sheet": {
     "version": "0.9",
     "name": "Draguiin",
@@ -737,7 +737,10 @@
         "isFlanked": false
       },
       "com.rosaalvesfabricio.cicatrizes/in-group": true,
-      "com.rosaalvesfabricio.cicatrizes/saved-group-member-id": "08344834-a614-4c36-918e-eb74edabf69d"
+      "com.rosaalvesfabricio.cicatrizes/saved-group-member-id": "08344834-a614-4c36-918e-eb74edabf69d",
+      "com.rosaalvesfabricio.cicatrizes/edit-access-player-ids": [
+        "6fe6f84c-7878-4f97-beae-526fcdbb1405"
+      ]
     },
     "image": {
       "width": 256,
