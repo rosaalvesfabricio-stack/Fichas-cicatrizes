@@ -57,6 +57,7 @@ const ROOM_COMBAT_TURN_KEY = `${EXT_ID}/combat-turn-state`;
 const TOKEN_CONDITIONS_KEY = `${EXT_ID}/conditions`;
 const TOKEN_GROUP_KEY = `${EXT_ID}/in-group`;
 const ROOM_SAVED_GROUPS_KEY = `${EXT_ID}/saved-groups`;
+const GROUP_MEMBER_ID_KEY = `${EXT_ID}/saved-group-member-id`;
 const CONDITION_LABEL_META_KEY = `${EXT_ID}/condition-label`;
 const BROADCAST_CHANNEL = `${EXT_ID}/roll-event`;
 const SHEET_SELECT_CHANNEL = `${EXT_ID}/select-sheet`;
@@ -95,6 +96,8 @@ type CombatTurnState = { active: boolean; round: number; groupIndex: number; gro
 type SavedGroupRoster = { id: string; name: string; createdAt: number; updatedAt: number; members: Item[] };
 let savedGroupRosters: SavedGroupRoster[] = [];
 let selectedSavedGroupId = "";
+type EditingSavedGroupMember = { groupId: string; memberId: string; displayName: string };
+let editingSavedGroupMember: EditingSavedGroupMember | null = null;
 let combatTurnState: CombatTurnState = { active: false, round: 1, groupIndex: 0, groups: [], updatedAt: 0 };
 const lastKnownTokenPositions = new Map<string, { x: number; y: number }>();
 const movementRollbackIds = new Set<string>();
@@ -953,6 +956,7 @@ function initOwlbearSDK() {
       const incomingSavedGroups = newMeta[ROOM_SAVED_GROUPS_KEY];
       if (Array.isArray(incomingSavedGroups)) {
         savedGroupRosters = incomingSavedGroups as SavedGroupRoster[];
+        void syncSavedGroupMembersToCurrentScene();
         if (!savedGroupRosters.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = savedGroupRosters[0]?.id || "";
         if (currentTab === "grupo") renderTabContent();
       }
@@ -1577,8 +1581,37 @@ function scheduleSave() {
   saveLocalSheet(character);
   if (saveTimer) window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => {
-    persistToOwlbearToken();
+    if (editingSavedGroupMember) void persistSavedGroupMemberSheet();
+    else void persistToOwlbearToken();
   }, 450);
+}
+
+async function persistSavedGroupMemberSheet(notify = false) {
+  const editing = editingSavedGroupMember;
+  if (!editing || playerRole !== "GM" || !obrReady) return;
+  const updatedSheet = JSON.parse(JSON.stringify(character)) as CicatrizesCharacter;
+  const next = savedGroupRosters.map(group => ({
+    ...group,
+    members: group.members.map(member => {
+      const identity = String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id);
+      if (identity !== editing.memberId) return member;
+      return { ...member, metadata: { ...member.metadata, [TOKEN_META_KEY]: updatedSheet } } as Item;
+    }),
+    updatedAt: group.members.some(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === editing.memberId) ? Date.now() : group.updatedAt
+  }));
+  const found = next.some(group => group.members.some(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === editing.memberId));
+  if (!found) { showSimpleToast("Modelo não encontrado", "Este integrante não está mais nos grupos salvos."); return; }
+  await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: next });
+  savedGroupRosters = next;
+  // Atualiza também cópias do mesmo integrante que estejam na cena atualmente aberta.
+  const sceneCopies = await OBR.scene.items.getItems(item => item.layer === "CHARACTER" && String(item.metadata[GROUP_MEMBER_ID_KEY] || item.id) === editing.memberId);
+  if (sceneCopies.length) {
+    await OBR.scene.items.updateItems(sceneCopies, drafts => {
+      for (const draft of drafts) draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(updatedSheet));
+    });
+    await refreshSceneTokens();
+  }
+  if (notify) showSimpleToast("Ficha do grupo salva", `${character.name || editing.displayName} foi atualizado nos modelos salvos.`);
 }
 
 async function persistToOwlbearToken(notify = false) {
@@ -5661,6 +5694,32 @@ function bindTabItensEvents() {
 /* ---------------------------------------------------------
    ABA: GRUPO — fichas escolhidas pelo Mestre
 --------------------------------------------------------- */
+async function syncSavedGroupMembersToCurrentScene() {
+  if (!obrReady || !savedGroupRosters.length) return;
+  const canonical = new Map<string, CicatrizesCharacter>();
+  for (const group of savedGroupRosters) for (const member of group.members) {
+    const id = String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id);
+    const sheet = member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+    if (sheet && !canonical.has(id)) canonical.set(id, sheet);
+  }
+  if (!canonical.size) return;
+  const current = await OBR.scene.items.getItems(item => item.layer === "CHARACTER");
+  const changed = current.filter(item => {
+    const id = String(item.metadata[GROUP_MEMBER_ID_KEY] || item.id);
+    const latest = canonical.get(id);
+    const existing = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+    return Boolean(latest && existing && JSON.stringify(existing) !== JSON.stringify(latest));
+  });
+  if (!changed.length) return;
+  await OBR.scene.items.updateItems(changed, drafts => {
+    for (const draft of drafts) {
+      const id = String(draft.metadata[GROUP_MEMBER_ID_KEY] || draft.id);
+      const latest = canonical.get(id);
+      if (latest) draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latest));
+    }
+  });
+}
+
 function renderTabGrupo(): string {
   const members = sceneTokens.filter(token => token.hasSheet && token.inGroup && token.sheet);
   const cards = members.map(token => {
@@ -5710,7 +5769,7 @@ function renderTabGrupo(): string {
           <button class="btn btn-secondary" id="btn-update-saved-group" type="button" ${selectedSavedGroup ? "" : "disabled"}>ATUALIZAR COM SELEÇÃO ATUAL</button>
           <button class="btn btn-danger" id="btn-delete-saved-group" type="button" ${selectedSavedGroup ? "" : "disabled"}>EXCLUIR GRUPO</button>
         </div>
-        ${selectedSavedGroup ? `<div class="saved-group-member-editor"><strong>MEMBROS DO MODELO: ${escapeHtml(selectedSavedGroup.name)}</strong><p class="section-sub">Remova integrantes salvos individualmente ou atualize o modelo usando a seleção de tokens presentes na cena.</p><div class="saved-group-member-list">${selectedSavedGroup.members.map((item,index) => { const sheet=item.metadata[TOKEN_META_KEY] as CicatrizesCharacter|undefined; return `<div class="saved-group-member"><span>${escapeHtml(sheet?.name || item.name || "Token sem nome")} <small>${sheet?.characterType === "NPC" ? "NPC" : "Jogador"}</small></span><button type="button" class="btn-icon" data-remove-saved-member="${index}" title="Remover deste grupo">×</button></div>`; }).join("") || '<p class="section-sub">Este grupo não possui integrantes.</p>'}</div></div>` : ""}
+        ${selectedSavedGroup ? `<div class="saved-group-member-editor"><strong>MEMBROS DO MODELO: ${escapeHtml(selectedSavedGroup.name)}</strong><p class="section-sub">Remova integrantes salvos individualmente ou atualize o modelo usando a seleção de tokens presentes na cena.</p><div class="saved-group-member-list">${selectedSavedGroup.members.map((item,index) => { const sheet=item.metadata[TOKEN_META_KEY] as CicatrizesCharacter|undefined; return `<div class="saved-group-member"><span>${escapeHtml(sheet?.name || item.name || "Token sem nome")} <small>${sheet?.characterType === "NPC" ? "NPC" : "Jogador"}</small></span><span class="saved-group-member-actions"><button type="button" class="btn btn-secondary" data-open-saved-member="${index}">ABRIR FICHA</button><button type="button" class="btn-icon" data-remove-saved-member="${index}" title="Remover deste grupo">×</button></span></div>`; }).join("") || '<p class="section-sub">Este grupo não possui integrantes.</p>'}</div></div>` : ""}
         <p class="section-sub saved-group-note">Os modelos ficam salvos na sala, mesmo quando os tokens são removidos da cena. Colar cria cópias independentes dos tokens e das fichas.</p>
       </div>
     </section>` : "";
@@ -5747,7 +5806,11 @@ async function saveNewGroupRoster() {
   const tokens = await OBR.scene.items.getItems(item => item.layer === "CHARACTER" && item.metadata[TOKEN_GROUP_KEY] === true && Boolean(item.metadata[TOKEN_META_KEY]));
   if (!tokens.length) { showSimpleToast("Grupo vazio", "Marque ao menos um jogador ou NPC na lista de membros."); return; }
   if (savedGroupRosters.length >= 30) { showSimpleToast("Limite atingido", "A sala pode manter até 30 grupos salvos."); return; }
-  const members = tokens.map(item => JSON.parse(JSON.stringify(item)) as Item);
+  const members = tokens.map(item => {
+    const copy = JSON.parse(JSON.stringify(item)) as Item;
+    copy.metadata[GROUP_MEMBER_ID_KEY] = String(item.metadata[GROUP_MEMBER_ID_KEY] || item.id);
+    return copy;
+  });
   const next: SavedGroupRoster = { id:createSavedGroupId(), name, createdAt:Date.now(), updatedAt:Date.now(), members };
   try {
     await persistSavedGroupRosters([...savedGroupRosters,next]);
@@ -5763,7 +5826,7 @@ async function updateSelectedSavedGroup() {
   const tokens = await OBR.scene.items.getItems(item => item.layer === "CHARACTER" && item.metadata[TOKEN_GROUP_KEY] === true && Boolean(item.metadata[TOKEN_META_KEY]));
   if (!tokens.length) { showSimpleToast("Grupo vazio", "Marque os integrantes desejados antes de atualizar o modelo."); return; }
   const next = savedGroupRosters.map(group => group.id === selected.id
-    ? { ...group, members:tokens.map(item => JSON.parse(JSON.stringify(item)) as Item), updatedAt:Date.now() }
+    ? { ...group, members:tokens.map(item => { const copy=JSON.parse(JSON.stringify(item)) as Item; copy.metadata[GROUP_MEMBER_ID_KEY]=String(item.metadata[GROUP_MEMBER_ID_KEY] || item.id); return copy; }), updatedAt:Date.now() }
     : group);
   try {
     await persistSavedGroupRosters(next);
@@ -5788,6 +5851,8 @@ async function pasteSelectedSavedGroup() {
     const copies = selected.members.map(saved => ({
       ...JSON.parse(JSON.stringify(saved)),
       id: createSavedGroupId(),
+      // Mantém o identificador lógico do integrante para sincronizar edições entre grupos e cenas.
+      metadata: { ...saved.metadata, [GROUP_MEMBER_ID_KEY]: String(saved.metadata[GROUP_MEMBER_ID_KEY] || saved.id) },
       // Todos os integrantes são inseridos no mesmo ponto, sem espaçamento automático.
       position: { x: placementPoint.x, y: placementPoint.y },
       metadata: { ...saved.metadata, [TOKEN_GROUP_KEY]:true }
@@ -5814,6 +5879,48 @@ async function deleteSelectedSavedGroup() {
     await persistSavedGroupRosters(savedGroupRosters.filter(group => group.id !== selected.id));
     showSimpleToast("Grupo excluído","Somente o modelo salvo foi removido; os tokens da cena foram preservados.");
   } catch { showSimpleToast("Falha ao excluir","Não foi possível atualizar os grupos salvos."); }
+}
+
+function openSavedGroupMember(index: number) {
+  if (playerRole !== "GM") return;
+  const group = savedGroupRosters.find(entry => entry.id === selectedSavedGroupId);
+  const member = group?.members[index];
+  if (!group || !member) return;
+  const sheet = member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+  if (!sheet) { showSimpleToast("Ficha ausente", "Este integrante salvo não contém uma ficha Cicatrizes."); return; }
+  editingSavedGroupMember = {
+    groupId: group.id,
+    memberId: String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id),
+    displayName: sheet.name || member.name || "Integrante"
+  };
+  activeTokenId = null;
+  character = hydrateCharacter(JSON.parse(JSON.stringify(sheet)) as CicatrizesCharacter);
+  currentTab = "base";
+  document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach(tab => tab.classList.toggle("active", tab.dataset.tab === "base"));
+  ensureSavedGroupEditBanner();
+  renderAll();
+  showSimpleToast("Editando ficha salva", "As alterações serão sincronizadas com os modelos do grupo e com cópias presentes na cena atual.");
+}
+
+function ensureSavedGroupEditBanner() {
+  let banner = document.getElementById("saved-group-edit-banner");
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.id = "saved-group-edit-banner";
+    banner.className = "saved-group-edit-banner";
+    const layout = document.getElementById("sheet-layout");
+    layout?.parentElement?.insertBefore(banner, layout);
+  }
+  banner.innerHTML = `<strong>EDITANDO FICHA DE GRUPO — ${escapeHtml(editingSavedGroupMember?.displayName || character.name)}</strong><span>Salvamento automático nos grupos salvos.</span><button type="button" id="btn-exit-saved-group-edit">VOLTAR AO GRUPO</button>`;
+  document.getElementById("btn-exit-saved-group-edit")?.addEventListener("click", () => {
+    if (saveTimer) window.clearTimeout(saveTimer);
+    void persistSavedGroupMemberSheet(true);
+    editingSavedGroupMember = null;
+    currentTab = "grupo";
+    document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach(tab => tab.classList.toggle("active", tab.dataset.tab === "grupo"));
+    banner?.remove();
+    renderAll();
+  });
 }
 
 async function removeSavedGroupMember(index: number) {
@@ -5852,6 +5959,7 @@ function bindTabGrupoEvents() {
   document.getElementById("btn-paste-saved-group")?.addEventListener("click",()=>void pasteSelectedSavedGroup());
   document.getElementById("btn-delete-saved-group")?.addEventListener("click",()=>void deleteSelectedSavedGroup());
   document.querySelectorAll<HTMLButtonElement>("[data-remove-saved-member]").forEach(button=>button.addEventListener("click",()=>void removeSavedGroupMember(Number(button.dataset.removeSavedMember))));
+  document.querySelectorAll<HTMLButtonElement>("[data-open-saved-member]").forEach(button=>button.addEventListener("click",()=>openSavedGroupMember(Number(button.dataset.openSavedMember))));
 }
 
 /* ---------------------------------------------------------
