@@ -2151,3 +2151,16 @@ textarea {
 
 /* Recuperação dos grupos persistidos no GitHub. */
 .saved-group-github-sync{width:100%;margin-top:8px;min-height:38px;border-style:dashed;border-color:var(--accent-amber,#a87935);color:var(--text-primary,#eee)}.saved-group-github-sync:hover{border-style:solid;border-color:var(--accent-amber,#d49a42)}
+
+
+/* A aba Grupo é aberta em uma janela independente pelo atalho dos Controles Owlbear. */
+body.group-window-mode #sheet-layout{display:block;width:100%;max-width:none}
+body.group-window-mode #sheet-layout>.basic-column,
+body.group-window-mode #sheet-layout .sheet-tabs{display:none!important}
+body.group-window-mode #sheet-layout>.tab-column{width:100%;min-width:0;max-width:none}
+body.group-window-mode #sheet-layout #tab-content{width:100%;max-width:none}
+body.group-window-mode .topbar{justify-content:space-between}
+body.group-window-mode .topbar-actions>*:not(#btn-close-sheet){display:none!important}
+body.group-window-mode #btn-close-sheet{margin-left:auto}
+body.group-window-mode .brand-sub{display:none}
+body.group-window-mode .group-roster{width:100%}
