@@ -910,7 +910,7 @@ function initOwlbearSDK() {
         if (!token) return;
         const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
         if (!sheet) { showSimpleToast("Ficha ausente", "Este token ainda não possui uma ficha Cicatrizes."); return; }
-        if (playerRole !== "GM" && !canAccessCharacterSheet(sheet, token.createdUserId)) {
+        if (playerRole !== "GM" && !canAccessCharacterSheet(sheet, token.createdUserId, Array.isArray(token.metadata[EDIT_ACCESS_KEY]) ? token.metadata[EDIT_ACCESS_KEY] as string[] : [])) {
           showSimpleToast("Acesso negado", "Você só pode usar os ataques do token vinculado a você."); return;
         }
         const attackUrl = new URL("./index.html", window.location.href);
@@ -1471,7 +1471,7 @@ async function activateTokenFromContext(tokenId: string) {
     if (!token) return;
 
     const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-    if (!canAccessCharacterSheet(sheet, token.createdUserId)) {
+    if (!canAccessCharacterSheet(sheet, token.createdUserId, Array.isArray(token.metadata[EDIT_ACCESS_KEY]) ? token.metadata[EDIT_ACCESS_KEY] as string[] : [])) {
       showSimpleToast("Ficha não vinculada a você", "Você só pode abrir fichas de personagem vinculadas ao seu nome de jogador no Owlbear Rodeo.");
       return;
     }
@@ -2160,7 +2160,7 @@ function updateSheetAccessState(): boolean {
   const layout = document.getElementById("sheet-layout");
   const emptyState = document.getElementById("no-owned-sheet");
   const hasOwnedSavedGroup = playerRole !== "GM" && savedGroupRosters.some(group =>
-    group.members.some(member => canAccessCharacterSheet(member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, member.createdUserId))
+    group.members.some(member => canAccessCharacterSheet(member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, member.createdUserId, Array.isArray(member.metadata[EDIT_ACCESS_KEY]) ? member.metadata[EDIT_ACCESS_KEY] as string[] : []))
   );
   const browsingMyGroups = obrReady && playerRole !== "GM" && currentTab === "grupo" && hasOwnedSavedGroup;
   const hasAccess = !obrReady || playerRole === "GM" || browsingMyGroups || Boolean(
@@ -5866,7 +5866,7 @@ function renderTabGrupo(): string {
           <p class="group-member-meta">${escapeHtml(sheet.archetype || "Sem arquétipo")} · ${escapeHtml(sheet.subrace ? `${sheet.race} — ${sheet.subrace}` : sheet.race || "Raça não definida")}</p>
           <div class="group-member-hp"><div class="group-member-hp-track"><span style="width:${hpPercent}%"></span></div><strong>${sheet.hpCurrent} / ${stats.hpMax} PV</strong></div>
           <div class="group-member-about"><strong>SOBRE MIM</strong><p>${about ? escapeHtml(about) : '<span class="group-empty-about">Nenhuma apresentação cadastrada.</span>'}</p></div>
-          ${playerRole !== "GM" && canAccessCharacterSheet(sheet, token.ownerId) ? `<button type="button" class="btn btn-secondary group-edit-own-sheet" data-open-current-group-member="${escapeHtml(token.id)}">EDITAR MINHA FICHA</button>` : ""}
+          ${playerRole !== "GM" && canAccessCharacterSheet(sheet, token.ownerId, token.editAccessIds) ? `<button type="button" class="btn btn-secondary group-edit-own-sheet" data-open-current-group-member="${escapeHtml(token.id)}">EDITAR MINHA FICHA</button>` : ""}
         </div>
       </article>`;
   }).join("");
