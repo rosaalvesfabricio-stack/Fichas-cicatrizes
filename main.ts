@@ -698,7 +698,8 @@ function initOwlbearSDK() {
       const popoverIds = [
         HP_EDITOR_POPOVER_ID,
         `${EXT_ID}/attack-popover`,
-        `${EXT_ID}/mesa-popover`
+        `${EXT_ID}/mesa-popover`,
+        `${EXT_ID}/my-characters-popover`
       ];
       for (const popoverId of popoverIds) {
         void OBR.popover.close(popoverId).catch(() => {
@@ -774,6 +775,29 @@ function initOwlbearSDK() {
             url: mesaUrl.toString(),
             width: 1600,
             height: 1400,
+            anchorElementId: elementId,
+            anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+            transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
+          });
+          return false;
+        }
+      });
+    }
+
+    // Biblioteca pessoal dos jogadores: botão próprio na barra de ferramentas,
+    // ao lado do acesso principal à ficha. O GM não recebe este atalho.
+    if (playerRole !== "GM" && new URLSearchParams(window.location.search).get("tab") !== "meus-personagens") {
+      await OBR.tool.create({
+        id: `${EXT_ID}/my-characters-shortcut`,
+        icons: [{ icon: iconUrl, label: "Meus Personagens" }],
+        onClick(_context, elementId) {
+          const charactersUrl = new URL("./index.html", window.location.href);
+          charactersUrl.searchParams.set("tab", "meus-personagens");
+          void OBR.popover.open({
+            id: `${EXT_ID}/my-characters-popover`,
+            url: charactersUrl.toString(),
+            width: 1300,
+            height: 1100,
             anchorElementId: elementId,
             anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
             transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
@@ -2091,6 +2115,11 @@ function bindTopbarEvents() {
   const bestiaryKeyInput = document.getElementById("bestiary-upload-key") as HTMLInputElement | null;
   document.getElementById("btn-close-sheet")?.addEventListener("click", () => {
     if (!obrReady) return;
+    const requestedTab = new URLSearchParams(window.location.search).get("tab");
+    if (requestedTab === "meus-personagens") {
+      void OBR.popover.close(`${EXT_ID}/my-characters-popover`);
+      return;
+    }
     void OBR.action.close();
   });
 
