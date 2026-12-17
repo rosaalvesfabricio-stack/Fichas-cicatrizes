@@ -5934,6 +5934,9 @@ function renderTabGrupo(): string {
   }).join("");
   // A lista de grupos salvos e seus controles são exclusivos do Mestre.
   const savedGroupBrowser = "";
+  const selectedSavedGroup = playerRole === "GM"
+    ? savedGroupRosters.find(group => group.id === selectedSavedGroupId)
+    : undefined;
   const manager = playerRole === "GM" ? `
     <section class="panel-card group-manager">
       <div class="panel-header"><div><h2 class="section-title">GERENCIAR MEMBROS</h2><p class="section-sub">Marque jogadores e NPCs para montar a formação atual. Depois salve como um grupo ou atualize um modelo existente.</p></div></div>
