@@ -57,6 +57,7 @@ const ROOM_COMBAT_TURN_KEY = `${EXT_ID}/combat-turn-state`;
 const TOKEN_CONDITIONS_KEY = `${EXT_ID}/conditions`;
 const TOKEN_GROUP_KEY = `${EXT_ID}/in-group`;
 const ROOM_SAVED_GROUPS_KEY = `${EXT_ID}/saved-groups`;
+const ROOM_BACKEND_URL_KEY = `${EXT_ID}/backup-backend-url`;
 const GROUP_MEMBER_ID_KEY = `${EXT_ID}/saved-group-member-id`;
 const CONDITION_LABEL_META_KEY = `${EXT_ID}/condition-label`;
 const BROADCAST_CHANNEL = `${EXT_ID}/roll-event`;
@@ -98,6 +99,8 @@ let savedGroupRosters: SavedGroupRoster[] = [];
 let selectedSavedGroupId = "";
 type EditingSavedGroupMember = { groupId: string; memberId: string; displayName: string };
 let editingSavedGroupMember: EditingSavedGroupMember | null = null;
+let savedGroupBackupTimer: number | null = null;
+let pendingSavedGroupBackup: { sheet: CicatrizesCharacter; editing: EditingSavedGroupMember } | null = null;
 let combatTurnState: CombatTurnState = { active: false, round: 1, groupIndex: 0, groups: [], updatedAt: 0 };
 const lastKnownTokenPositions = new Map<string, { x: number; y: number }>();
 const movementRollbackIds = new Set<string>();
@@ -956,6 +959,8 @@ function initOwlbearSDK() {
       auditLog = meta[ROOM_AUDIT_KEY] as SheetAuditEntry[];
       saveLocalAudit(auditLog);
     }
+    const sharedBackendUrl = meta[ROOM_BACKEND_URL_KEY];
+    if (typeof sharedBackendUrl === "string" && /^https:\/\//i.test(sharedBackendUrl)) localStorage.setItem(STORAGE_BACKEND_URL, sharedBackendUrl.replace(/\/$/, ""));
     const storedGroups = meta[ROOM_SAVED_GROUPS_KEY];
     if (Array.isArray(storedGroups)) {
       savedGroupRosters = storedGroups as SavedGroupRoster[];
@@ -975,6 +980,8 @@ function initOwlbearSDK() {
         updateLogBadge();
         if (currentTab === "mesa") renderTabContent();
       }
+      const incomingBackendUrl = newMeta[ROOM_BACKEND_URL_KEY];
+      if (typeof incomingBackendUrl === "string" && /^https:\/\//i.test(incomingBackendUrl)) localStorage.setItem(STORAGE_BACKEND_URL, incomingBackendUrl.replace(/\/$/, ""));
       const incomingSavedGroups = newMeta[ROOM_SAVED_GROUPS_KEY];
       if (Array.isArray(incomingSavedGroups)) {
         savedGroupRosters = incomingSavedGroups as SavedGroupRoster[];
@@ -1608,6 +1615,25 @@ function scheduleSave() {
   }, 450);
 }
 
+async function backupSavedGroupMemberToGithub(sheet: CicatrizesCharacter, editing: EditingSavedGroupMember) {
+  const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
+  if (!backendUrl) throw new Error("O Mestre ainda não configurou o endereço do backend na sala.");
+  const response = await fetch(backendUrl + "/api/sheet-backup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ memberId: editing.memberId, playerName: sheet.player || playerName || "Jogador", character: sheet }) });
+  const result = await response.json().catch(() => ({})) as { ok?: boolean; path?: string; error?: string };
+  if (!response.ok || !result.ok) throw new Error(result.error || "O backend não conseguiu gravar a cópia no GitHub.");
+  return result.path || "";
+}
+
+function queueSavedGroupGithubBackup(sheet: CicatrizesCharacter, editing: EditingSavedGroupMember) {
+  pendingSavedGroupBackup = { sheet: JSON.parse(JSON.stringify(sheet)) as CicatrizesCharacter, editing: { ...editing } };
+  if (savedGroupBackupTimer !== null) window.clearTimeout(savedGroupBackupTimer);
+  savedGroupBackupTimer = window.setTimeout(() => {
+    savedGroupBackupTimer = null;
+    const pending = pendingSavedGroupBackup; pendingSavedGroupBackup = null;
+    if (!pending) return;
+    void backupSavedGroupMemberToGithub(pending.sheet, pending.editing).then(path => console.info("[Cicatrizes] Backup salvo no GitHub:", path)).catch(error => console.warn("[Cicatrizes] Backup pendente:", error));
+  }, 1600);
+}
 async function persistSavedGroupMemberSheet(notify = false) {
   const editing = editingSavedGroupMember;
   if (!editing || !obrReady) return;
@@ -1633,7 +1659,17 @@ async function persistSavedGroupMemberSheet(notify = false) {
     });
     await refreshSceneTokens();
   }
-  if (notify) showSimpleToast("Ficha do grupo salva", `${character.name || editing.displayName} foi atualizado nos modelos salvos.`);
+  if (notify) {
+    if (savedGroupBackupTimer !== null) window.clearTimeout(savedGroupBackupTimer);
+    savedGroupBackupTimer = null; pendingSavedGroupBackup = null;
+    try {
+      const path = await backupSavedGroupMemberToGithub(updatedSheet, editing);
+      showSimpleToast("Ficha e backup salvos", `Alterações sincronizadas com os grupos e gravadas em ${path} no GitHub.`);
+    } catch (error) {
+      console.warn("[Cicatrizes] Falha no backup final:", error);
+      showSimpleToast("Ficha salva; backup pendente", error instanceof Error ? error.message : "Verifique a conexão do backend.");
+    }
+  } else queueSavedGroupGithubBackup(updatedSheet, editing);
 }
 
 async function persistToOwlbearToken(notify = false) {
@@ -2006,8 +2042,10 @@ function bindTopbarEvents() {
   });
   document.getElementById("btn-save-backend")?.addEventListener("click", () => {
     if (urlInput) {
-      localStorage.setItem(STORAGE_BACKEND_URL, urlInput.value.trim());
+      const backendUrl = urlInput.value.trim().replace(/\/$/, "");
+      localStorage.setItem(STORAGE_BACKEND_URL, backendUrl);
       if (bestiaryKeyInput) localStorage.setItem(STORAGE_BESTIARY_UPLOAD_KEY, bestiaryKeyInput.value.trim());
+      if (obrReady && playerRole === "GM" && backendUrl) void OBR.room.setMetadata({ [ROOM_BACKEND_URL_KEY]: backendUrl }).catch(error => console.warn("[Cicatrizes] Falha ao compartilhar backend:", error));
       showSimpleToast("Integração Salva", "Endereço do backend e chave do bestiário atualizados neste navegador.");
     }
     modal?.classList.add("hidden");
@@ -5765,6 +5803,7 @@ function renderTabGrupo(): string {
           <p class="group-member-meta">${escapeHtml(sheet.archetype || "Sem arquétipo")} · ${escapeHtml(sheet.subrace ? `${sheet.race} — ${sheet.subrace}` : sheet.race || "Raça não definida")}</p>
           <div class="group-member-hp"><div class="group-member-hp-track"><span style="width:${hpPercent}%"></span></div><strong>${sheet.hpCurrent} / ${stats.hpMax} PV</strong></div>
           <div class="group-member-about"><strong>SOBRE MIM</strong><p>${about ? escapeHtml(about) : '<span class="group-empty-about">Nenhuma apresentação cadastrada.</span>'}</p></div>
+          ${playerRole !== "GM" && canAccessCharacterSheet(sheet, token.ownerId) ? `<button type="button" class="btn btn-secondary group-edit-own-sheet" data-open-current-group-member="${escapeHtml(token.id)}">EDITAR MINHA FICHA</button>` : ""}
         </div>
       </article>`;
   }).join("");
@@ -5961,6 +6000,12 @@ async function removeSavedGroupMember(index: number) {
 }
 
 function bindTabGrupoEvents() {
+  document.querySelectorAll<HTMLButtonElement>("[data-open-current-group-member]").forEach(button=>button.addEventListener("click",()=>{
+    const token=sceneTokens.find(entry=>entry.id===button.dataset.openCurrentGroupMember);
+    if(!token?.sheet || !canAccessCharacterSheet(token.sheet,token.ownerId)) { showSimpleToast("Acesso negado","Você só pode editar sua própria ficha."); return; }
+    activeTokenId=token.id; editingSavedGroupMember=null; character=hydrateCharacter(JSON.parse(JSON.stringify(token.sheet)) as CicatrizesCharacter); currentTab="base";
+    document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach(tab=>tab.classList.toggle("active",tab.dataset.tab==="base")); renderAll();
+  }));
   document.querySelectorAll<HTMLButtonElement>("[data-open-saved-member]").forEach(button=>button.addEventListener("click",()=>openSavedGroupMember(Number(button.dataset.openSavedMember))));
   document.getElementById("saved-group-select")?.addEventListener("change",event=>{ selectedSavedGroupId=(event.currentTarget as HTMLSelectElement).value; renderTabContent(); });
   if (playerRole !== "GM") return;
