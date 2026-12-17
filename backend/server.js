@@ -22,7 +22,7 @@ app.use(cors({
     return callback(new Error("Origem não permitida pelo CORS"));
   }
 }));
-app.use(express.json({ limit: "256kb" }));
+app.use(express.json({ limit: "2mb" }));
 
 const requestBuckets = new Map();
 app.use("/api/roll", (req, res, next) => {
@@ -170,6 +170,34 @@ app.post("/api/bestiary", async (req, res) => {
   }
 });
 
+const sheetBackupBuckets = new Map();
+app.use("/api/sheet-backup", (req, res, next) => {
+  const now = Date.now(); const ip = req.ip || req.socket.remoteAddress || "unknown";
+  const bucket = sheetBackupBuckets.get(ip) || { count: 0, resetAt: now + 60000 };
+  if (now > bucket.resetAt) { bucket.count = 0; bucket.resetAt = now + 60000; }
+  bucket.count += 1; sheetBackupBuckets.set(ip, bucket);
+  if (bucket.count > 20) return res.status(429).json({ error: "Muitos backups em pouco tempo. Aguarde um minuto." });
+  if (sheetBackupBuckets.size > 2000) for (const [key, value] of sheetBackupBuckets) if (now > value.resetAt) sheetBackupBuckets.delete(key);
+  next();
+});
+function safeSheetBackupId(value) { const id = String(value || ""); return /^[a-zA-Z0-9_-]{1,100}$/.test(id) ? id : ""; }
+app.post("/api/sheet-backup", async (req, res) => {
+  if (!GITHUB_TOKEN) return res.status(503).json({ error: "Backup do GitHub não configurado. Configure GITHUB_TOKEN no Render." });
+  const body = req.body || {}; const memberId = safeSheetBackupId(body.memberId); const character = body.character;
+  if (!memberId || !character || typeof character !== "object" || character.characterType !== "PLAYER" || !character.attributes || !Array.isArray(character.skills) || !Array.isArray(character.feats)) return res.status(400).json({ error: "Ficha de jogador inválida para backup." });
+  try {
+    const path = "backups/fichas-jogadores/" + memberId + ".json";
+    const url = "https://api.github.com/repos/" + GITHUB_REPOSITORY + "/contents/" + path;
+    const existing = await fetch(url, { headers: githubHeaders() }); let sha;
+    if (existing.ok) sha = (await existing.json()).sha;
+    else if (existing.status !== 404) return res.status(502).json({ error: "Não foi possível consultar a versão anterior do backup no GitHub." });
+    const document = { schemaVersion: 1, source: "Backup automático — Ficha de jogador Cicatrizes", memberId, playerName: cleanText(body.playerName || character.player, "Jogador", 100), character, savedAt: new Date().toISOString() };
+    const payload = { message: "Backup de ficha de jogador: " + cleanText(character.name, "Personagem", 100), content: Buffer.from(JSON.stringify(document, null, 2)).toString("base64"), ...(sha ? { sha } : {}) };
+    const response = await fetch(url, { method: "PUT", headers: githubHeaders(), body: JSON.stringify(payload) });
+    if (!response.ok) { const detail = await response.json().catch(() => ({})); return res.status(502).json({ error: detail.message || "O GitHub recusou o backup da ficha." }); }
+    const result = await response.json(); return res.json({ ok: true, path, url: result.content?.html_url || "", commit: result.commit?.sha || "" });
+  } catch (error) { console.error("[Cicatrizes] Erro no backup de ficha:", error); return res.status(502).json({ error: "Falha ao gravar o backup da ficha no GitHub." }); }
+});
 app.post("/api/roll", async (req, res) => {
   if (!DISCORD_WEBHOOK_URL) return res.status(503).json({ error: "Webhook do Discord não configurado no servidor." });
   let webhook;
