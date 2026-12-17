@@ -8,9 +8,10 @@
   "playerName": "",
   "characterName": "Ronnan",
   "characterType": "PLAYER",
-  "savedAt": "2026-12-17T22:30:48.574Z",
+  "savedAt": "2026-12-17T22:57:36.142Z",
   "sheet": {
     "version": "0.9",
+    "pointCostVersion": 2,
     "name": "Ronnan",
     "player": "",
     "race": "Humano",
@@ -55,12 +56,19 @@
     "pactTitle": "",
     "pactPayments": "",
     "pactAffinity": 0,
+    "pactPatrons": [],
+    "usurpationAffinities": {
+      "natural": 0,
+      "fragment": 0,
+      "chain": 0
+    },
     "elementalEnergyCurrent": 0,
     "elementalEnergyMax": 0,
     "elementalStyle": "",
     "incarnateAxis": "",
     "incarnateCorruption": 0,
     "incarnateAttacks": [],
+    "combatActions": [],
     "skills": [
       {
         "id": "sk_1",
@@ -321,6 +329,11 @@
         "includeBD": false
       }
     ],
+    "sessionMarks": {
+      "skills": [],
+      "crafts": [],
+      "craftNotes": ""
+    },
     "scars": [],
     "conditions": "",
     "marcosTemp": 0,
@@ -368,18 +381,7 @@
       "contacts": "",
       "backstory": ""
     },
-    "pactPatrons": [],
-    "usurpationAffinities": {
-      "natural": 0,
-      "fragment": 0,
-      "chain": 0
-    },
-    "sessionMarks": {
-      "skills": [],
-      "crafts": [],
-      "craftNotes": ""
-    },
-    "pointCostVersion": 2
+    "combatActionsCollapsed": false
   },
   "token": {
     "type": "IMAGE",
@@ -618,6 +620,7 @@
       },
       "com.rosaalvesfabricio.cicatrizes/sheet": {
         "version": "0.9",
+        "pointCostVersion": 2,
         "name": "Ronnan",
         "player": "",
         "race": "Humano",
@@ -662,12 +665,19 @@
         "pactTitle": "",
         "pactPayments": "",
         "pactAffinity": 0,
+        "pactPatrons": [],
+        "usurpationAffinities": {
+          "natural": 0,
+          "fragment": 0,
+          "chain": 0
+        },
         "elementalEnergyCurrent": 0,
         "elementalEnergyMax": 0,
         "elementalStyle": "",
         "incarnateAxis": "",
         "incarnateCorruption": 0,
         "incarnateAttacks": [],
+        "combatActions": [],
         "skills": [
           {
             "id": "sk_1",
@@ -928,6 +938,11 @@
             "includeBD": false
           }
         ],
+        "sessionMarks": {
+          "skills": [],
+          "crafts": [],
+          "craftNotes": ""
+        },
         "scars": [],
         "conditions": "",
         "marcosTemp": 0,
@@ -975,18 +990,7 @@
           "contacts": "",
           "backstory": ""
         },
-        "pactPatrons": [],
-        "usurpationAffinities": {
-          "natural": 0,
-          "fragment": 0,
-          "chain": 0
-        },
-        "sessionMarks": {
-          "skills": [],
-          "crafts": [],
-          "craftNotes": ""
-        },
-        "pointCostVersion": 2
+        "combatActionsCollapsed": false
       },
       "com.rosaalvesfabricio.cicatrizes/in-group": true,
       "com.rosaalvesfabricio.cicatrizes/saved-group-member-id": "716704d9-6ee0-416a-891b-36a0984fb32b"
