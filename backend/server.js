@@ -207,7 +207,8 @@ app.post("/api/group-backup", async (req, res) => {
     const entries = []; const memberIndex = [];
     for (const member of members) {
       const characterSlug = safeGroupPathPart(member.characterName || member.tokenName, "personagem");
-      const filePath = root + "/personagens/" + characterSlug + "-" + safeSheetBackupId(member.memberId) + ".json";
+      const playerSlug = safeGroupPathPart(member.playerName || "sem-jogador", "sem-jogador");
+      const filePath = root + "/personagens/" + characterSlug + "-" + playerSlug + "-" + safeSheetBackupId(member.memberId) + ".json";
       const document = { schemaVersion: 1, groupId, groupName: cleanText(group.name, "Grupo", 100), memberId: member.memberId, tokenId: cleanText(member.tokenId, "", 100), tokenName: cleanText(member.tokenName, "Personagem", 120), playerName: cleanText(member.playerName, "Sem jogador", 100), characterName: cleanText(member.characterName || member.sheet.name, "Personagem", 120), characterType: cleanText(member.characterType, "UNKNOWN", 30), savedAt: new Date().toISOString(), sheet: member.sheet, token: member.token };
       entries.push({ path: filePath, content: JSON.stringify(document, null, 2) });
       memberIndex.push({ memberId: member.memberId, characterName: document.characterName, playerName: document.playerName, tokenName: document.tokenName, characterType: document.characterType, file: filePath });
