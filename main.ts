@@ -1651,6 +1651,11 @@ async function persistSavedGroupMemberSheet(notify = false) {
   if (!found) { showSimpleToast("Modelo não encontrado", "Este integrante não está mais nos grupos salvos."); return; }
   await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: next });
   savedGroupRosters = next;
+  const changedGroups = next.filter(group => group.members.some(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === editing.memberId));
+  for (const group of changedGroups) {
+    try { const result = await backupSavedGroupRosterToGithub(group); console.info("[Cicatrizes] Backup do grupo atualizado:", result.path); }
+    catch (error) { console.warn("[Cicatrizes] Backup do grupo pendente:", error); showSimpleToast("Ficha salva; backup do grupo pendente", error instanceof Error ? error.message : "Não foi possível enviar o grupo ao GitHub."); }
+  }
   // Atualiza também cópias do mesmo integrante que estejam na cena atualmente aberta.
   const sceneCopies = await OBR.scene.items.getItems(item => item.layer === "CHARACTER" && String(item.metadata[GROUP_MEMBER_ID_KEY] || item.id) === editing.memberId);
   if (sceneCopies.length) {
@@ -5850,16 +5855,37 @@ function createSavedGroupId(): string {
     : `group-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,10)}`;
 }
 
+async function backupSavedGroupRosterToGithub(group: SavedGroupRoster) {
+  const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
+  if (!backendUrl) throw new Error("Configure o endereço do backend nas configurações para salvar grupos no GitHub.");
+  const members = group.members.map(member => {
+    const sheet = member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+    const memberId = String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id);
+    const tokenName = String((member as Item & { name?: string }).name || sheet?.name || "Personagem");
+    const playerName = String(sheet?.player || (member.metadata[PLAYER_META_KEY] as { name?: string } | undefined)?.name || "");
+    return { memberId, tokenId: member.id, tokenName, playerName, characterName: String(sheet?.name || tokenName), characterType: sheet?.characterType || "UNKNOWN", sheet: sheet || null, token: member };
+  });
+  const response = await fetch(backendUrl + "/api/group-backup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group: { id: group.id, name: group.name, createdAt: group.createdAt, updatedAt: group.updatedAt }, members }) });
+  const result = await response.json().catch(() => ({})) as { ok?: boolean; path?: string; error?: string; files?: number };
+  if (!response.ok || !result.ok) throw new Error(result.error || "O backend não conseguiu salvar o grupo no GitHub.");
+  return { path: result.path || "", files: result.files || members.length };
+}
 async function persistSavedGroupRosters(next: SavedGroupRoster[]) {
   if (playerRole !== "GM" || !obrReady) throw new Error("Somente o Mestre pode salvar grupos.");
   // Evita gravar modelos vazios ou estruturas corrompidas.
   if (next.length > 30 || next.some(group => !group.id || !group.name || !Array.isArray(group.members) || group.members.length > 50)) {
     throw new Error("Limite ou estrutura inválida dos grupos salvos.");
   }
+  const previous = savedGroupRosters;
   await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: next });
   savedGroupRosters = next;
   if (!savedGroupRosters.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = savedGroupRosters[0]?.id || "";
   if (currentTab === "grupo") renderTabContent();
+  const changedGroups = next.filter(group => JSON.stringify(previous.find(old => old.id === group.id)) !== JSON.stringify(group));
+  for (const group of changedGroups) {
+    try { const result = await backupSavedGroupRosterToGithub(group); console.info("[Cicatrizes] Grupo e integrantes salvos no GitHub:", result.path, result.files); }
+    catch (error) { console.warn("[Cicatrizes] Backup do grupo pendente:", group.name, error); showSimpleToast("Grupo salvo na sala; backup pendente", error instanceof Error ? error.message : "Não foi possível enviar o grupo ao GitHub."); }
+  }
 }
 
 async function saveNewGroupRoster() {
