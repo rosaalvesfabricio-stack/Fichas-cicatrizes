@@ -59,6 +59,7 @@ const TOKEN_GROUP_KEY = `${EXT_ID}/in-group`;
 const ROOM_SAVED_GROUPS_KEY = `${EXT_ID}/saved-groups`;
 const ROOM_BACKEND_URL_KEY = `${EXT_ID}/backup-backend-url`;
 const GROUP_MEMBER_ID_KEY = `${EXT_ID}/saved-group-member-id`;
+const EDIT_ACCESS_KEY = `${EXT_ID}/edit-access-player-ids`;
 const CONDITION_LABEL_META_KEY = `${EXT_ID}/condition-label`;
 const BROADCAST_CHANNEL = `${EXT_ID}/roll-event`;
 const SHEET_SELECT_CHANNEL = `${EXT_ID}/select-sheet`;
@@ -91,11 +92,12 @@ type TabId =
 let currentTab: TabId = "base";
 let character: CicatrizesCharacter = loadLocalSheet();
 let activeTokenId: string | null = null;
-let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; inBattle: boolean; inGroup: boolean; ownerId?: string; sheet?: CicatrizesCharacter; conditions?: CombatCondition[] }> = [];
+let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; inBattle: boolean; inGroup: boolean; ownerId?: string; editAccessIds?: string[]; sheet?: CicatrizesCharacter; conditions?: CombatCondition[] }> = [];
 type CombatCondition = { id: string; name: string; emoji: string; remainingTurns: number | null; createdAt: number };
 type CombatTurnState = { active: boolean; round: number; groupIndex: number; groups: string[][]; updatedAt: number };
 type SavedGroupRoster = { id: string; name: string; createdAt: number; updatedAt: number; members: Item[] };
 let savedGroupRosters: SavedGroupRoster[] = [];
+let roomPlayers: Array<{ id: string; name: string }> = [];
 let selectedSavedGroupId = "";
 type EditingSavedGroupMember = { groupId: string; memberId: string; displayName: string };
 let editingSavedGroupMember: EditingSavedGroupMember | null = null;
@@ -272,13 +274,13 @@ function initHpEditor(tokenId: string | null) {
           const latestItems = await OBR.scene.items.getItems([tokenId]);
           const latestToken = latestItems[0];
           const latestRaw = latestToken?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-          if (!latestToken || !latestRaw || !canAccessCharacterSheet(latestRaw, latestToken.createdUserId)) {
+          if (!latestToken || !latestRaw || !canAccessCharacterSheet(latestRaw, latestToken.createdUserId, Array.isArray(latestToken.metadata[EDIT_ACCESS_KEY]) ? latestToken.metadata[EDIT_ACCESS_KEY] as string[] : [])) {
             throw new Error("Permissão negada. Somente o dono do personagem ou o Mestre pode alterar este HP.");
           }
           await OBR.scene.items.updateItems([tokenId], drafts => {
             for (const draft of drafts) {
               const draftRaw = draft.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-              if (!draftRaw || !canAccessCharacterSheet(draftRaw, draft.createdUserId)) throw new Error("Permissão negada para alterar este token.");
+              if (!draftRaw || !canAccessCharacterSheet(draftRaw, draft.createdUserId, Array.isArray(draft.metadata[EDIT_ACCESS_KEY]) ? draft.metadata[EDIT_ACCESS_KEY] as string[] : [])) throw new Error("Permissão negada para alterar este token.");
               const latest = hydrateCharacter(draftRaw);
               const base = calculateDerivedStats({ ...latest, hpBonus: 0 }).hpMax;
               latest.hpBonus = maximum - base;
@@ -366,7 +368,7 @@ function initAttackEditor(tokenId: string | null) {
       const sourceItem = sourceItems[0];
       const rawSource = sourceItem?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
       if (!sourceItem || !rawSource) throw new Error("Ficha do token não encontrada.");
-      if (playerRole !== "GM" && !canAccessCharacterSheet(rawSource, sourceItem.createdUserId)) throw new Error("Você não tem permissão para usar esta ficha.");
+      if (playerRole !== "GM" && !canAccessCharacterSheet(rawSource, sourceItem.createdUserId, Array.isArray(sourceItem.metadata[EDIT_ACCESS_KEY]) ? sourceItem.metadata[EDIT_ACCESS_KEY] as string[] : [])) throw new Error("Você não tem permissão para usar esta ficha.");
       const source = hydrateCharacter(rawSource);
       character = source;
       const actions = source.combatActions || [];
@@ -741,6 +743,15 @@ function initOwlbearSDK() {
     }
     void refreshTradeParty();
     OBR.party.onChange(() => void refreshTradeParty());
+    const refreshRoomPlayers = async () => {
+      try {
+        const players = await OBR.party.getPlayers();
+        roomPlayers = players.map(player => ({ id: player.id, name: player.name || "Jogador sem nome" })).sort((a,b) => a.name.localeCompare(b.name, "pt-BR"));
+        if (playerRole === "GM" && currentTab === "grupo") renderTabContent();
+      } catch (error) { console.warn("[Cicatrizes] Não foi possível listar os jogadores da sala:", error); }
+    };
+    void refreshRoomPlayers();
+    OBR.party.onChange(() => void refreshRoomPlayers());
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
     const iconUrl = new URL("./icon.svg?v=0.9.33", window.location.href).href;
@@ -992,7 +1003,7 @@ function initOwlbearSDK() {
         if (!savedGroupRosters.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = savedGroupRosters[0]?.id || "";
         if (playerRole !== "GM" && currentTab === "grupo") {
           const visibleGroups = savedGroupRosters.filter(group => group.members.some(member =>
-            canAccessCharacterSheet(member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, member.createdUserId)
+            canAccessCharacterSheet(member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, member.createdUserId, Array.isArray(member.metadata[EDIT_ACCESS_KEY]) ? member.metadata[EDIT_ACCESS_KEY] as string[] : [])
           ));
           if (!visibleGroups.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = visibleGroups[0]?.id || "";
           renderAll();
@@ -1549,6 +1560,7 @@ async function refreshSceneTokens() {
         inBattle: item.metadata[COMBAT_META_KEY] !== undefined,
         inGroup: item.metadata[TOKEN_GROUP_KEY] === true,
         ownerId: item.createdUserId,
+        editAccessIds: Array.isArray(item.metadata[EDIT_ACCESS_KEY]) ? item.metadata[EDIT_ACCESS_KEY] as string[] : [],
         sheet,
         conditions: Array.isArray(item.metadata[TOKEN_CONDITIONS_KEY]) ? item.metadata[TOKEN_CONDITIONS_KEY] as CombatCondition[] : []
       };
@@ -1556,7 +1568,7 @@ async function refreshSceneTokens() {
 
     if (activeTokenId) {
       const selected = sceneTokens.find(t => t.id === activeTokenId);
-      if (!selected || !canAccessCharacterSheet(selected.sheet, selected.ownerId)) activeTokenId = null;
+      if (!selected || !canAccessCharacterSheet(selected.sheet, selected.ownerId, selected.editAccessIds)) activeTokenId = null;
     }
 
     if (activeTokenId) {
@@ -1567,7 +1579,7 @@ async function refreshSceneTokens() {
     } else {
       const available = playerRole === "GM"
         ? sceneTokens.find(t => t.hasSheet)
-        : sceneTokens.find(t => t.hasSheet && canAccessCharacterSheet(t.sheet, t.ownerId));
+        : sceneTokens.find(t => t.hasSheet && canAccessCharacterSheet(t.sheet, t.ownerId, t.editAccessIds));
       if (available?.sheet) {
         activeTokenId = available.id;
         character = hydrateCharacter(available.sheet);
@@ -1659,6 +1671,12 @@ function queueSavedGroupGithubBackup(sheet: CicatrizesCharacter, editing: Editin
 async function persistSavedGroupMemberSheet(notify = false) {
   const editing = editingSavedGroupMember;
   if (!editing || !obrReady) return;
+  if (playerRole !== "GM") {
+    const savedMember = savedGroupRosters.flatMap(group => group.members).find(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === editing.memberId);
+    const savedSheet = savedMember?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+    const grants = savedMember && Array.isArray(savedMember.metadata[EDIT_ACCESS_KEY]) ? savedMember.metadata[EDIT_ACCESS_KEY] as string[] : [];
+    if (!savedMember || !canAccessCharacterSheet(savedSheet, savedMember.createdUserId, grants)) { showSimpleToast("Permissão revogada", "O Mestre removeu seu acesso a esta ficha. As alterações não foram salvas."); editingSavedGroupMember = null; return; }
+  }
   const updatedSheet = JSON.parse(JSON.stringify(character)) as CicatrizesCharacter;
   const next = savedGroupRosters.map(group => ({
     ...group,
@@ -2124,7 +2142,7 @@ function normalizePlayerName(value: string | undefined | null): string {
   return (value || "").trim().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("pt-BR");
 }
 
-function canAccessCharacterSheet(sheet: CicatrizesCharacter | undefined, ownerId?: string): boolean {
+function canAccessCharacterSheet(sheet: CicatrizesCharacter | undefined, ownerId?: string, grantedPlayerIds: string[] = []): boolean {
   if (!sheet) return false;
   if (!obrReady || playerRole === "GM") return true;
   if (sheet.characterType !== "PLAYER") return false;
@@ -2134,7 +2152,8 @@ function canAccessCharacterSheet(sheet: CicatrizesCharacter | undefined, ownerId
   const isNativeOwner = Boolean(playerId && ownerId && ownerId === playerId);
   const isNamedOwner = normalizePlayerName(sheet.player) !== ""
     && normalizePlayerName(sheet.player) === normalizePlayerName(playerName);
-  return isNativeOwner || isNamedOwner;
+  const isManuallyGranted = Boolean(playerId && grantedPlayerIds.includes(playerId));
+  return isNativeOwner || isNamedOwner || isManuallyGranted;
 }
 
 function updateSheetAccessState(): boolean {
@@ -5902,7 +5921,7 @@ function renderTabGrupo(): string {
           <button class="btn btn-secondary" id="btn-update-saved-group" type="button" ${selectedSavedGroup ? "" : "disabled"}>ATUALIZAR COM SELEÇÃO ATUAL</button>
           <button class="btn btn-danger" id="btn-delete-saved-group" type="button" ${selectedSavedGroup ? "" : "disabled"}>EXCLUIR GRUPO</button>
         </div>
-        ${selectedSavedGroup ? `<div class="saved-group-member-editor"><strong>MEMBROS DO MODELO: ${escapeHtml(selectedSavedGroup.name)}</strong><p class="section-sub">Remova integrantes salvos individualmente ou atualize o modelo usando a seleção de tokens presentes na cena.</p><div class="saved-group-member-list">${selectedSavedGroup.members.map((item,index) => { const sheet=item.metadata[TOKEN_META_KEY] as CicatrizesCharacter|undefined; return `<div class="saved-group-member"><span>${escapeHtml(sheet?.name || item.name || "Token sem nome")} <small>${sheet?.characterType === "NPC" ? "NPC" : "Jogador"}</small></span><span class="saved-group-member-actions"><button type="button" class="btn btn-secondary" data-open-saved-member="${index}">ABRIR FICHA</button><button type="button" class="btn-icon" data-remove-saved-member="${index}" title="Remover deste grupo">×</button></span></div>`; }).join("") || '<p class="section-sub">Este grupo não possui integrantes.</p>'}</div></div>` : ""}
+        ${selectedSavedGroup ? `<div class="saved-group-member-editor"><strong>MEMBROS DO MODELO: ${escapeHtml(selectedSavedGroup.name)}</strong><p class="section-sub">Remova integrantes salvos individualmente ou atualize o modelo usando a seleção de tokens presentes na cena.</p><div class="saved-group-member-list">${selectedSavedGroup.members.map((item,index) => { const sheet=item.metadata[TOKEN_META_KEY] as CicatrizesCharacter|undefined; const allowedIds=Array.isArray(item.metadata[EDIT_ACCESS_KEY]) ? item.metadata[EDIT_ACCESS_KEY] as string[] : []; const playerOptions=roomPlayers.map(player=>`<option value="${escapeHtml(player.id)}" ${allowedIds.includes(player.id) ? "selected" : ""}>${escapeHtml(player.name)}</option>`).join(""); return `<div class="saved-group-member saved-group-permission-row"><div><strong>${escapeHtml(sheet?.name || item.name || "Token sem nome")}</strong> <small>${sheet?.characterType === "NPC" ? "NPC" : "Jogador"}</small><label class="saved-group-permission-label">JOGADORES AUTORIZADOS<select multiple size="3" data-member-edit-access="${index}" aria-label="Jogadores autorizados">${playerOptions}</select></label></div><span class="saved-group-member-actions"><button type="button" class="btn btn-secondary" data-save-member-access="${index}">SALVAR ACESSO</button><button type="button" class="btn btn-secondary" data-open-saved-member="${index}">ABRIR FICHA</button><button type="button" class="btn-icon" data-remove-saved-member="${index}" title="Remover deste grupo">×</button></span></div>`; }).join("") || '<p class="section-sub">Este grupo não possui integrantes.</p>'}</div></div>` : ""}
         <p class="section-sub saved-group-note">Os modelos ficam salvos na sala, mesmo quando os tokens são removidos da cena. Colar cria cópias independentes dos tokens e das fichas.</p>
       </div>
     </section>` : "";
@@ -5954,6 +5973,24 @@ async function persistSavedGroupRosters(next: SavedGroupRoster[]) {
   }
 }
 
+async function saveSavedMemberEditAccess(memberIndex: number) {
+  if (playerRole !== "GM" || !obrReady) return;
+  const group = savedGroupRosters.find(entry => entry.id === selectedSavedGroupId);
+  const member = group?.members[memberIndex];
+  const select = document.querySelector<HTMLSelectElement>(`[data-member-edit-access="${memberIndex}"]`);
+  if (!group || !member || !select) return;
+  const allowedIds = Array.from(select.selectedOptions).map(option => option.value).filter(Boolean);
+  const memberId = String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id);
+  const next = savedGroupRosters.map(entry => entry.id !== group.id ? entry : ({ ...entry, updatedAt: Date.now(), members: entry.members.map(saved => String(saved.metadata[GROUP_MEMBER_ID_KEY] || saved.id) === memberId ? { ...saved, metadata: { ...saved.metadata, [EDIT_ACCESS_KEY]: allowedIds } } as Item : saved) }));
+  try {
+    await persistSavedGroupRosters(next);
+    const copies = await OBR.scene.items.getItems(item => item.layer === "CHARACTER" && String(item.metadata[GROUP_MEMBER_ID_KEY] || item.id) === memberId);
+    if (copies.length) await OBR.scene.items.updateItems(copies, drafts => { for (const draft of drafts) draft.metadata[EDIT_ACCESS_KEY] = [...allowedIds]; });
+    await refreshSceneTokens();
+    showSimpleToast("Permissões salvas", allowedIds.length ? `${allowedIds.length} jogador(es) agora podem editar esta ficha, mesmo sem o token na cena.` : "Nenhum jogador adicional está autorizado a editar esta ficha.");
+  } catch (error) { showSimpleToast("Falha ao salvar permissões", error instanceof Error ? error.message : "Não foi possível gravar as permissões na sala."); }
+}
+
 async function saveNewGroupRoster() {
   const nameInput = document.getElementById("saved-group-name") as HTMLInputElement | null;
   const name = nameInput?.value.trim();
@@ -5981,7 +6018,7 @@ async function updateSelectedSavedGroup() {
   const tokens = await OBR.scene.items.getItems(item => item.layer === "CHARACTER" && item.metadata[TOKEN_GROUP_KEY] === true && Boolean(item.metadata[TOKEN_META_KEY]));
   if (!tokens.length) { showSimpleToast("Grupo vazio", "Marque os integrantes desejados antes de atualizar o modelo."); return; }
   const next = savedGroupRosters.map(group => group.id === selected.id
-    ? { ...group, members:tokens.map(item => { const copy=JSON.parse(JSON.stringify(item)) as Item; copy.metadata[GROUP_MEMBER_ID_KEY]=String(item.metadata[GROUP_MEMBER_ID_KEY] || item.id); return copy; }), updatedAt:Date.now() }
+    ? { ...group, members:tokens.map(item => { const copy=JSON.parse(JSON.stringify(item)) as Item; const memberId=String(item.metadata[GROUP_MEMBER_ID_KEY] || item.id); const previous=selected.members.find(saved=>String(saved.metadata[GROUP_MEMBER_ID_KEY] || saved.id)===memberId); copy.metadata[GROUP_MEMBER_ID_KEY]=memberId; if (previous && Array.isArray(previous.metadata[EDIT_ACCESS_KEY])) copy.metadata[EDIT_ACCESS_KEY]=[...(previous.metadata[EDIT_ACCESS_KEY] as string[])]; return copy; }), updatedAt:Date.now() }
     : group);
   try {
     await persistSavedGroupRosters(next);
@@ -6041,7 +6078,7 @@ function openSavedGroupMember(index: number) {
   if (!group || !member) return;
   const sheet = member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
   if (!sheet) { showSimpleToast("Ficha ausente", "Este integrante salvo não contém uma ficha Cicatrizes."); return; }
-  if (!canAccessCharacterSheet(sheet, member.createdUserId)) { showSimpleToast("Acesso negado", "Você só pode abrir fichas vinculadas ao seu usuário. NPCs e fichas de outros jogadores permanecem protegidos."); return; }
+  if (!canAccessCharacterSheet(sheet, member.createdUserId, Array.isArray(member.metadata[EDIT_ACCESS_KEY]) ? member.metadata[EDIT_ACCESS_KEY] as string[] : [])) { showSimpleToast("Acesso negado", "Você só pode abrir fichas vinculadas ao seu usuário. NPCs e fichas de outros jogadores permanecem protegidos."); return; }
   editingSavedGroupMember = {
     groupId: group.id,
     memberId: String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id),
@@ -6094,7 +6131,7 @@ async function removeSavedGroupMember(index: number) {
 function bindTabGrupoEvents() {
   document.querySelectorAll<HTMLButtonElement>("[data-open-current-group-member]").forEach(button=>button.addEventListener("click",()=>{
     const token=sceneTokens.find(entry=>entry.id===button.dataset.openCurrentGroupMember);
-    if(!token?.sheet || !canAccessCharacterSheet(token.sheet,token.ownerId)) { showSimpleToast("Acesso negado","Você só pode editar sua própria ficha."); return; }
+    if(!token?.sheet || !canAccessCharacterSheet(token.sheet,token.ownerId,token.editAccessIds)) { showSimpleToast("Acesso negado","Você só pode editar sua própria ficha."); return; }
     activeTokenId=token.id; editingSavedGroupMember=null; character=hydrateCharacter(JSON.parse(JSON.stringify(token.sheet)) as CicatrizesCharacter); currentTab="base";
     document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach(tab=>tab.classList.toggle("active",tab.dataset.tab==="base")); renderAll();
   }));
@@ -6121,6 +6158,7 @@ function bindTabGrupoEvents() {
   document.getElementById("btn-paste-saved-group")?.addEventListener("click",()=>void pasteSelectedSavedGroup());
   document.getElementById("btn-delete-saved-group")?.addEventListener("click",()=>void deleteSelectedSavedGroup());
   document.querySelectorAll<HTMLButtonElement>("[data-remove-saved-member]").forEach(button=>button.addEventListener("click",()=>void removeSavedGroupMember(Number(button.dataset.removeSavedMember))));
+  document.querySelectorAll<HTMLButtonElement>("[data-save-member-access]").forEach(button=>button.addEventListener("click",()=>void saveSavedMemberEditAccess(Number(button.dataset.saveMemberAccess))));
   document.querySelectorAll<HTMLButtonElement>("[data-open-saved-member]").forEach(button=>button.addEventListener("click",()=>openSavedGroupMember(Number(button.dataset.openSavedMember))));
 }
 
