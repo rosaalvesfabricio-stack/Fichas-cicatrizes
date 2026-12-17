@@ -5,7 +5,7 @@
     "id": "47f60388-7231-4c8a-a1fe-89a72a21feea",
     "name": "teste 1",
     "createdAt": 1797478033055,
-    "updatedAt": 1797480534748
+    "updatedAt": 1797480548894
   },
   "memberCount": 3,
   "members": [
@@ -34,5 +34,5 @@
       "file": "backups/grupos/teste-1-47f60388-7231-4c8a-a1fe-89a72a21feea/personagens/jose-medeiro-lima-draguiin-ea634ecd-9f4f-42bb-bf4d-f4694b486750.json"
     }
   ],
-  "savedAt": "2026-12-17T04:08:53.235Z"
+  "savedAt": "2026-12-17T04:09:07.645Z"
 }
