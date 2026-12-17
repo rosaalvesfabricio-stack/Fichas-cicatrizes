@@ -5,17 +5,17 @@
     "id": "47f60388-7231-4c8a-a1fe-89a72a21feea",
     "name": "teste 1",
     "createdAt": 1797478033055,
-    "updatedAt": 1797540947813
+    "updatedAt": 1797544658352
   },
   "memberCount": 3,
   "members": [
     {
       "memberId": "255ecee9-e94b-4e22-a02b-adfec20aac38",
-      "characterName": "MOMO",
+      "characterName": "Pidão",
       "playerName": "",
       "tokenName": "Token 3",
       "characterType": "PLAYER",
-      "file": "backups/grupos/teste-1-47f60388-7231-4c8a-a1fe-89a72a21feea/personagens/momo-sem-jogador-255ecee9-e94b-4e22-a02b-adfec20aac38.json"
+      "file": "backups/grupos/teste-1-47f60388-7231-4c8a-a1fe-89a72a21feea/personagens/pidao-sem-jogador-255ecee9-e94b-4e22-a02b-adfec20aac38.json"
     },
     {
       "memberId": "b2a5ffdf-85b2-4907-a1a2-7c39a085bbeb",
@@ -34,5 +34,5 @@
       "file": "backups/grupos/teste-1-47f60388-7231-4c8a-a1fe-89a72a21feea/personagens/jose-medeiro-lima-draguiin-ea634ecd-9f4f-42bb-bf4d-f4694b486750.json"
     }
   ],
-  "savedAt": "2026-12-17T20:55:54.418Z"
+  "savedAt": "2026-12-17T21:57:43.265Z"
 }
