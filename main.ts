@@ -183,7 +183,37 @@ type GithubSaveState = "unknown" | "dirty" | "saving" | "saved" | "error";
 let githubSaveState: GithubSaveState = "unknown";
 let githubSavedFingerprint = "";
 let githubSavedMemberId = "";
+let githubStatusCheckKey = "";
 function getCharacterFingerprint(): string { return JSON.stringify(character); }
+async function refreshGithubSaveStatus() {
+  const memberId = editingSavedGroupMember?.memberId || activeTokenId || "";
+  if (!memberId || character.characterType !== "PLAYER") {
+    setGithubSaveState("unknown", "Selecione uma ficha de jogador para consultar o GitHub.");
+    return;
+  }
+  const fingerprint = getCharacterFingerprint();
+  const checkKey = memberId + ":" + fingerprint;
+  if (githubStatusCheckKey === checkKey) return;
+  githubStatusCheckKey = checkKey;
+  try {
+    const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
+    if (!backendUrl) { setGithubSaveState("unknown", "Configure o backend para consultar o status no GitHub."); return; }
+    const response = await fetch(backendUrl + "/api/sheet-backup/" + encodeURIComponent(memberId));
+    const result = await response.json().catch(() => ({})) as { ok?: boolean; saved?: boolean; character?: CicatrizesCharacter; savedAt?: string; error?: string };
+    if (!response.ok || !result.ok) throw new Error(result.error || "Não foi possível consultar o backup.");
+    if ((editingSavedGroupMember?.memberId || activeTokenId || "") !== memberId || getCharacterFingerprint() !== fingerprint) return;
+    if (result.saved && result.character && JSON.stringify(result.character) === fingerprint) {
+      githubSavedFingerprint = fingerprint;
+      githubSavedMemberId = memberId;
+      setGithubSaveState("saved", result.savedAt ? "Último backup: " + new Date(result.savedAt).toLocaleString("pt-BR") : "Backup encontrado no GitHub.");
+    } else {
+      githubSavedMemberId = result.saved ? memberId : "";
+      setGithubSaveState("dirty", result.saved ? "Existe um backup anterior, mas a ficha atual tem alterações." : "Esta ficha ainda não possui backup no GitHub.");
+    }
+  } catch (error) {
+    setGithubSaveState("unknown", error instanceof Error ? error.message : "Não foi possível verificar o GitHub.");
+  }
+}
 function setGithubSaveState(state: GithubSaveState, detail = "") {
   const currentMemberId = editingSavedGroupMember?.memberId || activeTokenId || "";
   if (state === "saved" && githubSavedMemberId !== currentMemberId) state = "unknown";
@@ -2235,6 +2265,7 @@ function renderAll() {
   if (!updateSheetAccessState()) return;
   updateKPIs();
   setGithubSaveState(githubSaveState);
+  void refreshGithubSaveStatus();
   renderBasicColumn();
   renderTabContent();
 }
