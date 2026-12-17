@@ -8,9 +8,10 @@
   "playerName": "",
   "characterName": "Elmo",
   "characterType": "NPC",
-  "savedAt": "2026-12-17T23:00:39.407Z",
+  "savedAt": "2026-12-17T23:06:36.403Z",
   "sheet": {
     "version": "0.9",
+    "pointCostVersion": 2,
     "name": "Elmo",
     "player": "",
     "race": "Humano",
@@ -55,12 +56,19 @@
     "pactTitle": "",
     "pactPayments": "",
     "pactAffinity": 0,
+    "pactPatrons": [],
+    "usurpationAffinities": {
+      "natural": 0,
+      "fragment": 0,
+      "chain": 0
+    },
     "elementalEnergyCurrent": 0,
     "elementalEnergyMax": 0,
     "elementalStyle": "",
     "incarnateAxis": "",
     "incarnateCorruption": 0,
     "incarnateAttacks": [],
+    "combatActions": [],
     "skills": [
       {
         "id": "sk_1",
@@ -307,6 +315,11 @@
       }
     ],
     "crafts": [],
+    "sessionMarks": {
+      "skills": [],
+      "crafts": [],
+      "craftNotes": ""
+    },
     "scars": [],
     "conditions": "",
     "marcosTemp": 0,
@@ -346,18 +359,7 @@
       "contacts": "",
       "backstory": ""
     },
-    "sessionMarks": {
-      "skills": [],
-      "crafts": [],
-      "craftNotes": ""
-    },
-    "pointCostVersion": 2,
-    "pactPatrons": [],
-    "usurpationAffinities": {
-      "natural": 0,
-      "fragment": 0,
-      "chain": 0
-    }
+    "combatActionsCollapsed": false
   },
   "token": {
     "createdUserId": "ba23ee74-3183-4bb1-b994-c7b38ddcfe1a",
@@ -557,6 +559,7 @@
       },
       "com.rosaalvesfabricio.cicatrizes/sheet": {
         "version": "0.9",
+        "pointCostVersion": 2,
         "name": "Elmo",
         "player": "",
         "race": "Humano",
@@ -601,12 +604,19 @@
         "pactTitle": "",
         "pactPayments": "",
         "pactAffinity": 0,
+        "pactPatrons": [],
+        "usurpationAffinities": {
+          "natural": 0,
+          "fragment": 0,
+          "chain": 0
+        },
         "elementalEnergyCurrent": 0,
         "elementalEnergyMax": 0,
         "elementalStyle": "",
         "incarnateAxis": "",
         "incarnateCorruption": 0,
         "incarnateAttacks": [],
+        "combatActions": [],
         "skills": [
           {
             "id": "sk_1",
@@ -853,6 +863,11 @@
           }
         ],
         "crafts": [],
+        "sessionMarks": {
+          "skills": [],
+          "crafts": [],
+          "craftNotes": ""
+        },
         "scars": [],
         "conditions": "",
         "marcosTemp": 0,
@@ -892,18 +907,7 @@
           "contacts": "",
           "backstory": ""
         },
-        "sessionMarks": {
-          "skills": [],
-          "crafts": [],
-          "craftNotes": ""
-        },
-        "pointCostVersion": 2,
-        "pactPatrons": [],
-        "usurpationAffinities": {
-          "natural": 0,
-          "fragment": 0,
-          "chain": 0
-        }
+        "combatActionsCollapsed": false
       },
       "com.rosaalvesfabricio.cicatrizes/in-group": true,
       "com.rosaalvesfabricio.cicatrizes/saved-group-member-id": "422be02d-c540-4584-a0a9-1dadf705a5e4"
