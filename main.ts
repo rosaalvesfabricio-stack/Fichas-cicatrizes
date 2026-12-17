@@ -763,7 +763,7 @@ function initOwlbearSDK() {
     // novamente dentro do próprio popover da Mesa.
     // Atalho de Grupo nos controles do Owlbear. Abre um popover independente
     // da ficha, preservando o estado e as permissões do grupo na própria sala.
-    if (new URLSearchParams(window.location.search).get("tab") !== "grupo") {
+    if (!["grupo", "mesa"].includes(new URLSearchParams(window.location.search).get("tab") || "")) {
       await OBR.tool.create({
         id: `${EXT_ID}/group-shortcut`,
         icons: [{ icon: iconUrl, label: "Abrir Grupo Cicatrizes" }],
@@ -784,7 +784,7 @@ function initOwlbearSDK() {
       });
     }
 
-    if (new URLSearchParams(window.location.search).get("tab") !== "mesa") {
+    if (!["mesa", "grupo"].includes(new URLSearchParams(window.location.search).get("tab") || "")) {
       await OBR.tool.create({
         id: `${EXT_ID}/mesa-shortcut`,
         icons: [{ icon: iconUrl, label: "Abrir Mesa Cicatrizes" }],
