@@ -942,6 +942,7 @@ function initOwlbearSDK() {
       void enforceTurnMovement(items);
       void syncConditionLabels(items);
       const characterItems = items.filter((item) => item.layer === "CHARACTER");
+      // Inclui permissões na assinatura: todos os clientes reavaliam o acesso quando o Mestre concede ou revoga um jogador.
       const signature = JSON.stringify(characterItems.map((item) => {
         const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
         // Barras e marcadores estão anexados ao token e acompanham movimento,
