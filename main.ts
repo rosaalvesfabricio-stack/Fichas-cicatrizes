@@ -236,10 +236,16 @@ function initHpEditor(tokenId: string | null) {
     </section>`;
   OBR.onReady(async () => {
     try {
+      // O popover é uma página independente: autentica novamente o participante
+      // e nunca confia apenas no fato de o menu de contexto ter sido aberto.
+      playerRole = await OBR.player.getRole();
+      playerName = await OBR.player.getName();
+      playerId = await OBR.player.getId();
       const items = await OBR.scene.items.getItems([tokenId]);
       const token = items[0];
       const raw = token?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
       if (!token || !raw) throw new Error("A ficha deste token não foi encontrada.");
+      if (!canAccessCharacterSheet(raw, token.createdUserId)) throw new Error("Acesso negado: você só pode editar o HP do seu próprio personagem. NPCs e personagens de outros jogadores são exclusivos do Mestre.");
       const sheet = hydrateCharacter(raw);
       const maxHp = Math.max(1, calculateDerivedStats(sheet).hpMax);
       const currentInput = document.getElementById("hp-editor-current") as HTMLInputElement;
@@ -258,9 +264,19 @@ function initHpEditor(tokenId: string | null) {
           return;
         }
         try {
+          // Revalida a propriedade no instante do salvamento para impedir que
+          // uma janela antiga seja usada após troca de dono/permissão do token.
+          const latestItems = await OBR.scene.items.getItems([tokenId]);
+          const latestToken = latestItems[0];
+          const latestRaw = latestToken?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+          if (!latestToken || !latestRaw || !canAccessCharacterSheet(latestRaw, latestToken.createdUserId)) {
+            throw new Error("Permissão negada. Somente o dono do personagem ou o Mestre pode alterar este HP.");
+          }
           await OBR.scene.items.updateItems([tokenId], drafts => {
             for (const draft of drafts) {
-              const latest = hydrateCharacter(draft.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
+              const draftRaw = draft.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+              if (!draftRaw || !canAccessCharacterSheet(draftRaw, draft.createdUserId)) throw new Error("Permissão negada para alterar este token.");
+              const latest = hydrateCharacter(draftRaw);
               const base = calculateDerivedStats({ ...latest, hpBonus: 0 }).hpMax;
               latest.hpBonus = maximum - base;
               latest.hpCurrent = current;
@@ -268,8 +284,8 @@ function initHpEditor(tokenId: string | null) {
             }
           });
           if (status) status.textContent = `Vida salva: ${current} / ${maximum} PV`;
-        } catch {
-          if (status) status.textContent = "Não foi possível salvar o HP deste token.";
+        } catch (error) {
+          if (status) status.textContent = error instanceof Error ? error.message : "Não foi possível salvar o HP deste token.";
         }
       });
     } catch (error) {
@@ -848,6 +864,12 @@ function initOwlbearSDK() {
       async onClick(context) {
         const token = context.items.find(item => item.layer === "CHARACTER");
         if (!token) return;
+        const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+        if (!sheet) { showSimpleToast("Ficha ausente", "Este token não possui ficha Cicatrizes."); return; }
+        if (playerRole !== "GM" && !canAccessCharacterSheet(sheet, token.createdUserId)) {
+          showSimpleToast("Acesso negado", "Você só pode editar o HP do seu próprio personagem. NPCs e personagens de outros jogadores são exclusivos do Mestre.");
+          return;
+        }
         const editorUrl = new URL("./index.html", window.location.href);
         editorUrl.searchParams.set("hpEditor", "1");
         editorUrl.searchParams.set("tokenId", token.id);
