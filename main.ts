@@ -680,6 +680,9 @@ function initOwlbearSDK() {
 
   OBR.onReady(async () => {
     obrReady = true;
+    playerRole = await OBR.player.getRole();
+    const myGroupsButton = document.getElementById("btn-my-groups");
+    if (myGroupsButton) myGroupsButton.hidden = playerRole === "GM";
 
     // Ao fechar a ficha pelo botão lateral (inclusive por clique fora),
     // encerra popovers auxiliares da extensão. Sem isso, um iframe auxiliar
@@ -987,7 +990,13 @@ function initOwlbearSDK() {
         savedGroupRosters = incomingSavedGroups as SavedGroupRoster[];
         void syncSavedGroupMembersToCurrentScene();
         if (!savedGroupRosters.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = savedGroupRosters[0]?.id || "";
-        if (currentTab === "grupo") renderTabContent();
+        if (playerRole !== "GM" && currentTab === "grupo") {
+          const visibleGroups = savedGroupRosters.filter(group => group.members.some(member =>
+            canAccessCharacterSheet(member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, member.createdUserId)
+          ));
+          if (!visibleGroups.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = visibleGroups[0]?.id || "";
+          renderAll();
+        } else if (currentTab === "grupo") renderTabContent();
       }
       if (Array.isArray(newMeta[ROOM_AUDIT_KEY])) {
         auditLog = newMeta[ROOM_AUDIT_KEY] as SheetAuditEntry[];
@@ -2038,6 +2047,24 @@ function bindTopbarEvents() {
     renderTabContent();
   });
 
+  document.getElementById("btn-my-groups")?.addEventListener("click", () => {
+    if (playerRole === "GM") return;
+    const groups = savedGroupRosters.filter(group => group.members.some(member =>
+      canAccessCharacterSheet(member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, member.createdUserId)
+    ));
+    if (!groups.length) {
+      showSimpleToast("Nenhum grupo encontrado", "O Mestre ainda não salvou grupos com fichas vinculadas ao seu jogador.");
+      return;
+    }
+    if (!groups.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = groups[0].id;
+    activeTokenId = null;
+    currentTab = "grupo";
+    document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach(tab => tab.classList.toggle("active", tab.dataset.tab === "grupo"));
+    renderAll();
+    document.querySelector(".my-saved-group-session")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    appShell?.classList.remove("mobile-topbar-open");
+  });
+
   const modal = document.getElementById("settings-modal");
   const urlInput = document.getElementById("discord-backend-url") as HTMLInputElement | null;
   const bestiaryKeyInput = document.getElementById("bestiary-upload-key") as HTMLInputElement | null;
@@ -2113,7 +2140,11 @@ function canAccessCharacterSheet(sheet: CicatrizesCharacter | undefined, ownerId
 function updateSheetAccessState(): boolean {
   const layout = document.getElementById("sheet-layout");
   const emptyState = document.getElementById("no-owned-sheet");
-  const hasAccess = !obrReady || playerRole === "GM" || Boolean(
+  const hasOwnedSavedGroup = playerRole !== "GM" && savedGroupRosters.some(group =>
+    group.members.some(member => canAccessCharacterSheet(member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, member.createdUserId))
+  );
+  const browsingMyGroups = obrReady && playerRole !== "GM" && currentTab === "grupo" && hasOwnedSavedGroup;
+  const hasAccess = !obrReady || playerRole === "GM" || browsingMyGroups || Boolean(
     activeTokenId && sceneTokens.some(token => token.id === activeTokenId && canAccessCharacterSheet(token.sheet, token.ownerId))
   );
   if (layout) layout.hidden = !hasAccess;
@@ -5820,8 +5851,35 @@ function renderTabGrupo(): string {
         </div>
       </article>`;
   }).join("");
+  const mySavedGroups = playerRole !== "GM" ? savedGroupRosters.filter(group =>
+    group.members.some(item => canAccessCharacterSheet(item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, item.createdUserId))
+  ) : [];
+  if (playerRole !== "GM" && !mySavedGroups.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = mySavedGroups[0]?.id || "";
   const selectedSavedGroup = savedGroupRosters.find(group => group.id === selectedSavedGroupId);
-  const savedGroupBrowser = playerRole !== "GM" ? "<section class=\"panel-card group-manager\"><div class=\"panel-header\"><div><h2 class=\"section-title\">FICHAS DOS GRUPOS SALVOS</h2><p class=\"section-sub\">Abra sua própria ficha mesmo quando o token não estiver nesta cena. As alterações serão sincronizadas com as cópias vinculadas.</p></div></div><div class=\"saved-group-select-row\"><select id=\"saved-group-select\"><option value=\"\">Selecione um grupo salvo</option>" + savedGroupRosters.map(group => "<option value=\"" + escapeHtml(group.id) + "\" " + (group.id === selectedSavedGroupId ? "selected" : "") + ">" + escapeHtml(group.name) + " · " + group.members.length + " fichas</option>").join("") + "</select></div>" + (selectedSavedGroup ? "<div class=\"saved-group-member-list\">" + selectedSavedGroup.members.map((item,index) => { const sheet=item.metadata[TOKEN_META_KEY] as CicatrizesCharacter|undefined; const allowed=Boolean(sheet && canAccessCharacterSheet(sheet,item.createdUserId)); return "<div class=\"saved-group-member\"><span>" + escapeHtml(sheet?.name || item.name || "Token sem nome") + " <small>" + (sheet?.characterType === "NPC" ? "NPC" : "Jogador") + "</small></span>" + (allowed ? "<button type=\"button\" class=\"btn btn-secondary\" data-open-saved-member=\"" + index + "\">ABRIR MINHA FICHA</button>" : "<span class=\"section-sub\">Privado</span>") + "</div>"; }).join("") + "</div>" : "<p class=\"section-sub\">Nenhum grupo salvo disponível.</p>") + "</section>" : "";
+  const savedGroupBrowser = playerRole !== "GM" ? `<section class="panel-card group-manager my-saved-group-session">
+    <div class="panel-header"><div><h2 class="section-title">SESSÃO DO GRUPO</h2><p class="section-sub">Os grupos aparecem aqui quando possuem ao menos uma ficha vinculada ao seu jogador. Você pode editar somente as suas próprias fichas.</p></div></div>
+    <div class="saved-group-select-row"><select id="saved-group-select"><option value="">Selecione um grupo</option>${mySavedGroups.map(group => `<option value="${escapeHtml(group.id)}" ${group.id === selectedSavedGroupId ? "selected" : ""}>${escapeHtml(group.name)} · ${group.members.length} integrantes</option>`).join("")}</select></div>
+    ${selectedSavedGroup && mySavedGroups.some(group => group.id === selectedSavedGroup.id) ? `<div class="group-roster-header"><div><h3 class="section-title">${escapeHtml(selectedSavedGroup.name)}</h3><p class="section-sub">Integrantes registrados neste grupo salvo.</p></div><span class="group-member-count">${selectedSavedGroup.members.length} MEMBROS</span></div>
+      <div class="group-member-grid">${selectedSavedGroup.members.map((item,index) => {
+        const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+        const allowed = Boolean(sheet && canAccessCharacterSheet(sheet,item.createdUserId));
+        const data = sheet ? hydrateCharacter(sheet) : null;
+        const stats = data ? calculateDerivedStats(data) : null;
+        const portrait = data?.notes.portraitImage || "";
+        const safePortrait = /^(https?:\/\/|data:image\/)/i.test(portrait) ? portrait : "";
+        const hpPercent = data && stats ? Math.max(0,Math.min(100,stats.hpMax > 0 ? data.hpCurrent / stats.hpMax * 100 : 0)) : 0;
+        return `<article class="group-member-card">
+          <div class="group-member-portrait">${safePortrait ? `<img src="${escapeHtml(safePortrait)}" alt="Retrato de ${escapeHtml(data?.name || item.name)}"/>` : `<span>${escapeHtml((data?.name || item.name || "?").trim().charAt(0).toUpperCase())}</span>`}</div>
+          <div class="group-member-main">
+            <div class="group-member-heading"><h3>${escapeHtml(data?.name || item.name || "Token sem nome")}</h3><span class="group-member-kind ${data?.characterType === "NPC" ? "npc" : "player"}">${data?.characterType === "NPC" ? "NPC" : "JOGADOR"}</span></div>
+            <p class="group-member-meta">${escapeHtml(data?.archetype || "Sem arquétipo")} · ${escapeHtml(data?.subrace ? `${data.race} — ${data.subrace}` : data?.race || "Raça não definida")}</p>
+            ${data && stats ? `<div class="group-member-hp"><div class="group-member-hp-track"><span style="width:${hpPercent}%"></span></div><strong>${data.hpCurrent} / ${stats.hpMax} PV</strong></div>` : ""}
+            <div class="group-member-about"><strong>SOBRE MIM</strong><p>${data ? escapeHtml((data.notes.concept || data.notes.backstory || "").trim()) || '<span class="group-empty-about">Nenhuma apresentação cadastrada.</span>' : '<span class="group-empty-about">Ficha não disponível.</span>'}</p></div>
+            ${allowed ? `<button type="button" class="btn btn-secondary" data-open-saved-member="${index}">EDITAR MINHA FICHA</button>` : '<span class="section-sub">Ficha privada — somente o proprietário pode editar.</span>'}
+          </div>
+        </article>`;
+      }).join("")}</div>` : '<p class="section-sub">Nenhum grupo salvo contém uma ficha vinculada a você.</p>'}
+  </section>` : "";
   const manager = playerRole === "GM" ? `
     <section class="panel-card group-manager">
       <div class="panel-header"><div><h2 class="section-title">GERENCIAR MEMBROS</h2><p class="section-sub">Marque jogadores e NPCs para montar a formação atual. Depois salve como um grupo ou atualize um modelo existente.</p></div></div>
