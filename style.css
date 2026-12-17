@@ -2145,3 +2145,6 @@ textarea {
 .my-groups-control{white-space:nowrap}
 .my-saved-group-session{scroll-margin-top:14px}
 @media(max-width:768px){.my-groups-control{width:100%;justify-content:center}}
+
+/* Controles de concessão manual de acesso às fichas dos grupos salvos. */
+.saved-group-permission-row{align-items:flex-start;gap:12px}.saved-group-permission-row>div:first-child{display:flex;flex-direction:column;gap:6px;min-width:220px;flex:1}.saved-group-permission-label{display:flex;flex-direction:column;gap:5px;color:var(--text-muted,#aaa);font-size:.72rem;font-weight:700;letter-spacing:.06em}.saved-group-permission-label select{width:100%;min-height:66px;max-width:360px;padding:6px;border:1px solid var(--border,#514638);border-radius:6px;background:var(--panel-bg,#171513);color:var(--text-primary,#eee)}.saved-group-permission-row .saved-group-member-actions{align-self:center}
