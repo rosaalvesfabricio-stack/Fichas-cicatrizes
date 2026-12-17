@@ -42,3 +42,10 @@ Configure no Render, em Environment:
 Depois, na extensão, abra Configurações e informe a URL do backend Render e a mesma `BESTIARY_UPLOAD_KEY`. **Não coloque o valor de `GITHUB_TOKEN` na extensão**; ele deve permanecer exclusivamente no Render. A chave de autorização da extensão é diferente do token do GitHub.
 
 O endpoint de gravação aceita apenas fichas classificadas como NPC. O endpoint lista e carrega fichas do repositório para o seletor de importação.
+
+
+## Backup automático das fichas de jogadores
+
+Quando um jogador abre e edita sua própria ficha pela aba **Grupo**, a extensão sincroniza a alteração com os grupos salvos e envia uma cópia ao backend. O backend grava/atualiza `backups/fichas-jogadores/<id-do-integrante>.json` no GitHub. Cada atualização gera um commit, preservando as versões anteriores no histórico do Git.
+
+O backend usa o `GITHUB_TOKEN` configurado como variável secreta no Render; esse token nunca é enviado à extensão. O Mestre compartilha a URL do backend com a sala ao salvá-la nas Configurações. O endpoint de backup aceita apenas fichas do tipo Jogador, tem limite por IP e grava somente na pasta de backups.
