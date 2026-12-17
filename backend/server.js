@@ -181,6 +181,12 @@ app.use("/api/sheet-backup", (req, res, next) => {
   next();
 });
 function safeSheetBackupId(value) { const id = String(value || ""); return /^[a-zA-Z0-9_-]{1,100}$/.test(id) ? id : ""; }
+function sheetBackupFingerprint(character) {
+  const value = JSON.stringify(character || {});
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
+  return (hash >>> 0).toString(16);
+}
 const groupBackupBuckets = new Map();
 app.use("/api/group-backup", (req, res, next) => {
   const now = Date.now(); const ip = req.ip || req.socket.remoteAddress || "unknown";
@@ -290,6 +296,25 @@ app.post("/api/group-backup", async (req, res) => {
     if (!updateRef.ok) return res.status(409).json({ error: "A branch do GitHub mudou durante o backup. Salve novamente para tentar outra vez." });
     return res.json({ ok: true, path: manifestPath, files: entries.length, commit: newCommit.sha, url: "https://github.com/" + GITHUB_REPOSITORY + "/blob/" + branch + "/" + manifestPath });
   } catch (error) { console.error("[Cicatrizes] Erro no backup de grupo:", error); return res.status(502).json({ error: "Falha ao gravar o grupo no GitHub." }); }
+});
+app.get("/api/sheet-backup/:memberId", async (req, res) => {
+  if (!GITHUB_TOKEN) return res.status(503).json({ error: "Consulta do GitHub não configurada. Configure GITHUB_TOKEN no Render." });
+  const memberId = safeSheetBackupId(req.params.memberId);
+  if (!memberId) return res.status(400).json({ error: "Identificador de ficha inválido." });
+  try {
+    const path = "backups/fichas-jogadores/" + memberId + ".json";
+    const url = "https://api.github.com/repos/" + GITHUB_REPOSITORY + "/contents/" + path;
+    const response = await fetch(url, { headers: githubHeaders() });
+    if (response.status === 404) return res.json({ ok: true, saved: false, path });
+    if (!response.ok) return res.status(502).json({ error: "Não foi possível consultar o backup no GitHub." });
+    const file = await response.json();
+    if (!file.content || file.encoding !== "base64") return res.status(502).json({ error: "O arquivo de backup retornado pelo GitHub está inválido." });
+    const document = JSON.parse(Buffer.from(file.content, "base64").toString("utf8"));
+    return res.json({ ok: true, saved: true, path, savedAt: document.savedAt || null, fingerprint: sheetBackupFingerprint(document.character) });
+  } catch (error) {
+    console.error("[Cicatrizes] Erro ao consultar backup de ficha:", error);
+    return res.status(502).json({ error: "Falha ao consultar o backup da ficha no GitHub." });
+  }
 });
 app.post("/api/sheet-backup", async (req, res) => {
   if (!GITHUB_TOKEN) return res.status(503).json({ error: "Backup do GitHub não configurado. Configure GITHUB_TOKEN no Render." });

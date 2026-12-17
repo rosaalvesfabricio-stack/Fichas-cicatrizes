@@ -2169,3 +2169,19 @@ body.group-window-mode .group-roster{width:100%}
 .my-characters{display:flex;flex-direction:column;gap:16px}.my-character-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}.my-character-card{display:flex;gap:14px;min-width:0;padding:14px;border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-card);box-shadow:0 5px 18px #0003}.my-character-card .group-member-main{display:flex;flex-direction:column;align-items:flex-start;gap:8px}.my-character-card .btn{margin-top:5px}.my-character-group{margin:0;color:var(--text-muted);font-size:11px}.my-character-card .group-member-hp{width:100%}@media(max-width:560px){.my-character-card{gap:10px;padding:10px}.my-character-card .group-member-portrait{width:82px;min-width:82px;height:112px}}
 
 
+
+/* Indicador do backup individual no GitHub */
+.github-save-status{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:5px 9px;border:1px solid var(--border,#41464b);border-radius:999px;color:#b8bec4;background:rgba(20,22,24,.72);font-size:10px;font-weight:700;letter-spacing:.035em;white-space:nowrap}
+.github-save-status:before{content:"";width:7px;height:7px;margin-right:7px;border-radius:50%;background:#89919a}
+.github-save-status[data-state="dirty"]{color:#f0bd69;border-color:rgba(214,153,65,.45)}
+.github-save-status[data-state="dirty"]:before{background:#d99b42}
+.github-save-status[data-state="saving"]{color:#a9c8e8;border-color:rgba(91,145,194,.45)}
+.github-save-status[data-state="saving"]:before{background:#6da8d9;animation:github-save-pulse 1s infinite}
+.github-save-status[data-state="saved"]{color:#77d69a;border-color:rgba(65,175,105,.45)}
+.github-save-status[data-state="saved"]:before{background:#45bb72}
+.github-save-status[data-state="error"]{color:#ff8b80;border-color:rgba(210,75,65,.5)}
+.github-save-status[data-state="error"]:before{background:#e35d52}
+.btn-save-github{min-height:34px;white-space:nowrap}
+.btn-save-github:disabled{opacity:.58;cursor:not-allowed}
+@keyframes github-save-pulse{50%{opacity:.35}}
+@media(max-width:768px){.github-save-status{order:20}.btn-save-github{order:21}}

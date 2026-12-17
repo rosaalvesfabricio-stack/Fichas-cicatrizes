@@ -179,6 +179,65 @@ const SACRED_MIRACLE_FEATS = [
 
 
 let saveTimer: number | null = null;
+type GithubSaveState = "unknown" | "dirty" | "saving" | "saved" | "error";
+let githubSaveState: GithubSaveState = "unknown";
+let githubSavedFingerprint = "";
+let githubSavedMemberId = "";
+let githubStatusCheckKey = "";
+function getCharacterFingerprint(): string {
+  const value = JSON.stringify(character);
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
+  return (hash >>> 0).toString(16);
+}
+async function refreshGithubSaveStatus() {
+  const memberId = editingSavedGroupMember?.memberId || activeTokenId || "";
+  if (!memberId || character.characterType !== "PLAYER") {
+    setGithubSaveState("unknown", "Selecione uma ficha de jogador para consultar o GitHub.");
+    return;
+  }
+  const fingerprint = getCharacterFingerprint();
+  const checkKey = memberId + ":" + fingerprint;
+  if (githubStatusCheckKey === checkKey) return;
+  const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
+  if (!backendUrl) { setGithubSaveState("unknown", "Configure o backend para consultar o status no GitHub."); return; }
+  githubStatusCheckKey = checkKey;
+  try {
+    const response = await fetch(backendUrl + "/api/sheet-backup/" + encodeURIComponent(memberId));
+    const result = await response.json().catch(() => ({})) as { ok?: boolean; saved?: boolean; fingerprint?: string; savedAt?: string; error?: string };
+    if (!response.ok || !result.ok) throw new Error(result.error || "Não foi possível consultar o backup.");
+    if ((editingSavedGroupMember?.memberId || activeTokenId || "") !== memberId || getCharacterFingerprint() !== fingerprint) return;
+    if (result.saved && result.fingerprint === fingerprint) {
+      githubSavedFingerprint = fingerprint;
+      githubSavedMemberId = memberId;
+      setGithubSaveState("saved", result.savedAt ? "Último backup: " + new Date(result.savedAt).toLocaleString("pt-BR") : "Backup encontrado no GitHub.");
+    } else {
+      githubSavedMemberId = result.saved ? memberId : "";
+      setGithubSaveState("dirty", result.saved ? "Existe um backup anterior, mas a ficha atual tem alterações." : "Esta ficha ainda não possui backup no GitHub.");
+    }
+  } catch (error) {
+    githubStatusCheckKey = "";
+    setGithubSaveState("unknown", error instanceof Error ? error.message : "Não foi possível verificar o GitHub.");
+  }
+}
+function setGithubSaveState(state: GithubSaveState, detail = "") {
+  const currentMemberId = editingSavedGroupMember?.memberId || activeTokenId || "";
+  if (state === "saved" && githubSavedMemberId !== currentMemberId) state = "unknown";
+  else if (state === "saved" && githubSavedFingerprint !== getCharacterFingerprint()) state = "dirty";
+  githubSaveState = state;
+  const indicator = document.getElementById("github-save-status");
+  const button = document.getElementById("btn-save-github") as HTMLButtonElement | null;
+  const labels: Record<GithubSaveState, string> = {
+    unknown: "GitHub: não verificado", dirty: "GitHub: alterações pendentes",
+    saving: "GitHub: salvando…", saved: "GitHub: salvo", error: "GitHub: falha ao salvar"
+  };
+  if (indicator) { indicator.textContent = labels[state]; indicator.dataset.state = state; indicator.title = detail || labels[state]; }
+  if (button) {
+    button.disabled = state === "saving" || character.characterType !== "PLAYER";
+    button.textContent = state === "saving" ? "Salvando…" : "↑ Salvar no GitHub";
+    button.title = character.characterType !== "PLAYER" ? "O backup individual no GitHub está disponível para fichas de jogadores." : "Gravar uma cópia desta ficha no GitHub";
+  }
+}
 
 document.addEventListener("DOMContentLoaded", () => {
   const hpEditorParams = new URLSearchParams(window.location.search);
@@ -1659,6 +1718,8 @@ function renderTokenSelector() {
 }
 
 function scheduleSave() {
+  if (githubSaveState === "saved" && githubSavedFingerprint !== getCharacterFingerprint()) setGithubSaveState("dirty");
+  else if (githubSaveState === "unknown" || githubSaveState === "error") setGithubSaveState("dirty");
   saveLocalSheet(character);
   if (saveTimer) window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => {
@@ -1741,6 +1802,46 @@ async function persistSavedGroupMemberSheet(notify = false) {
       showSimpleToast("Ficha salva; backup pendente", error instanceof Error ? error.message : "Verifique a conexão do backend.");
     }
   } else queueSavedGroupGithubBackup(updatedSheet, editing);
+}
+
+async function saveCharacterToGithub() {
+  if (character.characterType !== "PLAYER") {
+    setGithubSaveState("error", "O backup individual no GitHub aceita fichas de jogadores.");
+    showSimpleToast("Backup indisponível", "O backup individual no GitHub aceita fichas de jogadores.");
+    return;
+  }
+  const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
+  if (!backendUrl) {
+    setGithubSaveState("error", "Configure o endereço do backend nas configurações.");
+    showSimpleToast("Backend não configurado", "Configure a URL do backend nas configurações da extensão.");
+    return;
+  }
+  setGithubSaveState("saving");
+  try {
+    if (editingSavedGroupMember) {
+      await persistSavedGroupMemberSheet(false);
+      if (savedGroupBackupTimer !== null) window.clearTimeout(savedGroupBackupTimer);
+      savedGroupBackupTimer = null;
+      pendingSavedGroupBackup = null;
+    } else if (obrReady && activeTokenId) {
+      await persistToOwlbearToken(false);
+    }
+    const memberId = editingSavedGroupMember?.memberId || activeTokenId;
+    if (!memberId) throw new Error("Selecione um token ou abra um personagem salvo para identificar a ficha.");
+    const response = await fetch(backendUrl + "/api/sheet-backup", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ memberId, playerName: character.player || playerName || "Jogador", character })
+    });
+    const result = await response.json().catch(() => ({})) as { ok?: boolean; path?: string; url?: string; error?: string };
+    if (!response.ok || !result.ok) throw new Error(result.error || "O backend não confirmou a gravação no GitHub.");
+    githubSavedFingerprint = getCharacterFingerprint();
+    githubSavedMemberId = memberId;
+    setGithubSaveState("saved", result.path ? "Salvo em " + result.path : "GitHub confirmou o backup.");
+    showSimpleToast("Ficha salva no GitHub", result.path || "O backup foi confirmado pelo GitHub.");
+  } catch (error) {
+    setGithubSaveState("error", error instanceof Error ? error.message : "Falha ao salvar no GitHub.");
+    showSimpleToast("Falha no backup do GitHub", error instanceof Error ? error.message : "Verifique o backend e tente novamente.");
+  }
 }
 
 async function persistToOwlbearToken(notify = false) {
@@ -2095,6 +2196,7 @@ function bindTopbarEvents() {
   document.getElementById("btn-sync")?.addEventListener("click", () => {
     persistToOwlbearToken(true);
   });
+  document.getElementById("btn-save-github")?.addEventListener("click", () => { void saveCharacterToGithub(); });
 
   document.getElementById("btn-mestre")?.addEventListener("click", () => {
     if (obrReady && playerRole !== "GM") return;
@@ -2139,6 +2241,8 @@ function bindTopbarEvents() {
       if (bestiaryKeyInput) localStorage.setItem(STORAGE_BESTIARY_UPLOAD_KEY, bestiaryKeyInput.value.trim());
       if (obrReady && playerRole === "GM" && backendUrl) void OBR.room.setMetadata({ [ROOM_BACKEND_URL_KEY]: backendUrl }).catch(error => console.warn("[Cicatrizes] Falha ao compartilhar backend:", error));
       showSimpleToast("Integração Salva", "Endereço do backend e chave do bestiário atualizados neste navegador.");
+      githubStatusCheckKey = "";
+      void refreshGithubSaveStatus();
     }
     modal?.classList.add("hidden");
   });
@@ -2168,6 +2272,8 @@ function bindTopbarEvents() {
 function renderAll() {
   if (!updateSheetAccessState()) return;
   updateKPIs();
+  setGithubSaveState(githubSaveState);
+  void refreshGithubSaveStatus();
   renderBasicColumn();
   renderTabContent();
 }
