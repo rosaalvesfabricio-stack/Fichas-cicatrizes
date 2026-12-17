@@ -1844,6 +1844,42 @@ async function saveCharacterToGithub() {
   }
 }
 
+async function syncTokenSheetToSavedGroups(token: Item, updatedSheet: CicatrizesCharacter) {
+  if (!obrReady) return;
+  const memberId = String(token.metadata[GROUP_MEMBER_ID_KEY] || token.id);
+  // Lê o estado atual da sala para incorporar a ficha sem reaproveitar uma
+  // lista de grupos que pode ter ficado desatualizada em outro participante.
+  const roomMetadata = await OBR.room.getMetadata();
+  const roomGroups = roomMetadata[ROOM_SAVED_GROUPS_KEY];
+  if (!Array.isArray(roomGroups)) return;
+  let changed = false;
+  const next = (roomGroups as SavedGroupRoster[]).map(group => {
+    let groupChanged = false;
+    const members = group.members.map(member => {
+      const identity = String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id);
+      if (identity !== memberId) return member;
+      const current = member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+      if (current && JSON.stringify(current) === JSON.stringify(updatedSheet)) return member;
+      changed = true;
+      groupChanged = true;
+      return { ...member, metadata: { ...member.metadata, [TOKEN_META_KEY]: JSON.parse(JSON.stringify(updatedSheet)) } } as Item;
+    });
+    return groupChanged ? { ...group, members, updatedAt: Date.now() } : group;
+  });
+  if (!changed) return;
+  await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: next });
+  savedGroupRosters = next;
+  const affected = next.find(group => group.members.some(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === memberId));
+  if (affected) {
+    queueSavedGroupGithubBackup(updatedSheet, {
+      groupId: affected.id,
+      memberId,
+      displayName: updatedSheet.name || String(token.name || "Personagem"),
+      returnTab: "grupo"
+    });
+  }
+}
+
 async function persistToOwlbearToken(notify = false) {
   saveLocalSheet(character);
   if (!obrReady || !activeTokenId) {
@@ -1873,8 +1909,9 @@ async function persistToOwlbearToken(notify = false) {
       }
       item.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(character));
     });
+    await syncTokenSheetToSavedGroups(latestToken, character);
     await syncAllHpBars();
-    if (notify) showSimpleToast("Ficha sincronizada", `Ficha de ${character.name || "Mercenário"} salva no token.`);
+    if (notify) showSimpleToast("Ficha sincronizada", `Ficha de ${character.name || "Mercenário"} salva no token e nos grupos salvos.`);
   } catch (error) {
     console.error("[Cicatrizes] Falha ao salvar ficha no token:", error);
     if (notify || playerRole !== "GM") {
