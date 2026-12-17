@@ -1,0 +1,381 @@
+{
+  "schemaVersion": 1,
+  "source": "Backup automático — Ficha de jogador Cicatrizes",
+  "memberId": "716704d9-6ee0-416a-891b-36a0984fb32b",
+  "playerName": "GM",
+  "character": {
+    "version": "0.9",
+    "pointCostVersion": 2,
+    "name": "Ronnan",
+    "player": "",
+    "race": "Humano",
+    "subrace": "",
+    "archetype": "Bárbaro",
+    "porteMode": "auto",
+    "deityOrPatron": "",
+    "origin": "",
+    "racialPassives": "Adaptabilidade Humana (+20 pontos iniciais de atributo; +1 Feito Inicial extra).",
+    "attributes": {
+      "FOR": 20,
+      "DES": 20,
+      "CON": 80,
+      "INT": 20,
+      "EDU": 20,
+      "CAR": 20,
+      "FE": 20,
+      "TAM": 50
+    },
+    "hpCurrent": 13,
+    "hpBonus": 0,
+    "hideHpBarForPlayers": false,
+    "showHpBar": false,
+    "characterType": "PLAYER",
+    "defBonus": 0,
+    "armorDef": 0,
+    "shieldDef": 0,
+    "armorRD": 0,
+    "rdDamageType": "",
+    "armorPenalties": "",
+    "initBonus": 0,
+    "armorInitPenalty": 0,
+    "moveBonus": 0,
+    "armorMovePenalty": 0,
+    "dmgBonusOverride": "",
+    "attacksPerTurn": 1,
+    "gracePoints": 10,
+    "graceMax": 10,
+    "sigilsCurrent": 6,
+    "sigilsMax": 6,
+    "formulasMaxBonus": 0,
+    "pactTitle": "",
+    "pactPayments": "",
+    "pactAffinity": 0,
+    "pactPatrons": [],
+    "usurpationAffinities": {
+      "natural": 0,
+      "fragment": 0,
+      "chain": 0
+    },
+    "elementalEnergyCurrent": 0,
+    "elementalEnergyMax": 0,
+    "elementalStyle": "",
+    "incarnateAxis": "",
+    "incarnateCorruption": 0,
+    "incarnateAttacks": [],
+    "combatActions": [],
+    "skills": [
+      {
+        "id": "sk_1",
+        "name": "Visão",
+        "attr": "INT",
+        "base": 25,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_2",
+        "name": "Ouvir",
+        "attr": "INT",
+        "base": 20,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_3",
+        "name": "Furtividade",
+        "attr": "DES",
+        "base": 20,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_4",
+        "name": "Atletismo",
+        "attr": "FOR",
+        "base": 20,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Física"
+      },
+      {
+        "id": "sk_5",
+        "name": "Acrobacia",
+        "attr": "DES",
+        "base": 15,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Física"
+      },
+      {
+        "id": "sk_6",
+        "name": "Sobrevivência",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_7",
+        "name": "Navegação",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_8",
+        "name": "Rastreamento",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_9",
+        "name": "Esquiva",
+        "attr": "DES",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Combate"
+      },
+      {
+        "id": "sk_10",
+        "name": "Vigor",
+        "attr": "CON",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Física"
+      },
+      {
+        "id": "sk_11",
+        "name": "Persuasão",
+        "attr": "CAR",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_12",
+        "name": "Enganação",
+        "attr": "CAR",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_13",
+        "name": "Intimidação",
+        "attr": "CAR",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_14",
+        "name": "Intuição",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_15",
+        "name": "Etiqueta",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_16",
+        "name": "Liderança",
+        "attr": "CAR",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_17",
+        "name": "Religião",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_18",
+        "name": "Ocultismo",
+        "attr": "INT",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_19",
+        "name": "Arcano",
+        "attr": "INT",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_20",
+        "name": "História",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_21",
+        "name": "Natureza",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_22",
+        "name": "Investigação",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_23",
+        "name": "Idiomas",
+        "attr": "EDU",
+        "base": 1,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_24",
+        "name": "Primeiros Socorros",
+        "attr": "EDU",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_25",
+        "name": "Medicina",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_26",
+        "name": "Arrombamento",
+        "attr": "DES",
+        "base": 1,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_27",
+        "name": "Arremesso",
+        "attr": "DES",
+        "base": 15,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Combate"
+      }
+    ],
+    "crafts": [
+      {
+        "id": "auto_magic_mg_1797354251617",
+        "name": "Promessa de Autoridade",
+        "type": "Ofício",
+        "attr": "CAR",
+        "points": 0,
+        "bonus": 0,
+        "notes": "Pacto Infernal • Melhoria — Categoria: Melhoria; Pagamento: • Patrono Nível 1: Entregue 200 moedas de ouro, um favor social relevante ou prometer servir ao infernal.. • Patrono Nível 2: +100 moedas de ouro ou um favor adicional que comprometa sua reputação local. • Patrono Nível 3: +250 moedas de ouro e um favor que envolva corromper ou manipular uma figura de autoridade. • Patrono Nível 4: +500 moedas de ouro, um juramento vinculante de obediência política e a entrega de um segredo comprometedor seu ou de um aliado. • Patrono Nível 5: +1.000 moedas de ouro, servidão contratual permanente ao infernal e a obrigação de arruinar socialmente um inocente ou aliado. Efeito: Escolha 1 perícia social ao adquirir este pacto. • No nível 1, essa perícia recebe +10. • No nível 3, o bônus sobe para +15. • No nível 5, o bônus sobe para +20 e você pode com uma açao padrao impor uma ordem simples que não o cause dano direto com uma ação padrão de duração em um alvo a até 6 metros que falhe em um teste de carisma. • No nível 7, o bônus sobe para +25 e vantagem, e você pode com uma açao padrão impor uma ordem que não o cause dano direto com uma ação padrão de duração em um alvo a até 9 metros que falhe em um teste de carisma com desvantagem. • No nível 9, o bônus sobe para +30 e vantagem, e você pode com uma ação padrao impor uma ordem simples que não o cause dano direto com um turno completo de duração em um alvo a até 9 metros que falhe em um teste de carisma com desvantagem.",
+        "attackSourceKey": "magic:mg_1797354251617",
+        "attackDamage": "",
+        "attackMode": "normal",
+        "includeBD": false
+      }
+    ],
+    "sessionMarks": {
+      "skills": [],
+      "crafts": [],
+      "craftNotes": ""
+    },
+    "scars": [],
+    "conditions": "",
+    "marcosTemp": 0,
+    "marcos": {
+      "Combatente": 0,
+      "Batedor": 0,
+      "Social": 0,
+      "Geral": 0,
+      "Sagrado": 0,
+      "Encarnado": 0,
+      "Erudito": 0,
+      "Arcano": 0,
+      "Livre": 0,
+      "DadosMelhoria": 0
+    },
+    "feats": [],
+    "magics": [
+      {
+        "id": "mg_1797354251617",
+        "name": "Promessa de Autoridade",
+        "type": "Pacto",
+        "cost": "Pagamento variável por nível do patrono",
+        "effect": "Pacto Infernal • Melhoria — Categoria: Melhoria; Pagamento: • Patrono Nível 1: Entregue 200 moedas de ouro, um favor social relevante ou prometer servir ao infernal.. • Patrono Nível 2: +100 moedas de ouro ou um favor adicional que comprometa sua reputação local. • Patrono Nível 3: +250 moedas de ouro e um favor que envolva corromper ou manipular uma figura de autoridade. • Patrono Nível 4: +500 moedas de ouro, um juramento vinculante de obediência política e a entrega de um segredo comprometedor seu ou de um aliado. • Patrono Nível 5: +1.000 moedas de ouro, servidão contratual permanente ao infernal e a obrigação de arruinar socialmente um inocente ou aliado. Efeito: Escolha 1 perícia social ao adquirir este pacto. • No nível 1, essa perícia recebe +10. • No nível 3, o bônus sobe para +15. • No nível 5, o bônus sobe para +20 e você pode com uma açao padrao impor uma ordem simples que não o cause dano direto com uma ação padrão de duração em um alvo a até 6 metros que falhe em um teste de carisma. • No nível 7, o bônus sobe para +25 e vantagem, e você pode com uma açao padrão impor uma ordem que não o cause dano direto com uma ação padrão de duração em um alvo a até 9 metros que falhe em um teste de carisma com desvantagem. • No nível 9, o bônus sobe para +30 e vantagem, e você pode com uma ação padrao impor uma ordem simples que não o cause dano direto com um turno completo de duração em um alvo a até 9 metros que falhe em um teste de carisma com desvantagem."
+      }
+    ],
+    "coins": {
+      "po": 10,
+      "pl": 0,
+      "pp": 0,
+      "pc": 0
+    },
+    "items": [],
+    "mount": {
+      "name": "",
+      "type": "",
+      "hpCurrent": 0,
+      "hpMax": 0,
+      "rd": 0,
+      "move": "15 m",
+      "saddleReserve": 0
+    },
+    "notes": {
+      "concept": "",
+      "vowsAndTaboos": "",
+      "contacts": "",
+      "backstory": ""
+    },
+    "combatActionsCollapsed": false
+  },
+  "savedAt": "2026-12-17T23:10:25.654Z"
+}
