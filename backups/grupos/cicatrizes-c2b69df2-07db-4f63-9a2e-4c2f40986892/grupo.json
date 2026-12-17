@@ -5,18 +5,10 @@
     "id": "c2b69df2-07db-4f63-9a2e-4c2f40986892",
     "name": "Cicatrizes",
     "createdAt": 1797546630974,
-    "updatedAt": 1797549149174
+    "updatedAt": 1797549160908
   },
-  "memberCount": 3,
+  "memberCount": 2,
   "members": [
-    {
-      "memberId": "776c9381-95ab-4baa-914c-d6a7111e92ce",
-      "characterName": "Aleijadinho",
-      "playerName": "",
-      "tokenName": "Aleijadinho",
-      "characterType": "PLAYER",
-      "file": "backups/grupos/cicatrizes-c2b69df2-07db-4f63-9a2e-4c2f40986892/personagens/aleijadinho-sem-jogador-776c9381-95ab-4baa-914c-d6a7111e92ce.json"
-    },
     {
       "memberId": "422be02d-c540-4584-a0a9-1dadf705a5e4",
       "characterName": "Elmo",
@@ -34,5 +26,5 @@
       "file": "backups/grupos/cicatrizes-c2b69df2-07db-4f63-9a2e-4c2f40986892/personagens/ronnan-sem-jogador-716704d9-6ee0-416a-891b-36a0984fb32b.json"
     }
   ],
-  "savedAt": "2026-12-17T23:12:33.268Z"
+  "savedAt": "2026-12-17T23:12:44.742Z"
 }
