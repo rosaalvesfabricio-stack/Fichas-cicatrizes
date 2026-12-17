@@ -2164,3 +2164,6 @@ body.group-window-mode .topbar-actions>*:not(#btn-close-sheet){display:none!impo
 body.group-window-mode #btn-close-sheet{margin-left:auto}
 body.group-window-mode .brand-sub{display:none}
 body.group-window-mode .group-roster{width:100%}
+
+
+.my-characters{display:flex;flex-direction:column;gap:16px}.my-character-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}.my-character-card{display:flex;gap:14px;min-width:0;padding:14px;border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-card);box-shadow:0 5px 18px #0003}.my-character-card .group-member-main{display:flex;flex-direction:column;align-items:flex-start;gap:8px}.my-character-card .btn{margin-top:5px}.my-character-group{margin:0;color:var(--text-muted);font-size:11px}.my-character-card .group-member-hp{width:100%}@media(max-width:560px){.my-character-card{gap:10px;padding:10px}.my-character-card .group-member-portrait{width:82px;min-width:82px;height:112px}}
