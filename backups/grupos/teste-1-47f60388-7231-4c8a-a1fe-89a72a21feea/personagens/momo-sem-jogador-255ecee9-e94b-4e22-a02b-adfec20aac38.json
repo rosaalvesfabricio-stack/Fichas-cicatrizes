@@ -8,7 +8,7 @@
   "playerName": "",
   "characterName": "MOMO",
   "characterType": "PLAYER",
-  "savedAt": "2026-12-17T20:55:36.797Z",
+  "savedAt": "2026-12-17T20:55:54.415Z",
   "sheet": {
     "version": "0.9",
     "pointCostVersion": 2,
@@ -31,8 +31,8 @@
       "FE": 20,
       "TAM": 50
     },
-    "hpCurrent": 7,
-    "hpBonus": 0,
+    "hpCurrent": 10,
+    "hpBonus": 17,
     "hideHpBarForPlayers": false,
     "showHpBar": true,
     "characterType": "PLAYER",
@@ -393,8 +393,8 @@
           "FE": 20,
           "TAM": 50
         },
-        "hpCurrent": 7,
-        "hpBonus": 0,
+        "hpCurrent": 10,
+        "hpBonus": 17,
         "hideHpBarForPlayers": false,
         "showHpBar": true,
         "characterType": "PLAYER",
