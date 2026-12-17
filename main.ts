@@ -758,7 +758,7 @@ function initOwlbearSDK() {
     OBR.party.onChange(() => void refreshRoomPlayers());
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
-    const iconUrl = new URL("./icon.svg?v=0.9.33", window.location.href).href;
+    const iconUrl = new URL("./icon.svg?v=0.9.47", window.location.href).href;
 
     // Atalho da Mesa permanece separado da navegação da ficha.
     // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -2179,7 +2179,7 @@ function updateSheetAccessState(): boolean {
       activeTokenId = accessibleToken?.id || null;
       if (accessibleToken?.sheet) {
         character = hydrateCharacter(accessibleToken.sheet);
-      } else {
+      } else if (currentTab !== "grupo" && currentTab !== "meus-personagens" && !editingSavedGroupMember) {
         // Sem token acessível na cena, jogadores entram diretamente na biblioteca
         // de fichas salvas para não ficarem presos na tela "Nenhuma ficha vinculada".
         currentTab = "meus-personagens";
