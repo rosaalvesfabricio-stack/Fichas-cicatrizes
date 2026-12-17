@@ -250,7 +250,7 @@ function initHpEditor(tokenId: string | null) {
       const token = items[0];
       const raw = token?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
       if (!token || !raw) throw new Error("A ficha deste token não foi encontrada.");
-      if (!canAccessCharacterSheet(raw, token.createdUserId)) throw new Error("Acesso negado: você só pode editar o HP do seu próprio personagem. NPCs e personagens de outros jogadores são exclusivos do Mestre.");
+      if (!canAccessCharacterSheet(raw, token.createdUserId, Array.isArray(token.metadata[EDIT_ACCESS_KEY]) ? token.metadata[EDIT_ACCESS_KEY] as string[] : [])) throw new Error("Acesso negado: você só pode editar o HP do seu próprio personagem. NPCs e personagens de outros jogadores são exclusivos do Mestre.");
       const sheet = hydrateCharacter(raw);
       const maxHp = Math.max(1, calculateDerivedStats(sheet).hpMax);
       const currentInput = document.getElementById("hp-editor-current") as HTMLInputElement;
@@ -883,7 +883,7 @@ function initOwlbearSDK() {
         if (!token) return;
         const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
         if (!sheet) { showSimpleToast("Ficha ausente", "Este token não possui ficha Cicatrizes."); return; }
-        if (playerRole !== "GM" && !canAccessCharacterSheet(sheet, token.createdUserId)) {
+        if (playerRole !== "GM" && !canAccessCharacterSheet(sheet, token.createdUserId, Array.isArray(token.metadata[EDIT_ACCESS_KEY]) ? token.metadata[EDIT_ACCESS_KEY] as string[] : [])) {
           showSimpleToast("Acesso negado", "Você só pode editar o HP do seu próprio personagem. NPCs e personagens de outros jogadores são exclusivos do Mestre.");
           return;
         }
@@ -1602,7 +1602,7 @@ function renderTokenSelector() {
 
   const isPlayerInRoom = obrReady && playerRole !== "GM";
   const available = sceneTokens.filter(tk =>
-    tk.hasSheet && (playerRole === "GM" || canAccessCharacterSheet(tk.sheet, tk.ownerId))
+    tk.hasSheet && (playerRole === "GM" || canAccessCharacterSheet(tk.sheet, tk.ownerId, tk.editAccessIds))
   );
   const options: string[] = [];
   if (!isPlayerInRoom) options.push(`<option value="local">Ficha Local (Navegador)</option>`);
@@ -1945,7 +1945,7 @@ function bindTopbarEvents() {
       return;
     }
     const found = sceneTokens.find((t) => t.id === val);
-    if (!found || !canAccessCharacterSheet(found.sheet, found.ownerId)) {
+    if (!found || !canAccessCharacterSheet(found.sheet, found.ownerId, found.editAccessIds)) {
       tokenSelect.value = activeTokenId || "";
       showSimpleToast("Ficha não vinculada a você", "Você só pode abrir fichas vinculadas ao seu jogador.");
       return;
@@ -2068,7 +2068,7 @@ function bindTopbarEvents() {
   document.getElementById("btn-my-groups")?.addEventListener("click", () => {
     if (playerRole === "GM") return;
     const groups = savedGroupRosters.filter(group => group.members.some(member =>
-      canAccessCharacterSheet(member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, member.createdUserId)
+      canAccessCharacterSheet(member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, member.createdUserId, Array.isArray(member.metadata[EDIT_ACCESS_KEY]) ? member.metadata[EDIT_ACCESS_KEY] as string[] : [])
     ));
     if (!groups.length) {
       showSimpleToast("Nenhum grupo encontrado", "O Mestre ainda não salvou grupos com fichas vinculadas ao seu jogador.");
@@ -2164,7 +2164,7 @@ function updateSheetAccessState(): boolean {
   );
   const browsingMyGroups = obrReady && playerRole !== "GM" && currentTab === "grupo" && hasOwnedSavedGroup;
   const hasAccess = !obrReady || playerRole === "GM" || browsingMyGroups || Boolean(
-    activeTokenId && sceneTokens.some(token => token.id === activeTokenId && canAccessCharacterSheet(token.sheet, token.ownerId))
+    activeTokenId && sceneTokens.some(token => token.id === activeTokenId && canAccessCharacterSheet(token.sheet, token.ownerId, token.editAccessIds))
   );
   if (layout) layout.hidden = !hasAccess;
   if (emptyState) emptyState.hidden = hasAccess;
@@ -5871,7 +5871,7 @@ function renderTabGrupo(): string {
       </article>`;
   }).join("");
   const mySavedGroups = playerRole !== "GM" ? savedGroupRosters.filter(group =>
-    group.members.some(item => canAccessCharacterSheet(item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, item.createdUserId))
+    group.members.some(item => canAccessCharacterSheet(item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, item.createdUserId, Array.isArray(item.metadata[EDIT_ACCESS_KEY]) ? item.metadata[EDIT_ACCESS_KEY] as string[] : []))
   ) : [];
   if (playerRole !== "GM" && !mySavedGroups.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = mySavedGroups[0]?.id || "";
   const selectedSavedGroup = savedGroupRosters.find(group => group.id === selectedSavedGroupId);
@@ -5881,7 +5881,7 @@ function renderTabGrupo(): string {
     ${selectedSavedGroup && mySavedGroups.some(group => group.id === selectedSavedGroup.id) ? `<div class="group-roster-header"><div><h3 class="section-title">${escapeHtml(selectedSavedGroup.name)}</h3><p class="section-sub">Integrantes registrados neste grupo salvo.</p></div><span class="group-member-count">${selectedSavedGroup.members.length} MEMBROS</span></div>
       <div class="group-member-grid">${selectedSavedGroup.members.map((item,index) => {
         const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-        const allowed = Boolean(sheet && canAccessCharacterSheet(sheet,item.createdUserId));
+        const allowed = Boolean(sheet && canAccessCharacterSheet(sheet,item.createdUserId,Array.isArray(item.metadata[EDIT_ACCESS_KEY]) ? item.metadata[EDIT_ACCESS_KEY] as string[] : []));
         const data = sheet ? hydrateCharacter(sheet) : null;
         const stats = data ? calculateDerivedStats(data) : null;
         const portrait = data?.notes.portraitImage || "";
@@ -6312,7 +6312,7 @@ function renderTabMesa(): string {
     const st=calculateDerivedStats(s);
     const npc=s.characterType==="NPC";
     const canSee=playerRole==="GM" || !npc;
-    const canEditHp=playerRole==="GM" || canAccessCharacterSheet(s,t.ownerId);
+    const canEditHp=playerRole==="GM" || canAccessCharacterSheet(s,t.ownerId,t.editAccessIds);
     const hpControl = canEditHp
       ? `<label class="initiative-hp-edit">PV <input type="number" step="1" data-initiative-hp="${escapeHtml(t.id)}" value="${s.hpCurrent}" aria-label="HP atual de ${escapeHtml(s.name || t.name)}"/> / ${st.hpMax}</label>
          <span class="initiative-hp-adjust"><input type="text" data-hp-adjustment="${escapeHtml(t.id)}" placeholder="+5 ou -1d8" aria-label="Fórmula de ajuste de HP"/><button type="button" class="mini-d100" data-apply-hp-adjustment="${escapeHtml(t.id)}">Aplicar</button></span>`
@@ -6601,7 +6601,7 @@ function bindTabMesaEvents() {
   }));
   document.getElementById("btn-refresh-party")?.addEventListener("click",()=>void refreshSceneTokens());
   document.querySelectorAll<HTMLInputElement>("[data-initiative-hp]").forEach(input=>input.addEventListener("change",async()=>{
-    if(playerRole!=="GM" && !sceneTokens.some(t=>t.id===input.dataset.initiativeHp && canAccessCharacterSheet(t.sheet,t.ownerId)))return;
+    if(playerRole!=="GM" && !sceneTokens.some(t=>t.id===input.dataset.initiativeHp && canAccessCharacterSheet(t.sheet,t.ownerId,t.editAccessIds)))return;
     const token=sceneTokens.find(t=>t.id===input.dataset.initiativeHp);
     if(!token?.sheet)return;
     const current=Number(input.value);
@@ -6616,7 +6616,7 @@ function bindTabMesaEvents() {
   document.querySelectorAll<HTMLButtonElement>("[data-apply-hp-adjustment]").forEach(button=>button.addEventListener("click",async()=>{
     const tokenId=button.dataset.applyHpAdjustment!;
     const token=sceneTokens.find(t=>t.id===tokenId);
-    if(!token?.sheet || (playerRole!=="GM" && !canAccessCharacterSheet(token.sheet,token.ownerId)))return;
+    if(!token?.sheet || (playerRole!=="GM" && !canAccessCharacterSheet(token.sheet,token.ownerId,token.editAccessIds)))return;
     const field=document.querySelector<HTMLInputElement>(`[data-hp-adjustment="${tokenId}"]`);
     const adjustment=parseHpAdjustment(field?.value || "");
     if(!adjustment){showSimpleToast("Fórmula inválida","Use +5, -8, +1d8 ou -2d6+3.");return;}
