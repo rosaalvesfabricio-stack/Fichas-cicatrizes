@@ -2167,3 +2167,18 @@ body.group-window-mode .group-roster{width:100%}
 
 
 .my-characters{display:flex;flex-direction:column;gap:16px}.my-character-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}.my-character-card{display:flex;gap:14px;min-width:0;padding:14px;border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-card);box-shadow:0 5px 18px #0003}.my-character-card .group-member-main{display:flex;flex-direction:column;align-items:flex-start;gap:8px}.my-character-card .btn{margin-top:5px}.my-character-group{margin:0;color:var(--text-muted);font-size:11px}.my-character-card .group-member-hp{width:100%}@media(max-width:560px){.my-character-card{gap:10px;padding:10px}.my-character-card .group-member-portrait{width:82px;min-width:82px;height:112px}}
+
+
+/* Meus Personagens é uma janela autônoma, sem elementos da ficha individual. */
+body.my-characters-window-mode #sheet-layout{display:block;width:100%;max-width:none;padding:0;margin:0}
+body.my-characters-window-mode #sheet-layout>.basic-column,
+body.my-characters-window-mode #sheet-layout .sheet-tabs,
+body.my-characters-window-mode .mobile-menu-row,
+body.my-characters-window-mode #no-owned-sheet{display:none!important}
+body.my-characters-window-mode #sheet-layout>.tab-column{display:block;width:100%;min-width:0;max-width:none}
+body.my-characters-window-mode #sheet-layout #tab-content{display:block;width:100%;max-width:none;margin:0;padding:18px}
+body.my-characters-window-mode .topbar{position:sticky;top:0;z-index:20;justify-content:space-between}
+body.my-characters-window-mode .topbar-actions>*:not(#btn-close-sheet){display:none!important}
+body.my-characters-window-mode #btn-close-sheet{display:inline-flex;margin-left:auto}
+body.my-characters-window-mode .brand-sub{display:none}
+body.my-characters-window-mode .app-shell{width:100%;max-width:none;min-height:100vh}
