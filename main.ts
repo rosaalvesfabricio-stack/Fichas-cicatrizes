@@ -982,6 +982,7 @@ function initOwlbearSDK() {
     if (Array.isArray(storedGroups)) {
       savedGroupRosters = storedGroups as SavedGroupRoster[];
       selectedSavedGroupId = savedGroupRosters[0]?.id || "";
+      if (currentTab === "meus-personagens") renderTabContent();
     }
     // Recupera os modelos do GitHub ao entrar em qualquer sala; não depende da metadata local.
     void restoreSavedGroupsFromGithub(false);
@@ -2176,12 +2177,20 @@ function updateSheetAccessState(): boolean {
         token.hasSheet && canAccessCharacterSheet(token.sheet, token.ownerId, token.editAccessIds)
       );
       activeTokenId = accessibleToken?.id || null;
-      if (accessibleToken?.sheet) character = hydrateCharacter(accessibleToken.sheet);
+      if (accessibleToken?.sheet) {
+        character = hydrateCharacter(accessibleToken.sheet);
+      } else {
+        // Sem token acessível na cena, jogadores entram diretamente na biblioteca
+        // de fichas salvas para não ficarem presos na tela "Nenhuma ficha vinculada".
+        currentTab = "meus-personagens";
+        document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach(tab => tab.classList.toggle("active", tab.dataset.tab === "meus-personagens"));
+      }
     }
   }
 
-  // A lista de grupos salvos é uma ferramenta administrativa exclusiva do Mestre.
-  const hasAccess = !obrReady || playerRole === "GM" || currentTab === "meus-personagens" || Boolean(editingSavedGroupMember) || Boolean(
+  // Jogadores podem abrir a aba pública da formação e a biblioteca pessoal;
+  // ferramentas de modelos salvos continuam renderizadas somente para o Mestre.
+  const hasAccess = !obrReady || playerRole === "GM" || currentTab === "grupo" || currentTab === "meus-personagens" || Boolean(editingSavedGroupMember) || Boolean(
     activeTokenId && sceneTokens.some(token =>
       token.id === activeTokenId && canAccessCharacterSheet(token.sheet, token.ownerId, token.editAccessIds)
     )
