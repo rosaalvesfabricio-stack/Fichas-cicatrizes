@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "source": "Backup automático de grupo — Cicatrizes",
+  "group": {
+    "id": "e347392c-c5a2-4bd7-826d-17afd8f8048e",
+    "name": "Grupo foda",
+    "createdAt": 1797541344281,
+    "updatedAt": 1797541344281
+  },
+  "memberCount": 4,
+  "members": [
+    {
+      "memberId": "8e87ccd4-ebbf-4313-9d3d-e53de7cb5048",
+      "characterName": "Pidão",
+      "playerName": "",
+      "tokenName": "Token_2 (3)",
+      "characterType": "PLAYER",
+      "file": "backups/grupos/grupo-foda-e347392c-c5a2-4bd7-826d-17afd8f8048e/personagens/pidao-sem-jogador-8e87ccd4-ebbf-4313-9d3d-e53de7cb5048.json"
+    },
+    {
+      "memberId": "7f8ddb25-d0c2-44bb-90bf-aac376c2b40f",
+      "characterName": "JOsé Medeiro Lima",
+      "playerName": "Draguiin",
+      "tokenName": "Jao",
+      "characterType": "NPC",
+      "file": "backups/grupos/grupo-foda-e347392c-c5a2-4bd7-826d-17afd8f8048e/personagens/jose-medeiro-lima-draguiin-7f8ddb25-d0c2-44bb-90bf-aac376c2b40f.json"
+    },
+    {
+      "memberId": "011ff58d-0ae4-4bf8-aa76-2689b0e87f5e",
+      "characterName": "Horror do Abismo",
+      "playerName": "",
+      "tokenName": "Wyvern Large Scale200 Dragon 06",
+      "characterType": "NPC",
+      "file": "backups/grupos/grupo-foda-e347392c-c5a2-4bd7-826d-17afd8f8048e/personagens/horror-do-abismo-sem-jogador-011ff58d-0ae4-4bf8-aa76-2689b0e87f5e.json"
+    },
+    {
+      "memberId": "4e020842-0aa1-4116-b765-db9ec349a4c4",
+      "characterName": "MOMO",
+      "playerName": "",
+      "tokenName": "Token 3",
+      "characterType": "PLAYER",
+      "file": "backups/grupos/grupo-foda-e347392c-c5a2-4bd7-826d-17afd8f8048e/personagens/momo-sem-jogador-4e020842-0aa1-4116-b765-db9ec349a4c4.json"
+    }
+  ],
+  "savedAt": "2026-12-17T21:02:29.426Z"
+}
