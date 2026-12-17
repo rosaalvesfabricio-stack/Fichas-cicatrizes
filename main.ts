@@ -760,17 +760,9 @@ function initOwlbearSDK() {
 
     const iconUrl = new URL("./icon.svg?v=0.9.33", window.location.href).href;
 
-    // Atalho separado na barra de ferramentas do Owlbear para abrir direto na aba Mesa.
-    // A Action principal do manifest continua abrindo a ficha normalmente.
-    // A janela secundária já foi aberta pelo atalho; não registrar a ferramenta
-    // novamente dentro do próprio popover da Mesa.
-    // Atalho de Grupo nos controles do Owlbear. Abre um popover independente
-    // da ficha, preservando o estado e as permissões do grupo na própria sala.
-    if (!["grupo", "mesa"].includes(new URLSearchParams(window.location.search).get("tab") || "")) {
-      await OBR.tool.create({
-    }
-
-    if (!["mesa", "grupo"].includes(new URLSearchParams(window.location.search).get("tab") || "")) {
+    // Atalho da Mesa permanece separado da navegação da ficha.
+    // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
+    if (new URLSearchParams(window.location.search).get("tab") !== "mesa") {
       await OBR.tool.create({
         id: `${EXT_ID}/mesa-shortcut`,
         icons: [{ icon: iconUrl, label: "Abrir Mesa Cicatrizes" }],
