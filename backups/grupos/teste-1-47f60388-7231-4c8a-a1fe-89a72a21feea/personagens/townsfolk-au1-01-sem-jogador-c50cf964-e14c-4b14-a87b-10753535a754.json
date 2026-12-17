@@ -1,0 +1,860 @@
+{
+  "schemaVersion": 1,
+  "groupId": "47f60388-7231-4c8a-a1fe-89a72a21feea",
+  "groupName": "teste 1",
+  "memberId": "c50cf964-e14c-4b14-a87b-10753535a754",
+  "tokenId": "c50cf964-e14c-4b14-a87b-10753535a754",
+  "tokenName": "Townsfolk AU1 01",
+  "playerName": "",
+  "characterName": "Townsfolk AU1 01",
+  "characterType": "PLAYER",
+  "savedAt": "2026-12-17T03:27:11.316Z",
+  "sheet": {
+    "version": "0.9",
+    "name": "Townsfolk AU1 01",
+    "player": "",
+    "race": "Humano",
+    "subrace": "",
+    "archetype": "Bárbaro",
+    "porteMode": "auto",
+    "deityOrPatron": "",
+    "origin": "",
+    "racialPassives": "Adaptabilidade Humana (+20 pontos iniciais de atributo; +1 Feito Inicial extra).",
+    "attributes": {
+      "FOR": 20,
+      "DES": 20,
+      "CON": 20,
+      "INT": 20,
+      "EDU": 20,
+      "CAR": 20,
+      "FE": 20,
+      "TAM": 50
+    },
+    "hpCurrent": 5,
+    "hpBonus": 0,
+    "hideHpBarForPlayers": false,
+    "showHpBar": true,
+    "characterType": "PLAYER",
+    "defBonus": 0,
+    "armorDef": 0,
+    "shieldDef": 0,
+    "armorRD": 0,
+    "rdDamageType": "",
+    "armorPenalties": "",
+    "initBonus": 0,
+    "armorInitPenalty": 0,
+    "moveBonus": 0,
+    "armorMovePenalty": 0,
+    "dmgBonusOverride": "",
+    "attacksPerTurn": 1,
+    "gracePoints": 10,
+    "graceMax": 10,
+    "sigilsCurrent": 6,
+    "sigilsMax": 6,
+    "formulasMaxBonus": 0,
+    "pactTitle": "",
+    "pactPayments": "",
+    "pactAffinity": 0,
+    "elementalEnergyCurrent": 0,
+    "elementalEnergyMax": 0,
+    "elementalStyle": "",
+    "incarnateAxis": "",
+    "incarnateCorruption": 0,
+    "incarnateAttacks": [],
+    "skills": [
+      {
+        "id": "sk_1",
+        "name": "Visão",
+        "attr": "INT",
+        "base": 25,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_2",
+        "name": "Ouvir",
+        "attr": "INT",
+        "base": 20,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_3",
+        "name": "Furtividade",
+        "attr": "DES",
+        "base": 20,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_4",
+        "name": "Atletismo",
+        "attr": "FOR",
+        "base": 20,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Física"
+      },
+      {
+        "id": "sk_5",
+        "name": "Acrobacia",
+        "attr": "DES",
+        "base": 15,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Física"
+      },
+      {
+        "id": "sk_6",
+        "name": "Sobrevivência",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_7",
+        "name": "Navegação",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_8",
+        "name": "Rastreamento",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_9",
+        "name": "Esquiva",
+        "attr": "DES",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Combate"
+      },
+      {
+        "id": "sk_10",
+        "name": "Vigor",
+        "attr": "CON",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Física"
+      },
+      {
+        "id": "sk_11",
+        "name": "Persuasão",
+        "attr": "CAR",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_12",
+        "name": "Enganação",
+        "attr": "CAR",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_13",
+        "name": "Intimidação",
+        "attr": "CAR",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_14",
+        "name": "Intuição",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_15",
+        "name": "Etiqueta",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_16",
+        "name": "Liderança",
+        "attr": "CAR",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_17",
+        "name": "Religião",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_18",
+        "name": "Ocultismo",
+        "attr": "INT",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_19",
+        "name": "Arcano",
+        "attr": "INT",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_20",
+        "name": "História",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_21",
+        "name": "Natureza",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_22",
+        "name": "Investigação",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_23",
+        "name": "Idiomas",
+        "attr": "EDU",
+        "base": 1,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_24",
+        "name": "Primeiros Socorros",
+        "attr": "EDU",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_25",
+        "name": "Medicina",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_26",
+        "name": "Arrombamento",
+        "attr": "DES",
+        "base": 1,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_27",
+        "name": "Arremesso",
+        "attr": "DES",
+        "base": 15,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Combate"
+      }
+    ],
+    "crafts": [
+      {
+        "id": "auto_item_it_1797336543902_02k",
+        "name": "Luva Lâminada",
+        "type": "Arma",
+        "attr": "DES",
+        "points": 0,
+        "bonus": 0,
+        "notes": "— • Corpo a corpo • Leve • Fina • Oculta",
+        "attackSourceKey": "item:it_1797336543902_02k",
+        "attackDamage": "1d4+1",
+        "attackMode": "normal",
+        "includeBD": false
+      }
+    ],
+    "scars": [],
+    "conditions": "",
+    "marcosTemp": 0,
+    "marcos": {
+      "Combatente": 0,
+      "Batedor": 0,
+      "Social": 0,
+      "Geral": 0,
+      "Sagrado": 0,
+      "Encarnado": 0,
+      "Erudito": 0,
+      "Arcano": 0,
+      "Livre": 0,
+      "DadosMelhoria": 0
+    },
+    "feats": [],
+    "magics": [],
+    "coins": {
+      "po": 10,
+      "pp": 0,
+      "pc": 0,
+      "pl": 0
+    },
+    "items": [
+      {
+        "id": "it_1797336543902_02k",
+        "name": "Luva Lâminada",
+        "itemType": "Arma",
+        "qty": 1,
+        "weight": "—",
+        "charges": "—",
+        "notes": "HP da arma: 6. Família — Habilidade de Família — Aperto Mortal: Você recebe +5 no Acerto com Armas de Punho contra alvo agarrado, caído ou adjacente a parede, coluna, mobília pesada ou obstáculo grande. Habilidades individuais: Mão Oculta. +10 para esconder sob roupa larga ou traje de viagem. Corte de Pulso. Em acerto, o alvo não pode fazer Ataque de Oportunidade até o próximo turno.",
+        "equipped": false,
+        "damage": "1d4+1",
+        "damageType": "—",
+        "range": "Corpo a corpo",
+        "weaponAttr": "DES",
+        "traits": [
+          "Leve",
+          "Fina",
+          "Oculta"
+        ],
+        "weaponConfigId": "manual_weapon_luva_laminada",
+        "weaponFamilyAbility": ""
+      }
+    ],
+    "mount": {
+      "name": "",
+      "type": "",
+      "hpCurrent": 0,
+      "hpMax": 0,
+      "rd": 0,
+      "move": "15 m",
+      "saddleReserve": 0
+    },
+    "notes": {
+      "concept": "",
+      "vowsAndTaboos": "",
+      "contacts": "",
+      "backstory": ""
+    },
+    "pointCostVersion": 2,
+    "pactPatrons": [],
+    "usurpationAffinities": {
+      "natural": 0,
+      "fragment": 0,
+      "chain": 0
+    },
+    "combatActions": [],
+    "sessionMarks": {
+      "skills": [],
+      "crafts": [],
+      "craftNotes": ""
+    },
+    "combatActionsCollapsed": false
+  },
+  "token": {
+    "type": "IMAGE",
+    "id": "c50cf964-e14c-4b14-a87b-10753535a754",
+    "name": "Townsfolk AU1 01",
+    "position": {
+      "x": 4125,
+      "y": 4125
+    },
+    "rotation": 0,
+    "scale": {
+      "x": 1,
+      "y": 1
+    },
+    "visible": true,
+    "locked": false,
+    "createdUserId": "27ab75d4-7fb5-45fb-b23f-fcd050ec86c0",
+    "zIndex": 1797477181636,
+    "lastModified": "2026-12-17T03:18:15.499Z",
+    "lastModifiedUserId": "77664a52-8c24-418c-8ef6-1b79df561706",
+    "metadata": {
+      "com.rosaalvesfabricio.cicatrizes/sheet": {
+        "version": "0.9",
+        "name": "Townsfolk AU1 01",
+        "player": "",
+        "race": "Humano",
+        "subrace": "",
+        "archetype": "Bárbaro",
+        "porteMode": "auto",
+        "deityOrPatron": "",
+        "origin": "",
+        "racialPassives": "Adaptabilidade Humana (+20 pontos iniciais de atributo; +1 Feito Inicial extra).",
+        "attributes": {
+          "FOR": 20,
+          "DES": 20,
+          "CON": 20,
+          "INT": 20,
+          "EDU": 20,
+          "CAR": 20,
+          "FE": 20,
+          "TAM": 50
+        },
+        "hpCurrent": 5,
+        "hpBonus": 0,
+        "hideHpBarForPlayers": false,
+        "showHpBar": true,
+        "characterType": "PLAYER",
+        "defBonus": 0,
+        "armorDef": 0,
+        "shieldDef": 0,
+        "armorRD": 0,
+        "rdDamageType": "",
+        "armorPenalties": "",
+        "initBonus": 0,
+        "armorInitPenalty": 0,
+        "moveBonus": 0,
+        "armorMovePenalty": 0,
+        "dmgBonusOverride": "",
+        "attacksPerTurn": 1,
+        "gracePoints": 10,
+        "graceMax": 10,
+        "sigilsCurrent": 6,
+        "sigilsMax": 6,
+        "formulasMaxBonus": 0,
+        "pactTitle": "",
+        "pactPayments": "",
+        "pactAffinity": 0,
+        "elementalEnergyCurrent": 0,
+        "elementalEnergyMax": 0,
+        "elementalStyle": "",
+        "incarnateAxis": "",
+        "incarnateCorruption": 0,
+        "incarnateAttacks": [],
+        "skills": [
+          {
+            "id": "sk_1",
+            "name": "Visão",
+            "attr": "INT",
+            "base": 25,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_2",
+            "name": "Ouvir",
+            "attr": "INT",
+            "base": 20,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_3",
+            "name": "Furtividade",
+            "attr": "DES",
+            "base": 20,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_4",
+            "name": "Atletismo",
+            "attr": "FOR",
+            "base": 20,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Física"
+          },
+          {
+            "id": "sk_5",
+            "name": "Acrobacia",
+            "attr": "DES",
+            "base": 15,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Física"
+          },
+          {
+            "id": "sk_6",
+            "name": "Sobrevivência",
+            "attr": "INT",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_7",
+            "name": "Navegação",
+            "attr": "INT",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_8",
+            "name": "Rastreamento",
+            "attr": "INT",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_9",
+            "name": "Esquiva",
+            "attr": "DES",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Combate"
+          },
+          {
+            "id": "sk_10",
+            "name": "Vigor",
+            "attr": "CON",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Física"
+          },
+          {
+            "id": "sk_11",
+            "name": "Persuasão",
+            "attr": "CAR",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Social"
+          },
+          {
+            "id": "sk_12",
+            "name": "Enganação",
+            "attr": "CAR",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Social"
+          },
+          {
+            "id": "sk_13",
+            "name": "Intimidação",
+            "attr": "CAR",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Social"
+          },
+          {
+            "id": "sk_14",
+            "name": "Intuição",
+            "attr": "INT",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Social"
+          },
+          {
+            "id": "sk_15",
+            "name": "Etiqueta",
+            "attr": "EDU",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Social"
+          },
+          {
+            "id": "sk_16",
+            "name": "Liderança",
+            "attr": "CAR",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Social"
+          },
+          {
+            "id": "sk_17",
+            "name": "Religião",
+            "attr": "EDU",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_18",
+            "name": "Ocultismo",
+            "attr": "INT",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_19",
+            "name": "Arcano",
+            "attr": "INT",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_20",
+            "name": "História",
+            "attr": "EDU",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_21",
+            "name": "Natureza",
+            "attr": "INT",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_22",
+            "name": "Investigação",
+            "attr": "INT",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_23",
+            "name": "Idiomas",
+            "attr": "EDU",
+            "base": 1,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_24",
+            "name": "Primeiros Socorros",
+            "attr": "EDU",
+            "base": 10,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_25",
+            "name": "Medicina",
+            "attr": "EDU",
+            "base": 5,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Mística"
+          },
+          {
+            "id": "sk_26",
+            "name": "Arrombamento",
+            "attr": "DES",
+            "base": 1,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Exploração"
+          },
+          {
+            "id": "sk_27",
+            "name": "Arremesso",
+            "attr": "DES",
+            "base": 15,
+            "points": 0,
+            "tempBonus": 0,
+            "category": "Combate"
+          }
+        ],
+        "crafts": [
+          {
+            "id": "auto_item_it_1797336543902_02k",
+            "name": "Luva Lâminada",
+            "type": "Arma",
+            "attr": "DES",
+            "points": 0,
+            "bonus": 0,
+            "notes": "— • Corpo a corpo • Leve • Fina • Oculta",
+            "attackSourceKey": "item:it_1797336543902_02k",
+            "attackDamage": "1d4+1",
+            "attackMode": "normal",
+            "includeBD": false
+          }
+        ],
+        "scars": [],
+        "conditions": "",
+        "marcosTemp": 0,
+        "marcos": {
+          "Combatente": 0,
+          "Batedor": 0,
+          "Social": 0,
+          "Geral": 0,
+          "Sagrado": 0,
+          "Encarnado": 0,
+          "Erudito": 0,
+          "Arcano": 0,
+          "Livre": 0,
+          "DadosMelhoria": 0
+        },
+        "feats": [],
+        "magics": [],
+        "coins": {
+          "po": 10,
+          "pp": 0,
+          "pc": 0,
+          "pl": 0
+        },
+        "items": [
+          {
+            "id": "it_1797336543902_02k",
+            "name": "Luva Lâminada",
+            "itemType": "Arma",
+            "qty": 1,
+            "weight": "—",
+            "charges": "—",
+            "notes": "HP da arma: 6. Família — Habilidade de Família — Aperto Mortal: Você recebe +5 no Acerto com Armas de Punho contra alvo agarrado, caído ou adjacente a parede, coluna, mobília pesada ou obstáculo grande. Habilidades individuais: Mão Oculta. +10 para esconder sob roupa larga ou traje de viagem. Corte de Pulso. Em acerto, o alvo não pode fazer Ataque de Oportunidade até o próximo turno.",
+            "equipped": false,
+            "damage": "1d4+1",
+            "damageType": "—",
+            "range": "Corpo a corpo",
+            "weaponAttr": "DES",
+            "traits": [
+              "Leve",
+              "Fina",
+              "Oculta"
+            ],
+            "weaponConfigId": "manual_weapon_luva_laminada",
+            "weaponFamilyAbility": ""
+          }
+        ],
+        "mount": {
+          "name": "",
+          "type": "",
+          "hpCurrent": 0,
+          "hpMax": 0,
+          "rd": 0,
+          "move": "15 m",
+          "saddleReserve": 0
+        },
+        "notes": {
+          "concept": "",
+          "vowsAndTaboos": "",
+          "contacts": "",
+          "backstory": ""
+        },
+        "pointCostVersion": 2,
+        "pactPatrons": [],
+        "usurpationAffinities": {
+          "natural": 0,
+          "fragment": 0,
+          "chain": 0
+        },
+        "combatActions": [],
+        "sessionMarks": {
+          "skills": [],
+          "crafts": [],
+          "craftNotes": ""
+        },
+        "combatActionsCollapsed": false
+      },
+      "com.rosaalvesfabricio.cicatrizes/combat": {
+        "addedAt": 1797335744369
+      },
+      "com.rosaalvesfabricio.cicatrizes/in-group": true,
+      "com.rosaalvesfabricio.cicatrizes/saved-group-member-id": "c50cf964-e14c-4b14-a87b-10753535a754"
+    },
+    "image": {
+      "width": 240,
+      "height": 240,
+      "mime": "image/webp",
+      "url": "https://images.owlbear.rodeo/77664a52-8c24-418c-8ef6-1b79df561706/items/2ae8f2ec-6d33-4ba7-ad95-8ad207603823.webp"
+    },
+    "grid": {
+      "dpi": 240,
+      "offset": {
+        "x": 120,
+        "y": 120
+      }
+    },
+    "text": {
+      "richText": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": ""
+            }
+          ]
+        }
+      ],
+      "plainText": "",
+      "style": {
+        "padding": 8,
+        "fontFamily": "Roboto",
+        "fontSize": 24,
+        "fontWeight": 400,
+        "textAlign": "CENTER",
+        "textAlignVertical": "BOTTOM",
+        "fillColor": "#ffffff",
+        "fillOpacity": 1,
+        "strokeColor": "#ffffff",
+        "strokeOpacity": 1,
+        "strokeWidth": 0,
+        "lineHeight": 1.5
+      },
+      "type": "PLAIN",
+      "width": "AUTO",
+      "height": "AUTO"
+    },
+    "textItemType": "LABEL",
+    "layer": "CHARACTER"
+  }
+}

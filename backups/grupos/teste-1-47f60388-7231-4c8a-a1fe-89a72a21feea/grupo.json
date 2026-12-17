@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "source": "Backup automático de grupo — Cicatrizes",
+  "group": {
+    "id": "47f60388-7231-4c8a-a1fe-89a72a21feea",
+    "name": "teste 1",
+    "createdAt": 1797478033055,
+    "updatedAt": 1797478033055
+  },
+  "memberCount": 4,
+  "members": [
+    {
+      "memberId": "23449f55-b7a1-4270-859c-2a1773c1e159",
+      "characterName": "Townsfolk AI1 01",
+      "playerName": "",
+      "tokenName": "Townsfolk AI1 01",
+      "characterType": "PLAYER",
+      "file": "backups/grupos/teste-1-47f60388-7231-4c8a-a1fe-89a72a21feea/personagens/townsfolk-ai1-01-sem-jogador-23449f55-b7a1-4270-859c-2a1773c1e159.json"
+    },
+    {
+      "memberId": "c8839fd8-ed8b-406d-a2b6-43b013c4423a",
+      "characterName": "Townsfolk AF 01",
+      "playerName": "",
+      "tokenName": "Townsfolk AF 01",
+      "characterType": "PLAYER",
+      "file": "backups/grupos/teste-1-47f60388-7231-4c8a-a1fe-89a72a21feea/personagens/townsfolk-af-01-sem-jogador-c8839fd8-ed8b-406d-a2b6-43b013c4423a.json"
+    },
+    {
+      "memberId": "effd134f-d14c-4b3d-a94d-a70e5cc3dd8b",
+      "characterName": "Yannik",
+      "playerName": "",
+      "tokenName": "Yannik",
+      "characterType": "PLAYER",
+      "file": "backups/grupos/teste-1-47f60388-7231-4c8a-a1fe-89a72a21feea/personagens/yannik-sem-jogador-effd134f-d14c-4b3d-a94d-a70e5cc3dd8b.json"
+    },
+    {
+      "memberId": "c50cf964-e14c-4b14-a87b-10753535a754",
+      "characterName": "Townsfolk AU1 01",
+      "playerName": "",
+      "tokenName": "Townsfolk AU1 01",
+      "characterType": "PLAYER",
+      "file": "backups/grupos/teste-1-47f60388-7231-4c8a-a1fe-89a72a21feea/personagens/townsfolk-au1-01-sem-jogador-c50cf964-e14c-4b14-a87b-10753535a754.json"
+    }
+  ],
+  "savedAt": "2026-12-17T03:27:11.317Z"
+}
