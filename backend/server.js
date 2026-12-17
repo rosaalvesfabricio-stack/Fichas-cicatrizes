@@ -203,7 +203,10 @@ app.get("/api/group-backups", async (_req, res) => {
     const refResponse = await fetch(api + "/git/ref/heads/" + encodeURIComponent(process.env.GITHUB_BRANCH || "main"), { headers });
     if (!refResponse.ok) return res.status(502).json({ error: "Não foi possível localizar a branch de backups no GitHub." });
     const refData = await refResponse.json();
-    const treeResponse = await fetch(api + "/git/trees/" + refData.object.sha + "?recursive=1", { headers });
+    const commitResponse = await fetch(api + "/git/commits/" + refData.object.sha, { headers });
+    if (!commitResponse.ok) return res.status(502).json({ error: "Não foi possível ler o commit atual dos backups no GitHub." });
+    const commitData = await commitResponse.json();
+    const treeResponse = await fetch(api + "/git/trees/" + commitData.tree.sha + "?recursive=1", { headers });
     if (!treeResponse.ok) return res.status(502).json({ error: "Não foi possível listar os backups de grupos no GitHub." });
     const treeData = await treeResponse.json();
     if (treeData.truncated) return res.status(502).json({ error: "A árvore de backups do GitHub excedeu o limite de consulta." });
