@@ -2190,30 +2190,43 @@ function normalizePlayerName(value: string | undefined | null): string {
 function canAccessCharacterSheet(sheet: CicatrizesCharacter | undefined, ownerId?: string, grantedPlayerIds: string[] = []): boolean {
   if (!sheet) return false;
   if (!obrReady || playerRole === "GM") return true;
+  // A concessão explícita do Mestre usa o ID estável do participante.
+  // Ela não depende do nome no campo JOGADOR nem de quem criou o token.
+  const currentPlayerId = playerId || (OBR.player as unknown as { id?: string }).id || "";
+  const isManuallyGranted = Boolean(currentPlayerId && grantedPlayerIds.includes(currentPlayerId));
   if (sheet.characterType !== "PLAYER") return false;
+  if (isManuallyGranted) return true;
 
-  // A propriedade nativa do Owlbear tem prioridade: Owner atribuído pelo Mestre
-  // corresponde ao createdUserId do token e ao ID do jogador conectado.
-  const isNativeOwner = Boolean(playerId && ownerId && ownerId === playerId);
+  const isNativeOwner = Boolean(currentPlayerId && ownerId && ownerId === currentPlayerId);
   const isNamedOwner = normalizePlayerName(sheet.player) !== ""
     && normalizePlayerName(sheet.player) === normalizePlayerName(playerName);
-  const isManuallyGranted = Boolean(playerId && grantedPlayerIds.includes(playerId));
-  return isNativeOwner || isNamedOwner || isManuallyGranted;
+  return isNativeOwner || isNamedOwner;
 }
 
 function updateSheetAccessState(): boolean {
   const layout = document.getElementById("sheet-layout");
   const emptyState = document.getElementById("no-owned-sheet");
-  const hasOwnedSavedGroup = playerRole !== "GM" && savedGroupRosters.some(group =>
-    group.members.some(member => canAccessCharacterSheet(member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, member.createdUserId, Array.isArray(member.metadata[EDIT_ACCESS_KEY]) ? member.metadata[EDIT_ACCESS_KEY] as string[] : []))
-  );
-  const editingSavedMember = editingSavedGroupMember ? savedGroupRosters.flatMap(group => group.members).find(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === editingSavedGroupMember!.memberId) : undefined;
-  const editingSavedSheet = editingSavedMember?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-  const editingSavedGrants = editingSavedMember && Array.isArray(editingSavedMember.metadata[EDIT_ACCESS_KEY]) ? editingSavedMember.metadata[EDIT_ACCESS_KEY] as string[] : [];
-  const hasEditingSavedAccess = Boolean(editingSavedMember && canAccessCharacterSheet(editingSavedSheet, editingSavedMember.createdUserId, editingSavedGrants));
-  const browsingMyGroups = obrReady && playerRole !== "GM" && ((currentTab === "grupo" && hasOwnedSavedGroup) || hasEditingSavedAccess);
-  const hasAccess = !obrReady || playerRole === "GM" || browsingMyGroups || Boolean(
-    activeTokenId && sceneTokens.some(token => token.id === activeTokenId && canAccessCharacterSheet(token.sheet, token.ownerId, token.editAccessIds))
+
+  // Reavalia a ficha acessível em toda renderização. Isso cobre popovers que
+  // iniciam antes da primeira atualização da cena e permissões concedidas ao vivo.
+  if (obrReady && playerRole !== "GM") {
+    const activeIsAccessible = Boolean(activeTokenId && sceneTokens.some(token =>
+      token.id === activeTokenId && canAccessCharacterSheet(token.sheet, token.ownerId, token.editAccessIds)
+    ));
+    if (!activeIsAccessible) {
+      const accessibleToken = sceneTokens.find(token =>
+        token.hasSheet && canAccessCharacterSheet(token.sheet, token.ownerId, token.editAccessIds)
+      );
+      activeTokenId = accessibleToken?.id || null;
+      if (accessibleToken?.sheet) character = hydrateCharacter(accessibleToken.sheet);
+    }
+  }
+
+  // A lista de grupos salvos é uma ferramenta administrativa exclusiva do Mestre.
+  const hasAccess = !obrReady || playerRole === "GM" || Boolean(
+    activeTokenId && sceneTokens.some(token =>
+      token.id === activeTokenId && canAccessCharacterSheet(token.sheet, token.ownerId, token.editAccessIds)
+    )
   );
   if (layout) layout.hidden = !hasAccess;
   if (emptyState) emptyState.hidden = hasAccess;
@@ -5919,35 +5932,8 @@ function renderTabGrupo(): string {
         </div>
       </article>`;
   }).join("");
-  const mySavedGroups = playerRole !== "GM" ? savedGroupRosters.filter(group =>
-    group.members.some(item => canAccessCharacterSheet(item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, item.createdUserId, Array.isArray(item.metadata[EDIT_ACCESS_KEY]) ? item.metadata[EDIT_ACCESS_KEY] as string[] : []))
-  ) : [];
-  if (playerRole !== "GM" && !mySavedGroups.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = mySavedGroups[0]?.id || "";
-  const selectedSavedGroup = savedGroupRosters.find(group => group.id === selectedSavedGroupId);
-  const savedGroupBrowser = playerRole !== "GM" ? `<section class="panel-card group-manager my-saved-group-session">
-    <div class="panel-header"><div><h2 class="section-title">SESSÃO DO GRUPO</h2><p class="section-sub">Os grupos aparecem aqui quando possuem ao menos uma ficha vinculada ao seu jogador. Você pode editar somente as suas próprias fichas.</p></div></div>
-    <div class="saved-group-select-row"><select id="saved-group-select"><option value="">Selecione um grupo</option>${mySavedGroups.map(group => `<option value="${escapeHtml(group.id)}" ${group.id === selectedSavedGroupId ? "selected" : ""}>${escapeHtml(group.name)} · ${group.members.length} integrantes</option>`).join("")}</select></div>
-    ${selectedSavedGroup && mySavedGroups.some(group => group.id === selectedSavedGroup.id) ? `<div class="group-roster-header"><div><h3 class="section-title">${escapeHtml(selectedSavedGroup.name)}</h3><p class="section-sub">Integrantes registrados neste grupo salvo.</p></div><span class="group-member-count">${selectedSavedGroup.members.length} MEMBROS</span></div>
-      <div class="group-member-grid">${selectedSavedGroup.members.map((item,index) => {
-        const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-        const allowed = Boolean(sheet && canAccessCharacterSheet(sheet,item.createdUserId,Array.isArray(item.metadata[EDIT_ACCESS_KEY]) ? item.metadata[EDIT_ACCESS_KEY] as string[] : []));
-        const data = sheet ? hydrateCharacter(sheet) : null;
-        const stats = data ? calculateDerivedStats(data) : null;
-        const portrait = data?.notes.portraitImage || "";
-        const safePortrait = /^(https?:\/\/|data:image\/)/i.test(portrait) ? portrait : "";
-        const hpPercent = data && stats ? Math.max(0,Math.min(100,stats.hpMax > 0 ? data.hpCurrent / stats.hpMax * 100 : 0)) : 0;
-        return `<article class="group-member-card">
-          <div class="group-member-portrait">${safePortrait ? `<img src="${escapeHtml(safePortrait)}" alt="Retrato de ${escapeHtml(data?.name || item.name)}"/>` : `<span>${escapeHtml((data?.name || item.name || "?").trim().charAt(0).toUpperCase())}</span>`}</div>
-          <div class="group-member-main">
-            <div class="group-member-heading"><h3>${escapeHtml(data?.name || item.name || "Token sem nome")}</h3><span class="group-member-kind ${data?.characterType === "NPC" ? "npc" : "player"}">${data?.characterType === "NPC" ? "NPC" : "JOGADOR"}</span></div>
-            <p class="group-member-meta">${escapeHtml(data?.archetype || "Sem arquétipo")} · ${escapeHtml(data?.subrace ? `${data.race} — ${data.subrace}` : data?.race || "Raça não definida")}</p>
-            ${data && stats ? `<div class="group-member-hp"><div class="group-member-hp-track"><span style="width:${hpPercent}%"></span></div><strong>${data.hpCurrent} / ${stats.hpMax} PV</strong></div>` : ""}
-            <div class="group-member-about"><strong>SOBRE MIM</strong><p>${data ? escapeHtml((data.notes.concept || data.notes.backstory || "").trim()) || '<span class="group-empty-about">Nenhuma apresentação cadastrada.</span>' : '<span class="group-empty-about">Ficha não disponível.</span>'}</p></div>
-            ${allowed ? `<button type="button" class="btn btn-secondary" data-open-saved-member="${index}">EDITAR MINHA FICHA</button>` : '<span class="section-sub">Ficha privada — somente o proprietário pode editar.</span>'}
-          </div>
-        </article>`;
-      }).join("")}</div>` : '<p class="section-sub">Nenhum grupo salvo contém uma ficha vinculada a você.</p>'}
-  </section>` : "";
+  // A lista de grupos salvos e seus controles são exclusivos do Mestre.
+  const savedGroupBrowser = "";
   const manager = playerRole === "GM" ? `
     <section class="panel-card group-manager">
       <div class="panel-header"><div><h2 class="section-title">GERENCIAR MEMBROS</h2><p class="section-sub">Marque jogadores e NPCs para montar a formação atual. Depois salve como um grupo ou atualize um modelo existente.</p></div></div>
