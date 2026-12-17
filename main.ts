@@ -1001,7 +1001,7 @@ function initOwlbearSDK() {
         savedGroupRosters = incomingSavedGroups as SavedGroupRoster[];
         void syncSavedGroupMembersToCurrentScene();
         if (!savedGroupRosters.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = savedGroupRosters[0]?.id || "";
-        if (playerRole !== "GM" && currentTab === "grupo") {
+        if (playerRole !== "GM" && (currentTab === "grupo" || editingSavedGroupMember)) {
           const visibleGroups = savedGroupRosters.filter(group => group.members.some(member =>
             canAccessCharacterSheet(member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, member.createdUserId, Array.isArray(member.metadata[EDIT_ACCESS_KEY]) ? member.metadata[EDIT_ACCESS_KEY] as string[] : [])
           ));
@@ -2162,7 +2162,11 @@ function updateSheetAccessState(): boolean {
   const hasOwnedSavedGroup = playerRole !== "GM" && savedGroupRosters.some(group =>
     group.members.some(member => canAccessCharacterSheet(member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, member.createdUserId, Array.isArray(member.metadata[EDIT_ACCESS_KEY]) ? member.metadata[EDIT_ACCESS_KEY] as string[] : []))
   );
-  const browsingMyGroups = obrReady && playerRole !== "GM" && currentTab === "grupo" && hasOwnedSavedGroup;
+  const editingSavedMember = editingSavedGroupMember ? savedGroupRosters.flatMap(group => group.members).find(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === editingSavedGroupMember!.memberId) : undefined;
+  const editingSavedSheet = editingSavedMember?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+  const editingSavedGrants = editingSavedMember && Array.isArray(editingSavedMember.metadata[EDIT_ACCESS_KEY]) ? editingSavedMember.metadata[EDIT_ACCESS_KEY] as string[] : [];
+  const hasEditingSavedAccess = Boolean(editingSavedMember && canAccessCharacterSheet(editingSavedSheet, editingSavedMember.createdUserId, editingSavedGrants));
+  const browsingMyGroups = obrReady && playerRole !== "GM" && ((currentTab === "grupo" && hasOwnedSavedGroup) || hasEditingSavedAccess);
   const hasAccess = !obrReady || playerRole === "GM" || browsingMyGroups || Boolean(
     activeTokenId && sceneTokens.some(token => token.id === activeTokenId && canAccessCharacterSheet(token.sheet, token.ownerId, token.editAccessIds))
   );
