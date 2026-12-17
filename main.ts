@@ -202,10 +202,11 @@ document.addEventListener("DOMContentLoaded", () => {
   window.addEventListener("resize", syncResponsiveMode, { passive: true });
 
   const requestedTab = new URLSearchParams(window.location.search).get("tab");
-  if (requestedTab === "mesa") {
-    currentTab = "mesa";
+  if (requestedTab === "mesa" || requestedTab === "grupo") {
+    currentTab = requestedTab;
+    document.body.classList.toggle("group-window-mode", requestedTab === "grupo");
     document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((button) => {
-      button.classList.toggle("active", button.dataset.tab === "mesa");
+      button.classList.toggle("active", button.dataset.tab === requestedTab);
     });
   }
 
@@ -760,6 +761,29 @@ function initOwlbearSDK() {
     // A Action principal do manifest continua abrindo a ficha normalmente.
     // A janela secundária já foi aberta pelo atalho; não registrar a ferramenta
     // novamente dentro do próprio popover da Mesa.
+    // Atalho de Grupo nos controles do Owlbear. Abre um popover independente
+    // da ficha, preservando o estado e as permissões do grupo na própria sala.
+    if (new URLSearchParams(window.location.search).get("tab") !== "grupo") {
+      await OBR.tool.create({
+        id: `${EXT_ID}/group-shortcut`,
+        icons: [{ icon: iconUrl, label: "Abrir Grupo Cicatrizes" }],
+        onClick(_context, elementId) {
+          const groupUrl = new URL("./index.html", window.location.href);
+          groupUrl.searchParams.set("tab", "grupo");
+          void OBR.popover.open({
+            id: `${EXT_ID}/group-popover`,
+            url: groupUrl.toString(),
+            width: 1300,
+            height: 1050,
+            anchorElementId: elementId,
+            anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+            transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
+          });
+          return false;
+        }
+      });
+    }
+
     if (new URLSearchParams(window.location.search).get("tab") !== "mesa") {
       await OBR.tool.create({
         id: `${EXT_ID}/mesa-shortcut`,
@@ -2084,20 +2108,18 @@ function bindTopbarEvents() {
   });
 
   document.getElementById("btn-my-groups")?.addEventListener("click", () => {
-    if (playerRole === "GM") return;
-    const groups = savedGroupRosters.filter(group => group.members.some(member =>
-      canAccessCharacterSheet(member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, member.createdUserId, Array.isArray(member.metadata[EDIT_ACCESS_KEY]) ? member.metadata[EDIT_ACCESS_KEY] as string[] : [])
-    ));
-    if (!groups.length) {
-      showSimpleToast("Nenhum grupo encontrado", "O Mestre ainda não salvou grupos com fichas vinculadas ao seu jogador.");
-      return;
-    }
-    if (!groups.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = groups[0].id;
-    activeTokenId = null;
-    currentTab = "grupo";
-    document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach(tab => tab.classList.toggle("active", tab.dataset.tab === "grupo"));
-    renderAll();
-    document.querySelector(".my-saved-group-session")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!obrReady) return;
+    const groupUrl = new URL("./index.html", window.location.href);
+    groupUrl.searchParams.set("tab", "grupo");
+    void OBR.popover.open({
+      id: `${EXT_ID}/group-popover`,
+      url: groupUrl.toString(),
+      width: 1300,
+      height: 1050,
+      anchorElementId: "btn-my-groups",
+      anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+      transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
+    });
     appShell?.classList.remove("mobile-topbar-open");
   });
 
@@ -2105,7 +2127,12 @@ function bindTopbarEvents() {
   const urlInput = document.getElementById("discord-backend-url") as HTMLInputElement | null;
   const bestiaryKeyInput = document.getElementById("bestiary-upload-key") as HTMLInputElement | null;
   document.getElementById("btn-close-sheet")?.addEventListener("click", () => {
-    if (obrReady) void OBR.action.close();
+    if (!obrReady) return;
+    if (new URLSearchParams(window.location.search).get("tab") === "grupo") {
+      void OBR.popover.close(`${EXT_ID}/group-popover`);
+    } else {
+      void OBR.action.close();
+    }
   });
 
   document.getElementById("btn-settings")?.addEventListener("click", () => {
