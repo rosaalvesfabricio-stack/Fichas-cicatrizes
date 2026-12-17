@@ -182,8 +182,12 @@ let saveTimer: number | null = null;
 type GithubSaveState = "unknown" | "dirty" | "saving" | "saved" | "error";
 let githubSaveState: GithubSaveState = "unknown";
 let githubSavedFingerprint = "";
+let githubSavedMemberId = "";
 function getCharacterFingerprint(): string { return JSON.stringify(character); }
 function setGithubSaveState(state: GithubSaveState, detail = "") {
+  const currentMemberId = editingSavedGroupMember?.memberId || activeTokenId || "";
+  if (state === "saved" && githubSavedMemberId !== currentMemberId) state = "unknown";
+  else if (state === "saved" && githubSavedFingerprint !== getCharacterFingerprint()) state = "dirty";
   githubSaveState = state;
   const indicator = document.getElementById("github-save-status");
   const button = document.getElementById("btn-save-github") as HTMLButtonElement | null;
@@ -1795,6 +1799,7 @@ async function saveCharacterToGithub() {
     const result = await response.json().catch(() => ({})) as { ok?: boolean; path?: string; url?: string; error?: string };
     if (!response.ok || !result.ok) throw new Error(result.error || "O backend não confirmou a gravação no GitHub.");
     githubSavedFingerprint = getCharacterFingerprint();
+    githubSavedMemberId = memberId;
     setGithubSaveState("saved", result.path ? "Salvo em " + result.path : "GitHub confirmou o backup.");
     showSimpleToast("Ficha salva no GitHub", result.path || "O backup foi confirmado pelo GitHub.");
   } catch (error) {
