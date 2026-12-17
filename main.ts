@@ -1588,7 +1588,7 @@ function scheduleSave() {
 
 async function persistSavedGroupMemberSheet(notify = false) {
   const editing = editingSavedGroupMember;
-  if (!editing || playerRole !== "GM" || !obrReady) return;
+  if (!editing || !obrReady) return;
   const updatedSheet = JSON.parse(JSON.stringify(character)) as CicatrizesCharacter;
   const next = savedGroupRosters.map(group => ({
     ...group,
@@ -5747,6 +5747,7 @@ function renderTabGrupo(): string {
       </article>`;
   }).join("");
   const selectedSavedGroup = savedGroupRosters.find(group => group.id === selectedSavedGroupId);
+  const savedGroupBrowser = playerRole !== "GM" ? "<section class=\"panel-card group-manager\"><div class=\"panel-header\"><div><h2 class=\"section-title\">FICHAS DOS GRUPOS SALVOS</h2><p class=\"section-sub\">Abra sua própria ficha mesmo quando o token não estiver nesta cena. As alterações serão sincronizadas com as cópias vinculadas.</p></div></div><div class=\"saved-group-select-row\"><select id=\"saved-group-select\"><option value=\"\">Selecione um grupo salvo</option>" + savedGroupRosters.map(group => "<option value=\"" + escapeHtml(group.id) + "\" " + (group.id === selectedSavedGroupId ? "selected" : "") + ">" + escapeHtml(group.name) + " · " + group.members.length + " fichas</option>").join("") + "</select></div>" + (selectedSavedGroup ? "<div class=\"saved-group-member-list\">" + selectedSavedGroup.members.map((item,index) => { const sheet=item.metadata[TOKEN_META_KEY] as CicatrizesCharacter|undefined; const allowed=Boolean(sheet && canAccessCharacterSheet(sheet,item.createdUserId)); return "<div class=\"saved-group-member\"><span>" + escapeHtml(sheet?.name || item.name || "Token sem nome") + " <small>" + (sheet?.characterType === "NPC" ? "NPC" : "Jogador") + "</small></span>" + (allowed ? "<button type=\"button\" class=\"btn btn-secondary\" data-open-saved-member=\"" + index + "\">ABRIR MINHA FICHA</button>" : "<span class=\"section-sub\">Privado</span>") + "</div>"; }).join("") + "</div>" : "<p class=\"section-sub\">Nenhum grupo salvo disponível.</p>") + "</section>" : "";
   const manager = playerRole === "GM" ? `
     <section class="panel-card group-manager">
       <div class="panel-header"><div><h2 class="section-title">GERENCIAR MEMBROS</h2><p class="section-sub">Marque jogadores e NPCs para montar a formação atual. Depois salve como um grupo ou atualize um modelo existente.</p></div></div>
@@ -5778,6 +5779,7 @@ function renderTabGrupo(): string {
       <div class="group-roster-header"><div><h2 class="section-title">O GRUPO</h2><p class="section-sub">Sobreviventes, aliados e criaturas que acompanham a companhia.</p></div><span class="group-member-count">${members.length} ${members.length === 1 ? "MEMBRO" : "MEMBROS"}</span></div>
       ${cards ? `<div class="group-member-grid">${cards}</div>` : '<div class="panel-card group-empty"><strong>O grupo ainda está vazio.</strong><p>O Mestre pode adicionar personagens e NPCs pelo gerenciamento de membros.</p></div>'}
       ${manager}
+      ${savedGroupBrowser}
     </section>`;
 }
 
@@ -5881,12 +5883,12 @@ async function deleteSelectedSavedGroup() {
 }
 
 function openSavedGroupMember(index: number) {
-  if (playerRole !== "GM") return;
   const group = savedGroupRosters.find(entry => entry.id === selectedSavedGroupId);
   const member = group?.members[index];
   if (!group || !member) return;
   const sheet = member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
   if (!sheet) { showSimpleToast("Ficha ausente", "Este integrante salvo não contém uma ficha Cicatrizes."); return; }
+  if (!canAccessCharacterSheet(sheet, member.createdUserId)) { showSimpleToast("Acesso negado", "Você só pode abrir fichas vinculadas ao seu usuário. NPCs e fichas de outros jogadores permanecem protegidos."); return; }
   editingSavedGroupMember = {
     groupId: group.id,
     memberId: String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id),
@@ -5937,6 +5939,8 @@ async function removeSavedGroupMember(index: number) {
 }
 
 function bindTabGrupoEvents() {
+  document.querySelectorAll<HTMLButtonElement>("[data-open-saved-member]").forEach(button=>button.addEventListener("click",()=>openSavedGroupMember(Number(button.dataset.openSavedMember))));
+  document.getElementById("saved-group-select")?.addEventListener("change",event=>{ selectedSavedGroupId=(event.currentTarget as HTMLSelectElement).value; renderTabContent(); });
   if (playerRole !== "GM") return;
   document.querySelectorAll<HTMLInputElement>("[data-group-token]").forEach(input => {
     input.addEventListener("change", async () => {
@@ -5954,10 +5958,6 @@ function bindTabGrupoEvents() {
     });
   });
   document.getElementById("btn-save-new-group")?.addEventListener("click",()=>void saveNewGroupRoster());
-  document.getElementById("saved-group-select")?.addEventListener("change",event=>{
-    selectedSavedGroupId=(event.currentTarget as HTMLSelectElement).value;
-    renderTabContent();
-  });
   document.getElementById("btn-update-saved-group")?.addEventListener("click",()=>void updateSelectedSavedGroup());
   document.getElementById("btn-paste-saved-group")?.addEventListener("click",()=>void pasteSelectedSavedGroup());
   document.getElementById("btn-delete-saved-group")?.addEventListener("click",()=>void deleteSelectedSavedGroup());
