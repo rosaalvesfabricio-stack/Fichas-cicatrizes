@@ -184,7 +184,12 @@ let githubSaveState: GithubSaveState = "unknown";
 let githubSavedFingerprint = "";
 let githubSavedMemberId = "";
 let githubStatusCheckKey = "";
-function getCharacterFingerprint(): string { return JSON.stringify(character); }
+function getCharacterFingerprint(): string {
+  const value = JSON.stringify(character);
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
+  return (hash >>> 0).toString(16);
+}
 async function refreshGithubSaveStatus() {
   const memberId = editingSavedGroupMember?.memberId || activeTokenId || "";
   if (!memberId || character.characterType !== "PLAYER") {
