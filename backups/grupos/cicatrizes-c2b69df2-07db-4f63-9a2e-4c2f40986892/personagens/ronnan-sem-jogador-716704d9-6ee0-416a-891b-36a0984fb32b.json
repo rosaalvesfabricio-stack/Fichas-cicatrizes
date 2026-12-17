@@ -8,10 +8,9 @@
   "playerName": "",
   "characterName": "Ronnan",
   "characterType": "PLAYER",
-  "savedAt": "2026-12-17T23:10:45.444Z",
+  "savedAt": "2026-12-17T23:12:33.268Z",
   "sheet": {
     "version": "0.9",
-    "pointCostVersion": 2,
     "name": "Ronnan",
     "player": "",
     "race": "Humano",
@@ -24,14 +23,14 @@
     "attributes": {
       "FOR": 20,
       "DES": 20,
-      "CON": 20,
+      "CON": 80,
       "INT": 20,
       "EDU": 20,
       "CAR": 20,
       "FE": 20,
       "TAM": 50
     },
-    "hpCurrent": 7,
+    "hpCurrent": 13,
     "hpBonus": 0,
     "hideHpBarForPlayers": false,
     "showHpBar": false,
@@ -56,19 +55,12 @@
     "pactTitle": "",
     "pactPayments": "",
     "pactAffinity": 0,
-    "pactPatrons": [],
-    "usurpationAffinities": {
-      "natural": 0,
-      "fragment": 0,
-      "chain": 0
-    },
     "elementalEnergyCurrent": 0,
     "elementalEnergyMax": 0,
     "elementalStyle": "",
     "incarnateAxis": "",
     "incarnateCorruption": 0,
     "incarnateAttacks": [],
-    "combatActions": [],
     "skills": [
       {
         "id": "sk_1",
@@ -329,11 +321,6 @@
         "includeBD": false
       }
     ],
-    "sessionMarks": {
-      "skills": [],
-      "crafts": [],
-      "craftNotes": ""
-    },
     "scars": [],
     "conditions": "",
     "marcosTemp": 0,
@@ -381,6 +368,19 @@
       "contacts": "",
       "backstory": ""
     },
+    "pactPatrons": [],
+    "usurpationAffinities": {
+      "natural": 0,
+      "fragment": 0,
+      "chain": 0
+    },
+    "sessionMarks": {
+      "skills": [],
+      "crafts": [],
+      "craftNotes": ""
+    },
+    "pointCostVersion": 2,
+    "combatActions": [],
     "combatActionsCollapsed": false
   },
   "token": {
@@ -400,7 +400,7 @@
     "locked": false,
     "createdUserId": "3ad582b9-f779-4385-9a6c-41ad88aed302",
     "zIndex": 1790386964926,
-    "lastModified": "2026-12-17T22:30:11.984Z",
+    "lastModified": "2026-12-17T23:11:21.298Z",
     "lastModifiedUserId": "77664a52-8c24-418c-8ef6-1b79df561706",
     "metadata": {
       "com.battle-system.forge/name": "Ronnan",
@@ -620,7 +620,6 @@
       },
       "com.rosaalvesfabricio.cicatrizes/sheet": {
         "version": "0.9",
-        "pointCostVersion": 2,
         "name": "Ronnan",
         "player": "",
         "race": "Humano",
@@ -633,14 +632,14 @@
         "attributes": {
           "FOR": 20,
           "DES": 20,
-          "CON": 20,
+          "CON": 80,
           "INT": 20,
           "EDU": 20,
           "CAR": 20,
           "FE": 20,
           "TAM": 50
         },
-        "hpCurrent": 7,
+        "hpCurrent": 13,
         "hpBonus": 0,
         "hideHpBarForPlayers": false,
         "showHpBar": false,
@@ -665,19 +664,12 @@
         "pactTitle": "",
         "pactPayments": "",
         "pactAffinity": 0,
-        "pactPatrons": [],
-        "usurpationAffinities": {
-          "natural": 0,
-          "fragment": 0,
-          "chain": 0
-        },
         "elementalEnergyCurrent": 0,
         "elementalEnergyMax": 0,
         "elementalStyle": "",
         "incarnateAxis": "",
         "incarnateCorruption": 0,
         "incarnateAttacks": [],
-        "combatActions": [],
         "skills": [
           {
             "id": "sk_1",
@@ -938,11 +930,6 @@
             "includeBD": false
           }
         ],
-        "sessionMarks": {
-          "skills": [],
-          "crafts": [],
-          "craftNotes": ""
-        },
         "scars": [],
         "conditions": "",
         "marcosTemp": 0,
@@ -990,6 +977,19 @@
           "contacts": "",
           "backstory": ""
         },
+        "pactPatrons": [],
+        "usurpationAffinities": {
+          "natural": 0,
+          "fragment": 0,
+          "chain": 0
+        },
+        "sessionMarks": {
+          "skills": [],
+          "crafts": [],
+          "craftNotes": ""
+        },
+        "pointCostVersion": 2,
+        "combatActions": [],
         "combatActionsCollapsed": false
       },
       "com.rosaalvesfabricio.cicatrizes/in-group": true,

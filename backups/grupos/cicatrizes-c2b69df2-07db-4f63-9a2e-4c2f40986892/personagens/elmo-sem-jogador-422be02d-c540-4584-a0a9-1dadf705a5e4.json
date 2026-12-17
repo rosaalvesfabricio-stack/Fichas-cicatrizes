@@ -7,11 +7,10 @@
   "tokenName": "Token_1 (2)",
   "playerName": "",
   "characterName": "Elmo",
-  "characterType": "NPC",
-  "savedAt": "2026-12-17T23:10:45.444Z",
+  "characterType": "PLAYER",
+  "savedAt": "2026-12-17T23:12:33.267Z",
   "sheet": {
     "version": "0.9",
-    "pointCostVersion": 2,
     "name": "Elmo",
     "player": "",
     "race": "Humano",
@@ -35,7 +34,7 @@
     "hpBonus": 0,
     "hideHpBarForPlayers": false,
     "showHpBar": false,
-    "characterType": "NPC",
+    "characterType": "PLAYER",
     "defBonus": 0,
     "armorDef": 0,
     "shieldDef": 0,
@@ -56,19 +55,12 @@
     "pactTitle": "",
     "pactPayments": "",
     "pactAffinity": 0,
-    "pactPatrons": [],
-    "usurpationAffinities": {
-      "natural": 0,
-      "fragment": 0,
-      "chain": 0
-    },
     "elementalEnergyCurrent": 0,
     "elementalEnergyMax": 0,
     "elementalStyle": "",
     "incarnateAxis": "",
     "incarnateCorruption": 0,
     "incarnateAttacks": [],
-    "combatActions": [],
     "skills": [
       {
         "id": "sk_1",
@@ -315,11 +307,6 @@
       }
     ],
     "crafts": [],
-    "sessionMarks": {
-      "skills": [],
-      "crafts": [],
-      "craftNotes": ""
-    },
     "scars": [],
     "conditions": "",
     "marcosTemp": 0,
@@ -359,6 +346,19 @@
       "contacts": "",
       "backstory": ""
     },
+    "sessionMarks": {
+      "skills": [],
+      "crafts": [],
+      "craftNotes": ""
+    },
+    "pointCostVersion": 2,
+    "pactPatrons": [],
+    "usurpationAffinities": {
+      "natural": 0,
+      "fragment": 0,
+      "chain": 0
+    },
+    "combatActions": [],
     "combatActionsCollapsed": false
   },
   "token": {
@@ -366,7 +366,7 @@
     "id": "422be02d-c540-4584-a0a9-1dadf705a5e4",
     "name": "Token_1 (2)",
     "zIndex": 1790386962504,
-    "lastModified": "2026-12-17T22:30:03.929Z",
+    "lastModified": "2026-12-17T22:30:59.033Z",
     "lastModifiedUserId": "77664a52-8c24-418c-8ef6-1b79df561706",
     "locked": false,
     "metadata": {
@@ -559,7 +559,6 @@
       },
       "com.rosaalvesfabricio.cicatrizes/sheet": {
         "version": "0.9",
-        "pointCostVersion": 2,
         "name": "Elmo",
         "player": "",
         "race": "Humano",
@@ -583,7 +582,7 @@
         "hpBonus": 0,
         "hideHpBarForPlayers": false,
         "showHpBar": false,
-        "characterType": "NPC",
+        "characterType": "PLAYER",
         "defBonus": 0,
         "armorDef": 0,
         "shieldDef": 0,
@@ -604,19 +603,12 @@
         "pactTitle": "",
         "pactPayments": "",
         "pactAffinity": 0,
-        "pactPatrons": [],
-        "usurpationAffinities": {
-          "natural": 0,
-          "fragment": 0,
-          "chain": 0
-        },
         "elementalEnergyCurrent": 0,
         "elementalEnergyMax": 0,
         "elementalStyle": "",
         "incarnateAxis": "",
         "incarnateCorruption": 0,
         "incarnateAttacks": [],
-        "combatActions": [],
         "skills": [
           {
             "id": "sk_1",
@@ -863,11 +855,6 @@
           }
         ],
         "crafts": [],
-        "sessionMarks": {
-          "skills": [],
-          "crafts": [],
-          "craftNotes": ""
-        },
         "scars": [],
         "conditions": "",
         "marcosTemp": 0,
@@ -907,6 +894,19 @@
           "contacts": "",
           "backstory": ""
         },
+        "sessionMarks": {
+          "skills": [],
+          "crafts": [],
+          "craftNotes": ""
+        },
+        "pointCostVersion": 2,
+        "pactPatrons": [],
+        "usurpationAffinities": {
+          "natural": 0,
+          "fragment": 0,
+          "chain": 0
+        },
+        "combatActions": [],
         "combatActionsCollapsed": false
       },
       "com.rosaalvesfabricio.cicatrizes/in-group": true,
