@@ -195,6 +195,55 @@ function safeGroupPathPart(value, fallback) {
   const normalized = String(value || fallback).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 55);
   return normalized || fallback;
 }
+app.get("/api/group-backups", async (_req, res) => {
+  if (!GITHUB_TOKEN) return res.status(503).json({ error: "Consulta de grupos do GitHub indisponível. Configure GITHUB_TOKEN no Render." });
+  try {
+    const api = "https://api.github.com/repos/" + GITHUB_REPOSITORY;
+    const headers = githubHeaders();
+    const refResponse = await fetch(api + "/git/ref/heads/" + encodeURIComponent(process.env.GITHUB_BRANCH || "main"), { headers });
+    if (!refResponse.ok) return res.status(502).json({ error: "Não foi possível localizar a branch de backups no GitHub." });
+    const refData = await refResponse.json();
+    const treeResponse = await fetch(api + "/git/trees/" + refData.object.sha + "?recursive=1", { headers });
+    if (!treeResponse.ok) return res.status(502).json({ error: "Não foi possível listar os backups de grupos no GitHub." });
+    const treeData = await treeResponse.json();
+    if (treeData.truncated) return res.status(502).json({ error: "A árvore de backups do GitHub excedeu o limite de consulta." });
+    const manifests = (treeData.tree || []).filter(entry => entry.type === "blob" && /^backups\/grupos\/[^/]+\/grupo\.json$/.test(entry.path)).slice(0, 100);
+    const readJson = async (path) => {
+      const response = await fetch(api + "/contents/" + path.split("/").map(encodeURIComponent).join("/") + "?ref=" + encodeURIComponent(process.env.GITHUB_BRANCH || "main"), { headers });
+      if (!response.ok) throw new Error("Não foi possível ler " + path);
+      const file = await response.json();
+      if (!file.content || file.encoding !== "base64") throw new Error("Conteúdo inválido em " + path);
+      return JSON.parse(Buffer.from(file.content, "base64").toString("utf8"));
+    };
+    const groups = [];
+    for (let offset = 0; offset < manifests.length; offset += 5) {
+      const batch = await Promise.all(manifests.slice(offset, offset + 5).map(async entry => {
+        const manifest = await readJson(entry.path);
+        const groupInfo = manifest.group || {};
+        const members = [];
+        for (let memberOffset = 0; memberOffset < (manifest.members || []).length; memberOffset += 10) {
+          const memberBatch = await Promise.all(manifest.members.slice(memberOffset, memberOffset + 10).map(async memberRef => {
+            const document = await readJson(memberRef.file);
+            const token = document.token;
+            if (!token || typeof token !== "object" || !document.sheet || typeof document.sheet !== "object") return null;
+            token.metadata = token.metadata && typeof token.metadata === "object" ? token.metadata : {};
+            token.metadata["com.rosaalvesfabricio.cicatrizes/saved-group-member-id"] = String(document.memberId || memberRef.memberId);
+            token.metadata["com.rosaalvesfabricio.cicatrizes/sheet"] = document.sheet;
+            return token;
+          }));
+          members.push(...memberBatch.filter(Boolean));
+        }
+        return { id: String(groupInfo.id || ""), name: String(groupInfo.name || "Grupo recuperado"), createdAt: Number(groupInfo.createdAt) || Date.parse(manifest.savedAt || "") || Date.now(), updatedAt: Date.parse(manifest.savedAt || "") || Number(groupInfo.updatedAt) || Date.now(), members };
+      }));
+      groups.push(...batch.filter(group => group.id && group.members.length));
+    }
+    return res.json({ ok: true, groups });
+  } catch (error) {
+    console.error("[Cicatrizes] Erro ao consultar backups de grupos:", error);
+    return res.status(502).json({ error: "Falha ao recuperar os grupos salvos no GitHub." });
+  }
+});
+
 app.post("/api/group-backup", async (req, res) => {
   if (!GITHUB_TOKEN) return res.status(503).json({ error: "Backup do GitHub não configurado. Configure GITHUB_TOKEN no Render." });
   const body = req.body || {}; const group = body.group || {}; const members = body.members;
