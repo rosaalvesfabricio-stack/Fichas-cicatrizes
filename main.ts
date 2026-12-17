@@ -86,6 +86,7 @@ type TabId =
   | "itens"
   | "origem"
   | "grupo"
+  | "meus-personagens"
   | "mesa"
   | "mestre";
 
@@ -99,7 +100,7 @@ type SavedGroupRoster = { id: string; name: string; createdAt: number; updatedAt
 let savedGroupRosters: SavedGroupRoster[] = [];
 let roomPlayers: Array<{ id: string; name: string }> = [];
 let selectedSavedGroupId = "";
-type EditingSavedGroupMember = { groupId: string; memberId: string; displayName: string };
+type EditingSavedGroupMember = { groupId: string; memberId: string; displayName: string; returnTab: "grupo" | "meus-personagens" };
 let editingSavedGroupMember: EditingSavedGroupMember | null = null;
 let savedGroupBackupTimer: number | null = null;
 let pendingSavedGroupBackup: { sheet: CicatrizesCharacter; editing: EditingSavedGroupMember } | null = null;
@@ -202,9 +203,9 @@ document.addEventListener("DOMContentLoaded", () => {
   window.addEventListener("resize", syncResponsiveMode, { passive: true });
 
   const requestedTab = new URLSearchParams(window.location.search).get("tab");
-  if (requestedTab === "mesa" || requestedTab === "grupo") {
+  if (requestedTab === "mesa" || requestedTab === "grupo" || requestedTab === "meus-personagens") {
     currentTab = requestedTab;
-    document.body.classList.toggle("group-window-mode", requestedTab === "grupo");
+    document.body.classList.toggle("group-window-mode", false);
     document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((button) => {
       button.classList.toggle("active", button.dataset.tab === requestedTab);
     });
@@ -684,8 +685,10 @@ function initOwlbearSDK() {
   OBR.onReady(async () => {
     obrReady = true;
     playerRole = await OBR.player.getRole();
-    const myGroupsButton = document.getElementById("btn-my-groups");
-    if (myGroupsButton) myGroupsButton.hidden = playerRole === "GM";
+    const myCharactersTab = document.querySelector<HTMLButtonElement>('[data-tab="meus-personagens"]');
+    if (myCharactersTab) myCharactersTab.hidden = playerRole === "GM";
+    const groupsTab = document.querySelector<HTMLButtonElement>('[data-tab="grupo"]');
+    if (groupsTab) groupsTab.hidden = false;
 
     // Ao fechar a ficha pelo botão lateral (inclusive por clique fora),
     // encerra popovers auxiliares da extensão. Sem isso, um iframe auxiliar
@@ -765,23 +768,6 @@ function initOwlbearSDK() {
     // da ficha, preservando o estado e as permissões do grupo na própria sala.
     if (!["grupo", "mesa"].includes(new URLSearchParams(window.location.search).get("tab") || "")) {
       await OBR.tool.create({
-        id: `${EXT_ID}/group-shortcut`,
-        icons: [{ icon: iconUrl, label: "Abrir Grupo Cicatrizes" }],
-        onClick(_context, elementId) {
-          const groupUrl = new URL("./index.html", window.location.href);
-          groupUrl.searchParams.set("tab", "grupo");
-          void OBR.popover.open({
-            id: `${EXT_ID}/group-popover`,
-            url: groupUrl.toString(),
-            width: 1300,
-            height: 1050,
-            anchorElementId: elementId,
-            anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
-            transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
-          });
-          return false;
-        }
-      });
     }
 
     if (!["mesa", "grupo"].includes(new URLSearchParams(window.location.search).get("tab") || "")) {
@@ -1028,13 +1014,13 @@ function initOwlbearSDK() {
         savedGroupRosters = incomingSavedGroups as SavedGroupRoster[];
         void syncSavedGroupMembersToCurrentScene();
         if (!savedGroupRosters.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = savedGroupRosters[0]?.id || "";
-        if (playerRole !== "GM" && (currentTab === "grupo" || editingSavedGroupMember)) {
+        if (playerRole !== "GM" && (currentTab === "grupo" || currentTab === "meus-personagens" || editingSavedGroupMember)) {
           const visibleGroups = savedGroupRosters.filter(group => group.members.some(member =>
             canAccessCharacterSheet(member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, member.createdUserId, Array.isArray(member.metadata[EDIT_ACCESS_KEY]) ? member.metadata[EDIT_ACCESS_KEY] as string[] : [])
           ));
           if (!visibleGroups.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = visibleGroups[0]?.id || "";
           renderAll();
-        } else if (currentTab === "grupo") renderTabContent();
+        } else if (currentTab === "grupo" || currentTab === "meus-personagens") renderTabContent();
       }
       if (Array.isArray(newMeta[ROOM_AUDIT_KEY])) {
         auditLog = newMeta[ROOM_AUDIT_KEY] as SheetAuditEntry[];
@@ -2107,32 +2093,12 @@ function bindTopbarEvents() {
     renderTabContent();
   });
 
-  document.getElementById("btn-my-groups")?.addEventListener("click", () => {
-    if (!obrReady) return;
-    const groupUrl = new URL("./index.html", window.location.href);
-    groupUrl.searchParams.set("tab", "grupo");
-    void OBR.popover.open({
-      id: `${EXT_ID}/group-popover`,
-      url: groupUrl.toString(),
-      width: 1300,
-      height: 1050,
-      anchorElementId: "btn-my-groups",
-      anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
-      transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
-    });
-    appShell?.classList.remove("mobile-topbar-open");
-  });
-
   const modal = document.getElementById("settings-modal");
   const urlInput = document.getElementById("discord-backend-url") as HTMLInputElement | null;
   const bestiaryKeyInput = document.getElementById("bestiary-upload-key") as HTMLInputElement | null;
   document.getElementById("btn-close-sheet")?.addEventListener("click", () => {
     if (!obrReady) return;
-    if (new URLSearchParams(window.location.search).get("tab") === "grupo") {
-      void OBR.popover.close(`${EXT_ID}/group-popover`);
-    } else {
-      void OBR.action.close();
-    }
+    void OBR.action.close();
   });
 
   document.getElementById("btn-settings")?.addEventListener("click", () => {
@@ -2223,7 +2189,7 @@ function updateSheetAccessState(): boolean {
   }
 
   // A lista de grupos salvos é uma ferramenta administrativa exclusiva do Mestre.
-  const hasAccess = !obrReady || playerRole === "GM" || Boolean(
+  const hasAccess = !obrReady || playerRole === "GM" || currentTab === "meus-personagens" || Boolean(editingSavedGroupMember) || Boolean(
     activeTokenId && sceneTokens.some(token =>
       token.id === activeTokenId && canAccessCharacterSheet(token.sheet, token.ownerId, token.editAccessIds)
     )
@@ -2438,6 +2404,10 @@ function renderTabContent() {
     case "grupo":
       root.innerHTML = renderTabGrupo();
       bindTabGrupoEvents();
+      break;
+    case "meus-personagens":
+      root.innerHTML = renderTabMeusPersonagens();
+      bindTabMeusPersonagensEvents();
       break;
     case "mesa":
       root.innerHTML = renderTabMesa();
@@ -5973,6 +5943,31 @@ function renderTabGrupo(): string {
     </section>`;
 }
 
+function renderTabMeusPersonagens(): string {
+  if (playerRole === "GM") return '<section class="panel-card"><h2 class="section-title">ÁREA DOS JOGADORES</h2></section>';
+  const unique = new Map<string, { group: SavedGroupRoster; member: Item; sheet: CicatrizesCharacter; memberId: string }>();
+  for (const group of savedGroupRosters) for (const member of group.members) {
+    const sheet = member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+    if (!sheet || sheet.characterType !== "PLAYER") continue;
+    const grants = Array.isArray(member.metadata[EDIT_ACCESS_KEY]) ? member.metadata[EDIT_ACCESS_KEY] as string[] : [];
+    if (!canAccessCharacterSheet(sheet, member.createdUserId, grants)) continue;
+    const memberId = String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id);
+    if (!unique.has(memberId)) unique.set(memberId, { group, member, sheet, memberId });
+  }
+  const entries = Array.from(unique.values()).sort((a,b) => (a.sheet.name || "").localeCompare(b.sheet.name || "", "pt-BR"));
+  const cards = entries.map(entry => {
+    const sheet = hydrateCharacter(entry.sheet), stats = calculateDerivedStats(sheet);
+    const portrait = sheet.notes.portraitImage || "", safePortrait = /^(https?:\/\/|data:image\/)/i.test(portrait) ? portrait : "";
+    const hpPercent = Math.max(0, Math.min(100, stats.hpMax > 0 ? (sheet.hpCurrent / stats.hpMax) * 100 : 0));
+    return `<article class="my-character-card"><div class="group-member-portrait">${safePortrait ? `<img src="${escapeHtml(safePortrait)}" alt="Retrato"/>` : `<span>${escapeHtml((sheet.name || "?").trim().charAt(0).toUpperCase())}</span>`}</div><div class="group-member-main"><div class="group-member-heading"><h3>${escapeHtml(sheet.name || entry.member.name || "Personagem")}</h3><span class="group-member-kind player">PERSONAGEM</span></div><p class="group-member-meta">${escapeHtml(sheet.archetype || "Sem arquétipo")} · ${escapeHtml(sheet.subrace ? `${sheet.race} — ${sheet.subrace}` : sheet.race || "Raça não definida")}</p><div class="group-member-hp"><div class="group-member-hp-track"><span style="width:${hpPercent}%"></span></div><strong>${sheet.hpCurrent} / ${stats.hpMax} PV</strong></div><p class="my-character-group">Salvo em: ${escapeHtml(entry.group.name)}</p><button type="button" class="btn btn-amber" data-open-my-character-group="${escapeHtml(entry.group.id)}" data-open-my-character-id="${escapeHtml(entry.memberId)}">ABRIR FICHA</button></div></article>`;
+  }).join("");
+  return `<section class="my-characters"><div class="group-roster-header"><div><h2 class="section-title">MEUS PERSONAGENS</h2><p class="section-sub">Fichas suas armazenadas nos grupos salvos, mesmo quando os tokens não estão na mesa.</p></div><span class="group-member-count">${entries.length} ${entries.length === 1 ? "FICHA" : "FICHAS"}</span></div>${cards ? `<div class="my-character-grid">${cards}</div>` : `<div class="panel-card group-empty"><strong>Nenhum personagem salvo disponível.</strong><p>Peça ao Mestre para conceder acesso à sua ficha em um grupo salvo.</p><button type="button" class="btn btn-secondary" id="btn-refresh-my-characters">ATUALIZAR LISTA</button></div>`}</section>`;
+}
+function bindTabMeusPersonagensEvents() {
+  document.querySelectorAll<HTMLButtonElement>("[data-open-my-character-group]").forEach(button => button.addEventListener("click", () => openSavedGroupMemberById(button.dataset.openMyCharacterGroup || "", button.dataset.openMyCharacterId || "", "meus-personagens")));
+  document.getElementById("btn-refresh-my-characters")?.addEventListener("click", () => void restoreSavedGroupsFromGithub(true));
+}
+
 function createSavedGroupId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
@@ -6028,7 +6023,7 @@ async function restoreSavedGroupsFromGithub(showFeedback = false) {
       // jogadores apenas leem o backup e não sobrescrevem a sala.
       await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: savedGroupRosters });
     }
-    if (currentTab === "grupo") renderTabContent();
+    if (currentTab === "grupo" || currentTab === "meus-personagens") renderTabContent();
     if (showFeedback) showSimpleToast("Grupos recuperados", `${savedGroupRosters.length} grupo(s) disponíveis, incluindo os backups do GitHub.`);
   } catch (error) {
     console.warn("[Cicatrizes] Falha ao recuperar grupos do GitHub:", error);
@@ -6046,7 +6041,7 @@ async function persistSavedGroupRosters(next: SavedGroupRoster[]) {
   await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: next });
   savedGroupRosters = next;
   if (!savedGroupRosters.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = savedGroupRosters[0]?.id || "";
-  if (currentTab === "grupo") renderTabContent();
+  if (currentTab === "grupo" || currentTab === "meus-personagens") renderTabContent();
   const changedGroups = next.filter(group => JSON.stringify(previous.find(old => old.id === group.id)) !== JSON.stringify(group));
   for (const group of changedGroups) {
     try { const result = await backupSavedGroupRosterToGithub(group); console.info("[Cicatrizes] Grupo e integrantes salvos no GitHub:", result.path, result.files); }
@@ -6153,25 +6148,26 @@ async function deleteSelectedSavedGroup() {
   } catch { showSimpleToast("Falha ao excluir","Não foi possível atualizar os grupos salvos."); }
 }
 
-function openSavedGroupMember(index: number) {
-  const group = savedGroupRosters.find(entry => entry.id === selectedSavedGroupId);
-  const member = group?.members[index];
-  if (!group || !member) return;
+function openSavedGroupMemberById(groupId: string, memberId: string, returnTab: "grupo" | "meus-personagens") {
+  const group = savedGroupRosters.find(entry => entry.id === groupId);
+  const member = group?.members.find(entry => String(entry.metadata[GROUP_MEMBER_ID_KEY] || entry.id) === memberId);
+  if (!group || !member) { showSimpleToast("Personagem indisponível", "O modelo salvo não contém mais este personagem."); return; }
   const sheet = member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
   if (!sheet) { showSimpleToast("Ficha ausente", "Este integrante salvo não contém uma ficha Cicatrizes."); return; }
-  if (!canAccessCharacterSheet(sheet, member.createdUserId, Array.isArray(member.metadata[EDIT_ACCESS_KEY]) ? member.metadata[EDIT_ACCESS_KEY] as string[] : [])) { showSimpleToast("Acesso negado", "Você só pode abrir fichas vinculadas ao seu usuário. NPCs e fichas de outros jogadores permanecem protegidos."); return; }
-  editingSavedGroupMember = {
-    groupId: group.id,
-    memberId: String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id),
-    displayName: sheet.name || member.name || "Integrante"
-  };
+  const grants = Array.isArray(member.metadata[EDIT_ACCESS_KEY]) ? member.metadata[EDIT_ACCESS_KEY] as string[] : [];
+  if (!canAccessCharacterSheet(sheet, member.createdUserId, grants)) { showSimpleToast("Acesso negado", "O Mestre não concedeu acesso a esta ficha."); return; }
+  editingSavedGroupMember = { groupId: group.id, memberId, displayName: sheet.name || member.name || "Integrante", returnTab };
   activeTokenId = null;
   character = hydrateCharacter(JSON.parse(JSON.stringify(sheet)) as CicatrizesCharacter);
   currentTab = "base";
   document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach(tab => tab.classList.toggle("active", tab.dataset.tab === "base"));
-  ensureSavedGroupEditBanner();
-  renderAll();
-  showSimpleToast("Editando ficha salva", "As alterações serão sincronizadas com os modelos do grupo e com cópias presentes na cena atual.");
+  ensureSavedGroupEditBanner(); renderAll();
+  showSimpleToast("Editando ficha salva", "As alterações serão salvas no grupo e sincronizadas com cópias presentes na cena.");
+}
+function openSavedGroupMember(index: number) {
+  const group = savedGroupRosters.find(entry => entry.id === selectedSavedGroupId);
+  const member = group?.members[index];
+  if (group && member) openSavedGroupMemberById(group.id, String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id), "grupo");
 }
 
 function ensureSavedGroupEditBanner() {
@@ -6185,15 +6181,16 @@ function ensureSavedGroupEditBanner() {
   }
   const tokenSelector = document.getElementById("token-selector") as HTMLSelectElement | null;
   if (tokenSelector) tokenSelector.disabled = true;
-  banner.innerHTML = `<strong>EDITANDO FICHA DE GRUPO — ${escapeHtml(editingSavedGroupMember?.displayName || character.name)}</strong><span>Salvamento automático nos grupos salvos.</span><button type="button" id="btn-exit-saved-group-edit">VOLTAR AO GRUPO</button>`;
+  const returnTab = editingSavedGroupMember?.returnTab || "grupo";
+  banner.innerHTML = `<strong>EDITANDO FICHA SALVA — ${escapeHtml(editingSavedGroupMember?.displayName || character.name)}</strong><span>Salvamento automático nos grupos salvos.</span><button type="button" id="btn-exit-saved-group-edit">VOLTAR</button>`;
   document.getElementById("btn-exit-saved-group-edit")?.addEventListener("click", () => {
     if (saveTimer) window.clearTimeout(saveTimer);
     void persistSavedGroupMemberSheet(true);
     editingSavedGroupMember = null;
     const tokenSelector = document.getElementById("token-selector") as HTMLSelectElement | null;
     if (tokenSelector) tokenSelector.disabled = false;
-    currentTab = "grupo";
-    document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach(tab => tab.classList.toggle("active", tab.dataset.tab === "grupo"));
+    currentTab = returnTab;
+    document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach(tab => tab.classList.toggle("active", tab.dataset.tab === returnTab));
     banner?.remove();
     renderAll();
   });
