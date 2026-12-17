@@ -5775,10 +5775,21 @@ async function pasteSelectedSavedGroup() {
   const selected = savedGroupRosters.find(group => group.id === selectedSavedGroupId);
   if (!selected || !selected.members.length) { showSimpleToast("Grupo vazio", "Este modelo não possui tokens para colar."); return; }
   try {
-    const copies = selected.members.map((saved,index) => ({
+    // Usa o centro exato da área visível do Mestre como ponto de inserção.
+    // inverseTransformPoint converte o centro em coordenadas do mundo da cena.
+    const [viewportWidth, viewportHeight] = await Promise.all([
+      OBR.viewport.getWidth(),
+      OBR.viewport.getHeight()
+    ]);
+    const placementPoint = await OBR.viewport.inverseTransformPoint({
+      x: viewportWidth / 2,
+      y: viewportHeight / 2
+    });
+    const copies = selected.members.map(saved => ({
       ...JSON.parse(JSON.stringify(saved)),
       id: createSavedGroupId(),
-      position: { x:saved.position.x + (index % 5) * 35, y:saved.position.y + Math.floor(index / 5) * 35 },
+      // Todos os integrantes são inseridos no mesmo ponto, sem espaçamento automático.
+      position: { x: placementPoint.x, y: placementPoint.y },
       metadata: { ...saved.metadata, [TOKEN_GROUP_KEY]:true }
     } as Item));
     // A formação colada passa a ser a formação atual da aba Grupo.
