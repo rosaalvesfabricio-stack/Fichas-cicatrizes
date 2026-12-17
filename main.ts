@@ -2241,6 +2241,8 @@ function bindTopbarEvents() {
       if (bestiaryKeyInput) localStorage.setItem(STORAGE_BESTIARY_UPLOAD_KEY, bestiaryKeyInput.value.trim());
       if (obrReady && playerRole === "GM" && backendUrl) void OBR.room.setMetadata({ [ROOM_BACKEND_URL_KEY]: backendUrl }).catch(error => console.warn("[Cicatrizes] Falha ao compartilhar backend:", error));
       showSimpleToast("Integração Salva", "Endereço do backend e chave do bestiário atualizados neste navegador.");
+      githubStatusCheckKey = "";
+      void refreshGithubSaveStatus();
     }
     modal?.classList.add("hidden");
   });
