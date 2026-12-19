@@ -2340,3 +2340,17 @@ body.bestiary-window-mode .bestiary-window {
     width: 100%;
   }
 }
+
+
+.combat-auto-label {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 3px 7px;
+  border: 1px solid rgba(190, 151, 91, .65);
+  border-radius: 4px;
+  color: #e0c28b;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .06em;
+}
