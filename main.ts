@@ -462,7 +462,7 @@ function initAttackEditor(tokenId: string | null) {
       const enemies = allTokens.filter(isEnemy);
       const targetRows = await Promise.all(enemies.map(async target => ({ target, distance: await distanceMeters(target) })));
       if (content) content.innerHTML = `
-        <label class="field-group"><span>ATAQUE OU MAGIA</span><select id="attack-action-select">${actions.map(action => `<option value="${escapeHtml(action.id)}">${escapeHtml(action.name || action.kind)} — ${action.kind}</option>`).join("")}</select></label>
+        <label class="field-group"><span>ATAQUE OU MAGIA</span><select id="attack-action-select">${actions.map(action => `<option value="${escapeHtml(action.id)}">${escapeHtml(action.name || action.kind)} — ${action.kind}${action.automatic ? " • ACERTO AUTOMÁTICO" : ""}</option>`).join("")}</select></label>
         <div id="attack-action-summary" class="attack-action-summary"></div>
         <div class="grid-3">
           <label class="field-group"><span>VANTAGENS</span><input id="attack-advantage-count" type="number" min="0" max="20" value="0"/></label>
@@ -481,7 +481,7 @@ function initAttackEditor(tokenId: string | null) {
       const refreshAction = () => {
         const action = actions.find(entry => entry.id === actionSelect.value);
         if (!action || !summary) return;
-        summary.innerHTML = `<strong>${escapeHtml(action.name || action.kind)}</strong><span>${action.skillValue}% + ${action.bonus} • ${action.attacks} ataque(s)</span><span>Dano: ${escapeHtml(action.damageFormula || "não definido")} • Alcance: ${action.rangeMeters} m</span>${action.description ? `<small>${escapeHtml(action.description)}</small>` : ""}`;
+        summary.innerHTML = `<strong>${escapeHtml(action.name || action.kind)}</strong><span>${action.automatic ? "ACERTO AUTOMÁTICO (100%)" : action.skillValue + "% + " + action.bonus} • ${action.attacks} ataque(s)</span><span>Dano: ${escapeHtml(action.damageFormula || "não definido")} • Alcance: ${action.rangeMeters} m</span>${action.description ? `<small>${escapeHtml(action.description)}</small>` : ""}`;
         (document.getElementById("attack-advantage-count") as HTMLInputElement).value = String(action.advantageCount ?? (action.rollMode === "advantage" ? 1 : 0));
         (document.getElementById("attack-disadvantage-count") as HTMLInputElement).value = String(action.disadvantageCount ?? (action.rollMode === "disadvantage" ? 1 : 0));
         (document.getElementById("attack-damage-bonus") as HTMLInputElement).value = String(action.damageBonus || 0);
@@ -515,16 +515,17 @@ function initAttackEditor(tokenId: string | null) {
           const disadvantageCount = Math.max(0, Math.min(20, Number((document.getElementById("attack-disadvantage-count") as HTMLInputElement).value) || 0));
           const netRolls = Math.max(-20, Math.min(20, advantageCount - disadvantageCount));
           const damageBonus = Number((document.getElementById("attack-damage-bonus") as HTMLInputElement).value) || 0;
-          const chance = Math.max(1, Math.min(100, action.skillValue + action.bonus - defense));
+          const chance = action.automatic ? 100 : Math.max(1, Math.min(100, action.skillValue + action.bonus - defense));
           const damageFormula = action.damageFormula.trim() + (damageBonus ? `${damageBonus > 0 ? "+" : ""}${damageBonus}` : "");
           const logs: string[] = []; const allRolls: number[] = []; let totalDamage = 0;
           const rank: Record<string, number> = { "ERRO CRÍTICO":0, FALHA:1, SUCESSO:2, ÓTIMO:3, CRÍTICO:4 };
           let best: NonNullable<RollLogEntry["outcome"]> = "FALHA";
           for (let n=0;n<action.attacks;n++) {
-            const dice = Array.from({length: Math.max(1, Math.abs(netRolls) + 1)}, () => Math.floor(Math.random()*100)+1);
+            const dice = action.automatic ? [] : Array.from({length: Math.max(1, Math.abs(netRolls) + 1)}, () => Math.floor(Math.random()*100)+1);
             const roll = netRolls > 0 ? Math.min(...dice) : netRolls < 0 ? Math.max(...dice) : dice[0];
-            const outcome = (evaluateD100(roll,chance) ?? "FALHA") as NonNullable<RollLogEntry["outcome"]>; allRolls.push(...dice);
+            const outcome = action.automatic ? "SUCESSO" : (evaluateD100(roll,chance) ?? "FALHA") as NonNullable<RollLogEntry["outcome"]>; allRolls.push(...dice);
             if (rank[outcome] > rank[best]) best = outcome;
+            if (action.automatic) logs.push(`Golpe ${n+1}: ACERTO AUTOMÁTICO (100%)`);
             if (["CRÍTICO","ÓTIMO","SUCESSO"].includes(outcome) && damageFormula.trim()) {
               const damage = rollWeaponDamage(damageFormula,source);
               if (!damage) throw new Error(`Fórmula de dano inválida: ${damageFormula}`);
@@ -607,11 +608,11 @@ function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacte
   merged.combatActions = Array.isArray(raw.combatActions) ? raw.combatActions.map((entry) => ({
     id: String(entry.id || ("act_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6))),
     name: String(entry.name || ""), kind: entry.kind === "Magia" ? "Magia" : "Ataque",
-    skillValue: Math.max(1, Math.min(100, Number(entry.skillValue) || 50)), bonus: Number(entry.bonus) || 0,
+    skillValue: Number.isFinite(Number(entry.skillValue)) ? Math.max(0, Math.min(100, Number(entry.skillValue))) : 50, bonus: Number(entry.bonus) || 0,
     attacks: Math.max(1, Math.min(20, Math.floor(Number(entry.attacks) || 1))),
     rollMode: entry.rollMode === "advantage" || entry.rollMode === "disadvantage" ? entry.rollMode : "normal",
     damageFormula: String(entry.damageFormula || ""), rangeMeters: Math.max(0, Number(entry.rangeMeters) || 0),
-    damageType: String(entry.damageType || ""), description: String(entry.description || ""),
+    damageType: String(entry.damageType || ""), description: String(entry.description || ""), automatic: entry.automatic === true,
     advantageCount: Math.max(0, Math.min(20, Math.floor(Number(entry.advantageCount) || (entry.rollMode === "advantage" ? 1 : 0)))),
     disadvantageCount: Math.max(0, Math.min(20, Math.floor(Number(entry.disadvantageCount) || (entry.rollMode === "disadvantage" ? 1 : 0)))),
     damageBonus: Number(entry.damageBonus) || 0, sourceCraftId: typeof entry.sourceCraftId === "string" ? entry.sourceCraftId : undefined
@@ -3317,6 +3318,7 @@ type CombatCatalogOption = {
   rangeMeters: number;
   damageType: string;
   description: string;
+  automatic?: boolean;
 };
 
 const MANUAL_WEAPON_ACTIONS_RAW = `
@@ -3459,6 +3461,7 @@ function getCombatCatalogEntries(): CombatCatalogOption[] {
       damageFormula: stats.damage !== "Sem dano definido" && validBde ? stats.damage + (bde === "0" ? "" : bde) : "",
       rangeMeters,
       damageType: "",
+      automatic: areaIndex > 0,
       description: "Ataque Encarnado • Eixo: " + (character.incarnateAxis || "Não definido") + " • Estilo: " + (character.elementalStyle || "Não definido") + " • Custo: " + stats.totalCost + " EE • " + areaLabel + " • " + distanceLabel + (areaIndex > 0 ? " • ACERTO AUTOMÁTICO (100%) — efeito em área." : "") + (attack.notes ? " • " + attack.notes : "")
     };
   });
@@ -3932,7 +3935,8 @@ function bindTabCombateEvents() {
       damageFormula: selected.damageFormula,
       rangeMeters: selected.rangeMeters,
       damageType: selected.damageType,
-      description: selected.description
+      description: selected.description,
+      automatic: selected.automatic === true
     });
     renderTabContent();
     scheduleSave();
