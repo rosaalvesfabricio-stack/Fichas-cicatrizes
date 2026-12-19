@@ -324,6 +324,13 @@ export interface CicatrizesCharacter {
     creatureBehavior?: string;
     creatureOrigin?: string;
     creatureTactics?: string;
+    /** Ecologia e rotina para dossiês de NPCs/criaturas. */
+    creatureDailyLife?: string;
+    creatureDiet?: string;
+    creatureReproduction?: string;
+    creatureSocial?: string;
+    creatureTerritory?: string;
+    creatureSigns?: string;
     /** Prompt editável para gerar uma arte top-down da criatura/personagem. */
     imagePrompt?: string;
   };
