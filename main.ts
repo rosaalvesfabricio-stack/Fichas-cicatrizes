@@ -142,6 +142,7 @@ type EnemyPreset = {
   attributes: Record<AttributeKey, number>; skills: Record<string, number>;
   crafts?: Array<[string, number]>; passives: Array<[string, string]>;
   actions: Array<[string, string]>; reactions?: Array<[string, string]>;
+  creatureType?: string; category?: string; description?: string;
 };
 const ENEMY_PRESET_OPTIONS = [
   ["lobo","Lobo"],["lobo-alfa","Lobo Alfa"],["urso","Urso"],["leao","Leão"],
@@ -154,6 +155,15 @@ const ENEMY_PRESET_OPTIONS = [
   ["tita-abissal","Titã Abissal"]
 ] as const;
 let dynamicBestiaryOptions: Array<[string, string]> = [];
+type EnemyCatalogDocument = { schemaVersion: number; source?: string; enemy: EnemyPreset };
+type BestiaryOption = { id: string; name: string; creatureType: string; category: string; calamity: string };
+let staticBestiaryEntries: EnemyCatalogDocument[] = [];
+const MANUAL_ENEMY_METADATA: Record<string, { creatureType: string; category: string; calamity: string }> = {
+  lobo:{creatureType:"Falna",category:"Besta",calamity:"Menor"},"lobo-alfa":{creatureType:"Falna",category:"Besta",calamity:"Menor"},urso:{creatureType:"Falna",category:"Besta",calamity:"Maior"},leao:{creatureType:"Falna",category:"Besta",calamity:"Menor"},
+  wyvern:{creatureType:"Dracos",category:"Draco",calamity:"Maior"},draco:{creatureType:"Dracos",category:"Draco",calamity:"Maior"},esqueleto:{creatureType:"Vagante",category:"Vagante",calamity:"Menor"},"zumbi-apodrecido":{creatureType:"Vagante",category:"Vagante",calamity:"Menor"},"esqueleto-soldado":{creatureType:"Vagante",category:"Vagante",calamity:"Menor"},
+  "flor-parasita":{creatureType:"Flora",category:"Flora",calamity:"Menor"},"mandibula-errante":{creatureType:"Flora",category:"Flora",calamity:"Maior"},"incendiario-primevo":{creatureType:"Encarnado",category:"Encarnado",calamity:"Avançada"},"guardiao-verdejante":{creatureType:"Encarnado",category:"Encarnado",calamity:"Avançada"},
+  brilhalume:{creatureType:"Feérico",category:"Feérico",calamity:"Menor"},"cavaleiro-das-flores":{creatureType:"Feérico",category:"Feérico",calamity:"Maior"},"devorador-de-carne":{creatureType:"Monstruosidade",category:"Monstruosidade",calamity:"Maior"},"horror-do-abismo":{creatureType:"Monstruosidade",category:"Monstruosidade",calamity:"Superior"},"tita-abissal":{creatureType:"Objeto",category:"Construto",calamity:"Desgraça"}
+};
 
 let magicCatalogQuery = "";
 let selectedMagicCatalogId = "";
@@ -6642,27 +6652,82 @@ function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
   sheet.hpCurrent = enemy.hp;
   sheet.showHpBar = false;
   sheet.hideHpBarForPlayers = true;
-  sheet.notes.concept = "Classificação: " + enemy.classification + ". Calamidade: " + enemy.calamity + ". Porte no bestiário: " + enemy.size + ".";
-  sheet.notes.backstory = "Movimento original do bestiário: " + enemy.move + ". Defesa total original: " + enemy.defense + ". RD original: " + enemy.rd + ". Fonte: Manual dos Mercenários — Cicatrizes v0.9. Características, ações e reações foram preservadas em Feitos por categoria.";
+  sheet.notes.concept = "Classificação: " + enemy.classification + ". Tipo: " + (enemy.creatureType || "Não especificado") + ". Categoria: " + (enemy.category || "Personalizada") + ". Calamidade: " + enemy.calamity + ". Porte no bestiário: " + enemy.size + ".";
+  sheet.notes.backstory = (enemy.description ? enemy.description + "\n\n" : "") + "Movimento original do bestiário: " + enemy.move + ". Defesa total original: " + enemy.defense + ". RD original: " + enemy.rd + ". Fonte: " + (enemy.creatureType ? "Catálogo ampliado baseado no Manual dos Mercenários v0.9 e no Livro de Cenário v0.5; características novas são conteúdo original de NPC." : "Manual dos Mercenários — Cicatrizes v0.9.") + " Características, ações e reações foram preservadas em Feitos por categoria.";
   return hydrateCharacter(sheet);
+}
+
+function normalizeBestiaryText(value: string): string {
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
+function getBestiaryOptions(): BestiaryOption[] {
+  const base: BestiaryOption[] = ENEMY_PRESET_OPTIONS.map(([id, name]) => {
+    const meta = MANUAL_ENEMY_METADATA[id] || { creatureType:"Não classificado", category:"Bestiário do Manual", calamity:"Não especificada" };
+    return { id, name, ...meta };
+  });
+  const extra = staticBestiaryEntries.map(({ enemy }) => ({
+    id:enemy.id, name:enemy.name, creatureType:enemy.creatureType || "Não classificado",
+    category:enemy.category || "Personalizada", calamity:enemy.calamity || "Não especificada"
+  }));
+  const known = new Set([...base, ...extra].map(entry => entry.id));
+  const remote = dynamicBestiaryOptions.filter(([id]) => !known.has(id) && id !== "catalogo-extra").map(([id, name]) => ({
+    id, name, creatureType:"Não classificado", category:"Personalizada", calamity:"Não especificada"
+  }));
+  return [...base, ...extra, ...remote];
+}
+
+function refreshBestiarySelect(): void {
+  const select = document.getElementById("gm-enemy-preset") as HTMLSelectElement | null;
+  if (!select) return;
+  const all = getBestiaryOptions();
+  const query = normalizeBestiaryText((document.getElementById("gm-enemy-search") as HTMLInputElement | null)?.value || "");
+  const category = (document.getElementById("gm-enemy-category") as HTMLSelectElement | null)?.value || "Todos";
+  const creatureType = (document.getElementById("gm-enemy-type") as HTMLSelectElement | null)?.value || "Todos";
+  const calamity = (document.getElementById("gm-enemy-calamity") as HTMLSelectElement | null)?.value || "Todos";
+  const filtered = all.filter(entry => {
+    const haystack = normalizeBestiaryText([entry.name,entry.id,entry.category,entry.creatureType,entry.calamity].join(" "));
+    return (!query || haystack.includes(query)) &&
+      (category === "Todos" || entry.category === category) &&
+      (creatureType === "Todos" || entry.creatureType === creatureType) &&
+      (calamity === "Todos" || entry.calamity === calamity);
+  });
+  const selected = select.value;
+  select.innerHTML = filtered.map(entry => '<option value="' + escapeHtml(entry.id) + '">' + escapeHtml(entry.name) + ' — ' + escapeHtml(entry.creatureType) + ' / ' + escapeHtml(entry.calamity) + '</option>').join("");
+  if (filtered.some(entry => entry.id === selected)) select.value = selected;
+  const count = document.getElementById("gm-enemy-count");
+  if (count) count.textContent = filtered.length + " de " + all.length + " fichas encontradas";
+  const badge = document.getElementById("gm-enemy-total");
+  if (badge) badge.textContent = all.length + " FICHAS";
 }
 
 async function loadDynamicBestiaryOptions() {
   const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
   const select = document.getElementById("gm-enemy-preset") as HTMLSelectElement | null;
-  if (!backendUrl || !select) return;
+  if (!select) return;
   try {
-    const response = await fetch(backendUrl + "/api/bestiary", { cache: "no-cache" });
-    if (!response.ok) return;
-    const data = await response.json() as { files?: Array<{ id: string; name: string }> };
-    dynamicBestiaryOptions = (data.files || []).filter(file => file.id && file.name).map(file => [file.id, file.name] as [string, string]);
-    const selected = select.value;
-    const all = [...ENEMY_PRESET_OPTIONS, ...dynamicBestiaryOptions.filter(([id]) => !ENEMY_PRESET_OPTIONS.some(([knownId]) => knownId === id))];
-    select.innerHTML = all.map(([id, name]) => '<option value="' + escapeHtml(id) + '">' + escapeHtml(name) + '</option>').join("");
-    if (all.some(([id]) => id === selected)) select.value = selected;
+    const staticResponse = await fetch(import.meta.env.BASE_URL + "fichas/inimigos/catalogo-extra.json", { cache: "no-cache" });
+    if (staticResponse.ok) {
+      const data = await staticResponse.json() as { schemaVersion?: number; entries?: EnemyCatalogDocument[] };
+      if (data.schemaVersion === 1 && Array.isArray(data.entries)) {
+        staticBestiaryEntries = data.entries.filter(entry => entry?.schemaVersion === 1 && entry.enemy?.id && entry.enemy.name);
+      }
+    }
   } catch (error) {
-    console.warn("[Cicatrizes] Não foi possível atualizar o catálogo remoto do bestiário:", error);
+    console.warn("[Cicatrizes] Catálogo ampliado estático indisponível:", error);
   }
+  if (backendUrl) {
+    try {
+      const response = await fetch(backendUrl + "/api/bestiary", { cache: "no-cache" });
+      if (response.ok) {
+        const data = await response.json() as { files?: Array<{ id: string; name: string }> };
+        dynamicBestiaryOptions = (data.files || []).filter(file => file.id && file.name && file.id !== "catalogo-extra").map(file => [file.id, file.name] as [string, string]);
+      }
+    } catch (error) {
+      console.warn("[Cicatrizes] Não foi possível atualizar fichas personalizadas do GitHub:", error);
+    }
+  }
+  refreshBestiarySelect();
 }
 
 async function saveSelectedTokenToBestiary() {
@@ -6739,25 +6804,28 @@ async function importBestiaryEnemy() {
     showSimpleToast("Seleção incompleta", "Escolha uma ficha e pelo menos um token NPC.");
     return;
   }
-  const preset = [...ENEMY_PRESET_OPTIONS, ...dynamicBestiaryOptions].find(([id]) => id === presetId);
+  const preset = getBestiaryOptions().find(entry => entry.id === presetId);
   if (!preset) {
     showSimpleToast("Ficha não encontrada", "Atualize a lista do bestiário e tente novamente.");
     return;
   }
   const targetNames = targetIds.map(id => sceneTokens.find(token => token.id === id)?.name || "token").join(", ");
-  if (!window.confirm("Importar " + preset[1] + " para " + targetIds.length + " token(s)? As fichas NPC selecionadas serão substituídas. Jogadores não são alterados.\n\nDestino: " + targetNames)) return;
+  if (!window.confirm("Importar " + preset.name + " para " + targetIds.length + " token(s)? As fichas NPC selecionadas serão substituídas. Jogadores não são alterados.\n\nDestino: " + targetNames)) return;
   try {
     const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
-    let response: Response;
+    let ficha: { schemaVersion: number; source: string; enemy: EnemyPreset; character?: CicatrizesCharacter } | null = null;
     if (backendUrl) {
-      response = await fetch(backendUrl + "/api/bestiary/" + encodeURIComponent(presetId), { cache: "no-cache" });
-      if (!response.ok) response = await fetch(import.meta.env.BASE_URL + "fichas/inimigos/" + presetId + ".json", { cache: "no-cache" });
-    } else {
-      response = await fetch(import.meta.env.BASE_URL + "fichas/inimigos/" + presetId + ".json", { cache: "no-cache" });
+      const remoteResponse = await fetch(backendUrl + "/api/bestiary/" + encodeURIComponent(presetId), { cache: "no-cache" }).catch(() => null);
+      if (remoteResponse?.ok) ficha = await remoteResponse.json();
     }
-    if (!response.ok) throw new Error("HTTP " + response.status);
-    const ficha = await response.json() as { schemaVersion: number; source: string; enemy: EnemyPreset; character?: CicatrizesCharacter };
-    if (ficha.schemaVersion !== 1 || !ficha.enemy || ficha.enemy.id !== presetId) throw new Error("Arquivo de ficha inválido");
+    if (!ficha) {
+      const staticResponse = await fetch(import.meta.env.BASE_URL + "fichas/inimigos/" + presetId + ".json", { cache: "no-cache" }).catch(() => null);
+      if (staticResponse?.ok) ficha = await staticResponse.json();
+    }
+    if (!ficha) ficha = staticBestiaryEntries.find(entry => entry.enemy.id === presetId) || null;
+    if (!ficha || ficha.schemaVersion !== 1 || !ficha.enemy || ficha.enemy.id !== presetId) {
+      throw new Error("Arquivo de ficha inválido ou indisponível.");
+    }
     const enemy = ficha.enemy;
     const sheet = ficha.character ? hydrateCharacter(ficha.character) : createEnemyCharacter(enemy);
     await OBR.scene.items.updateItems(targetIds, drafts => {
@@ -6773,7 +6841,7 @@ async function importBestiaryEnemy() {
     showSimpleToast("Ficha importada", enemy.name + " aplicado a " + targetIds.length + " token(s).");
   } catch (error) {
     console.error("[Cicatrizes] Falha ao importar ficha do bestiário:", error);
-    showSimpleToast("Erro na importação", "Não foi possível carregar o catálogo ou salvar as fichas nos tokens.");
+    showSimpleToast("Erro na importação", error instanceof Error ? error.message : "Não foi possível carregar o catálogo ou salvar as fichas nos tokens.");
   }
 }
 
@@ -6783,8 +6851,8 @@ function renderTabMestre(): string {
     const verb=a.actionType==="ADD"?"ADICIONOU":a.actionType==="REMOVE"?"REMOVEU":"ALTEROU";
   return `<div class="audit-entry ${a.actionType==="ADD"?"audit-add":a.actionType==="REMOVE"?"audit-del":"audit-mod"}"><div class="audit-top"><span>[${a.timestamp}] ${escapeHtml(a.actor)} (${escapeHtml(a.characterName)}) — ${verb} em ${escapeHtml(a.section)}</span></div><div class="audit-detail">${escapeHtml(a.detail)}</div></div>`;
   }).join("");
-  const allEnemyOptions = [...ENEMY_PRESET_OPTIONS, ...dynamicBestiaryOptions.filter(([id]) => !ENEMY_PRESET_OPTIONS.some(([knownId]) => knownId === id))];
-  const enemyOptions = allEnemyOptions.map(([id, name]) => '<option value="' + escapeHtml(id) + '">' + escapeHtml(name) + '</option>').join("");
+  const bestiaryEntries = getBestiaryOptions();
+  const enemyOptions = bestiaryEntries.map(entry => '<option value="' + escapeHtml(entry.id) + '">' + escapeHtml(entry.name) + '</option>').join("");
   const importTargets = sceneTokens.filter(token => !token.sheet || token.sheet.characterType === "NPC").map(token =>
     '<label class="hp-bar-setting"><input type="checkbox" data-enemy-target="' + token.id + '"/><span><strong>' + escapeHtml(token.name) + '</strong><small>' + (token.sheet ? "NPC — ficha será substituída" : "Sem ficha") + '</small></span></label>'
   ).join("");
@@ -6797,7 +6865,7 @@ function renderTabMestre(): string {
   }).join("");
   return `
     <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">SALVAR TOKEN NO BESTIÁRIO</h2><p class="section-sub">Selecione exatamente um token NPC no mapa e salve uma cópia completa da ficha na pasta public/fichas/inimigos do GitHub.</p></div><span class="panel-tag">SOMENTE MESTRE</span></div><div class="panel-actions"><button id="btn-save-selected-bestiary" type="button" class="btn btn-amber">Salvar token selecionado no GitHub</button></div><p class="section-sub">A ficha original do token não será alterada. Se já existir uma ficha com o mesmo nome, um sufixo será acrescentado.</p></section>
-    <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">IMPORTAR FICHAS DO BESTIÁRIO</h2><p class="section-sub">Importação exclusiva do Mestre. Selecione uma ficha e os tokens NPC de destino.</p></div><span class="panel-tag">18 INIMIGOS</span></div><div class="field-grid"><label class="field-group"><span>FICHA DO BESTIÁRIO</span><select id="gm-enemy-preset">${enemyOptions}</select></label></div><div class="derived-list" style="max-height:240px;overflow-y:auto;margin-top:10px">${importTargets || '<p class="section-sub">Nenhum token NPC disponível. Marque um token como NPC ou crie um novo token.</p>'}</div><div class="panel-actions" style="margin-top:12px"><button id="btn-import-bestiary" type="button" class="btn btn-amber">Importar ficha para tokens selecionados</button></div><p class="section-sub">A importação substitui fichas NPC selecionadas. Tokens marcados como Jogador nunca são sobrescritos.</p></section>
+    <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">IMPORTAR FICHAS DO BESTIÁRIO</h2><p class="section-sub">Importação exclusiva do Mestre. Selecione uma ficha e os tokens NPC de destino.</p></div><span class="panel-tag" id="gm-enemy-total">${bestiaryEntries.length} FICHAS</span></div><div class="field-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label class="field-group"><span>PESQUISAR FICHA</span><input id="gm-enemy-search" type="search" placeholder="Nome, criatura ou termo..." autocomplete="off" /></label><label class="field-group"><span>CATEGORIA</span><select id="gm-enemy-category"><option value="Todos">Todas</option><option value="Soldado">Soldados</option><option value="Civil">Civis e profissionais</option><option value="Povo">Povos de Filly</option><option value="Besta">Bestas</option><option value="Vagante">Vagantes</option><option value="Encarnado">Encarnados</option><option value="Feérico">Feéricos</option><option value="Infernal">Infernais</option><option value="Flora">Flora</option><option value="Monstruosidade">Monstruosidades</option><option value="Construto">Construtos</option><option value="Cultista">Cultistas e conjuradores</option><option value="Personalizada">Personalizadas</option></select></label><label class="field-group"><span>TIPO DE CRIATURA</span><select id="gm-enemy-type"><option value="Todos">Todos os tipos</option><option value="Dracos">Dracos</option><option value="Humanoides">Humanoides</option><option value="Falna">Falna</option><option value="Vagante">Vagante</option><option value="Encarnado">Encarnado</option><option value="Feérico">Feérico</option><option value="Flora">Flora</option><option value="Monstruosidade">Monstruosidade</option><option value="Objeto">Objeto</option><option value="Não classificado">Sem classificação</option></select></label><label class="field-group"><span>CALAMIDADE</span><select id="gm-enemy-calamity"><option value="Todos">Todas</option><option value="Menor">Menor</option><option value="Maior">Maior</option><option value="Avançada">Avançada</option><option value="Superior">Superior</option><option value="Desgraça">Desgraça</option><option value="Não classificada">Não classificada</option><option value="Não especificada">Não especificada</option></select></label></div><div class="panel-actions" style="margin-top:8px;align-items:center"><span id="gm-enemy-count">${bestiaryEntries.length} de ${bestiaryEntries.length} fichas encontradas</span><button id="btn-clear-bestiary-filters" type="button" class="btn btn-dark">Limpar filtros</button></div><div class="field-grid" style="margin-top:10px"><label class="field-group"><span>FICHA DO BESTIÁRIO</span><select id="gm-enemy-preset">${enemyOptions}</select></label></div><div class="derived-list" style="max-height:240px;overflow-y:auto;margin-top:10px">${importTargets || '<p class="section-sub">Nenhum token NPC disponível. Marque um token como NPC ou crie um novo token.</p>'}</div><div class="panel-actions" style="margin-top:12px"><button id="btn-import-bestiary" type="button" class="btn btn-amber">Importar ficha para tokens selecionados</button></div><p class="section-sub">A importação substitui fichas NPC selecionadas. Tokens marcados como Jogador nunca são sobrescritos.</p></section>
     <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">CONTROLE DAS FICHAS</h2><p class="section-sub">Classifique tokens e controle a exibição das barras de vida.</p></div><button id="btn-refresh-gm" type="button" class="btn btn-dark">↻ Atualizar</button></div>
     <div class="derived-list">${tokenRows||'<p class="section-sub">Nenhuma ficha vinculada à cena.</p>'}</div>
     <label class="hp-bar-setting" style="margin-top:10px"><input id="setting-hide-hp-bars" type="checkbox" ${hideHpBarsForPlayers?"checked":""}/><span><strong>Ocultar todas as barras dos jogadores</strong><small>O Mestre continua vendo as barras locais.</small></span></label></section>
@@ -6823,6 +6891,21 @@ function bindTabMestreEvents() {
   document.getElementById("btn-refresh-gm")?.addEventListener("click",()=>void refreshSceneTokens());
   document.getElementById("btn-import-bestiary")?.addEventListener("click",()=>void importBestiaryEnemy());
   document.getElementById("btn-save-selected-bestiary")?.addEventListener("click",()=>void saveSelectedTokenToBestiary());
+  document.getElementById("gm-enemy-search")?.addEventListener("input",()=>refreshBestiarySelect());
+  document.getElementById("gm-enemy-category")?.addEventListener("change",()=>refreshBestiarySelect());
+  document.getElementById("gm-enemy-type")?.addEventListener("change",()=>refreshBestiarySelect());
+  document.getElementById("gm-enemy-calamity")?.addEventListener("change",()=>refreshBestiarySelect());
+  document.getElementById("btn-clear-bestiary-filters")?.addEventListener("click",()=>{
+    const search=document.getElementById("gm-enemy-search") as HTMLInputElement|null;
+    const category=document.getElementById("gm-enemy-category") as HTMLSelectElement|null;
+    const creatureType=document.getElementById("gm-enemy-type") as HTMLSelectElement|null;
+    const calamity=document.getElementById("gm-enemy-calamity") as HTMLSelectElement|null;
+    if(search)search.value="";
+    if(category)category.value="Todos";
+    if(creatureType)creatureType.value="Todos";
+    if(calamity)calamity.value="Todos";
+    refreshBestiarySelect();
+  });
   void loadDynamicBestiaryOptions();
   const globalHide=document.getElementById("setting-hide-hp-bars") as HTMLInputElement|null;
   globalHide?.addEventListener("change",async()=>{
