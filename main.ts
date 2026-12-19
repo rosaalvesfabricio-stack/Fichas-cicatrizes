@@ -3453,10 +3453,10 @@ function getCombatCatalogEntries(): CombatCatalogOption[] {
       name: attack.name || "Ataque Encarnado",
       kind: "Ataque" as const,
       source: "Encarnado",
-      damageFormula: stats.damage !== "Sem dano definido" && validBde ? stats.damage + bde : "",
+      damageFormula: stats.damage !== "Sem dano definido" && validBde ? stats.damage + (bde === "0" ? "" : bde) : "",
       rangeMeters,
-      damageType: character.incarnateAxis || "",
-      description: "Ataque Encarnado • Custo: " + stats.totalCost + " EE • " + areaLabel + " • " + distanceLabel + (areaIndex > 0 ? " • ACERTO AUTOMÁTICO (100%) — efeito em área." : "") + (attack.notes ? " • " + attack.notes : "")
+      damageType: "",
+      description: "Ataque Encarnado • Eixo: " + (character.incarnateAxis || "Não definido") + " • Estilo: " + (character.elementalStyle || "Não definido") + " • Custo: " + stats.totalCost + " EE • " + areaLabel + " • " + distanceLabel + (areaIndex > 0 ? " • ACERTO AUTOMÁTICO (100%) — efeito em área." : "") + (attack.notes ? " • " + attack.notes : "")
     };
   });
   return [...weapons, ...powers, ...sheetMagics, ...incarnate];
@@ -3532,7 +3532,7 @@ function renderTabCombate(): string {
   const firstDamageFormula = firstWeapon
     ? getCraftDamageFormula(firstWeapon, firstWeaponItem?.damage)
     : firstIncarnateStats && firstIncarnateStats.damage !== "Sem dano definido" && !firstIncarnateBde.includes("não definida") && firstIncarnateBde !== "Sem faixa definida"
-      ? `${firstIncarnateStats.damage}${firstIncarnateBde}`
+      ? `${firstIncarnateStats.damage}${firstIncarnateBde === "0" ? "" : firstIncarnateBde}`
       : "";
 
   const actionCards = (character.combatActions || []).map(action => `
