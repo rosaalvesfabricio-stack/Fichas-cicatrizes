@@ -3308,39 +3308,6 @@ function getCraftDamageFormula(craft: CraftSkillEntry, itemFormula?: string): st
   return formula;
 }
 
-function renderTabCombate(): string {
-  const stats = calculateDerivedStats(character);
-
-  // Durante o combate, qualquer participante com ficha pode ser alvo,
-  // incluindo NPCs e criaturas do bestiário para ataques de jogadores.
-  const eligibleTargets = sceneTokens
-    .filter((token) => token.inBattle && token.hasSheet);
-  const targetOptions = eligibleTargets
-    .map((token) => `<option value="${token.id}">${escapeHtml(token.name)}</option>`)
-    .join("");
-  const weaponCrafts = character.crafts.filter((c) => c.type === "Arma" || !!c.attackSourceKey);
-  const weaponOptions = weaponCrafts
-    .map((c) => `<option value="${c.id}">${escapeHtml(c.name || "Ataque")} (${c.attackMode === "automatic" ? "100% automático" : `${getCraftTotal(c, character)}%`})</option>`)
-    .join("");
-  const incarnateOptions = (character.incarnateAttacks || [])
-    .map((attack) => `<option value="inc:${attack.id}">${escapeHtml(attack.name || "Ataque elemental sem nome")} — ${escapeHtml(character.incarnateAxis || "Elemento não definido")}</option>`)
-    .join("");
-  const firstWeapon = weaponCrafts[0];
-  const firstWeaponItem = firstWeapon ? character.items.find((item) => item.itemType === "Arma" && item.name.trim().toLowerCase() === firstWeapon.name.trim().toLowerCase()) : undefined;
-  const firstIncarnateAttack = !firstWeapon ? character.incarnateAttacks?.[0] : undefined;
-  const initialAttackSkill = firstWeapon
-    ? getCraftTotal(firstWeapon, character)
-    : firstIncarnateAttack
-      ? getIncarnateAttackSkillValue()
-      : 50;
-  const firstIncarnateStats = firstIncarnateAttack ? getIncarnateAttackStats(firstIncarnateAttack) : undefined;
-  const firstIncarnateBde = firstIncarnateAttack ? getIncarnateBde(character.elementalEnergyMax) : "";
-  const firstDamageFormula = firstWeapon
-    ? getCraftDamageFormula(firstWeapon, firstWeaponItem?.damage)
-    : firstIncarnateStats && firstIncarnateStats.damage !== "Sem dano definido" && !firstIncarnateBde.includes("não definida") && firstIncarnateBde !== "Sem faixa definida"
-      ? `${firstIncarnateStats.damage}${firstIncarnateBde}`
-      : "";
-
 type CombatCatalogOption = {
   id: string;
   name: string;
@@ -3483,6 +3450,40 @@ function renderCombatActionCatalogBox(): string {
 }
 
   const combatCatalogBox = renderCombatActionCatalogBox();
+
+
+function renderTabCombate(): string {
+  const stats = calculateDerivedStats(character);
+
+  // Durante o combate, qualquer participante com ficha pode ser alvo,
+  // incluindo NPCs e criaturas do bestiário para ataques de jogadores.
+  const eligibleTargets = sceneTokens
+    .filter((token) => token.inBattle && token.hasSheet);
+  const targetOptions = eligibleTargets
+    .map((token) => `<option value="${token.id}">${escapeHtml(token.name)}</option>`)
+    .join("");
+  const weaponCrafts = character.crafts.filter((c) => c.type === "Arma" || !!c.attackSourceKey);
+  const weaponOptions = weaponCrafts
+    .map((c) => `<option value="${c.id}">${escapeHtml(c.name || "Ataque")} (${c.attackMode === "automatic" ? "100% automático" : `${getCraftTotal(c, character)}%`})</option>`)
+    .join("");
+  const incarnateOptions = (character.incarnateAttacks || [])
+    .map((attack) => `<option value="inc:${attack.id}">${escapeHtml(attack.name || "Ataque elemental sem nome")} — ${escapeHtml(character.incarnateAxis || "Elemento não definido")}</option>`)
+    .join("");
+  const firstWeapon = weaponCrafts[0];
+  const firstWeaponItem = firstWeapon ? character.items.find((item) => item.itemType === "Arma" && item.name.trim().toLowerCase() === firstWeapon.name.trim().toLowerCase()) : undefined;
+  const firstIncarnateAttack = !firstWeapon ? character.incarnateAttacks?.[0] : undefined;
+  const initialAttackSkill = firstWeapon
+    ? getCraftTotal(firstWeapon, character)
+    : firstIncarnateAttack
+      ? getIncarnateAttackSkillValue()
+      : 50;
+  const firstIncarnateStats = firstIncarnateAttack ? getIncarnateAttackStats(firstIncarnateAttack) : undefined;
+  const firstIncarnateBde = firstIncarnateAttack ? getIncarnateBde(character.elementalEnergyMax) : "";
+  const firstDamageFormula = firstWeapon
+    ? getCraftDamageFormula(firstWeapon, firstWeaponItem?.damage)
+    : firstIncarnateStats && firstIncarnateStats.damage !== "Sem dano definido" && !firstIncarnateBde.includes("não definida") && firstIncarnateBde !== "Sem faixa definida"
+      ? `${firstIncarnateStats.damage}${firstIncarnateBde}`
+      : "";
 
   const actionCards = (character.combatActions || []).map(action => `
     <article class="list-card combat-action-card">
