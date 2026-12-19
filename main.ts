@@ -3421,7 +3421,45 @@ function getCombatCatalogEntries(): CombatCatalogOption[] {
       description: power.tierOrDomain + " • Custo: " + power.cost + ". " + effect
     };
   });
-  return [...weapons, ...powers];
+  const knownPowerNames = new Set(powers.map(entry => entry.name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase()));
+  const sheetMagics: CombatCatalogOption[] = (character.magics || [])
+    .filter(magic => !knownPowerNames.has(magic.name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase()))
+    .map(magic => {
+      const effect = String(magic.effect || "");
+      const damageMatch = effect.match(/(\\d+d\\d+(?:\\s*[+-]\\s*\\d+)?)\\s+de dano(?:\\s+de\\s+([\\p{L}]+))?/iu);
+      const distanceMatch = effect.match(/(?:Distância|Alcance):?\\s*(\\d+(?:[,.]\\d+)?)\\s*m/i) || effect.match(/até\\s*(\\d+(?:[,.]\\d+)?)\\s*(?:metros|m)/i);
+      return {
+        id: "sheet_magic_" + magic.id,
+        name: magic.name,
+        kind: "Magia" as const,
+        source: magic.type,
+        damageFormula: damageMatch ? damageMatch[1].replace(/\\s/g, "") : "",
+        rangeMeters: distanceMatch ? Number(distanceMatch[1].replace(",", ".")) : 0,
+        damageType: damageMatch?.[2] || "",
+        description: "Magia já registrada nesta ficha • Custo: " + magic.cost + ". " + effect
+      };
+    });
+  const incarnate: CombatCatalogOption[] = (character.incarnateAttacks || []).map(attack => {
+    const stats = getIncarnateAttackStats(attack);
+    const distanceIndex = Math.max(0, Math.min(INCARNATE_DISTANCE_BANDS.length - 1, attack.distanceBand || 0));
+    const areaIndex = Math.max(0, Math.min(INCARNATE_AREA_BANDS.length - 1, attack.areaBand || 0));
+    const bde = getIncarnateBde(character.elementalEnergyMax);
+    const validBde = !bde.includes("não definida") && bde !== "Sem faixa definida" && bde !== "Sem faixa definida";
+    const distanceLabel = INCARNATE_DISTANCE_BANDS[distanceIndex].label;
+    const areaLabel = INCARNATE_AREA_BANDS[areaIndex].label;
+    const rangeMeters = Number(distanceLabel.match(/[0-9]+(?:[,.][0-9]+)?/)?.[0]?.replace(",", ".")) || 1.5;
+    return {
+      id: "incarnate_" + attack.id,
+      name: attack.name || "Ataque Encarnado",
+      kind: "Ataque" as const,
+      source: "Encarnado",
+      damageFormula: stats.damage !== "Sem dano definido" && validBde ? stats.damage + bde : "",
+      rangeMeters,
+      damageType: character.incarnateAxis || "",
+      description: "Ataque Encarnado • Custo: " + stats.totalCost + " EE • " + areaLabel + " • " + distanceLabel + (areaIndex > 0 ? " • ACERTO AUTOMÁTICO (100%) — efeito em área." : "") + (attack.notes ? " • " + attack.notes : "")
+    };
+  });
+  return [...weapons, ...powers, ...sheetMagics, ...incarnate];
 }
 
 function getCombatCatalogSkillValue(entry: CombatCatalogOption): number {
