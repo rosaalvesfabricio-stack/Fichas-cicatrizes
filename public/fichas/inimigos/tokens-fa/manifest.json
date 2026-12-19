@@ -1,0 +1,494 @@
+{
+  "sentinela-de-unos": {
+    "source_file": "Adversaries/Dwarves/Dwarf_Battlerager_A1_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Dwarves/Dwarf_Battlerager_A1_01.webp",
+    "bytes": 54902,
+    "sha256": "831ae39ce4ff6d7056cf1245f28a945cec3501ec495813d6dc32f99b5ce52739"
+  },
+  "besteiro-de-unos": {
+    "source_file": "Adventurers/Dwarves/Dwarf_Ranger_A1_Bow_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Dwarves/Dwarf_Ranger_A1_Bow_01.webp",
+    "bytes": 43422,
+    "sha256": "df5c332a10eee1bcc002f990493935dda1cda9072299dc199059dba6cb4bb52e"
+  },
+  "lanceiro-da-muralha": {
+    "source_file": "Adversaries/Guards/Guard_Spearman_A1_Spear_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Guards/Guard_Spearman_A1_Spear_01.webp",
+    "bytes": 34596,
+    "sha256": "537269b1f6b3e0d8c2e71d726522169f02be34c92512da92a8a47c52a847b442"
+  },
+  "veterano-de-muclaenia": {
+    "source_file": "Adventurers/Beastfolk/Caninefolk_Fighter_A1_Scythe_Scale300_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Beastfolk/Caninefolk_Fighter_A1_Scythe_Scale300_01.webp",
+    "bytes": 70680,
+    "sha256": "4f07479abed818c1d8f05efcedc73a5c5e5875bf4d3a9b819e2804d6fcd1cece"
+  },
+  "cacadora-de-licantropos": {
+    "source_file": "Adventurers/Beastfolk/Caninefolk_Ranger_A1_Bow_Scale300_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Beastfolk/Caninefolk_Ranger_A1_Bow_Scale300_01.webp",
+    "bytes": 63522,
+    "sha256": "331edbe01eeafa3dd4921d3d2f963afaced037fe27947cb9eea9f7616c4f231a"
+  },
+  "escudeira-de-oku": {
+    "source_file": "Adventurers/Elves/Elf_Bladesinger_A1_Sword_Magic_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Elves/Elf_Bladesinger_A1_Sword_Magic_01.webp",
+    "bytes": 69492,
+    "sha256": "5034e38b818d80c9f08f699497b1395959c5223e429ba123a4d1f6367176d90a"
+  },
+  "batedor-das-areias": {
+    "source_file": "Adversaries/Guards/Desert_Guards/Desert_Guard_Archer_A1_Bow_Scale300_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Guards/Desert_Guards/Desert_Guard_Archer_A1_Bow_Scale300_01.webp",
+    "bytes": 59766,
+    "sha256": "8a4c185d177e63ec60c13137f98d906a119d43cd6e9bb4e7f355e929ef2096e3"
+  },
+  "pistoleiro-da-estrada": {
+    "source_file": "Adversaries/Pirates/Pirate_Longshot_A1_Blunderbuss_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Pirates/Pirate_Longshot_A1_Blunderbuss_01.webp",
+    "bytes": 28148,
+    "sha256": "d9695790188a6ee34d81e9a5ee541c33713c6d6e128879a1044bd21cae0b32b0"
+  },
+  "mercenaria-de-fronteira": {
+    "source_file": "Adversaries/Bandits/Bandit_Fighter_A1_Sword_Shield_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Bandits/Bandit_Fighter_A1_Sword_Shield_01.webp",
+    "bytes": 35134,
+    "sha256": "58a9f5310bf771a3facb207c03223d3e989c5d8469298f689a7073168e3bed84"
+  },
+  "capitao-de-patrulha": {
+    "source_file": "Adversaries/Guards/Guard_Fighter_A1_Sword_Shield_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Guards/Guard_Fighter_A1_Sword_Shield_01.webp",
+    "bytes": 40950,
+    "sha256": "b498c23de78f6af57d9e6f1f428e7ed72a3dd2eaae6286ce56edc09b28b5b3a7"
+  },
+  "sargento-de-campanha": {
+    "source_file": "Adventurers/Humanoids/Humanoid_Veteran_A1_Dual_Swords_Crossbow_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Humanoids/Humanoid_Veteran_A1_Dual_Swords_Crossbow_01.webp",
+    "bytes": 43594,
+    "sha256": "08c35e822104747dff121aa2b171f76c61fcbc010050f59ab483119176076527"
+  },
+  "arqueiro-tribal-goblin": {
+    "source_file": "Adversaries/Goblinoids/Goblin_Archer_A1_Bow_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Goblinoids/Goblin_Archer_A1_Bow_01.webp",
+    "bytes": 26058,
+    "sha256": "0c5d083e4844c70a84af5533207ea9bd5b5f588d97e2fbb6fddbd6064af8b8e1"
+  },
+  "sentinela-avirio": {
+    "source_file": "Adventurers/Beastfolk/Birdfolk_Fighter_A1_Crossbow_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Beastfolk/Birdfolk_Fighter_A1_Crossbow_01.webp",
+    "bytes": 45676,
+    "sha256": "d0578e0ab43cbe1fa7d33e0e171421e2575f2e5c0503fddc26743fbf7b4185e3"
+  },
+  "engenheira-gnoma-campanha": {
+    "source_file": "Adventurers/Humans/Human_Artificer_A1_Crossbow_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Humans/Human_Artificer_A1_Crossbow_01.webp",
+    "bytes": 35572,
+    "sha256": "d4ca714f85d6836ac7356ae42c46efa2ebfa1e35d661e6dba33bc7b6c6bc2d73"
+  },
+  "cavaleiro-de-satis": {
+    "source_file": "Adventurers/Dwarves/Dwarf_Fighter_B1_Sword_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Dwarves/Dwarf_Fighter_B1_Sword_01.webp",
+    "bytes": 38762,
+    "sha256": "4f6dcc1379c22ee8c66914aab276fe1368ae05c29ec6391d532a9429637f705b"
+  },
+  "campones-de-filly": {
+    "source_file": "NPCs/Workers/Farmer_Human_A_A1_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/NPCs/Workers/Farmer_Human_A_A1_01.webp",
+    "bytes": 31098,
+    "sha256": "172fb45ebca2f1ff351e7abb3d887223348db7817588c4b8073f6bfb89b7e442"
+  },
+  "herbalista-de-oku": {
+    "source_file": "NPCs/Commoners/Elves/Elf_Commoner_F_001A_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/NPCs/Commoners/Elves/Elf_Commoner_F_001A_01.webp",
+    "bytes": 21410,
+    "sha256": "d16a9a48994a961acc98478394f26e8bb0b473d097da98d174162754c8ea31a8"
+  },
+  "ferreiro-de-unos": {
+    "source_file": "NPCs/Workers/Blacksmith_Human_M_A1_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/NPCs/Workers/Blacksmith_Human_M_A1_01.webp",
+    "bytes": 22378,
+    "sha256": "caf8b26b8d848cb8a784ecd9a6767fa1288a884988327ead2fb24106e7c90eac"
+  },
+  "mineiro-anao": {
+    "source_file": "NPCs/Commoners/Dwarves/Dwarf_Commoner_M_001A_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/NPCs/Commoners/Dwarves/Dwarf_Commoner_M_001A_01.webp",
+    "bytes": 27324,
+    "sha256": "6d0412050e70b803d5564e835667d199839f3a6f39852f4df31a68dcc536e0e2"
+  },
+  "pastor-de-fronteira": {
+    "source_file": "NPCs/Workers/Stablehand_Human_M_A1_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/NPCs/Workers/Stablehand_Human_M_A1_01.webp",
+    "bytes": 30900,
+    "sha256": "3b13a76462e95b8c020419b439c1af3c3f7def00987e169ce93e0523ffa3484c"
+  },
+  "carroceiro-errante": {
+    "source_file": "NPCs/Workers/Worker_Human_M_A1_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/NPCs/Workers/Worker_Human_M_A1_01.webp",
+    "bytes": 30388,
+    "sha256": "835fc8a51b24848c8a4490968df35f2fe4bd3fd17e37a38d5564a16b0c053706"
+  },
+  "curandeira-de-estrada": {
+    "source_file": "Adventurers/Humans/Human_Herbalist_Spellcaster_A1_Wheelchair_Magic_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Humans/Human_Herbalist_Spellcaster_A1_Wheelchair_Magic_01.webp",
+    "bytes": 77066,
+    "sha256": "9147538cff5141cd1ee565e8870b02b796cf07f8758a39aa84fe55ab3a4c1869"
+  },
+  "mercadora-de-portos": {
+    "source_file": "NPCs/Workers/Peddler_Human_A_B1_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/NPCs/Workers/Peddler_Human_A_B1_01.webp",
+    "bytes": 27380,
+    "sha256": "fbb0630e6bfa10737e2fec6fa977df6de4c62921cd4e940703b74e7a2b99a876"
+  },
+  "barqueiro-submerso": {
+    "source_file": "Creatures/Elemental/Merfolk_Mermaid_A1_Medium_Elemental_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Elemental/Merfolk_Mermaid_A1_Medium_Elemental_01.webp",
+    "bytes": 62174,
+    "sha256": "4ec48cb29586353f3405b8306b2336df4251784a695f4ae2f0fd5932907d1690"
+  },
+  "coveiro-da-ronda": {
+    "source_file": "NPCs/Workers/Priest_Human_M_A1_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/NPCs/Workers/Priest_Human_M_A1_01.webp",
+    "bytes": 16762,
+    "sha256": "23245563ccf27cd3b50f02644e13a16af8473a4f333d43ae949957c19a28a5cb"
+  },
+  "armadilheiro-goblin-de-satis": {
+    "source_file": "Adversaries/Goblinoids/Goblin_Rogue_A1_Dagger_Crossbow_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Goblinoids/Goblin_Rogue_A1_Dagger_Crossbow_01.webp",
+    "bytes": 25104,
+    "sha256": "fbff2ad41efabcc2b4c6e5850a7d67f3b5000b835b072042249e3b57f6724eb0"
+  },
+  "cacador-orc": {
+    "source_file": "Adversaries/Orcs/Orc_Archer_A1_Bow_Scale300_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Orcs/Orc_Archer_A1_Bow_Scale300_01.webp",
+    "bytes": 63580,
+    "sha256": "76059276e75ed99ca2dee194975c4e8ef9172d6d009c0ce1ea03230ef4f25979"
+  },
+  "observadora-elfa": {
+    "source_file": "Adventurers/Elves/Elf_Scout_A1_Bow_Sword_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Elves/Elf_Scout_A1_Bow_Sword_01.webp",
+    "bytes": 43412,
+    "sha256": "916c97e78bbdf42f7e0537dea46f1bad3ea057d7f55f3dfbedf7ea3be8057d95"
+  },
+  "explorador-mikro": {
+    "source_file": "Adventurers/Smallfolk/Smallfolk_Ranger_A1_Crossbow_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Smallfolk/Smallfolk_Ranger_A1_Crossbow_01.webp",
+    "bytes": 34276,
+    "sha256": "05ab75bf068339ebaffbd2453b6c5c18692df58bbb34fda1e69baa8a9864084a"
+  },
+  "mensageiro-cattus": {
+    "source_file": "Adventurers/Beastfolk/Catfolk_Rogue_A2_Dagger_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Beastfolk/Catfolk_Rogue_A2_Dagger_01.webp",
+    "bytes": 39824,
+    "sha256": "82d78385b672c3711fe258d82e937d622c488bd173f5800258d38468c93bc77b"
+  },
+  "guardiao-panthari": {
+    "source_file": "Adventurers/Beastfolk/Catfolk_Fighter_A1_Spear_Shield_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Beastfolk/Catfolk_Fighter_A1_Spear_Shield_01.webp",
+    "bytes": 54566,
+    "sha256": "aff30ff06faba2033714731484c0df27683e2befe144582999ac7602d1ba5a9e"
+  },
+  "sentinela-corvo-avirio": {
+    "source_file": "Adventurers/Beastfolk/Birdfolk_Rogue_A1_Dagger_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Beastfolk/Birdfolk_Rogue_A1_Dagger_01.webp",
+    "bytes": 26642,
+    "sha256": "fc2e18f98f67e518a98f7bb57af246914a3e39d87da9ca3eaacc92654ad02947"
+  },
+  "guerreiro-forja-anao": {
+    "source_file": "Adventurers/Dwarves/Dwarf_Fighter_A1_Axe_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Dwarves/Dwarf_Fighter_A1_Axe_01.webp",
+    "bytes": 37768,
+    "sha256": "ca75bf2d008567483ee2b8507c6fb56deb0a952d5621280f76a866bdd8dbf275"
+  },
+  "guardiao-canino-matilha": {
+    "source_file": "Adversaries/Werecreatures/Werewolf_A1_Unarmed_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Werecreatures/Werewolf_A1_Unarmed_01.webp",
+    "bytes": 45080,
+    "sha256": "c09591ae80197333678519b18aaa60723e9349843d566b89a31e6e4f30309908"
+  },
+  "mergulhadora-das-ilhas-abaixo": {
+    "source_file": "Creatures/Elemental/Merfolk_Mermaid_Underwater_A2_Medium_Elemental_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Elemental/Merfolk_Mermaid_Underwater_A2_Medium_Elemental_01.webp",
+    "bytes": 71626,
+    "sha256": "36d785de131ec457ee8d55cde2d17a583432757bb92797c23e69f6c4527c16cb"
+  },
+  "krorot-jovem": {
+    "source_file": "Creatures/Monstrosity/Young_Kruthik_A1_Small_Monstrosity_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Monstrosity/Young_Kruthik_A1_Small_Monstrosity_01.webp",
+    "bytes": 24850,
+    "sha256": "50b6e1aa1ae05462160e438be1bf6316d410ca2946909cb7a5698b4d8f9acbb6"
+  },
+  "krorot-adulto": {
+    "source_file": "Creatures/Monstrosity/Gray_Render_A1_Large_Monstrosity_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Monstrosity/Gray_Render_A1_Large_Monstrosity_01.webp",
+    "bytes": 70236,
+    "sha256": "e5d48d3430826deea37144e4903fe4b4a2f7038f0652c6bccc3d4448e2ec43f0"
+  },
+  "lobo-das-neves": {
+    "source_file": "Creatures/Monstrosity/Winter_Wolf_A1_Large_Monstrosity_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Monstrosity/Winter_Wolf_A1_Large_Monstrosity_01.webp",
+    "bytes": 185998,
+    "sha256": "cf07a45b40bf8805be15695095b9b0294a2110280514594405401d6ce5843408"
+  },
+  "serpente-do-deserto": {
+    "source_file": "Creatures/Beast/Reptiles/Giant_Constrictor_Snake_A1_Huge_Beast_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Beast/Reptiles/Giant_Constrictor_Snake_A1_Huge_Beast_01.webp",
+    "bytes": 219712,
+    "sha256": "8ec15792b5ff8fb682e01b66a43d77ee759155fc0d77e763b29d985880ae0df8"
+  },
+  "javali-de-espinhos": {
+    "source_file": "Creatures/Beast/Mammals/Giant_Boar_A1_Large_Scale140_Beast_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Beast/Mammals/Giant_Boar_A1_Large_Scale140_Beast_01.webp",
+    "bytes": 85406,
+    "sha256": "d4402d3e62e11d43e4650e4580c8f335be815e94d06e31cf246a33b48e819fc6"
+  },
+  "ave-de-rapina-gigante": {
+    "source_file": "Creatures/Beast/Birds/Giant_Eagle_A1_Large_Scale275_Beast_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Beast/Birds/Giant_Eagle_A1_Large_Scale275_Beast_01.webp",
+    "bytes": 240112,
+    "sha256": "1005b5968d1c6c8a7220f73348cffd1fc5e7bfb85478f074e6a446c6a1a13197"
+  },
+  "cervo-de-chifres-negros": {
+    "source_file": "Creatures/Beast/Mammals/Giant_Elk_A1_Huge_Beast_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Beast/Mammals/Giant_Elk_A1_Huge_Beast_01.webp",
+    "bytes": 149930,
+    "sha256": "687315c2c7a7167a86fe0e91ac71ae752da01431e4811499e0dad3fe1998b100"
+  },
+  "lagarto-das-salinas": {
+    "source_file": "Creatures/Beast/Reptiles/Giant_Lizard_A1_Large_Scale130_Beast_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Beast/Reptiles/Giant_Lizard_A1_Large_Scale130_Beast_01.webp",
+    "bytes": 146128,
+    "sha256": "b6a76f982c07faa53baf230e383413206e2b8121dc768858cf5370ae9f14e2af"
+  },
+  "cavalo-de-guerra": {
+    "source_file": "Creatures/Mounts/Mount_Warhorse_A1_Large_Scale125_Beast_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Mounts/Mount_Warhorse_A1_Large_Scale125_Beast_01.webp",
+    "bytes": 80224,
+    "sha256": "7d1f13616f4247f57afe5d0cbdae067117b5f5183078405c1d4539f6ee0bd4b2"
+  },
+  "hiena-das-cavernas": {
+    "source_file": "Creatures/Beast/Mammals/Dire_Hyena_A1_Large_Scale200_Beast_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Beast/Mammals/Dire_Hyena_A1_Large_Scale200_Beast_01.webp",
+    "bytes": 93764,
+    "sha256": "86d93135fee2998ddab59aba9b6e9140138b0990527278d91f70ca8b9a0f5ab1"
+  },
+  "zumbi-do-musgo-negro": {
+    "source_file": "Adversaries/Undead/Zombies/Zombie_Plague_Spreader_A3_Miasma_Unarmed_Undead_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Undead/Zombies/Zombie_Plague_Spreader_A3_Miasma_Unarmed_Undead_01.webp",
+    "bytes": 64304,
+    "sha256": "4df42d49e342b1f1588f2c68b7d67a3cc33ae01b58540b0128a163a520e6c7ed"
+  },
+  "zumbi-corredor": {
+    "source_file": "Adversaries/Undead/Zombies/Zombie_Crawler_A1_Unarmed_Clothed_Scale300_Undead_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Undead/Zombies/Zombie_Crawler_A1_Unarmed_Clothed_Scale300_Undead_01.webp",
+    "bytes": 36708,
+    "sha256": "360cc082bcbde44674ca33fa12019d710f3bf0ba14718154f24a900177829136"
+  },
+  "esqueleto-arqueiro": {
+    "source_file": "Adversaries/Undead/Skeletons/Skeleton_Archer_A1_Bow_Scale120_Undead_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Undead/Skeletons/Skeleton_Archer_A1_Bow_Scale120_Undead_01.webp",
+    "bytes": 44402,
+    "sha256": "2a936f66031c2f13808f675604757b4c839e9d9cd4d8c3af2b703bfdf01448cb"
+  },
+  "morto-errante": {
+    "source_file": "Adversaries/Undead/Zombies/Zombie_Shambler_A1_Unarmed_Undead_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Undead/Zombies/Zombie_Shambler_A1_Unarmed_Undead_01.webp",
+    "bytes": 31940,
+    "sha256": "3c409dc144cd445d2fafa29d86f6d589b613f703e58768b296848e540510c18e"
+  },
+  "veterano-retornado": {
+    "source_file": "Adversaries/Undead/Skeletons/Skeleton_Soldier_C1_Sword_Shield_Undead_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Undead/Skeletons/Skeleton_Soldier_C1_Sword_Shield_Undead_01.webp",
+    "bytes": 42794,
+    "sha256": "52ea5b45439cfc2a889497e4c5ecd27f3c9ea7afaff455e8cc22e471c0d968b5"
+  },
+  "espectro-de-prata": {
+    "source_file": "Creatures/Undead/Specter_A1_Medium_Undead_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Undead/Specter_A1_Medium_Undead_01.webp",
+    "bytes": 103184,
+    "sha256": "3dd6ac37a2378de7395315e1e83c164fa6e98c5fbcaa938252902d54b717dd8a"
+  },
+  "noiva-da-ronda": {
+    "source_file": "Creatures/Undead/Banshee_A1_Medium_Undead_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Undead/Banshee_A1_Medium_Undead_01.webp",
+    "bytes": 108950,
+    "sha256": "e29864d4c3505faaea34e1219ef5f93ebcbe696253446e608ff579a15791494f"
+  },
+  "carcereiro-do-cemiterio": {
+    "source_file": "Adversaries/Undead/Skeletons/Skeleton_Guard_A1_Spear_Undead_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Undead/Skeletons/Skeleton_Guard_A1_Spear_Undead_01.webp",
+    "bytes": 18064,
+    "sha256": "f6f9807544576e4968c9ef14b00f9323fbeafa25c5d58a7c7e9b843d221fc01d"
+  },
+  "portador-de-musgo": {
+    "source_file": "Creatures/Undead/Lichen_Lich_A1_Medium_Scale300_Undead_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Undead/Lichen_Lich_A1_Medium_Scale300_Undead_01.webp",
+    "bytes": 132946,
+    "sha256": "edc7fdcdce9603f74eb7e46a95a3dcbf3d1227bb2681e2fb9cb2025d21a49a61"
+  },
+  "cavaleiro-sem-rosto": {
+    "source_file": "Creatures/Undead/Death_Knight_A1_Medium_Undead_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Undead/Death_Knight_A1_Medium_Undead_01.webp",
+    "bytes": 47832,
+    "sha256": "223222e5bfeb2d39591ad3c8982e092a8671e655381eebf7098a68a6eb4aad3f"
+  },
+  "elemental-de-brasa-menor": {
+    "source_file": "Creatures/Elemental/Magmin_A1_Small_Elemental_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Elemental/Magmin_A1_Small_Elemental_01.webp",
+    "bytes": 35316,
+    "sha256": "afb00a6852683cddd05cfbc9fe3f95c625eafb2a4cd826d7014aadc56062c9d5"
+  },
+  "elemental-do-rio": {
+    "source_file": "Creatures/Elemental/Water_A1_Large_Elemental_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Elemental/Water_A1_Large_Elemental_01.webp",
+    "bytes": 431590,
+    "sha256": "66732d5ebbd5b1173365bd20b487b743f4e791cf76bb508b9e2f200687c208cd"
+  },
+  "guardiao-de-pedra-do-eixo": {
+    "source_file": "Creatures/Elemental/Earth_Elemental_A1_Large_Elemental_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Elemental/Earth_Elemental_A1_Large_Elemental_01.webp",
+    "bytes": 124034,
+    "sha256": "901dc6e17265eff0ac55d1a223aeceefc076f4f68ed071b8e0dbb11dbeb93d01"
+  },
+  "espirito-do-vento": {
+    "source_file": "Creatures/Elemental/Air_A1_Large_Elemental_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Elemental/Air_A1_Large_Elemental_01.webp",
+    "bytes": 222608,
+    "sha256": "c169ce7e2c9a65b6d6fd44065fc02a9cbe2618b8b0d43e4fc6438aa540d05e71"
+  },
+  "centelha-do-altar": {
+    "source_file": "Creatures/Undead/Will_o_Wisp_A1_Tiny_Undead_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Undead/Will_o_Wisp_A1_Tiny_Undead_01.webp",
+    "bytes": 28946,
+    "sha256": "74ce4aab0829a751d243041af8f1f914a2953762211841405fee875ac56d60bf"
+  },
+  "serva-de-cefiro": {
+    "source_file": "Creatures/Fey/Sprite_A1_Tiny_Fey_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fey/Sprite_A1_Tiny_Fey_01.webp",
+    "bytes": 8304,
+    "sha256": "a6232660d3cb91d6a892c52df319b50427bb28fecee8592999af461b8c20f967"
+  },
+  "cervo-feerico": {
+    "source_file": "Creatures/Fey/Einhornchen_A1_Medium_Scale130_Fey_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fey/Einhornchen_A1_Medium_Scale130_Fey_01.webp",
+    "bytes": 27854,
+    "sha256": "c779cfd6b94d9b66889205bedcb0d5c9247f3dd069bf97ef16a287bc8893666b"
+  },
+  "cacador-feerico": {
+    "source_file": "Creatures/Fey/Night_Hound_A1_Large_Fey_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fey/Night_Hound_A1_Large_Fey_01.webp",
+    "bytes": 61208,
+    "sha256": "a0a41b1cf1609dcb3481d314e95973102c957729a99d3f47d9647a8de3ab9501"
+  },
+  "diabo-corretor-de-promessas": {
+    "source_file": "Creatures/Fiend/Arcanaloth_A1_Medium_Fiend_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fiend/Arcanaloth_A1_Medium_Fiend_01.webp",
+    "bytes": 41014,
+    "sha256": "c7ec0c5e8dc72dfe7ed1948b10eac162dd53ca4c39a0137823135fb75de847bb"
+  },
+  "diabo-da-avareza": {
+    "source_file": "Creatures/Fiend/Barbed_Devil_A1_Medium_Fiend_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fiend/Barbed_Devil_A1_Medium_Fiend_01.webp",
+    "bytes": 63408,
+    "sha256": "c6fed7c58312382f0b19b1cff2eaa042c6fed9dae18bd0ee373c41fb9cfe0539"
+  },
+  "diaba-da-luxuria": {
+    "source_file": "Creatures/Fiend/Succubus_A1_Medium_Scale300_Fiend_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fiend/Succubus_A1_Medium_Scale300_Fiend_01.webp",
+    "bytes": 104040,
+    "sha256": "c42e37aa6ee463dbfa84c166ee3f48a3067d506fb62b6d6fb16c754ac7412e0c"
+  },
+  "demonio-do-desespero": {
+    "source_file": "Creatures/Monstrosity/Sorrowsworn_Angry_A1_Medium_Monstrosity_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Monstrosity/Sorrowsworn_Angry_A1_Medium_Monstrosity_01.webp",
+    "bytes": 32564,
+    "sha256": "763206cf623d5fda18327fe3e021e430269dc4fd461dd06b61645aa8c5aaf758"
+  },
+  "demonio-do-campo-morto": {
+    "source_file": "Adversaries/Hellfire/Hellfire_Legionnaire_A1_Greataxe_Scale300_Fiend_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Hellfire/Hellfire_Legionnaire_A1_Greataxe_Scale300_Fiend_01.webp",
+    "bytes": 68334,
+    "sha256": "19ada565ddc1c459be783adfe130ee4bf88a99a23f7b045a3c7445c74adbdc5c"
+  },
+  "demonio-da-dor": {
+    "source_file": "Creatures/Fiend/Bone_Devil_A1_Large_Scale200_Fiend_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fiend/Bone_Devil_A1_Large_Scale200_Fiend_01.webp",
+    "bytes": 354006,
+    "sha256": "266c8c9269dafbf66c18e7d770693677c46f97c70e4f27a0862ae2fffaf5a71d"
+  },
+  "cria-infernal-mascarada": {
+    "source_file": "Creatures/Fiend/Dretch_A1_Small_Fiend_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fiend/Dretch_A1_Small_Fiend_01.webp",
+    "bytes": 22530,
+    "sha256": "ed318f048114c43e48cb924b4b35d56fd59ad2131aec3680f4c1383e21d35635"
+  },
+  "cria-infernal-lingua-de-cobre": {
+    "source_file": "Creatures/Fiend/Rakshasa_A1_Medium_Fiend_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fiend/Rakshasa_A1_Medium_Fiend_01.webp",
+    "bytes": 47424,
+    "sha256": "c9354d1a0ce7a26066b8b94a735c508328f7f12c93d3949f62cbb9736f55abde"
+  },
+  "cria-infernal-sombra-do-contrato": {
+    "source_file": "Creatures/Fiend/Dark_Prince_Demon_A1_Large_Scale200_Fiend_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fiend/Dark_Prince_Demon_A1_Large_Scale200_Fiend_01.webp",
+    "bytes": 248980,
+    "sha256": "409979e293e2acce165a8e0a236ac42c510ddf8159e20c7a1ad293e151642c08"
+  },
+  "trepadeira-de-cemiterio": {
+    "source_file": "Creatures/Plant/Shambling_Mound_A1_Large_Plant_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Plant/Shambling_Mound_A1_Large_Plant_01.webp",
+    "bytes": 183126,
+    "sha256": "05d05473304520f72d8dd1581979ef459b67e5c3e04c67f74b5ee50e1c803c09"
+  },
+  "fungo-do-musgo-negro": {
+    "source_file": "Creatures/Plant/Violet_Fungus_A1_Medium_Plant_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Plant/Violet_Fungus_A1_Medium_Plant_01.webp",
+    "bytes": 36756,
+    "sha256": "79ad1f29fb09a0a00aaefa44dd39af6749f83956ca32fef1763c6608a7b906aa"
+  },
+  "quimera-ritualistica": {
+    "source_file": "Creatures/Monstrosity/Chimera_A1_Large_Scale200_Monstrosity_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Monstrosity/Chimera_A1_Large_Scale200_Monstrosity_01.webp",
+    "bytes": 357906,
+    "sha256": "d033a65d23adc13f9edcb88d9ae941276dab09e52a3cd97a66dffc3fcf4c1be0"
+  },
+  "cao-de-carne-costurada": {
+    "source_file": "Creatures/Monstrosity/Death_Dog_A1_Medium_Scale130_Monstrosity_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Monstrosity/Death_Dog_A1_Medium_Scale130_Monstrosity_01.webp",
+    "bytes": 45348,
+    "sha256": "d183fdfd3b6de943f8e5ff4571f5f990057b0fab12c65e800c5b8e9151981f89"
+  },
+  "golem-de-portao": {
+    "source_file": "Creatures/Construct/Stone_Golem_A1_Large_Construct_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Construct/Stone_Golem_A1_Large_Construct_01.webp",
+    "bytes": 82874,
+    "sha256": "da68f65f33e93b4fc1306e5913dea3b6f465da3f61f0b59d1521a230dedf0782"
+  },
+  "acolito-de-ftino": {
+    "source_file": "Adversaries/Cultists/Cultist_Acolyte_A1_Dagger_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Cultists/Cultist_Acolyte_A1_Dagger_01.webp",
+    "bytes": 24674,
+    "sha256": "945c9260bbb57171a5738092285262d7bd9b4658546ed0bf681e96c5ead2867b"
+  },
+  "devoto-de-tefra": {
+    "source_file": "Adversaries/Cultists/Cultist_Zealot_A1_Cat_o_Nine_Tails_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Cultists/Cultist_Zealot_A1_Cat_o_Nine_Tails_01.webp",
+    "bytes": 38624,
+    "sha256": "9e57df91cf367bf6a79c9313f33e0da6f83ef512b62cafb21f3c59ee1e875fdc"
+  },
+  "ritualista-de-pacto": {
+    "source_file": "Adversaries/Cultists/Cultist_Robed_A1_Book_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Cultists/Cultist_Robed_A1_Book_01.webp",
+    "bytes": 21292,
+    "sha256": "543b248a1a5c61ce924725eda3230d0bb688451091f255d84fec707cece47c0d"
+  },
+  "arcanista-de-eixo": {
+    "source_file": "Adversaries/Cultists/Cultist_Mage_A1_Staff_Magic_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Cultists/Cultist_Mage_A1_Staff_Magic_01.webp",
+    "bytes": 40134,
+    "sha256": "b75fea1937811e595b1767a55d869629438a53ef53eb23b493b8410e2b5b59cc"
+  },
+  "pregador-do-culto-urbano": {
+    "source_file": "Adversaries/Cultists/Cultist_Preacher_A1_Magic_01.webp",
+    "destination": "public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Cultists/Cultist_Preacher_A1_Magic_01.webp",
+    "bytes": 64832,
+    "sha256": "640c9b046834a3094cbffab69ebee7037328cd732690c811f2f75c365901ac5f"
+  }
+}
