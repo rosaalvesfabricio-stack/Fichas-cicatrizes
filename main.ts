@@ -2356,7 +2356,7 @@ function renderAll() {
 }
 
 function normalizePlayerName(value: string | undefined | null): string {
-  return (value || "").trim().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("pt-BR");
+  return (value || "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
 }
 
 function canAccessCharacterSheet(sheet: CicatrizesCharacter | undefined, ownerId?: string, grantedPlayerIds: string[] = []): boolean {
@@ -3422,7 +3422,7 @@ Escopeta Serrada|2d6|9|Leve, Dispersão, Munição, Recarregar, Oculta • alcan
 `.trim();
 
 function getCombatCatalogEntries(): CombatCatalogOption[] {
-  const weapons: CombatCatalogOption[] = MANUAL_WEAPON_ACTIONS_RAW.split(/\\r?\\n/).map((line, index) => {
+  const weapons: CombatCatalogOption[] = MANUAL_WEAPON_ACTIONS_RAW.split(/\r?\n/).map((line, index) => {
     const [name, damage, rangeText, traitText] = line.split("|");
     const rangeMeters = Math.max(0, Number(rangeText) || 1.5);
     const traits = traitText || "";
@@ -3433,7 +3433,7 @@ function getCombatCatalogEntries(): CombatCatalogOption[] {
       name,
       kind: "Ataque" as const,
       source: "Armas • Manual v0.9",
-      damageFormula: isMeleeOrThrown ? damage.replace(/\\s/g, "") + "+BD" : damage.replace(/\\s/g, ""),
+      damageFormula: isMeleeOrThrown ? damage.replace(/\s/g, "") + "+BD" : damage.replace(/\\s/g, ""),
       rangeMeters,
       damageType,
       description: "Dano base: " + damage + ". Traços: " + traits + ". " + (isMeleeOrThrown ? "Arma corpo a corpo/arremesso: soma BD ao dano, conforme o Manual v0.9." : "Arma de distância: normalmente não soma BD, conforme o Manual v0.9.")
@@ -3441,8 +3441,8 @@ function getCombatCatalogEntries(): CombatCatalogOption[] {
   });
   const powers: CombatCatalogOption[] = POWER_CATALOG.map(power => {
     const effect = String(power.effect || "");
-    const damageMatch = effect.match(/(\\d+d\\d+(?:\\s*[+-]\\s*\\d+)?)\\s+de dano(?:\\s+de\\s+([\\p{L}]+))?/iu);
-    const distanceMatch = effect.match(/Distância:\\s*(\\d+(?:[,.]\\d+)?)\\s*m/i) || effect.match(/até\\s*(\\d+(?:[,.]\\d+)?)\\s*(?:metros|m)/i);
+    const damageMatch = effect.match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)\s+de dano(?:\s+de\s+([\p{L}]+))?/iu);
+    const distanceMatch = effect.match(/Distância:\s*(\d+(?:[,.]\d+)?)\s*m/i) || effect.match(/até\s*(\d+(?:[,.]\d+)?)\s*(?:metros|m)/i);
     return {
       id: power.id,
       name: power.name,
@@ -6983,7 +6983,7 @@ async function spawnBestiaryCreature() {
   try{const probe=new Image();probe.crossOrigin="anonymous";await new Promise<void>((resolve,reject)=>{probe.onload=()=>resolve();probe.onerror=()=>reject(new Error("A imagem não pôde ser carregada. Use arquivo importado ou link com CORS habilitado."));probe.src=portrait;});
     const width=probe.naturalWidth||probe.width,height=probe.naturalHeight||probe.height;if(!width||!height)throw new Error("Dimensões do retrato inválidas.");
     const center=await OBR.viewport.getPosition(),maxDimension=Math.max(width,height),tokenSheet=hydrateCharacter({...sheet,name:doc.enemy.name,characterType:"NPC",notes:{...sheet.notes,portraitImage:portrait},showHpBar:false,hideHpBarForPlayers:true});
-    const mime=portrait.startsWith("data:")?(portrait.match(/^data:([^;]+)/)?.[1]||"image/jpeg"):(/\.png(?:$|\?)/i.test(portrait)?"image/png":/\.webp(?:$|\?)/i.test(portrait)?"image/webp":"image/jpeg");
+    const mime=portrait.startsWith("data:")?(portrait.match(/^data:([^;]+)/)?.[1]||"image/jpeg"):(/\.svg(?:$|\?)/i.test(portrait)?"image/svg+xml":/\.png(?:$|\?)/i.test(portrait)?"image/png":/\.webp(?:$|\?)/i.test(portrait)?"image/webp":"image/jpeg");
     const items:Item[]=[];
     for(let i=0;i<count;i++){const col=i%5,row=Math.floor(i/5),label=doc.enemy.name+(count>1?" "+(i+1):"");items.push(buildImage({width,height,mime,url:portrait},{dpi:maxDimension,offset:{x:width/2,y:height/2}}).name(label).plainText(label).textItemType("LABEL").position({x:center.x+(col-(Math.min(count,5)-1)/2)*110,y:center.y+(row-Math.floor((count-1)/5)/2)*110}).layer("CHARACTER").metadata({[TOKEN_META_KEY]:JSON.parse(JSON.stringify(tokenSheet)),[TOKEN_GROUP_KEY]:false}).build());}
     await OBR.scene.items.addItems(items);await OBR.player.select(items.map(item=>item.id),true);await refreshSceneTokens();await syncAllHpBars();
