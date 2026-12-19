@@ -211,6 +211,8 @@ export interface CombatActionEntry {
   rangeMeters: number;
   damageType: string;
   description: string;
+  /** Ações em área que acertam automaticamente, conforme regra da ficha. */
+  automatic?: boolean;
   advantageCount?: number;
   disadvantageCount?: number;
   damageBonus?: number;
