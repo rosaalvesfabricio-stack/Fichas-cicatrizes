@@ -6875,7 +6875,7 @@ function buildEnemyCombatActions(enemy: EnemyPreset, sheet: CicatrizesCharacter)
     const damageMatch = text.match(/dano\s+(?:de\s+[\p{L}]+\s+)?((?:\d+d(?:2|4|6|8|10|12|20|100)|\d+)(?:\s*[+-]\s*(?:\d+d(?:2|4|6|8|10|12|20|100)|\d+|BD))*)/iu);
     const damageFormula = damageMatch?.[1].replace(/\s+/g, "") || "";
     const validDamage = Boolean(damageFormula);
-    const rangeMatch = text.match(/(?:alcance|distancia)\s*:?[ ]*(\d+(?:[,.]\d+)?)\s*m/i);
+    const rangeMatch = text.match(/(?:alcance|distância|distancia)\s*:?[ ]*(\d+(?:[,.]\d+)?)\s*m/i);
     const attackSkillMatch = text.match(/Teste de ([^,.;]+)/i);
     const skillName = attackSkillMatch?.[1]?.trim() || "";
     const skill = skillName ? sheet.skills.find(entry => normalize(entry.name) === normalize(skillName)) : undefined;
