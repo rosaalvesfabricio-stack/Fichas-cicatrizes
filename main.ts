@@ -159,7 +159,7 @@ const ENEMY_PRESET_OPTIONS = [
   ["tita-abissal","Titã Abissal"]
 ] as const;
 let dynamicBestiaryOptions: Array<[string, string]> = [];
-type EnemyCatalogDocument = { schemaVersion: number; source?: string; enemy: EnemyPreset };
+type EnemyCatalogDocument = { schemaVersion: number; source?: string; portraitImage?: string; imageSearchUrl?: string; enemy: EnemyPreset; character?: CicatrizesCharacter; savedAt?: string };
 type BestiaryOption = { id: string; name: string; creatureType: string; category: string; calamity: string };
 let staticBestiaryEntries: EnemyCatalogDocument[] = [];
 const MANUAL_ENEMY_METADATA: Record<string, { creatureType: string; category: string; calamity: string }> = {
@@ -7246,12 +7246,32 @@ function renderBestiaryWindow(): string {
   '<div class="field-grid" style="grid-template-columns:minmax(120px,180px) 1fr;align-items:end"><label class="field-group"><span>QUANTIDADE</span><input id="bestiary-spawn-count" type="number" min="1" max="5" step="1" value="1"/></label><button id="btn-spawn-bestiary" type="button" class="btn btn-amber" disabled>✦ Spawnar criatura na mesa</button></div><p class="section-sub">Os tokens serão colocados próximos ao centro da sua visão. Cada um recebe uma ficha NPC independente.</p></section>'+
   '<section class="panel-card bestiary-save-panel"><div class="panel-header"><div><h2 class="section-title">SALVAR TOKEN NO BESTIÁRIO</h2><p class="section-sub">Selecione exatamente um token NPC no mapa para criar uma cópia no catálogo do GitHub.</p></div></div><button id="btn-save-selected-bestiary" type="button" class="btn btn-dark">Salvar token selecionado no GitHub</button></section></div></div></section></div>';
 }
-async function loadBestiaryDocument(id: string): Promise<(EnemyCatalogDocument & { character?: CicatrizesCharacter; savedAt?: string }) | null> {
+function normalizeBestiaryDocument(raw: EnemyCatalogDocument | null): EnemyCatalogDocument | null {
+  if (!raw?.enemy) return null;
+  // O catálogo ampliado guarda os retratos no nível do documento, não dentro de "enemy".
+  // Normalizamos os dois formatos para manter compatibilidade com fichas antigas e com a API.
+  const portraitImage = String(raw.enemy.portraitImage || raw.portraitImage || raw.character?.notes?.portraitImage || "");
+  const imageSearchUrl = String(raw.enemy.imageSearchUrl || raw.imageSearchUrl || "");
+  return {
+    ...raw,
+    portraitImage,
+    imageSearchUrl,
+    enemy: { ...raw.enemy, portraitImage, imageSearchUrl },
+    character: raw.character ? {
+      ...raw.character,
+      notes: { ...raw.character.notes, portraitImage: raw.character.notes?.portraitImage || portraitImage }
+    } : raw.character
+  };
+}
+async function loadBestiaryDocument(id: string): Promise<EnemyCatalogDocument | null> {
   const backendUrl=(localStorage.getItem(STORAGE_BACKEND_URL)||"").trim().replace(/\/$/,"");
-  if(backendUrl){const response=await fetch(backendUrl+"/api/bestiary/"+encodeURIComponent(id),{cache:"no-cache"}).catch(()=>null);if(response?.ok)return await response.json();}
+  if(backendUrl){
+    const response=await fetch(backendUrl+"/api/bestiary/"+encodeURIComponent(id),{cache:"no-cache"}).catch(()=>null);
+    if(response?.ok) return normalizeBestiaryDocument(await response.json() as EnemyCatalogDocument);
+  }
   const staticResponse=await fetch(import.meta.env.BASE_URL+"fichas/inimigos/"+encodeURIComponent(id)+".json",{cache:"no-cache"}).catch(()=>null);
-  if(staticResponse?.ok)return await staticResponse.json();
-  return staticBestiaryEntries.find(entry=>entry.enemy.id===id)||null;
+  if(staticResponse?.ok) return normalizeBestiaryDocument(await staticResponse.json() as EnemyCatalogDocument);
+  return normalizeBestiaryDocument(staticBestiaryEntries.find(entry=>entry.enemy.id===id)||null);
 }
 async function showBestiarySelection() {
   const id=(document.getElementById("gm-enemy-preset") as HTMLSelectElement|null)?.value||"",name=document.getElementById("bestiary-selected-name"),meta=document.getElementById("bestiary-selected-meta");
@@ -7436,7 +7456,10 @@ async function loadDynamicBestiaryOptions() {
     if (staticResponse.ok) {
       const data = await staticResponse.json() as { schemaVersion?: number; entries?: EnemyCatalogDocument[] };
       if (data.schemaVersion === 1 && Array.isArray(data.entries)) {
-        staticBestiaryEntries = data.entries.filter(entry => entry?.schemaVersion === 1 && entry.enemy?.id && entry.enemy.name);
+        staticBestiaryEntries = data.entries
+          .filter(entry => entry?.schemaVersion === 1 && entry.enemy?.id && entry.enemy.name)
+          .map(entry => normalizeBestiaryDocument(entry)!)
+          .filter((entry): entry is EnemyCatalogDocument => Boolean(entry));
       }
     }
   } catch (error) {
