@@ -7214,6 +7214,7 @@ function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
   sheet.notes.creatureOrigin = lore.origin;
   sheet.notes.creatureTactics = lore.tactics;
   sheet.notes.imagePrompt = buildCreatureImagePrompt(enemy, lore);
+  applyEnemyLoreToSheet(sheet, enemy);
   return hydrateCharacter(sheet);
 }
 
