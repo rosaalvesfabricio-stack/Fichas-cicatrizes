@@ -840,7 +840,7 @@ function initOwlbearSDK() {
     OBR.party.onChange(() => void refreshRoomPlayers());
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
-    const iconUrl = new URL("./icon.svg?v=0.9.61", window.location.href).href;
+    const iconUrl = new URL("./icon.svg?v=0.9.62", window.location.href).href;
 
     // Atalho da Mesa permanece separado da navegação da ficha.
     // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -6760,6 +6760,7 @@ function renderTabOrigem(): string {
         </div>
       </section>
     </div>
+    ${character.characterType === "NPC" ? `
     <section class="panel-card creature-dossier-panel">
       <div class="panel-header"><div><h2 class="section-title">DOSSIÊ &amp; LORE</h2><p class="section-sub">Descrição, natureza, comportamento e origem. Para criaturas do manual, o texto respeita o que está estabelecido; lacunas ficam identificadas para o Mestre.</p></div><span class="panel-tag">REGISTRO NARRATIVO</span></div>
       <div class="field-grid">
@@ -6776,6 +6777,23 @@ function renderTabOrigem(): string {
       <label class="field-group"><span>PROMPT DA CRIATURA / PERSONAGEM</span><textarea id="nt-image-prompt" rows="7" placeholder="Descreva a arte desejada...">${escapeHtml(character.notes.imagePrompt || ("Arte de token para RPG de fantasia sombria Cicatrizes. Personagem: " + (character.name || "personagem") + ". Raça: " + (character.race || "não definida") + ". Conceito: " + (character.notes.concept || "sobrevivente de um mundo brutal") + ". Corpo inteiro visto diretamente de cima (top-down 90 graus, câmera ortográfica), pose legível, centralizado, estilo semi-realista pintado, fantasia medieval sombria, fundo transparente, sem círculo, sem moldura, sem texto, sem cenário e sem partes cortadas. PNG com transparência, legível em tamanho pequeno de token."))}</textarea></label>
       <div class="panel-actions"><button id="nt-copy-image-prompt" type="button" class="btn btn-amber">Copiar prompt</button><span id="nt-image-prompt-status" class="section-sub" role="status"></span></div>
     </section>
+    <section class="panel-card creature-ecology-panel">
+      <div class="panel-header"><div><h2 class="section-title">ECOLOGIA &amp; VIDA COTIDIANA</h2><p class="section-sub">Como vive quando não está enfrentando os personagens: necessidades, relações e sinais de presença.</p></div><span class="panel-tag">DOSSIÊ DE CAMPO</span></div>
+      <div class="field-grid">
+        <label class="field-group"><span>ROTINA &amp; COMPORTAMENTO FORA DE COMBATE</span><textarea id="nt-creature-daily-life" rows="5" placeholder="Como ocupa o tempo, descansa, procura recursos, reage a estranhos e resolve problemas sem lutar...">${escapeHtml(character.notes.creatureDailyLife || "")}</textarea></label>
+        <label class="field-group"><span>ALIMENTAÇÃO &amp; NECESSIDADES</span><textarea id="nt-creature-diet" rows="4" placeholder="O que consome, como obtém água e alimento, o que precisa para sobreviver...">${escapeHtml(character.notes.creatureDiet || "")}</textarea></label>
+        <label class="field-group"><span>REPRODUÇÃO &amp; CICLO DE VIDA</span><textarea id="nt-creature-reproduction" rows="4" placeholder="Como nasce ou surge, ciclo de vida, filhotes, esporos ou criação — se conhecido...">${escapeHtml(character.notes.creatureReproduction || "")}</textarea></label>
+        <label class="field-group"><span>VIDA SOCIAL &amp; RELAÇÕES</span><textarea id="nt-creature-social" rows="4" placeholder="Vive só ou em grupos? Tem hierarquia, família, alianças, rivais ou relação com outras espécies?">${escapeHtml(character.notes.creatureSocial || "")}</textarea></label>
+        <label class="field-group"><span>TERRITÓRIO &amp; HABITAT</span><textarea id="nt-creature-territory" rows="4" placeholder="Onde vive, que recursos procura, como marca ou defende território e quando migra...">${escapeHtml(character.notes.creatureTerritory || "")}</textarea></label>
+        <label class="field-group"><span>RASTROS &amp; SINAIS DE PRESENÇA</span><textarea id="nt-creature-signs" rows="4" placeholder="Pegadas, odores, sons, ninhos, restos, marcas e alterações no ambiente...">${escapeHtml(character.notes.creatureSigns || "")}</textarea></label>
+      </div>
+    </section>
+    <section class="panel-card creature-image-prompt-panel">
+      <div class="panel-header"><div><h2 class="section-title">PROMPT PARA GERAR IMAGEM</h2><p class="section-sub">Prompt preparado para arte de referência da criatura. A geração de imagem é independente do Owlbear.</p></div><span class="panel-tag">REFERÊNCIA VISUAL</span></div>
+      <label class="field-group"><span>PROMPT DA CRIATURA / PERSONAGEM</span><textarea id="nt-image-prompt" rows="7" placeholder="Descreva a arte desejada...">${escapeHtml(character.notes.imagePrompt || "")}</textarea></label>
+      <div class="panel-actions"><button id="nt-copy-image-prompt" type="button" class="btn btn-amber">Copiar prompt</button><span id="nt-image-prompt-status" class="section-sub" role="status"></span></div>
+    </section>
+    ` : ""}
   `;
 }
 
@@ -6846,6 +6864,12 @@ function bindTabOrigemEvents() {
   bindNote("nt-creature-behavior", "creatureBehavior");
   bindNote("nt-creature-origin", "creatureOrigin");
   bindNote("nt-creature-tactics", "creatureTactics");
+  bindNote("nt-creature-daily-life", "creatureDailyLife");
+  bindNote("nt-creature-diet", "creatureDiet");
+  bindNote("nt-creature-reproduction", "creatureReproduction");
+  bindNote("nt-creature-social", "creatureSocial");
+  bindNote("nt-creature-territory", "creatureTerritory");
+  bindNote("nt-creature-signs", "creatureSigns");
   bindNote("nt-image-prompt", "imagePrompt");
   document.getElementById("nt-copy-image-prompt")?.addEventListener("click", async () => {
     const prompt = (document.getElementById("nt-image-prompt") as HTMLTextAreaElement | null)?.value || "";
@@ -6944,7 +6968,7 @@ function bestiaryTokenAssetKey(enemy: EnemyPreset): string {
 
 function bestiaryTokenImage(enemy: EnemyPreset): string {
   const key = bestiaryTokenAssetKey(enemy);
-  return `https://rosaalvesfabricio-stack.github.io/Fichas-cicatrizes/tokens/${key}.svg?v=0.9.61`;
+  return `https://rosaalvesfabricio-stack.github.io/Fichas-cicatrizes/tokens/${key}.svg?v=0.9.62`;
 }
 
 function buildEnemyCombatActions(enemy: EnemyPreset, sheet: CicatrizesCharacter): NonNullable<CicatrizesCharacter["combatActions"]> {
@@ -7033,17 +7057,110 @@ function buildCreatureImagePrompt(enemy: EnemyPreset, lore: EnemyLore): string {
   return "Arte de token para RPG de fantasia sombria do cenário Cicatrizes. Criatura: " + enemy.name + ". Tipo: " + (enemy.creatureType || enemy.classification) + ". Aparência: " + lore.description + " Postura: " + lore.behavior + ". Corpo inteiro visto diretamente de cima (top-down 90 graus, câmera ortográfica, sem perspectiva isométrica), pose legível, anatomia coerente e silhueta clara. Personagem centralizado, ocupando a maior parte do quadro, estilo semi-realista pintado, fantasia medieval sombria, detalhes nítidos. Fundo totalmente transparente, sem círculo, base, moldura, sombra projetada, texto, letras, interface, cenário ou partes cortadas. PNG com transparência, legível quando reduzido ao tamanho de um token de mesa.";
 }
 
+function buildEnemyEcology(enemy: EnemyPreset): {
+  dailyLife: string; diet: string; reproduction: string; social: string; territory: string; signs: string;
+} {
+  const profile=(String(enemy.creatureType||"")+" "+String(enemy.category||"")+" "+String(enemy.name||"")).toLowerCase();
+  const isUndead=/vagante|zumbi|esqueleto|morto|espectro|retornado|noiva da ronda|cavaleiro sem rosto/.test(profile);
+  const isPlant=/flora|planta|fungo|trepadeira|flor|mandíbula errante/.test(profile);
+  const isConstruct=/construto|golem|objeto|sentinela de pedra/.test(profile);
+  const isHumanoid=/humanoide|soldado|civil|povo|cultista|mercen|guarda|acólito|devoto|ritualista|arcanista|pregador/.test(profile);
+  const isBeast=/falna|besta|animal|lobo|urso|leão|leao|javali|serpente|cervo|hiena|cavalo|ave|krorot|wyvern|draco/.test(profile);
+  const isInfernal=/infernal|diabo|demônio|demonio|abissal/.test(profile);
+  const isFairy=/feérico|feerico|brilhalume|flores/.test(profile);
+  const isIncarnate=/encarnado|elemental|eixo|espírito|espirito/.test(profile);
+  const uncertainty="O Manual dos Mercenários v0.9 não estabelece esse detalhe para esta criatura; o texto abaixo é uma proposta de interpretação, não cânone obrigatório.";
+  let dailyLife="Fora de combate, observa o ambiente, procura condições favoráveis à sua sobrevivência e reage a estímulos de acordo com suas capacidades. O Mestre pode mostrar seus hábitos antes de qualquer confronto.";
+  let diet="A alimentação não está definida. Determine-a a partir do habitat, da anatomia e dos recursos disponíveis na região.";
+  let reproduction="O ciclo reprodutivo não está documentado. Não presuma reprodução, ciclo de vida ou origem sem decidir isso para a campanha.";
+  let social="A organização social não está estabelecida. Observe se indivíduos toleram a presença de semelhantes, disputam recursos ou cooperam por necessidade.";
+  let territory="O território não é fixado pelo manual. Use água, abrigo, alimento, rotas e locais de repouso para definir a área que frequenta.";
+  let signs="Procure rastros, odores, restos de alimento, marcas em árvores/paredes, ninhos, abrigos, ruídos e alterações no ambiente. Escolha sinais coerentes com o corpo e as habilidades da criatura.";
+  if(isHumanoid){
+    dailyLife="Fora de combate, cumpre rotinas e objetivos: patrulha, trabalha, negocia, descansa, cuida de equipamento, mantém relações e procura segurança. A profissão, cultura, lealdade, medo e interesses pessoais devem orientar suas escolhas; nem todo encontro com um humanoide precisa terminar em luta.";
+    diet="Alimentação compatível com a espécie, cultura e região. Soldados precisam de provisões e água; viajantes podem caçar, cozinhar, negociar ou saquear quando o abastecimento falha.";
+    reproduction="O manual não detalha o ciclo familiar ou reprodutivo deste indivíduo/povo. Trate parentesco, descendência e costumes como elementos culturais a definir, não como regra biológica universal.";
+    social="Pode integrar família, patrulha, companhia, povoado, culto, guilda ou cadeia de comando. Lealdades e rivalidades podem ser mais importantes que a hostilidade imediata.";
+    territory="Costuma circular por rotas de trabalho, moradia, patrulha, comércio ou culto. Postos, fogueiras, trilhas e pontos de observação ajudam a revelar sua presença.";
+    signs="Pegadas, fogueiras, restos de refeição, ferramentas, munição, marcas de patrulha, sinais de chamada, abrigos e objetos pessoais.";
+  } else if(isUndead){
+    dailyLife="Não mantém uma rotina biológica comum. Pode repetir movimentos, vigiar um lugar, seguir um som, rondar uma área ou obedecer ao impulso que o anima. A ausência de fome, sono ou medo não significa que todos os mortos-vivos tenham inteligência.";
+    diet="Não precisa comer ou beber, salvo se uma habilidade específica da ficha disser o contrário.";
+    reproduction="Não se reproduz biologicamente. A origem de novos mortos-vivos depende da causa da reanimação; o manual não autoriza presumir contágio ou criação automática.";
+    social="Pode agir sozinho ou em agrupamentos atraídos pelo mesmo estímulo. Cooperação tática só deve ser atribuída quando houver memória, comando ou capacidade descrita na ficha.";
+    territory="Permanece perto do local de morte, sepultamento, reanimação ou de um estímulo persistente — possibilidades narrativas, não regra universal.";
+    signs="Odor de decomposição, silêncio animal, solo revolvido, restos mortais, vestígios de arrasto, objetos de sepultamento e trilhas repetitivas.";
+  } else if(isPlant){
+    dailyLife="Pode permanecer imóvel por longos períodos, reagir a vibração, luz, umidade ou aproximação e alterar lentamente o espaço ao redor. Observe se caça ativamente ou apenas defende uma área.";
+    diet="Pode obter energia de luz, água, solo e matéria orgânica, conforme sua natureza. Parasitas podem depender de hospedeiros; isso só é fato quando a ficha ou o manual o estabelece.";
+    reproduction="Esporos, sementes, raízes ou fragmentação são possibilidades para flora fantástica. Use apenas o método descrito na ficha como fato; os demais são opções para o Mestre.";
+    social="Indivíduos podem ser organismos isolados ou partes de uma colônia conectada. Comunicação por raízes, esporos ou sinais químicos é uma hipótese, salvo indicação explícita.";
+    territory="Tende a depender de solo, umidade, luz, hospedeiros ou matéria em decomposição. A área de influência pode crescer lentamente.";
+    signs="Vegetação deformada, esporos, raízes fora do lugar, fungos, cheiro orgânico, insetos mortos e trilhas interrompidas.";
+  } else if(isConstruct){
+    dailyLife="Não possui necessidades biológicas comuns. Pode cumprir uma ordem, guardar uma passagem, repetir uma rotina ou permanecer inativo até que uma condição seja acionada. Sua finalidade deve orientar a interpretação.";
+    diet="Não se alimenta biologicamente. Energia, manutenção e reparo não são definidos, a menos que a ficha ou o cenário os descrevam.";
+    reproduction="Não se reproduz. A criação de unidades semelhantes depende de construtores, oficinas ou forças específicas ainda não estabelecidas.";
+    social="A interação tende a seguir ordens, protocolos, sinais ou vínculo com seu criador. Não presuma emoções ou iniciativa independente sem evidência.";
+    territory="Sua área costuma corresponder ao local ou objeto que recebeu a ordem de proteger, vigiar ou operar.";
+    signs="Marcas de construção, peças substituídas, trilhas pesadas, ruídos mecânicos, runas, ferramentas e padrões de patrulha repetidos.";
+  } else if(isBeast){
+    dailyLife="Fora de combate, procura alimento, água, abrigo e descanso. Pode farejar, pastar, caçar, limpar o corpo, cuidar de filhotes ou evitar predadores. Uma criatura ferida tende a esconder-se ou procurar local seguro, se sua natureza permitir.";
+    diet="Defina a dieta pelo nome e anatomia: predadores seguem presas; herbívoros procuram vegetação; onívoros exploram recursos variados. Não atribua hábitos específicos sem base no animal descrito.";
+    reproduction="O manual não detalha época de acasalamento, gestação, ninhada ou cuidado parental. Ninhos, tocas e filhotes podem ser ganchos ecológicos opcionais, não dados canônicos.";
+    social="Pode ser solitária, formar casal, grupo familiar, bando ou matilha. Para espécies gregárias, vocalizações, postura e hierarquia ajudam a coordenar o grupo.";
+    territory="Água, alimento, abrigo, rotas de migração e locais de reprodução podem definir a área percorrida. Marcas de cheiro e vocalizações podem sinalizar domínio.";
+    signs="Pegadas, pelos, penas, escamas, fezes, marcas de garras, carcaças, trilhas, tocas, ninhos, vocalizações e vegetação pisoteada.";
+  } else if(isInfernal){
+    dailyLife="Fora de combate, pode negociar, tentar, observar fraquezas, cumprir pactos ou perseguir objetivos próprios. Não precisa atacar imediatamente: promessas, barganhas e manipulação podem ser mais úteis.";
+    diet="A alimentação ou fonte de sustento infernal não é especificada. Não presuma que consuma almas, sangue ou emoções sem apoio na ficha ou na lore da campanha.";
+    reproduction="Origem, criação e reprodução não estão definidas de forma geral. Cada linhagem infernal pode ter uma lógica própria, a ser estabelecida pelo Mestre.";
+    social="Pode integrar hierarquias, contratos, rivalidades e relações de dívida. A posição social deve ser inferida de títulos e comportamentos apresentados, não presumida para todos.";
+    territory="Pode preferir locais associados a contratos, ruína, corrupção ou influência sobrenatural; a ligação exata precisa ser definida para cada criatura.";
+    signs="Marcas de pacto, símbolos, odores incomuns, animais inquietos, contratos, promessas repetidas e alterações ambientais discretas.";
+  } else if(isFairy){
+    dailyLife="Fora de combate, pode brincar, negociar favores, testar etiqueta, proteger um lugar ou observar viajantes. Curiosidade e regras próprias podem motivar ações que parecem caprichosas aos mortais.";
+    diet="Necessidades alimentares não são estabelecidas de modo universal. Comida, néctar ou oferendas podem ter valor cultural, mas não devem ser tratados como necessidade mecânica sem fonte.";
+    reproduction="Ciclo de vida e reprodução não estão definidos de forma universal para seres feéricos.";
+    social="Pode pertencer a corte, círculo, família, bando ou domínio. Títulos, promessas, etiqueta e favores podem estruturar relações.";
+    territory="Clareiras, ruínas tomadas pela natureza, fontes e passagens escondidas são habitats possíveis, não localizações canônicas.";
+    signs="Flores fora de estação, luzes, música distante, círculos de cogumelos, trilhas que mudam e pequenas oferendas.";
+  } else if(isIncarnate){
+    dailyLife="Fora de combate, manifesta seu vínculo com o Eixo ou elemento: pode alterar o ambiente, observar ciclos naturais ou reagir a desequilíbrios. A personalidade e a rotina dependem do vínculo específico.";
+    diet="Necessidades materiais ou energéticas não são universais entre Encarnados; descreva-as conforme o Eixo e as capacidades registradas.";
+    reproduction="Não há um ciclo reprodutivo geral estabelecido para Encarnados. Surgimento, manifestação e sucessão dependem da lore de cada Eixo.";
+    social="Pode reconhecer semelhantes pelo Eixo, mas alianças, hierarquias e conflitos precisam ser definidos individualmente.";
+    territory="Pode ser atraído por locais onde seu Eixo se manifesta com intensidade; não presuma vínculo territorial sem suporte narrativo.";
+    signs="Mudanças no ambiente relacionadas ao Eixo, temperatura, vento, água, vegetação, minerais, luz ou fenômenos incomuns.";
+  }
+  const caution="\n\n"+uncertainty;
+  return {
+    dailyLife,
+    diet: diet+(isHumanoid||isUndead||isPlant||isConstruct||isBeast||isInfernal||isFairy||isIncarnate?"":" "+uncertainty),
+    reproduction: reproduction+caution,
+    social,
+    territory: territory+caution,
+    signs
+  };
+}
+
 function applyEnemyLoreToSheet(sheet: CicatrizesCharacter, enemy: EnemyPreset): CicatrizesCharacter {
   const lore=buildEnemyLore(enemy);
+  const ecology=buildEnemyEcology(enemy);
   sheet.notes.creatureDescription=sheet.notes.creatureDescription||lore.description;
   sheet.notes.creatureNature=sheet.notes.creatureNature||lore.nature;
-  sheet.notes.creatureBehavior=sheet.notes.creatureBehavior||lore.behavior;
+  sheet.notes.creatureBehavior=sheet.notes.creatureBehavior||(lore.behavior+"\n\nFORA DE COMBATE: "+ecology.dailyLife);
   sheet.notes.creatureOrigin=sheet.notes.creatureOrigin||lore.origin;
   sheet.notes.creatureTactics=sheet.notes.creatureTactics||lore.tactics;
+  sheet.notes.creatureDailyLife=sheet.notes.creatureDailyLife||ecology.dailyLife;
+  sheet.notes.creatureDiet=sheet.notes.creatureDiet||ecology.diet;
+  sheet.notes.creatureReproduction=sheet.notes.creatureReproduction||ecology.reproduction;
+  sheet.notes.creatureSocial=sheet.notes.creatureSocial||ecology.social;
+  sheet.notes.creatureTerritory=sheet.notes.creatureTerritory||ecology.territory;
+  sheet.notes.creatureSigns=sheet.notes.creatureSigns||ecology.signs;
   sheet.notes.imagePrompt=sheet.notes.imagePrompt||buildCreatureImagePrompt(enemy,lore);
   return sheet;
 }
-
 function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
   const sheet = createBlankCharacter("Personalizada");
   const savedPortrait = (enemy as EnemyPreset & { portraitImage?: string }).portraitImage || "";
