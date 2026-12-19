@@ -1,0 +1,4059 @@
+{
+  "schemaVersion": 1,
+  "title": "Bestiário Ampliado de Filly",
+  "source": "Manual dos Mercenários — Cicatrizes v0.9 + Livro de Cenário — Cicatrizes v0.5",
+  "count": 82,
+  "entries": [
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "sentinela-de-unos",
+        "name": "Sentinela de Unos",
+        "classification": "Guarda anão das fortalezas de Satis",
+        "creatureType": "Humanoides",
+        "category": "Soldado",
+        "description": "Sentinela de Unos: Guarda anão das fortalezas de Satis. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 12,
+        "hp": 72,
+        "move": "9 m",
+        "rd": 2,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 65,
+          "DES": 35,
+          "CON": 65,
+          "INT": 40,
+          "CAR": 30,
+          "EDU": 35,
+          "FE": 45,
+          "TAM": 60
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 45,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Intimidação": 40,
+          "Liderança": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Posto de Muralha",
+            "Enquanto protege uma passagem estreita, recebe +5 para resistir a avanço ou deslocamento forçado."
+          ]
+        ],
+        "actions": [
+          [
+            "Machado de Guarda",
+            "Ataque corpo a corpo, Acerto 55, dano 1d8+1."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "besteiro-de-unos",
+        "name": "Besteiro de Unos",
+        "classification": "Atirador anão de muralha",
+        "creatureType": "Humanoides",
+        "category": "Soldado",
+        "description": "Besteiro de Unos: Atirador anão de muralha. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 8,
+        "hp": 56,
+        "move": "10,5 m",
+        "rd": 1,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 45,
+          "DES": 60,
+          "CON": 50,
+          "INT": 45,
+          "CAR": 25,
+          "EDU": 40,
+          "FE": 35,
+          "TAM": 55
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 45,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Intimidação": 40,
+          "Liderança": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Tiro Preparado",
+            "Se não se mover no turno, recebe +5 no próximo ataque à distância."
+          ]
+        ],
+        "actions": [
+          [
+            "Virote de Muralha",
+            "Ataque à distância, Acerto 60, alcance 24 m, dano 1d8."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "lanceiro-da-muralha",
+        "name": "Lanceiro da Muralha",
+        "classification": "Infantaria de lança de cidade-estado",
+        "creatureType": "Humanoides",
+        "category": "Soldado",
+        "description": "Lanceiro da Muralha: Infantaria de lança de cidade-estado. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 10,
+        "hp": 62,
+        "move": "10,5 m",
+        "rd": 1,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 55,
+          "DES": 50,
+          "CON": 55,
+          "INT": 35,
+          "CAR": 30,
+          "EDU": 25,
+          "FE": 25,
+          "TAM": 60
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 45,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Intimidação": 40,
+          "Liderança": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Linha de Lanças",
+            "Recebe +5 em ataques contra inimigos que avançaram em linha reta até ele."
+          ]
+        ],
+        "actions": [
+          [
+            "Estocada de Contenção",
+            "Ataque corpo a corpo, Acerto 55, dano 1d8; contra alvo em investida, interrompe o avanço se acertar."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "veterano-de-muclaenia",
+        "name": "Veterano de Muclaenia",
+        "classification": "Canino veterano do norte gelado",
+        "creatureType": "Humanoides",
+        "category": "Soldado",
+        "description": "Veterano de Muclaenia: Canino veterano do norte gelado. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 13,
+        "hp": 78,
+        "move": "12 m",
+        "rd": 2,
+        "size": "Médio",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 65,
+          "DES": 65,
+          "CON": 70,
+          "INT": 50,
+          "CAR": 45,
+          "EDU": 35,
+          "FE": 50,
+          "TAM": 65
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 45,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Intimidação": 40,
+          "Liderança": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Irmão de Matilha",
+            "Quando luta adjacente a um aliado, recebe +5 em Intuição e Rastreamento."
+          ]
+        ],
+        "actions": [
+          [
+            "Corte de Matilha",
+            "Ataque corpo a corpo, Acerto 70, dano 1d8+1."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "cacadora-de-licantropos",
+        "name": "Caçadora de Licantropos",
+        "classification": "Mercenária canina de Muclaenia",
+        "creatureType": "Humanoides",
+        "category": "Soldado",
+        "description": "Caçadora de Licantropos: Mercenária canina de Muclaenia. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 12,
+        "hp": 61,
+        "move": "12 m",
+        "rd": 1,
+        "size": "Médio",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 55,
+          "DES": 75,
+          "CON": 55,
+          "INT": 55,
+          "CAR": 40,
+          "EDU": 35,
+          "FE": 40,
+          "TAM": 55
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 45,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Intimidação": 40,
+          "Liderança": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Rastreadora de Sangue",
+            "Recebe +10 em Rastreamento ao seguir alvos que deixaram sangue ou marcas físicas."
+          ]
+        ],
+        "actions": [
+          [
+            "Lâmina de Caça",
+            "Ataque corpo a corpo, Acerto 65, dano 1d6+1."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "escudeira-de-oku",
+        "name": "Escudeira de Okú",
+        "classification": "Guardiã élfica do domínio feérico",
+        "creatureType": "Humanoides",
+        "category": "Soldado",
+        "description": "Escudeira de Okú: Guardiã élfica do domínio feérico. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 13,
+        "hp": 56,
+        "move": "12 m",
+        "rd": 1,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 45,
+          "DES": 65,
+          "CON": 50,
+          "INT": 55,
+          "CAR": 45,
+          "EDU": 50,
+          "FE": 45,
+          "TAM": 50
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 45,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Intimidação": 40,
+          "Liderança": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Vigia das Trilhas",
+            "Recebe +10 em Visão e Ouvir dentro de florestas."
+          ]
+        ],
+        "actions": [
+          [
+            "Lança de Guarda",
+            "Ataque corpo a corpo, Acerto 50, dano 1d6."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "batedor-das-areias",
+        "name": "Batedor das Areias",
+        "classification": "Explorador humano do sudeste desértico",
+        "creatureType": "Humanoides",
+        "category": "Soldado",
+        "description": "Batedor das Areias: Explorador humano do sudeste desértico. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 7,
+        "hp": 51,
+        "move": "12 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 40,
+          "DES": 75,
+          "CON": 45,
+          "INT": 55,
+          "CAR": 35,
+          "EDU": 35,
+          "FE": 25,
+          "TAM": 50
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 45,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Intimidação": 40,
+          "Liderança": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Conhece o Deserto",
+            "Recebe +10 em Sobrevivência e Navegação em regiões áridas."
+          ]
+        ],
+        "actions": [
+          [
+            "Flecha de Caça",
+            "Ataque à distância, Acerto 55, alcance 18 m, dano 1d6."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "pistoleiro-da-estrada",
+        "name": "Pistoleiro da Estrada",
+        "classification": "Mercenário de terras sem lei",
+        "creatureType": "Humanoides",
+        "category": "Soldado",
+        "description": "Pistoleiro da Estrada: Mercenário de terras sem lei. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 7,
+        "hp": 51,
+        "move": "12 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 35,
+          "DES": 70,
+          "CON": 45,
+          "INT": 50,
+          "CAR": 55,
+          "EDU": 30,
+          "FE": 20,
+          "TAM": 50
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 45,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Intimidação": 40,
+          "Liderança": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Saque Rápido",
+            "Recebe +5 no primeiro teste ofensivo com arma de fogo se já estiver com a mão livre."
+          ]
+        ],
+        "actions": [
+          [
+            "Disparo de Pistola",
+            "Ataque à distância, Acerto 60, alcance 15 m, dano 1d8."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "mercenaria-de-fronteira",
+        "name": "Mercenária de Fronteira",
+        "classification": "Combatente humana contratada",
+        "creatureType": "Humanoides",
+        "category": "Soldado",
+        "description": "Mercenária de Fronteira: Combatente humana contratada. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 10,
+        "hp": 61,
+        "move": "10,5 m",
+        "rd": 1,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 60,
+          "DES": 55,
+          "CON": 55,
+          "INT": 40,
+          "CAR": 40,
+          "EDU": 30,
+          "FE": 25,
+          "TAM": 55
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 45,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Intimidação": 40,
+          "Liderança": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Contrato Cumprido",
+            "Recebe +5 em testes para resistir a medo enquanto protege alguém sob contrato."
+          ]
+        ],
+        "actions": [
+          [
+            "Machadada",
+            "Ataque corpo a corpo, Acerto 55, dano 1d8."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "capitao-de-patrulha",
+        "name": "Capitão de Patrulha",
+        "classification": "Oficial de cidade-estado",
+        "creatureType": "Humanoides",
+        "category": "Soldado",
+        "description": "Capitão de Patrulha: Oficial de cidade-estado. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 13,
+        "hp": 66,
+        "move": "10,5 m",
+        "rd": 2,
+        "size": "Médio",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 55,
+          "DES": 60,
+          "CON": 60,
+          "INT": 60,
+          "CAR": 65,
+          "EDU": 60,
+          "FE": 40,
+          "TAM": 55
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 45,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Intimidação": 40,
+          "Liderança": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Comando de Patrulha",
+            "Uma vez por turno, pode dar uma ordem curta a um subordinado que consiga ouvi-lo."
+          ]
+        ],
+        "actions": [
+          [
+            "Golpe de Comando",
+            "Ataque corpo a corpo, Acerto 65, dano 1d8+1."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "sargento-de-campanha",
+        "name": "Sargento de Campanha",
+        "classification": "Veterano de exército mercenário",
+        "creatureType": "Humanoides",
+        "category": "Soldado",
+        "description": "Sargento de Campanha: Veterano de exército mercenário. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 12,
+        "hp": 72,
+        "move": "10,5 m",
+        "rd": 2,
+        "size": "Médio",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 65,
+          "DES": 50,
+          "CON": 65,
+          "INT": 50,
+          "CAR": 45,
+          "EDU": 45,
+          "FE": 30,
+          "TAM": 60
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 45,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Intimidação": 40,
+          "Liderança": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Voz de Campo",
+            "Aliados que possam ouvi-lo recebem +5 em testes para resistir a medo."
+          ]
+        ],
+        "actions": [
+          [
+            "Martelo de Campanha",
+            "Ataque corpo a corpo, Acerto 60, dano 1d8+1."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "arqueiro-tribal-goblin",
+        "name": "Arqueiro Tribal Goblin",
+        "classification": "Caçador goblin de Satis",
+        "creatureType": "Humanoides",
+        "category": "Soldado",
+        "description": "Arqueiro Tribal Goblin: Caçador goblin de Satis. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 6,
+        "hp": 38,
+        "move": "10,5 m",
+        "rd": 0,
+        "size": "Pequeno",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 25,
+          "DES": 80,
+          "CON": 35,
+          "INT": 45,
+          "CAR": 35,
+          "EDU": 20,
+          "FE": 0,
+          "TAM": 30
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 45,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Intimidação": 40,
+          "Liderança": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Emboscada Tribal",
+            "Recebe +10 em Furtividade entre vegetação ou ruínas."
+          ]
+        ],
+        "actions": [
+          [
+            "Flecha Rústica",
+            "Ataque à distância, Acerto 55, alcance 15 m, dano 1d6."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "sentinela-avirio",
+        "name": "Sentinela Avírio",
+        "classification": "Corvo alado de guarnição",
+        "creatureType": "Humanoides",
+        "category": "Soldado",
+        "description": "Sentinela Avírio: Corvo alado de guarnição. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 10,
+        "hp": 51,
+        "move": "13,5 m (voo) / 10,5 m (solo)",
+        "rd": 1,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 35,
+          "DES": 70,
+          "CON": 45,
+          "INT": 60,
+          "CAR": 35,
+          "EDU": 45,
+          "FE": 40,
+          "TAM": 55
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 45,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Intimidação": 40,
+          "Liderança": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Vigia Aérea",
+            "Recebe +10 em Visão ao patrulhar de um ponto elevado."
+          ]
+        ],
+        "actions": [
+          [
+            "Mergulho com Lança",
+            "Se iniciar o ataque voando, recebe +5 no acerto; dano 1d6+1."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "engenheira-gnoma-campanha",
+        "name": "Engenheira Gnoma de Campanha",
+        "classification": "Especialista técnica de fortificação",
+        "creatureType": "Humanoides",
+        "category": "Soldado",
+        "description": "Engenheira Gnoma de Campanha: Especialista técnica de fortificação. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 7,
+        "hp": 38,
+        "move": "9 m",
+        "rd": 1,
+        "size": "Pequeno",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 20,
+          "DES": 55,
+          "CON": 35,
+          "INT": 75,
+          "CAR": 35,
+          "EDU": 75,
+          "FE": 20,
+          "TAM": 30
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 45,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Intimidação": 40,
+          "Liderança": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Improviso Mecânico",
+            "Recebe +10 em Ofício Técnico para reparar ou sabotar mecanismos simples."
+          ]
+        ],
+        "actions": [
+          [
+            "Desarmar Mecanismo",
+            "Testa Ofício Técnico ou Arrombamento conforme o mecanismo."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "cavaleiro-de-satis",
+        "name": "Cavaleiro de Satis",
+        "classification": "Cavaleiro anão do Império Unos",
+        "creatureType": "Humanoides",
+        "category": "Soldado",
+        "description": "Cavaleiro de Satis: Cavaleiro anão do Império Unos. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 16,
+        "hp": 83,
+        "move": "9 m",
+        "rd": 3,
+        "size": "Médio",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 75,
+          "DES": 35,
+          "CON": 75,
+          "INT": 40,
+          "CAR": 45,
+          "EDU": 45,
+          "FE": 55,
+          "TAM": 65
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 45,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Intimidação": 40,
+          "Liderança": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Juramento de Pedra",
+            "Recebe +10 para resistir a ser derrubado enquanto defende aliado ou passagem."
+          ]
+        ],
+        "actions": [
+          [
+            "Martelo de Satis",
+            "Ataque corpo a corpo, Acerto 70, dano 1d10+1."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "campones-de-filly",
+        "name": "Camponês de Filly",
+        "classification": "Trabalhador rural",
+        "creatureType": "Humanoides",
+        "category": "Civil",
+        "description": "Camponês de Filly: Trabalhador rural. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 1,
+        "hp": 51,
+        "move": "9 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Não classificada",
+        "attributes": {
+          "FOR": 35,
+          "DES": 35,
+          "CON": 45,
+          "INT": 35,
+          "CAR": 35,
+          "EDU": 25,
+          "FE": 20,
+          "TAM": 50
+        },
+        "skills": {
+          "Sobrevivência": 40,
+          "Natureza": 35,
+          "Atletismo": 35,
+          "Intuição": 40,
+          "Visão": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Conhece a Colheita",
+            "Recebe +10 em Natureza para reconhecer solo, pragas e épocas de plantio."
+          ]
+        ],
+        "actions": [
+          [
+            "Ferramenta de Campo",
+            "Pode usar ferramentas agrícolas para trabalhar ou se defender; o dano depende do item utilizado."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "herbalista-de-oku",
+        "name": "Herbalista de Okú",
+        "classification": "Coletora élfica de ervas",
+        "creatureType": "Humanoides",
+        "category": "Civil",
+        "description": "Herbalista de Okú: Coletora élfica de ervas. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 2,
+        "hp": 50,
+        "move": "10,5 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Não classificada",
+        "attributes": {
+          "FOR": 25,
+          "DES": 45,
+          "CON": 45,
+          "INT": 65,
+          "CAR": 50,
+          "EDU": 60,
+          "FE": 45,
+          "TAM": 45
+        },
+        "skills": {
+          "Sobrevivência": 40,
+          "Natureza": 35,
+          "Atletismo": 35,
+          "Intuição": 40,
+          "Visão": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Conhecimento de Bosque",
+            "Recebe +10 em Natureza em florestas do oeste e áreas de Eixo feérico."
+          ]
+        ],
+        "actions": [
+          [
+            "Socorro de Campo",
+            "Usa Primeiros Socorros para estabilizar um ferido."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "ferreiro-de-unos",
+        "name": "Ferreiro de Unos",
+        "classification": "Artesão anão das forjas de Satis",
+        "creatureType": "Humanoides",
+        "category": "Civil",
+        "description": "Ferreiro de Unos: Artesão anão das forjas de Satis. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 2,
+        "hp": 72,
+        "move": "9 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Não classificada",
+        "attributes": {
+          "FOR": 65,
+          "DES": 25,
+          "CON": 65,
+          "INT": 45,
+          "CAR": 35,
+          "EDU": 70,
+          "FE": 35,
+          "TAM": 60
+        },
+        "skills": {
+          "Sobrevivência": 40,
+          "Natureza": 35,
+          "Atletismo": 35,
+          "Intuição": 40,
+          "Visão": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Mestre da Bigorna",
+            "Recebe +15 em Ofícios ligados a metal e forja."
+          ]
+        ],
+        "actions": [
+          [
+            "Reparar Equipamento",
+            "Com ferramentas e tempo, repara equipamento mundano danificado."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "mineiro-anao",
+        "name": "Mineiro Anão",
+        "classification": "Trabalhador das minas de Satis",
+        "creatureType": "Humanoides",
+        "category": "Civil",
+        "description": "Mineiro Anão: Trabalhador das minas de Satis. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 2,
+        "hp": 77,
+        "move": "9 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Não classificada",
+        "attributes": {
+          "FOR": 55,
+          "DES": 30,
+          "CON": 70,
+          "INT": 35,
+          "CAR": 25,
+          "EDU": 40,
+          "FE": 40,
+          "TAM": 60
+        },
+        "skills": {
+          "Sobrevivência": 40,
+          "Natureza": 35,
+          "Atletismo": 35,
+          "Intuição": 40,
+          "Visão": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Conhece a Rocha",
+            "Recebe +10 para reconhecer instabilidade, veios e câmaras subterrâneas."
+          ]
+        ],
+        "actions": [
+          [
+            "Escorar Túnel",
+            "Improvisa suporte para uma passagem instável com ferramentas e materiais."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "pastor-de-fronteira",
+        "name": "Pastor de Fronteira",
+        "classification": "Criador de rebanhos",
+        "creatureType": "Humanoides",
+        "category": "Civil",
+        "description": "Pastor de Fronteira: Criador de rebanhos. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 1,
+        "hp": 56,
+        "move": "9 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Não classificada",
+        "attributes": {
+          "FOR": 40,
+          "DES": 40,
+          "CON": 50,
+          "INT": 45,
+          "CAR": 40,
+          "EDU": 30,
+          "FE": 30,
+          "TAM": 55
+        },
+        "skills": {
+          "Sobrevivência": 40,
+          "Natureza": 35,
+          "Atletismo": 35,
+          "Intuição": 40,
+          "Visão": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Conhece o Rebanho",
+            "Recebe +10 para acalmar, conduzir ou identificar comportamento anormal de animais domésticos."
+          ]
+        ],
+        "actions": [
+          [
+            "Conduzir Animais",
+            "Orienta um pequeno rebanho por uma rota conhecida, desde que não esteja sob ameaça imediata."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "carroceiro-errante",
+        "name": "Carroceiro Errante",
+        "classification": "Condutor de carga entre cidades",
+        "creatureType": "Humanoides",
+        "category": "Civil",
+        "description": "Carroceiro Errante: Condutor de carga entre cidades. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 2,
+        "hp": 61,
+        "move": "10,5 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Não classificada",
+        "attributes": {
+          "FOR": 45,
+          "DES": 45,
+          "CON": 55,
+          "INT": 45,
+          "CAR": 40,
+          "EDU": 40,
+          "FE": 20,
+          "TAM": 55
+        },
+        "skills": {
+          "Sobrevivência": 40,
+          "Natureza": 35,
+          "Atletismo": 35,
+          "Intuição": 40,
+          "Visão": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Rotas de Comércio",
+            "Recebe +10 em Navegação para percursos comerciais conhecidos."
+          ]
+        ],
+        "actions": [
+          [
+            "Manobrar a Carroça",
+            "Conduz uma carroça ou veículo simples quando houver espaço e tração."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "curandeira-de-estrada",
+        "name": "Curandeira de Estrada",
+        "classification": "Médica itinerante",
+        "creatureType": "Humanoides",
+        "category": "Civil",
+        "description": "Curandeira de Estrada: Médica itinerante. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 1,
+        "hp": 50,
+        "move": "9 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Não classificada",
+        "attributes": {
+          "FOR": 25,
+          "DES": 40,
+          "CON": 45,
+          "INT": 60,
+          "CAR": 55,
+          "EDU": 70,
+          "FE": 35,
+          "TAM": 45
+        },
+        "skills": {
+          "Sobrevivência": 40,
+          "Natureza": 35,
+          "Atletismo": 35,
+          "Intuição": 40,
+          "Visão": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Mãos Experientes",
+            "Recebe +10 em Primeiros Socorros para estancar sangramento e estabilizar feridos."
+          ]
+        ],
+        "actions": [
+          [
+            "Estancar Ferimento",
+            "Usa Primeiros Socorros para interromper sangramento e estabilizar um alvo."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "mercadora-de-portos",
+        "name": "Mercadora dos Portos",
+        "classification": "Comerciante de cidade costeira",
+        "creatureType": "Humanoides",
+        "category": "Civil",
+        "description": "Mercadora dos Portos: Comerciante de cidade costeira. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 1,
+        "hp": 45,
+        "move": "10,5 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Não classificada",
+        "attributes": {
+          "FOR": 25,
+          "DES": 45,
+          "CON": 40,
+          "INT": 55,
+          "CAR": 70,
+          "EDU": 65,
+          "FE": 25,
+          "TAM": 45
+        },
+        "skills": {
+          "Sobrevivência": 40,
+          "Natureza": 35,
+          "Atletismo": 35,
+          "Intuição": 40,
+          "Visão": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Avaliar Mercadoria",
+            "Recebe +10 para estimar o valor de bens comuns."
+          ]
+        ],
+        "actions": [
+          [
+            "Negociar",
+            "Faz uma tentativa de barganha usando Persuasão."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "barqueiro-submerso",
+        "name": "Barqueiro Submerso",
+        "classification": "Condutor das Ilhas Abaixo",
+        "creatureType": "Humanoides",
+        "category": "Civil",
+        "description": "Barqueiro Submerso: Condutor das Ilhas Abaixo. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 2,
+        "hp": 61,
+        "move": "10,5 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Não classificada",
+        "attributes": {
+          "FOR": 40,
+          "DES": 55,
+          "CON": 55,
+          "INT": 45,
+          "CAR": 45,
+          "EDU": 35,
+          "FE": 35,
+          "TAM": 55
+        },
+        "skills": {
+          "Sobrevivência": 40,
+          "Natureza": 35,
+          "Atletismo": 35,
+          "Intuição": 40,
+          "Visão": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Leitura das Correntes",
+            "Recebe +10 em Navegação na água e em rotas costeiras."
+          ]
+        ],
+        "actions": [
+          [
+            "Manobra de Embarcação",
+            "Conduz uma embarcação pequena por uma rota conhecida."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "coveiro-da-ronda",
+        "name": "Coveiro da Ronda",
+        "classification": "Responsável por cemitérios e ritos funerários",
+        "creatureType": "Humanoides",
+        "category": "Civil",
+        "description": "Coveiro da Ronda: Responsável por cemitérios e ritos funerários. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 1,
+        "hp": 56,
+        "move": "9 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Não classificada",
+        "attributes": {
+          "FOR": 35,
+          "DES": 35,
+          "CON": 50,
+          "INT": 55,
+          "CAR": 40,
+          "EDU": 50,
+          "FE": 55,
+          "TAM": 50
+        },
+        "skills": {
+          "Sobrevivência": 40,
+          "Natureza": 35,
+          "Atletismo": 35,
+          "Intuição": 40,
+          "Visão": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Sinais do Musgo",
+            "Recebe +10 para reconhecer presença recente de musgo da morte."
+          ]
+        ],
+        "actions": [
+          [
+            "Preparar o Sepultamento",
+            "Conduz um rito funerário conforme os desejos conhecidos do falecido."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "armadilheiro-goblin-de-satis",
+        "name": "Armadilheiro Goblin de Satis",
+        "classification": "Goblin tribal de Satis",
+        "creatureType": "Humanoides",
+        "category": "Povo",
+        "description": "Armadilheiro Goblin de Satis: Goblin tribal de Satis. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 4,
+        "hp": 38,
+        "move": "10,5 m",
+        "rd": 0,
+        "size": "Pequeno",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 25,
+          "DES": 75,
+          "CON": 35,
+          "INT": 55,
+          "CAR": 35,
+          "EDU": 20,
+          "FE": 0,
+          "TAM": 30
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 50,
+          "Atletismo": 45,
+          "Vigor": 45,
+          "Natureza": 40,
+          "Rastreamento": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Trilhas Ocultas",
+            "Recebe +15 em Furtividade em tocas, trilhas e vegetação densa."
+          ]
+        ],
+        "actions": [
+          [
+            "Armadilha Simples",
+            "Prepara uma armadilha rudimentar; detectar ou escapar exige teste apropriado."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "cacador-orc",
+        "name": "Caçador Orc",
+        "classification": "Orc de região selvagem",
+        "creatureType": "Humanoides",
+        "category": "Povo",
+        "description": "Caçador Orc: Orc de região selvagem. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 5,
+        "hp": 83,
+        "move": "10,5 m",
+        "rd": 1,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 75,
+          "DES": 45,
+          "CON": 75,
+          "INT": 40,
+          "CAR": 30,
+          "EDU": 20,
+          "FE": 45,
+          "TAM": 70
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 50,
+          "Atletismo": 45,
+          "Vigor": 45,
+          "Natureza": 40,
+          "Rastreamento": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Corpo Resistente",
+            "Recebe +5 em testes para resistir a esforço físico prolongado."
+          ]
+        ],
+        "actions": [
+          [
+            "Machado de Caça",
+            "Ataque corpo a corpo, Acerto 55, dano 1d8."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "observadora-elfa",
+        "name": "Observadora Élfica",
+        "classification": "Elfa ligada às florestas antigas",
+        "creatureType": "Humanoides",
+        "category": "Povo",
+        "description": "Observadora Élfica: Elfa ligada às florestas antigas. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 4,
+        "hp": 51,
+        "move": "12 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 30,
+          "DES": 65,
+          "CON": 45,
+          "INT": 70,
+          "CAR": 50,
+          "EDU": 60,
+          "FE": 45,
+          "TAM": 50
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 50,
+          "Atletismo": 45,
+          "Vigor": 45,
+          "Natureza": 40,
+          "Rastreamento": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Memória da Mata",
+            "Recebe +10 em Natureza para reconhecer espécies vegetais locais."
+          ]
+        ],
+        "actions": [
+          [
+            "Flecha de Vigia",
+            "Ataque à distância, Acerto 45, alcance 18 m, dano 1d6."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "explorador-mikro",
+        "name": "Explorador Mikró",
+        "classification": "Mikró de trilhas e tocas",
+        "creatureType": "Humanoides",
+        "category": "Povo",
+        "description": "Explorador Mikró: Mikró de trilhas e tocas. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 4,
+        "hp": 42,
+        "move": "10,5 m",
+        "rd": 0,
+        "size": "Pequeno",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 20,
+          "DES": 80,
+          "CON": 40,
+          "INT": 55,
+          "CAR": 45,
+          "EDU": 35,
+          "FE": 35,
+          "TAM": 25
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 50,
+          "Atletismo": 45,
+          "Vigor": 45,
+          "Natureza": 40,
+          "Rastreamento": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Abrigo de Toca",
+            "Recebe +15 em Furtividade em tocas, trilhas e esconderijos preparados."
+          ]
+        ],
+        "actions": [
+          [
+            "Passagem Estreita",
+            "Move-se por uma abertura pequena impraticável para criaturas médias."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "mensageiro-cattus",
+        "name": "Mensageiro Cattus",
+        "classification": "Felino de porte pequeno",
+        "creatureType": "Humanoides",
+        "category": "Povo",
+        "description": "Mensageiro Cattus: Felino de porte pequeno. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 5,
+        "hp": 43,
+        "move": "10,5 m",
+        "rd": 0,
+        "size": "Pequeno",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 25,
+          "DES": 80,
+          "CON": 40,
+          "INT": 45,
+          "CAR": 55,
+          "EDU": 30,
+          "FE": 25,
+          "TAM": 30
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 50,
+          "Atletismo": 45,
+          "Vigor": 45,
+          "Natureza": 40,
+          "Rastreamento": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Instinto Cattus",
+            "Recebe +10 em Intuição."
+          ]
+        ],
+        "actions": [
+          [
+            "Entrega Veloz",
+            "Move-se por uma rota livre sem perder o pacote que carrega."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "guardiao-panthari",
+        "name": "Guardião Panthari",
+        "classification": "Felino de carapaça resistente",
+        "creatureType": "Humanoides",
+        "category": "Povo",
+        "description": "Guardião Panthari: Felino de carapaça resistente. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 9,
+        "hp": 83,
+        "move": "10,5 m",
+        "rd": 2,
+        "size": "Médio",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 70,
+          "DES": 55,
+          "CON": 75,
+          "INT": 40,
+          "CAR": 35,
+          "EDU": 30,
+          "FE": 30,
+          "TAM": 70
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 50,
+          "Atletismo": 45,
+          "Vigor": 45,
+          "Natureza": 40,
+          "Rastreamento": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Carapaça Natural",
+            "Possui +1 RD natural conforme o bônus racial panthari."
+          ]
+        ],
+        "actions": [
+          [
+            "Lança de Guarda",
+            "Ataque corpo a corpo, Acerto 55, dano 1d8."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "sentinela-corvo-avirio",
+        "name": "Sentinela Corvo Avírio",
+        "classification": "Avírio corvo de patrulha",
+        "creatureType": "Humanoides",
+        "category": "Povo",
+        "description": "Sentinela Corvo Avírio: Avírio corvo de patrulha. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 7,
+        "hp": 52,
+        "move": "13,5 m (voo) / 10,5 m (solo)",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 35,
+          "DES": 65,
+          "CON": 45,
+          "INT": 70,
+          "CAR": 40,
+          "EDU": 55,
+          "FE": 40,
+          "TAM": 60
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 50,
+          "Atletismo": 45,
+          "Vigor": 45,
+          "Natureza": 40,
+          "Rastreamento": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Queda Suave",
+            "Reduz dano de queda conforme o traço racial dos Avírios."
+          ]
+        ],
+        "actions": [
+          [
+            "Sinal de Alerta",
+            "Avisa aliados de uma ameaça avistada enquanto estiver no ar."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "guerreiro-forja-anao",
+        "name": "Guerreiro de Forja Anão",
+        "classification": "Combatente do Império Unos",
+        "creatureType": "Humanoides",
+        "category": "Povo",
+        "description": "Guerreiro de Forja Anão: Combatente do Império Unos. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 13,
+        "hp": 88,
+        "move": "9 m",
+        "rd": 3,
+        "size": "Médio",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 75,
+          "DES": 35,
+          "CON": 80,
+          "INT": 35,
+          "CAR": 25,
+          "EDU": 45,
+          "FE": 55,
+          "TAM": 65
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 50,
+          "Atletismo": 45,
+          "Vigor": 45,
+          "Natureza": 40,
+          "Rastreamento": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Firmeza Anã",
+            "Recebe +10 em testes para resistir a empurrões, quedas e desequilíbrio."
+          ]
+        ],
+        "actions": [
+          [
+            "Martelo de Forja",
+            "Ataque corpo a corpo, Acerto 65, dano 1d10."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "guardiao-canino-matilha",
+        "name": "Guardião Canino da Matilha",
+        "classification": "Canino de Muclaenia",
+        "creatureType": "Humanoides",
+        "category": "Povo",
+        "description": "Guardião Canino da Matilha: Canino de Muclaenia. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 8,
+        "hp": 61,
+        "move": "10,5 m",
+        "rd": 1,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 55,
+          "DES": 60,
+          "CON": 55,
+          "INT": 45,
+          "CAR": 45,
+          "EDU": 35,
+          "FE": 40,
+          "TAM": 55
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 50,
+          "Atletismo": 45,
+          "Vigor": 45,
+          "Natureza": 40,
+          "Rastreamento": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Laço de Matilha",
+            "Recebe +5 em Intuição e Rastreamento quando age junto de aliados ou protege território."
+          ]
+        ],
+        "actions": [
+          [
+            "Uivo de Reunião",
+            "Aliados caninos que o ouçam identificam sua posição e direção."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "mergulhadora-das-ilhas-abaixo",
+        "name": "Mergulhadora das Ilhas Abaixo",
+        "classification": "Submersa das rotas costeiras",
+        "creatureType": "Humanoides",
+        "category": "Povo",
+        "description": "Mergulhadora das Ilhas Abaixo: Submersa das rotas costeiras. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 6,
+        "hp": 66,
+        "move": "10,5 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 40,
+          "DES": 60,
+          "CON": 60,
+          "INT": 50,
+          "CAR": 45,
+          "EDU": 40,
+          "FE": 35,
+          "TAM": 55
+        },
+        "skills": {
+          "Visão": 55,
+          "Ouvir": 50,
+          "Atletismo": 45,
+          "Vigor": 45,
+          "Natureza": 40,
+          "Rastreamento": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Conhece as Correntes",
+            "Recebe +10 em Navegação em águas costeiras."
+          ]
+        ],
+        "actions": [
+          [
+            "Mergulho de Salvamento",
+            "Alcança um objeto submerso em uma curta ação se o ambiente permitir."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "krorot-jovem",
+        "name": "Krorot Jovem",
+        "classification": "Predador natural de Filly",
+        "creatureType": "Falna",
+        "category": "Besta",
+        "description": "Krorot Jovem: Predador natural de Filly. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 2,
+        "hp": 50,
+        "move": "10,5 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 50,
+          "DES": 55,
+          "CON": 45,
+          "INT": 20,
+          "CAR": 10,
+          "EDU": 0,
+          "FE": 0,
+          "TAM": 45
+        },
+        "skills": {
+          "Visão": 45,
+          "Ouvir": 50,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Rastreamento": 50,
+          "Natureza": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Faro de Predador",
+            "Recebe +10 em Rastreamento por cheiro."
+          ]
+        ],
+        "actions": [
+          [
+            "Mordida",
+            "Ataque corpo a corpo, Acerto 50, dano 1d6."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "krorot-adulto",
+        "name": "Krorot Adulto",
+        "classification": "Predador robusto das regiões selvagens",
+        "creatureType": "Falna",
+        "category": "Besta",
+        "description": "Krorot Adulto: Predador robusto das regiões selvagens. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 3,
+        "hp": 90,
+        "move": "12 m",
+        "rd": 1,
+        "size": "Grande",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 75,
+          "DES": 45,
+          "CON": 75,
+          "INT": 25,
+          "CAR": 10,
+          "EDU": 0,
+          "FE": 0,
+          "TAM": 75
+        },
+        "skills": {
+          "Visão": 45,
+          "Ouvir": 50,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Rastreamento": 50,
+          "Natureza": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Territorial",
+            "Recebe +5 em ataques enquanto defende ninho ou território."
+          ]
+        ],
+        "actions": [
+          [
+            "Mordida Pesada",
+            "Ataque corpo a corpo, Acerto 60, dano 1d10+1d4."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "lobo-das-neves",
+        "name": "Lobo das Neves",
+        "classification": "Canídeo selvagem das terras frias",
+        "creatureType": "Falna",
+        "category": "Besta",
+        "description": "Lobo das Neves: Canídeo selvagem das terras frias. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 3,
+        "hp": 50,
+        "move": "12 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 45,
+          "DES": 70,
+          "CON": 45,
+          "INT": 35,
+          "CAR": 15,
+          "EDU": 0,
+          "FE": 0,
+          "TAM": 40
+        },
+        "skills": {
+          "Visão": 45,
+          "Ouvir": 50,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Rastreamento": 50,
+          "Natureza": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Pelagem de Inverno",
+            "Recebe +10 em testes para resistir ao frio comum."
+          ]
+        ],
+        "actions": [
+          [
+            "Mordida",
+            "Ataque corpo a corpo, Acerto 55, dano 1d6."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "serpente-do-deserto",
+        "name": "Serpente do Deserto",
+        "classification": "Réptil predador das regiões áridas",
+        "creatureType": "Falna",
+        "category": "Besta",
+        "description": "Serpente do Deserto: Réptil predador das regiões áridas. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 3,
+        "hp": 68,
+        "move": "13,5 m",
+        "rd": 1,
+        "size": "Grande",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 55,
+          "DES": 65,
+          "CON": 55,
+          "INT": 25,
+          "CAR": 5,
+          "EDU": 0,
+          "FE": 0,
+          "TAM": 65
+        },
+        "skills": {
+          "Visão": 45,
+          "Ouvir": 50,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Rastreamento": 50,
+          "Natureza": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Camuflagem de Areia",
+            "Recebe +10 em Furtividade quando parcialmente enterrada em areia."
+          ]
+        ],
+        "actions": [
+          [
+            "Mordida Venenosa",
+            "Ataque corpo a corpo, Acerto 60, dano 1d8; o alvo testa Vigor para evitar Envenenado."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "javali-de-espinhos",
+        "name": "Javali de Espinhos",
+        "classification": "Animal territorial de floresta e pradaria",
+        "creatureType": "Falna",
+        "category": "Besta",
+        "description": "Javali de Espinhos: Animal territorial de floresta e pradaria. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 2,
+        "hp": 71,
+        "move": "10,5 m",
+        "rd": 1,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 65,
+          "DES": 45,
+          "CON": 65,
+          "INT": 20,
+          "CAR": 10,
+          "EDU": 0,
+          "FE": 0,
+          "TAM": 55
+        },
+        "skills": {
+          "Visão": 45,
+          "Ouvir": 50,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Rastreamento": 50,
+          "Natureza": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Investida Instintiva",
+            "Recebe +5 em ataques após percorrer ao menos 3 m em linha reta."
+          ]
+        ],
+        "actions": [
+          [
+            "Investida de Presas",
+            "Ataque corpo a corpo, Acerto 55, dano 1d8."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "ave-de-rapina-gigante",
+        "name": "Ave de Rapina Gigante",
+        "classification": "Predador alado de regiões montanhosas",
+        "creatureType": "Falna",
+        "category": "Besta",
+        "description": "Ave de Rapina Gigante: Predador alado de regiões montanhosas. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 5,
+        "hp": 69,
+        "move": "15 m (voo) / 10,5 m (solo)",
+        "rd": 0,
+        "size": "Grande",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 60,
+          "DES": 80,
+          "CON": 55,
+          "INT": 35,
+          "CAR": 15,
+          "EDU": 0,
+          "FE": 0,
+          "TAM": 70
+        },
+        "skills": {
+          "Visão": 45,
+          "Ouvir": 50,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Rastreamento": 50,
+          "Natureza": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Predador dos Céus",
+            "Recebe +5 em testes ofensivos contra criaturas no solo enquanto estiver voando."
+          ]
+        ],
+        "actions": [
+          [
+            "Rasante de Garras",
+            "Ataque corpo a corpo, Acerto 65, dano 1d8."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "cervo-de-chifres-negros",
+        "name": "Cervo de Chifres Negros",
+        "classification": "Herbívoro de bosque antigo",
+        "creatureType": "Falna",
+        "category": "Besta",
+        "description": "Cervo de Chifres Negros: Herbívoro de bosque antigo. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 3,
+        "hp": 69,
+        "move": "13,5 m",
+        "rd": 0,
+        "size": "Grande",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 50,
+          "DES": 65,
+          "CON": 55,
+          "INT": 25,
+          "CAR": 20,
+          "EDU": 0,
+          "FE": 0,
+          "TAM": 70
+        },
+        "skills": {
+          "Visão": 45,
+          "Ouvir": 50,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Rastreamento": 50,
+          "Natureza": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Fuga Repentina",
+            "Recebe +10 para escapar de perseguição em floresta."
+          ]
+        ],
+        "actions": [
+          [
+            "Chifrada",
+            "Ataque corpo a corpo, Acerto 45, dano 1d8."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "lagarto-das-salinas",
+        "name": "Lagarto das Salinas",
+        "classification": "Réptil das planícies salgadas",
+        "creatureType": "Falna",
+        "category": "Besta",
+        "description": "Lagarto das Salinas: Réptil das planícies salgadas. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 3,
+        "hp": 56,
+        "move": "10,5 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 45,
+          "DES": 60,
+          "CON": 50,
+          "INT": 25,
+          "CAR": 10,
+          "EDU": 0,
+          "FE": 0,
+          "TAM": 50
+        },
+        "skills": {
+          "Visão": 45,
+          "Ouvir": 50,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Rastreamento": 50,
+          "Natureza": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Escamas Claras",
+            "Recebe +5 em Furtividade em terreno pedregoso ou salino."
+          ]
+        ],
+        "actions": [
+          [
+            "Mordida Rápida",
+            "Ataque corpo a corpo, Acerto 45, dano 1d4+1."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "cavalo-de-guerra",
+        "name": "Cavalo de Guerra",
+        "classification": "Montaria treinada de exército",
+        "creatureType": "Falna",
+        "category": "Besta",
+        "description": "Cavalo de Guerra: Montaria treinada de exército. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 4,
+        "hp": 79,
+        "move": "12 m",
+        "rd": 0,
+        "size": "Grande",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 65,
+          "DES": 55,
+          "CON": 65,
+          "INT": 25,
+          "CAR": 25,
+          "EDU": 0,
+          "FE": 0,
+          "TAM": 70
+        },
+        "skills": {
+          "Visão": 45,
+          "Ouvir": 50,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Rastreamento": 50,
+          "Natureza": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Treinado para Batalha",
+            "Recebe +10 para não fugir de ruídos e movimentos de combate."
+          ]
+        ],
+        "actions": [
+          [
+            "Coice",
+            "Ataque corpo a corpo, Acerto 45, dano 1d8."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "hiena-das-cavernas",
+        "name": "Hiena das Cavernas",
+        "classification": "Necrófaga de regiões subterrâneas",
+        "creatureType": "Falna",
+        "category": "Besta",
+        "description": "Hiena das Cavernas: Necrófaga de regiões subterrâneas. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 3,
+        "hp": 50,
+        "move": "10,5 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 45,
+          "DES": 60,
+          "CON": 45,
+          "INT": 30,
+          "CAR": 15,
+          "EDU": 0,
+          "FE": 0,
+          "TAM": 45
+        },
+        "skills": {
+          "Visão": 45,
+          "Ouvir": 50,
+          "Atletismo": 55,
+          "Vigor": 55,
+          "Rastreamento": 50,
+          "Natureza": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Farejar Carniça",
+            "Recebe +10 em Rastreamento ao seguir cheiro de sangue ou cadáveres."
+          ]
+        ],
+        "actions": [
+          [
+            "Mordida",
+            "Ataque corpo a corpo, Acerto 50, dano 1d6."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "zumbi-do-musgo-negro",
+        "name": "Zumbi do Musgo Negro",
+        "classification": "Cadáver reanimado por musgo da morte",
+        "creatureType": "Vagante",
+        "category": "Vagante",
+        "description": "Zumbi do Musgo Negro: Cadáver reanimado por musgo da morte. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 1,
+        "hp": 66,
+        "move": "7,5 m",
+        "rd": 1,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 40,
+          "DES": 15,
+          "CON": 60,
+          "INT": 5,
+          "CAR": 5,
+          "EDU": 0,
+          "FE": 0,
+          "TAM": 55
+        },
+        "skills": {
+          "Visão": 20,
+          "Ouvir": 25,
+          "Atletismo": 40,
+          "Vigor": 60,
+          "Intimidação": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Natureza Morta",
+            "Imune a medo, sono, fome e efeitos que dependam de respiração."
+          ]
+        ],
+        "actions": [
+          [
+            "Golpe de Cadáver",
+            "Ataque corpo a corpo, Acerto 40, dano 1d6."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "zumbi-corredor",
+        "name": "Zumbi Corredor",
+        "classification": "Retornado de movimento sobrenatural",
+        "creatureType": "Vagante",
+        "category": "Vagante",
+        "description": "Zumbi Corredor: Retornado de movimento sobrenatural. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 4,
+        "hp": 51,
+        "move": "12 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 45,
+          "DES": 70,
+          "CON": 45,
+          "INT": 10,
+          "CAR": 5,
+          "EDU": 0,
+          "FE": 0,
+          "TAM": 50
+        },
+        "skills": {
+          "Visão": 20,
+          "Ouvir": 25,
+          "Atletismo": 40,
+          "Vigor": 60,
+          "Intimidação": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Fome sem Dor",
+            "Não sofre penalidades comuns por dor ou ferimentos."
+          ]
+        ],
+        "actions": [
+          [
+            "Mordida em Corrida",
+            "Ataque corpo a corpo, Acerto 45, dano 1d6."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "esqueleto-arqueiro",
+        "name": "Esqueleto Arqueiro",
+        "classification": "Atirador reanimado da Ronda",
+        "creatureType": "Vagante",
+        "category": "Vagante",
+        "description": "Esqueleto Arqueiro: Atirador reanimado da Ronda. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 5,
+        "hp": 40,
+        "move": "10,5 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 30,
+          "DES": 55,
+          "CON": 35,
+          "INT": 20,
+          "CAR": 5,
+          "EDU": 0,
+          "FE": 0,
+          "TAM": 45
+        },
+        "skills": {
+          "Visão": 20,
+          "Ouvir": 25,
+          "Atletismo": 40,
+          "Vigor": 60,
+          "Intimidação": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Memória de Mira",
+            "Conserva gestos repetidos de combate à distância."
+          ]
+        ],
+        "actions": [
+          [
+            "Flecha Enferrujada",
+            "Ataque à distância, Acerto 50, alcance 18 m, dano 1d6."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "morto-errante",
+        "name": "Morto Errante",
+        "classification": "Retornado sem memória estável",
+        "creatureType": "Vagante",
+        "category": "Vagante",
+        "description": "Morto Errante: Retornado sem memória estável. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 1,
+        "hp": 56,
+        "move": "9 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 35,
+          "DES": 25,
+          "CON": 50,
+          "INT": 10,
+          "CAR": 5,
+          "EDU": 0,
+          "FE": 0,
+          "TAM": 50
+        },
+        "skills": {
+          "Visão": 20,
+          "Ouvir": 25,
+          "Atletismo": 40,
+          "Vigor": 60,
+          "Intimidação": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Memória Fragmentada",
+            "Pode reagir a nomes e lugares de sua vida sem compreender o significado."
+          ]
+        ],
+        "actions": [
+          [
+            "Arranhar",
+            "Ataque corpo a corpo, Acerto 35, dano 1d4."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "veterano-retornado",
+        "name": "Veterano Retornado",
+        "classification": "Soldado morto que preservou técnicas",
+        "creatureType": "Vagante",
+        "category": "Vagante",
+        "description": "Veterano Retornado: Soldado morto que preservou técnicas. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 10,
+        "hp": 77,
+        "move": "10,5 m",
+        "rd": 1,
+        "size": "Médio",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 60,
+          "DES": 55,
+          "CON": 70,
+          "INT": 35,
+          "CAR": 15,
+          "EDU": 20,
+          "FE": 20,
+          "TAM": 60
+        },
+        "skills": {
+          "Visão": 20,
+          "Ouvir": 25,
+          "Atletismo": 40,
+          "Vigor": 60,
+          "Intimidação": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Treinamento Remanescente",
+            "Mantém parte das proficiências de combate que possuía em vida."
+          ]
+        ],
+        "actions": [
+          [
+            "Golpe de Veterano",
+            "Ataque corpo a corpo, Acerto 60, dano 1d8."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "espectro-de-prata",
+        "name": "Espectro de Prata",
+        "classification": "Espírito incorpóreo após rito funerário falho",
+        "creatureType": "Vagante",
+        "category": "Vagante",
+        "description": "Espectro de Prata: Espírito incorpóreo após rito funerário falho. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 12,
+        "hp": 50,
+        "move": "12 m (flutuação)",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 20,
+          "DES": 80,
+          "CON": 45,
+          "INT": 55,
+          "CAR": 25,
+          "EDU": 0,
+          "FE": 35,
+          "TAM": 45
+        },
+        "skills": {
+          "Visão": 20,
+          "Ouvir": 25,
+          "Atletismo": 40,
+          "Vigor": 60,
+          "Intimidação": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Forma Incorpórea",
+            "Pode atravessar frestas e obstáculos estreitos; barreiras específicas podem impedi-lo."
+          ]
+        ],
+        "actions": [
+          [
+            "Toque Gelado",
+            "Ataque corpo a corpo, Acerto 55, dano 1d6 espiritual."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "noiva-da-ronda",
+        "name": "Noiva da Ronda",
+        "classification": "Retornada ligada a uma promessa inacabada",
+        "creatureType": "Vagante",
+        "category": "Vagante",
+        "description": "Noiva da Ronda: Retornada ligada a uma promessa inacabada. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 7,
+        "hp": 66,
+        "move": "10,5 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 35,
+          "DES": 55,
+          "CON": 60,
+          "INT": 50,
+          "CAR": 65,
+          "EDU": 35,
+          "FE": 55,
+          "TAM": 50
+        },
+        "skills": {
+          "Visão": 20,
+          "Ouvir": 25,
+          "Atletismo": 40,
+          "Vigor": 60,
+          "Intimidação": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Vontade Persistente",
+            "Retornou com parte de sua ambição e memória; não age como zumbi irracional."
+          ]
+        ],
+        "actions": [
+          [
+            "Mãos do Luto",
+            "Ataque corpo a corpo, Acerto 50, dano 1d6."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "carcereiro-do-cemiterio",
+        "name": "Carcereiro do Cemitério",
+        "classification": "Guardião morto de um campo funerário",
+        "creatureType": "Vagante",
+        "category": "Vagante",
+        "description": "Carcereiro do Cemitério: Guardião morto de um campo funerário. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 8,
+        "hp": 83,
+        "move": "9 m",
+        "rd": 2,
+        "size": "Médio",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 65,
+          "DES": 35,
+          "CON": 75,
+          "INT": 25,
+          "CAR": 10,
+          "EDU": 0,
+          "FE": 15,
+          "TAM": 65
+        },
+        "skills": {
+          "Visão": 20,
+          "Ouvir": 25,
+          "Atletismo": 40,
+          "Vigor": 60,
+          "Intimidação": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Vigia da Sepultura",
+            "Recebe +10 para notar intrusos entre túmulos e criptas."
+          ]
+        ],
+        "actions": [
+          [
+            "Maça de Túmulo",
+            "Ataque corpo a corpo, Acerto 55, dano 1d10."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "portador-de-musgo",
+        "name": "Portador de Musgo",
+        "classification": "Hospedeiro tomado por musgo da morte",
+        "creatureType": "Vagante",
+        "category": "Vagante",
+        "description": "Portador de Musgo: Hospedeiro tomado por musgo da morte. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 4,
+        "hp": 95,
+        "move": "10,5 m",
+        "rd": 2,
+        "size": "Grande",
+        "calamity": "Avançada",
+        "attributes": {
+          "FOR": 55,
+          "DES": 35,
+          "CON": 80,
+          "INT": 20,
+          "CAR": 5,
+          "EDU": 0,
+          "FE": 10,
+          "TAM": 75
+        },
+        "skills": {
+          "Visão": 20,
+          "Ouvir": 25,
+          "Atletismo": 40,
+          "Vigor": 60,
+          "Intimidação": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Colônia Necrótica",
+            "Abriga grandes massas de musgo tóxico e corrosivo descrito na lore."
+          ]
+        ],
+        "actions": [
+          [
+            "Braços Cobertos",
+            "Ataque corpo a corpo, Acerto 60, dano 1d8."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "cavaleiro-sem-rosto",
+        "name": "Cavaleiro sem Rosto",
+        "classification": "Guerreiro de ambição preservada pela Ronda",
+        "creatureType": "Vagante",
+        "category": "Vagante",
+        "description": "Cavaleiro sem Rosto: Guerreiro de ambição preservada pela Ronda. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 15,
+        "hp": 96,
+        "move": "12 m",
+        "rd": 3,
+        "size": "Grande",
+        "calamity": "Avançada",
+        "attributes": {
+          "FOR": 75,
+          "DES": 60,
+          "CON": 80,
+          "INT": 50,
+          "CAR": 20,
+          "EDU": 20,
+          "FE": 30,
+          "TAM": 80
+        },
+        "skills": {
+          "Visão": 20,
+          "Ouvir": 25,
+          "Atletismo": 40,
+          "Vigor": 60,
+          "Intimidação": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Ambição Inacabada",
+            "Sua vontade e objetivo persistem após a morte; não abandona uma missão ligada à vida anterior."
+          ]
+        ],
+        "actions": [
+          [
+            "Corte do Retornado",
+            "Ataque corpo a corpo, Acerto 75, dano 1d10+1."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "elemental-de-brasa-menor",
+        "name": "Elemental de Brasa Menor",
+        "classification": "Manifestação efêmera de energia ígnea",
+        "creatureType": "Encarnado",
+        "category": "Encarnado",
+        "description": "Elemental de Brasa Menor: Manifestação efêmera de energia ígnea. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 4,
+        "hp": 32,
+        "move": "9 m",
+        "rd": 0,
+        "size": "Pequeno",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 20,
+          "DES": 60,
+          "CON": 30,
+          "INT": 35,
+          "CAR": 15,
+          "EDU": 0,
+          "FE": 45,
+          "TAM": 25
+        },
+        "skills": {
+          "Arcano": 50,
+          "Natureza": 45,
+          "Visão": 45,
+          "Ouvir": 40,
+          "Vigor": 45
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Encarnado Menor",
+            "Depende continuamente da fonte de energia que o gerou para permanecer estável."
+          ]
+        ],
+        "actions": [
+          [
+            "Estalo de Brasa",
+            "Ataque corpo a corpo, Acerto 40, dano 1d4 de fogo."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "elemental-do-rio",
+        "name": "Elemental do Rio",
+        "classification": "Ser de água nascido de corrente natural",
+        "creatureType": "Encarnado",
+        "category": "Encarnado",
+        "description": "Elemental do Rio: Ser de água nascido de corrente natural. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 5,
+        "hp": 61,
+        "move": "10,5 m",
+        "rd": 1,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 25,
+          "DES": 55,
+          "CON": 55,
+          "INT": 45,
+          "CAR": 35,
+          "EDU": 0,
+          "FE": 50,
+          "TAM": 55
+        },
+        "skills": {
+          "Arcano": 50,
+          "Natureza": 45,
+          "Visão": 45,
+          "Ouvir": 40,
+          "Vigor": 45
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Origem Aquática",
+            "É mais estável perto da água que lhe deu origem."
+          ]
+        ],
+        "actions": [
+          [
+            "Jato de Água",
+            "Ataque à distância, Acerto 45, alcance 9 m, dano 1d6."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "guardiao-de-pedra-do-eixo",
+        "name": "Guardião de Pedra do Eixo",
+        "classification": "Manifestação de energia do solo",
+        "creatureType": "Encarnado",
+        "category": "Encarnado",
+        "description": "Guardião de Pedra do Eixo: Manifestação de energia do solo. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 8,
+        "hp": 102,
+        "move": "10,5 m",
+        "rd": 3,
+        "size": "Grande",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 75,
+          "DES": 25,
+          "CON": 85,
+          "INT": 40,
+          "CAR": 25,
+          "EDU": 0,
+          "FE": 55,
+          "TAM": 85
+        },
+        "skills": {
+          "Arcano": 50,
+          "Natureza": 45,
+          "Visão": 45,
+          "Ouvir": 40,
+          "Vigor": 45
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Nascido do Solo",
+            "Sua forma está ligada à concentração de energia da região."
+          ]
+        ],
+        "actions": [
+          [
+            "Punho de Rocha",
+            "Ataque corpo a corpo, Acerto 65, dano 1d10+1d4."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "espirito-do-vento",
+        "name": "Espírito do Vento",
+        "classification": "Manifestação de energia do ar",
+        "creatureType": "Encarnado",
+        "category": "Encarnado",
+        "description": "Espírito do Vento: Manifestação de energia do ar. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 7,
+        "hp": 27,
+        "move": "15 m (voo)",
+        "rd": 0,
+        "size": "Pequeno",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 15,
+          "DES": 85,
+          "CON": 25,
+          "INT": 60,
+          "CAR": 50,
+          "EDU": 0,
+          "FE": 50,
+          "TAM": 25
+        },
+        "skills": {
+          "Arcano": 50,
+          "Natureza": 45,
+          "Visão": 45,
+          "Ouvir": 40,
+          "Vigor": 45
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Forma de Corrente",
+            "Move-se pelo ar e não caminha como criatura corpórea comum."
+          ]
+        ],
+        "actions": [
+          [
+            "Rajada",
+            "Ataque à distância, Acerto 55, alcance 9 m, dano 1d4."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "centelha-do-altar",
+        "name": "Centelha do Altar",
+        "classification": "Manifestação de esperança e devoção",
+        "creatureType": "Encarnado",
+        "category": "Encarnado",
+        "description": "Centelha do Altar: Manifestação de esperança e devoção. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 4,
+        "hp": 32,
+        "move": "9 m (voo)",
+        "rd": 0,
+        "size": "Pequeno",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 10,
+          "DES": 55,
+          "CON": 30,
+          "INT": 55,
+          "CAR": 70,
+          "EDU": 20,
+          "FE": 75,
+          "TAM": 20
+        },
+        "skills": {
+          "Arcano": 50,
+          "Natureza": 45,
+          "Visão": 45,
+          "Ouvir": 40,
+          "Vigor": 45
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Energia de Fé",
+            "Surgiu de crença coletiva; sua força depende do contexto que sustenta sua manifestação."
+          ]
+        ],
+        "actions": [
+          [
+            "Clarão de Alento",
+            "Um aliado próximo recebe +5 no próximo teste para resistir a medo."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "serva-de-cefiro",
+        "name": "Serva de Céfiro",
+        "classification": "Habitante feérica do domínio de Okú",
+        "creatureType": "Feérico",
+        "category": "Feérico",
+        "description": "Serva de Céfiro: Habitante feérica do domínio de Okú. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 9,
+        "hp": 50,
+        "move": "12 m (voo)",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 35,
+          "DES": 75,
+          "CON": 45,
+          "INT": 70,
+          "CAR": 65,
+          "EDU": 55,
+          "FE": 60,
+          "TAM": 45
+        },
+        "skills": {
+          "Arcano": 55,
+          "Natureza": 60,
+          "Furtividade": 60,
+          "Visão": 60,
+          "Acrobacia": 55
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Laço de Okú",
+            "É ligada ao domínio feérico das florestas do oeste e ao culto de Céfiro."
+          ]
+        ],
+        "actions": [
+          [
+            "Lâmina de Folhas",
+            "Ataque à distância, Acerto 60, alcance 9 m, dano 1d6 cortante."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "cervo-feerico",
+        "name": "Cervo Feérico",
+        "classification": "Criatura encantada de floresta antiga",
+        "creatureType": "Feérico",
+        "category": "Feérico",
+        "description": "Cervo Feérico: Criatura encantada de floresta antiga. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 6,
+        "hp": 64,
+        "move": "13,5 m",
+        "rd": 0,
+        "size": "Grande",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 45,
+          "DES": 75,
+          "CON": 50,
+          "INT": 45,
+          "CAR": 65,
+          "EDU": 10,
+          "FE": 55,
+          "TAM": 70
+        },
+        "skills": {
+          "Arcano": 55,
+          "Natureza": 60,
+          "Furtividade": 60,
+          "Visão": 60,
+          "Acrobacia": 55
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Rastro Luminoso",
+            "Deixa marcas breves de luz sobre vegetação ou solo úmido."
+          ]
+        ],
+        "actions": [
+          [
+            "Chifrada Feérica",
+            "Ataque corpo a corpo, Acerto 50, dano 1d8."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "cacador-feerico",
+        "name": "Caçador Feérico",
+        "classification": "Predador vinculado a um Eixo feérico",
+        "creatureType": "Feérico",
+        "category": "Feérico",
+        "description": "Caçador Feérico: Predador vinculado a um Eixo feérico. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 12,
+        "hp": 61,
+        "move": "12 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Avançada",
+        "attributes": {
+          "FOR": 55,
+          "DES": 80,
+          "CON": 55,
+          "INT": 65,
+          "CAR": 50,
+          "EDU": 25,
+          "FE": 60,
+          "TAM": 55
+        },
+        "skills": {
+          "Arcano": 55,
+          "Natureza": 60,
+          "Furtividade": 60,
+          "Visão": 60,
+          "Acrobacia": 55
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Caça de Eixo",
+            "Recebe +10 em Rastreamento dentro de regiões feéricas."
+          ]
+        ],
+        "actions": [
+          [
+            "Arco de Espinhos",
+            "Ataque à distância, Acerto 65, alcance 18 m, dano 1d8."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "diabo-corretor-de-promessas",
+        "name": "Diabo Corretor de Promessas",
+        "classification": "Diabo nascido de ganância e pactos",
+        "creatureType": "Encarnado",
+        "category": "Infernal",
+        "description": "Diabo Corretor de Promessas: Diabo nascido de ganância e pactos. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 8,
+        "hp": 50,
+        "move": "12 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 30,
+          "DES": 65,
+          "CON": 45,
+          "INT": 80,
+          "CAR": 85,
+          "EDU": 65,
+          "FE": 75,
+          "TAM": 45
+        },
+        "skills": {
+          "Ocultismo": 55,
+          "Intuição": 55,
+          "Enganação": 55,
+          "Intimidação": 50,
+          "Persuasão": 50
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Pacto Meticuloso",
+            "Busca termos vantajosos e interpreta promessas de forma estratégica."
+          ]
+        ],
+        "actions": [
+          [
+            "Propor Promessa",
+            "Oferece pacto mútuo; termos e consequências são definidos pelo Mestre e aceitos pelas partes."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "diabo-da-avareza",
+        "name": "Diabo da Avareza",
+        "classification": "Diabo alimentado por ganância e posse",
+        "creatureType": "Encarnado",
+        "category": "Infernal",
+        "description": "Diabo da Avareza: Diabo alimentado por ganância e posse. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 7,
+        "hp": 71,
+        "move": "10,5 m",
+        "rd": 1,
+        "size": "Médio",
+        "calamity": "Avançada",
+        "attributes": {
+          "FOR": 45,
+          "DES": 50,
+          "CON": 65,
+          "INT": 75,
+          "CAR": 75,
+          "EDU": 50,
+          "FE": 70,
+          "TAM": 55
+        },
+        "skills": {
+          "Ocultismo": 55,
+          "Intuição": 55,
+          "Enganação": 55,
+          "Intimidação": 50,
+          "Persuasão": 50
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Desejo de Posse",
+            "Identifica rapidamente o que uma criatura valoriza materialmente."
+          ]
+        ],
+        "actions": [
+          [
+            "Corrente Dourada",
+            "Ataque à distância, Acerto 55, alcance 6 m, dano 1d6 e tenta prender o alvo."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "diaba-da-luxuria",
+        "name": "Diaba da Luxúria",
+        "classification": "Diaba nascida de desejo e manipulação",
+        "creatureType": "Encarnado",
+        "category": "Infernal",
+        "description": "Diaba da Luxúria: Diaba nascida de desejo e manipulação. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 8,
+        "hp": 45,
+        "move": "12 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 25,
+          "DES": 65,
+          "CON": 40,
+          "INT": 70,
+          "CAR": 90,
+          "EDU": 55,
+          "FE": 65,
+          "TAM": 45
+        },
+        "skills": {
+          "Ocultismo": 55,
+          "Intuição": 55,
+          "Enganação": 55,
+          "Intimidação": 50,
+          "Persuasão": 50
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Sedução Calculada",
+            "Explora desejos e carências, evitando confrontos diretos."
+          ]
+        ],
+        "actions": [
+          [
+            "Sussurro do Desejo",
+            "Um alvo testa Intuição; em falha, sofre -5 para resistir à próxima barganha da diaba."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "demonio-do-desespero",
+        "name": "Demônio do Desespero",
+        "classification": "Demônio nascido de medo e desespero",
+        "creatureType": "Encarnado",
+        "category": "Infernal",
+        "description": "Demônio do Desespero: Demônio nascido de medo e desespero. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 5,
+        "hp": 95,
+        "move": "12 m",
+        "rd": 2,
+        "size": "Grande",
+        "calamity": "Avançada",
+        "attributes": {
+          "FOR": 75,
+          "DES": 55,
+          "CON": 80,
+          "INT": 35,
+          "CAR": 10,
+          "EDU": 0,
+          "FE": 65,
+          "TAM": 75
+        },
+        "skills": {
+          "Ocultismo": 55,
+          "Intuição": 55,
+          "Enganação": 55,
+          "Intimidação": 50,
+          "Persuasão": 50
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Fome de Dor",
+            "Busca emoções negativas e se torna mais agressivo diante de sofrimento."
+          ]
+        ],
+        "actions": [
+          [
+            "Punho de Agonia",
+            "Ataque corpo a corpo, Acerto 65, dano 1d10+1d4."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "demonio-do-campo-morto",
+        "name": "Demônio do Campo Morto",
+        "classification": "Demônio nascido do desespero de soldados",
+        "creatureType": "Encarnado",
+        "category": "Infernal",
+        "description": "Demônio do Campo Morto: Demônio nascido do desespero de soldados. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 4,
+        "hp": 101,
+        "move": "12 m",
+        "rd": 2,
+        "size": "Grande",
+        "calamity": "Avançada",
+        "attributes": {
+          "FOR": 80,
+          "DES": 45,
+          "CON": 85,
+          "INT": 35,
+          "CAR": 10,
+          "EDU": 0,
+          "FE": 70,
+          "TAM": 80
+        },
+        "skills": {
+          "Ocultismo": 55,
+          "Intuição": 55,
+          "Enganação": 55,
+          "Intimidação": 50,
+          "Persuasão": 50
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Memória de Batalha",
+            "Reage com violência a símbolos e sons associados a guerras."
+          ]
+        ],
+        "actions": [
+          [
+            "Lâmina de Dor",
+            "Ataque corpo a corpo, Acerto 65, dano 1d10+1d4."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "demonio-da-dor",
+        "name": "Demônio da Dor",
+        "classification": "Demônio alimentado por sofrimento físico",
+        "creatureType": "Encarnado",
+        "category": "Infernal",
+        "description": "Demônio da Dor: Demônio alimentado por sofrimento físico. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 7,
+        "hp": 72,
+        "move": "10,5 m",
+        "rd": 1,
+        "size": "Médio",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 60,
+          "DES": 60,
+          "CON": 65,
+          "INT": 40,
+          "CAR": 5,
+          "EDU": 0,
+          "FE": 60,
+          "TAM": 60
+        },
+        "skills": {
+          "Ocultismo": 55,
+          "Intuição": 55,
+          "Enganação": 55,
+          "Intimidação": 50,
+          "Persuasão": 50
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Forma Mutável",
+            "Sua aparência muda conforme a emoção negativa que o alimenta."
+          ]
+        ],
+        "actions": [
+          [
+            "Garras da Agonia",
+            "Ataque corpo a corpo, Acerto 60, dano 1d8."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "cria-infernal-mascarada",
+        "name": "Cria Infernal Mascarada",
+        "classification": "Cria infernal de origem enigmática",
+        "creatureType": "Encarnado",
+        "category": "Infernal",
+        "description": "Cria Infernal Mascarada: Cria infernal de origem enigmática. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 6,
+        "hp": 32,
+        "move": "10,5 m",
+        "rd": 0,
+        "size": "Pequeno",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 20,
+          "DES": 70,
+          "CON": 30,
+          "INT": 70,
+          "CAR": 65,
+          "EDU": 30,
+          "FE": 55,
+          "TAM": 25
+        },
+        "skills": {
+          "Ocultismo": 55,
+          "Intuição": 55,
+          "Enganação": 55,
+          "Intimidação": 50,
+          "Persuasão": 50
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Origem Incerta",
+            "Surgiu entre outros infernais sem origem conhecida."
+          ]
+        ],
+        "actions": [
+          [
+            "Promessa Oportuna",
+            "Oferece pacto simples e tenta esconder sua intenção com Enganação."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "cria-infernal-lingua-de-cobre",
+        "name": "Cria Infernal Língua de Cobre",
+        "classification": "Cria infernal manipuladora",
+        "creatureType": "Encarnado",
+        "category": "Infernal",
+        "description": "Cria Infernal Língua de Cobre: Cria infernal manipuladora. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 5,
+        "hp": 37,
+        "move": "9 m",
+        "rd": 0,
+        "size": "Pequeno",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 15,
+          "DES": 60,
+          "CON": 35,
+          "INT": 75,
+          "CAR": 70,
+          "EDU": 25,
+          "FE": 50,
+          "TAM": 25
+        },
+        "skills": {
+          "Ocultismo": 55,
+          "Intuição": 55,
+          "Enganação": 55,
+          "Intimidação": 50,
+          "Persuasão": 50
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Astúcia Afiada",
+            "Compensa a fraqueza física com manipulação e leitura de intenções."
+          ]
+        ],
+        "actions": [
+          [
+            "Meia-Verdade",
+            "Teste de Enganação para induzir o alvo a interpretar uma promessa de modo equivocado."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "cria-infernal-sombra-do-contrato",
+        "name": "Cria Infernal Sombra do Contrato",
+        "classification": "Cria infernal que imita pactos",
+        "creatureType": "Encarnado",
+        "category": "Infernal",
+        "description": "Cria Infernal Sombra do Contrato: Cria infernal que imita pactos. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 9,
+        "hp": 50,
+        "move": "12 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 25,
+          "DES": 75,
+          "CON": 45,
+          "INT": 75,
+          "CAR": 60,
+          "EDU": 35,
+          "FE": 65,
+          "TAM": 45
+        },
+        "skills": {
+          "Ocultismo": 55,
+          "Intuição": 55,
+          "Enganação": 55,
+          "Intimidação": 50,
+          "Persuasão": 50
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Pacto Imprevisível",
+            "Pode propor promessas e depois traí-las, sem a disciplina típica dos diabos."
+          ]
+        ],
+        "actions": [
+          [
+            "Contrato Falso",
+            "Apresenta termos aparentemente vantajosos; o Mestre define as consequências da traição."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "trepadeira-de-cemiterio",
+        "name": "Trepadeira de Cemitério",
+        "classification": "Planta agressiva de solo funerário",
+        "creatureType": "Flora",
+        "category": "Flora",
+        "description": "Trepadeira de Cemitério: Planta agressiva de solo funerário. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 1,
+        "hp": 62,
+        "move": "9 m",
+        "rd": 1,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 30,
+          "DES": 25,
+          "CON": 55,
+          "INT": 20,
+          "CAR": 5,
+          "EDU": 0,
+          "FE": 0,
+          "TAM": 60
+        },
+        "skills": {
+          "Natureza": 55,
+          "Vigor": 60,
+          "Visão": 30,
+          "Ouvir": 15
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Raiz Sepulcral",
+            "Prospera em solo rico em matéria orgânica e restos mortais."
+          ]
+        ],
+        "actions": [
+          [
+            "Cipó Enredador",
+            "Ataque corpo a corpo, Acerto 50, dano 1d6; em acerto, o alvo fica Enredado."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "fungo-do-musgo-negro",
+        "name": "Fungo do Musgo Negro",
+        "classification": "Colônia vegetal associada a matéria morta",
+        "creatureType": "Flora",
+        "category": "Flora",
+        "description": "Fungo do Musgo Negro: Colônia vegetal associada a matéria morta. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 0,
+        "hp": 73,
+        "move": "6 m",
+        "rd": 1,
+        "size": "Pequeno",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 10,
+          "DES": 15,
+          "CON": 70,
+          "INT": 35,
+          "CAR": 0,
+          "EDU": 0,
+          "FE": 0,
+          "TAM": 35
+        },
+        "skills": {
+          "Natureza": 55,
+          "Vigor": 60,
+          "Visão": 30,
+          "Ouvir": 15
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Colônia Tóxica",
+            "Inspirado no musgo da morte, descrito como tóxico, levemente inflamável e corrosivo."
+          ]
+        ],
+        "actions": [
+          [
+            "Nuvem de Gases",
+            "Libera gases tóxicos; exposição e efeitos devem ser resolvidos pelo Mestre com base na descrição do musgo."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "quimera-ritualistica",
+        "name": "Quimera Ritualística",
+        "classification": "Aberração artificial criada por ritual",
+        "creatureType": "Monstruosidade",
+        "category": "Monstruosidade",
+        "description": "Quimera Ritualística: Aberração artificial criada por ritual. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 6,
+        "hp": 102,
+        "move": "12 m",
+        "rd": 3,
+        "size": "Grande",
+        "calamity": "Avançada",
+        "attributes": {
+          "FOR": 80,
+          "DES": 55,
+          "CON": 85,
+          "INT": 30,
+          "CAR": 5,
+          "EDU": 0,
+          "FE": 35,
+          "TAM": 85
+        },
+        "skills": {
+          "Atletismo": 65,
+          "Vigor": 70,
+          "Intimidação": 55,
+          "Visão": 40,
+          "Ouvir": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Corpo Impossível",
+            "Resultado de cruzamento ou ritual antinatural, não constitui espécie natural."
+          ]
+        ],
+        "actions": [
+          [
+            "Garras Cruzadas",
+            "Ataque corpo a corpo, Acerto 65, dano 1d10+1d4."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "cao-de-carne-costurada",
+        "name": "Cão de Carne Costurada",
+        "classification": "Servo deformado de laboratório ou ritual",
+        "creatureType": "Monstruosidade",
+        "category": "Monstruosidade",
+        "description": "Cão de Carne Costurada: Servo deformado de laboratório ou ritual. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 6,
+        "hp": 66,
+        "move": "12 m",
+        "rd": 1,
+        "size": "Médio",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 65,
+          "DES": 70,
+          "CON": 60,
+          "INT": 15,
+          "CAR": 5,
+          "EDU": 0,
+          "FE": 0,
+          "TAM": 55
+        },
+        "skills": {
+          "Atletismo": 65,
+          "Vigor": 70,
+          "Intimidação": 55,
+          "Visão": 40,
+          "Ouvir": 40
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Faro de Sangue",
+            "Recebe +10 em Rastreamento ao seguir uma criatura ferida."
+          ]
+        ],
+        "actions": [
+          [
+            "Mordida Costurada",
+            "Ataque corpo a corpo, Acerto 60, dano 1d8."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "golem-de-portao",
+        "name": "Golem de Portão",
+        "classification": "Construto guardião de cidade próxima a Eixo",
+        "creatureType": "Objeto",
+        "category": "Construto",
+        "description": "Golem de Portão: Construto guardião de cidade próxima a Eixo. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 8,
+        "hp": 108,
+        "move": "9 m",
+        "rd": 4,
+        "size": "Grande",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 80,
+          "DES": 20,
+          "CON": 90,
+          "INT": 35,
+          "CAR": 5,
+          "EDU": 0,
+          "FE": 55,
+          "TAM": 90
+        },
+        "skills": {
+          "Atletismo": 65,
+          "Vigor": 75,
+          "Intimidação": 50,
+          "Visão": 40,
+          "Ouvir": 35
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Ordem de Guarda",
+            "Segue comandos simples vinculados ao local ou criador; não possui vida orgânica."
+          ]
+        ],
+        "actions": [
+          [
+            "Punho de Pedra",
+            "Ataque corpo a corpo, Acerto 65, dano 1d12+1d4."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "acólito-de-ftino",
+        "name": "Acólito de Ftinó",
+        "classification": "Devoto de pestilência e insetos",
+        "creatureType": "Humanoides",
+        "category": "Cultista",
+        "description": "Acólito de Ftinó: Devoto de pestilência e insetos. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 2,
+        "hp": 50,
+        "move": "9 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 25,
+          "DES": 35,
+          "CON": 45,
+          "INT": 50,
+          "CAR": 45,
+          "EDU": 55,
+          "FE": 65,
+          "TAM": 45
+        },
+        "skills": {
+          "Ocultismo": 55,
+          "Religião": 50,
+          "Enganação": 45,
+          "Persuasão": 50,
+          "Intuição": 45
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Ritos de Pestilência",
+            "Conhece costumes e símbolos de Ftinó ligados a pragas e decadência."
+          ]
+        ],
+        "actions": [
+          [
+            "Adaga Ritual",
+            "Ataque corpo a corpo, Acerto 35, dano 1d4."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "devoto-de-tefra",
+        "name": "Devoto de Téfra",
+        "classification": "Seguidor do fogo e da destruição",
+        "creatureType": "Humanoides",
+        "category": "Cultista",
+        "description": "Devoto de Téfra: Seguidor do fogo e da destruição. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 3,
+        "hp": 61,
+        "move": "9 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Menor",
+        "attributes": {
+          "FOR": 45,
+          "DES": 40,
+          "CON": 55,
+          "INT": 40,
+          "CAR": 45,
+          "EDU": 35,
+          "FE": 75,
+          "TAM": 50
+        },
+        "skills": {
+          "Ocultismo": 55,
+          "Religião": 50,
+          "Enganação": 45,
+          "Persuasão": 50,
+          "Intuição": 45
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Marca da Queimada",
+            "Honra o fogo e as cicatrizes causadas por ele, conforme os votos de Téfra."
+          ]
+        ],
+        "actions": [
+          [
+            "Golpe de Machado",
+            "Ataque corpo a corpo, Acerto 40, dano 1d6."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "ritualista-de-pacto",
+        "name": "Ritualista de Pacto",
+        "classification": "Conjurador de pactos infernais",
+        "creatureType": "Humanoides",
+        "category": "Cultista",
+        "description": "Ritualista de Pacto: Conjurador de pactos infernais. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 3,
+        "hp": 50,
+        "move": "9 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Avançada",
+        "attributes": {
+          "FOR": 25,
+          "DES": 35,
+          "CON": 45,
+          "INT": 70,
+          "CAR": 60,
+          "EDU": 75,
+          "FE": 65,
+          "TAM": 45
+        },
+        "skills": {
+          "Ocultismo": 55,
+          "Religião": 50,
+          "Enganação": 45,
+          "Persuasão": 50,
+          "Intuição": 45
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Estudioso de Promessas",
+            "Conhece os riscos e a lógica dos pactos infernais descritos na lore."
+          ]
+        ],
+        "actions": [
+          [
+            "Traçar Círculo",
+            "Prepara um espaço ritual com símbolos e materiais disponíveis."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "arcanista-de-eixo",
+        "name": "Arcanista de Eixo",
+        "classification": "Estudioso de energia concentrada",
+        "creatureType": "Humanoides",
+        "category": "Cultista",
+        "description": "Arcanista de Eixo: Estudioso de energia concentrada. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 2,
+        "hp": 45,
+        "move": "9 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 20,
+          "DES": 40,
+          "CON": 40,
+          "INT": 80,
+          "CAR": 45,
+          "EDU": 85,
+          "FE": 40,
+          "TAM": 45
+        },
+        "skills": {
+          "Ocultismo": 55,
+          "Religião": 50,
+          "Enganação": 45,
+          "Persuasão": 50,
+          "Intuição": 45
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Leitura de Eixo",
+            "Reconhece concentrações de energia em vulcões, florestas, rios ou formações de ar."
+          ]
+        ],
+        "actions": [
+          [
+            "Analisar Manifestação",
+            "Identifica possível origem energética de criatura ou fenômeno se houver pistas suficientes."
+          ]
+        ],
+        "reactions": []
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "source": "Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5.",
+      "enemy": {
+        "id": "pregador-do-culto-urbano",
+        "name": "Pregador do Culto Urbano",
+        "classification": "Líder de seita em cidade-estado",
+        "creatureType": "Humanoides",
+        "category": "Cultista",
+        "description": "Pregador do Culto Urbano: Líder de seita em cidade-estado. Conteúdo original de NPC baseado no cenário de Filly; o conceito não altera as regras gerais do Manual.",
+        "defense": 2,
+        "hp": 51,
+        "move": "9 m",
+        "rd": 0,
+        "size": "Médio",
+        "calamity": "Maior",
+        "attributes": {
+          "FOR": 30,
+          "DES": 35,
+          "CON": 45,
+          "INT": 65,
+          "CAR": 85,
+          "EDU": 60,
+          "FE": 70,
+          "TAM": 50
+        },
+        "skills": {
+          "Ocultismo": 55,
+          "Religião": 50,
+          "Enganação": 45,
+          "Persuasão": 50,
+          "Intuição": 45
+        },
+        "crafts": [],
+        "passives": [
+          [
+            "Recrutador",
+            "Identifica pessoas vulneráveis e promete abrigo, riqueza ou proteção."
+          ]
+        ],
+        "actions": [
+          [
+            "Discurso de Convocação",
+            "Aliados que o ouçam recebem +5 em testes para resistir a medo até o próximo turno."
+          ]
+        ],
+        "reactions": []
+      }
+    }
+  ]
+}
