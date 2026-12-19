@@ -3409,14 +3409,15 @@ function getCombatCatalogEntries(): CombatCatalogOption[] {
   const powers: CombatCatalogOption[] = POWER_CATALOG.map(power => {
     const effect = String(power.effect || "");
     const damageMatch = effect.match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)\s+de dano(?:\s+de\s+([\p{L}]+))?/iu);
-    const distanceMatch = effect.match(/(?:Distância|Alcance):?\s*(\d+(?:[,.]\d+)?)\s*m/i) || effect.match(/(?:linha|raio|área)\s+(?:de\s+)?(\d+(?:[,.]\d+)?)\s*m/i) || effect.match(/até\s*(\d+(?:[,.]\d+)?)\s*(?:metros|m)/i);
+    const explicitTouch = /(?:Distância|Alcance):?\s*toque/i.test(effect);
+    const distanceMatch = effect.match(/(?:Distância|Alcance):?\s*(\d+(?:[,.]\d+)?)\s*m/i) || effect.match(/até\s*(\d+(?:[,.]\d+)?)\s*(?:metros|m)/i);
     return {
       id: power.id,
       name: power.name,
       kind: "Magia" as const,
       source: power.tradition,
       damageFormula: damageMatch ? damageMatch[1].replace(/\s/g, "") : "",
-      rangeMeters: distanceMatch ? Number(distanceMatch[1].replace(",", ".")) : /toque/i.test(effect) ? 0 : 0,
+      rangeMeters: explicitTouch ? 0 : distanceMatch ? Number(distanceMatch[1].replace(",", ".")) : 0,
       damageType: damageMatch?.[2] || "",
       description: power.tierOrDomain + " • Custo: " + power.cost + ". " + effect
     };
@@ -3427,6 +3428,7 @@ function getCombatCatalogEntries(): CombatCatalogOption[] {
     .map(magic => {
       const effect = String(magic.effect || "");
       const damageMatch = effect.match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)\s+de dano(?:\s+de\s+([\p{L}]+))?/iu);
+      const explicitTouch = /(?:Distância|Alcance):?\s*toque/i.test(effect);
       const distanceMatch = effect.match(/(?:Distância|Alcance):?\s*(\d+(?:[,.]\d+)?)\s*m/i) || effect.match(/até\s*(\d+(?:[,.]\d+)?)\s*(?:metros|m)/i);
       return {
         id: "sheet_magic_" + magic.id,
@@ -3434,7 +3436,7 @@ function getCombatCatalogEntries(): CombatCatalogOption[] {
         kind: "Magia" as const,
         source: magic.type,
         damageFormula: damageMatch ? damageMatch[1].replace(/\s/g, "") : "",
-        rangeMeters: distanceMatch ? Number(distanceMatch[1].replace(",", ".")) : 0,
+        rangeMeters: explicitTouch ? 0 : distanceMatch ? Number(distanceMatch[1].replace(",", ".")) : 0,
         damageType: damageMatch?.[2] || "",
         description: "Magia já registrada nesta ficha • Custo: " + magic.cost + ". " + effect
       };
