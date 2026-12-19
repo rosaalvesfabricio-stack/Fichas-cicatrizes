@@ -6709,7 +6709,7 @@ function renderBestiaryWindow(): string {
   '<div class="panel-actions"><label for="bestiary-portrait-file" class="btn btn-dark">Escolher imagem</label><input id="bestiary-portrait-file" type="file" accept="image/*" hidden/><button id="btn-bestiary-use-url" type="button" class="btn btn-dark">Pré-visualizar link</button></div>'+
   '<div class="panel-actions"><button id="btn-bestiary-save-portrait" type="button" class="btn btn-amber">Salvar retrato na ficha</button><button id="btn-bestiary-remove-portrait" type="button" class="btn-danger-mini">Remover retrato</button></div><p id="bestiary-portrait-status" class="section-sub" role="status">A imagem salva será usada no retrato da ficha e no token spawnado.</p></div></div></section>'+
   '<section class="panel-card bestiary-spawn-panel"><div class="panel-header"><div><h2 class="section-title">ADICIONAR À MESA</h2><p class="section-sub">Cria tokens NPC vinculados à ficha e usando exatamente o retrato salvo acima.</p></div><span class="panel-tag">SPAWN DIRETO</span></div>'+
-  '<div class="field-grid" style="grid-template-columns:minmax(120px,180px) 1fr;align-items:end"><label class="field-group"><span>QUANTIDADE</span><input id="bestiary-spawn-count" type="number" min="1" max="20" step="1" value="1"/></label><button id="btn-spawn-bestiary" type="button" class="btn btn-amber" disabled>✦ Spawnar criatura na mesa</button></div><p class="section-sub">Os tokens serão colocados próximos ao centro da sua visão. Cada um recebe uma ficha NPC independente.</p></section>'+
+  '<div class="field-grid" style="grid-template-columns:minmax(120px,180px) 1fr;align-items:end"><label class="field-group"><span>QUANTIDADE</span><input id="bestiary-spawn-count" type="number" min="1" max="5" step="1" value="1"/></label><button id="btn-spawn-bestiary" type="button" class="btn btn-amber" disabled>✦ Spawnar criatura na mesa</button></div><p class="section-sub">Os tokens serão colocados próximos ao centro da sua visão. Cada um recebe uma ficha NPC independente.</p></section>'+
   '<section class="panel-card bestiary-save-panel"><div class="panel-header"><div><h2 class="section-title">SALVAR TOKEN NO BESTIÁRIO</h2><p class="section-sub">Selecione exatamente um token NPC no mapa para criar uma cópia no catálogo do GitHub.</p></div></div><button id="btn-save-selected-bestiary" type="button" class="btn btn-dark">Salvar token selecionado no GitHub</button></section></div></div></section></div>';
 }
 async function loadBestiaryDocument(id: string): Promise<(EnemyCatalogDocument & { character?: CicatrizesCharacter; savedAt?: string }) | null> {
@@ -6739,9 +6739,9 @@ async function compressBestiaryPortrait(file: File): Promise<string> {
   if(!file.type.startsWith("image/"))throw new Error("Selecione um arquivo de imagem.");
   const source=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error("Não foi possível ler a imagem."));reader.onload=()=>resolve(String(reader.result||""));reader.readAsDataURL(file);});
   const image=new Image();await new Promise<void>((resolve,reject)=>{image.onload=()=>resolve();image.onerror=()=>reject(new Error("Imagem inválida ou não suportada."));image.src=source;});
-  const max=900,scale=Math.min(1,max/Math.max(image.width,image.height)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+  const max=700,scale=Math.min(1,max/Math.max(image.width,image.height)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
   const context=canvas.getContext("2d");if(!context)throw new Error("Não foi possível processar a imagem.");context.drawImage(image,0,0,canvas.width,canvas.height);
-  const result=canvas.toDataURL("image/jpeg",0.78);if(result.length>900000)throw new Error("Imagem muito grande após compressão. Escolha uma imagem menor.");return result;
+  const result=canvas.toDataURL("image/jpeg",0.7);if(result.length>500000)throw new Error("Imagem muito grande após compressão. Escolha uma imagem menor.");return result;
 }
 async function saveBestiaryPortrait() {
   if(playerRole!=="GM"||!selectedBestiaryDocument)return;
@@ -6758,7 +6758,7 @@ async function spawnBestiaryCreature() {
   if(playerRole!=="GM"||!obrReady||!selectedBestiaryDocument)return;
   const doc=selectedBestiaryDocument,sheet=doc.character?hydrateCharacter(doc.character):createEnemyCharacter(doc.enemy),portrait=String(sheet.notes.portraitImage||doc.enemy.portraitImage||"");
   if(!portrait){showSimpleToast("Retrato ausente","Escolha e salve uma imagem no bestiário antes de spawnar.");return;}
-  const countInput=document.getElementById("bestiary-spawn-count") as HTMLInputElement|null,count=Math.max(1,Math.min(20,Math.floor(Number(countInput?.value)||1)));
+  const countInput=document.getElementById("bestiary-spawn-count") as HTMLInputElement|null,count=Math.max(1,Math.min(5,Math.floor(Number(countInput?.value)||1)));
   try{const probe=new Image();probe.crossOrigin="anonymous";await new Promise<void>((resolve,reject)=>{probe.onload=()=>resolve();probe.onerror=()=>reject(new Error("A imagem não pôde ser carregada. Use arquivo importado ou link com CORS habilitado."));probe.src=portrait;});
     const width=probe.naturalWidth||probe.width,height=probe.naturalHeight||probe.height;if(!width||!height)throw new Error("Dimensões do retrato inválidas.");
     const center=await OBR.viewport.getPosition(),maxDimension=Math.max(width,height),tokenSheet=hydrateCharacter({...sheet,name:doc.enemy.name,characterType:"NPC",notes:{...sheet.notes,portraitImage:portrait},showHpBar:false,hideHpBarForPlayers:true});
