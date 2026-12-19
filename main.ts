@@ -6839,11 +6839,12 @@ function bestiaryTokenAssetKey(enemy: EnemyPreset): string {
   if (/wyvern|draco|dragao|dragon/.test(source)) return "draco";
   if (/zumbi|zombie|apodrecido|ghoul/.test(source)) return "zumbi";
   if (/esqueleto|vagante|morto-vivo|undead|necrot/.test(source)) return "esqueleto-soldado";
-  if (/flora|planta|vegetal|fungo|parasita/.test(source)) return "flora-parasita";
+  if (/brilhalume|feerico|feérico|fada|fey/.test(source)) return "feerico";
+  if (/flora|planta|vegetal|fungo|parasita|verdejante|cavaleiro-das-flores/.test(source)) return "flora-parasita";
   if (/abiss|tita|horror|aberr|monstruosidade|tentac|vazio/.test(source)) return "aberracao-abissal";
   if (/elemental|incendi|fogo|chama|infernal/.test(source)) return "elemental-fogo";
   if (/inseto|aracn|aranha|besouro|verme|insect/.test(source)) return "inseto";
-  if (/goblin|goblin|goblin|kobold|gnoll|orc/.test(source)) return "goblin";
+  if (/goblin|kobold|gnoll|orc/.test(source)) return "goblin";
   if (/golem|construto|construct|pedra|metal/.test(source)) return "golem";
   if (/humano|soldado|cultista|campon|mercenario|bandido|guarda|povo|humanoid|npc/.test(source)) return "humanoide";
   return "humanoide";
