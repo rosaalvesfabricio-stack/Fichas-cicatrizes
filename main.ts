@@ -3909,7 +3909,7 @@ function bindTabCombateEvents() {
       const action = (character.combatActions || []).find(entry => entry.id === input.dataset.actionId);
       if (!action) return;
       const field = input.dataset.combatActionField as keyof CombatActionEntry;
-      if (field === "skillValue") action.skillValue = Math.max(1, Math.min(100, Number(input.value) || 1));
+      if (field === "skillValue") action.skillValue = Math.max(0, Math.min(100, Number(input.value) || 0));
       else if (field === "bonus") action.bonus = Number(input.value) || 0;
       else if (field === "attacks") action.attacks = Math.max(1, Math.min(20, Math.floor(Number(input.value) || 1)));
       else if (field === "rangeMeters") action.rangeMeters = Math.max(0, Number(input.value) || 0);
