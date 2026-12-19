@@ -6830,9 +6830,86 @@ const MANUAL_POWER_CATALOG: CatalogPower[] = [
   }
 ];
 
+// Magias do Grimório Mundano transcritas do Manual dos Mercenários v0.9.
+const GRIMORIO_MUNDANO_CATALOG: CatalogPower[] = [
+  {
+    id: "manual_arcana_furia_do_inferno",
+    name: "Fúria do Inferno",
+    tradition: "Arcana",
+    tierOrDomain: "Grimório Mundano • Arcana",
+    cost: "890 fórmulas",
+    effect: "Fórmula: 18 sigilos de fogo e 6 runas de Aumentar. Dificuldade: -240 no teste de conjuração. PPD: 162. Área: 200 m. Distância: toque. Tempo: 5 s. Efeito: abre um redemoinho de fogo puro que devora a região afetada; todos os alvos na área sofrem 24d12 de dano de fogo."
+  },
+  {
+    id: "manual_arcana_criar_morto_vivo",
+    name: "Criar morto-vivo",
+    tradition: "Arcana",
+    tierOrDomain: "Grimório Mundano • Arcana",
+    cost: "50 fórmulas",
+    effect: "Fórmula: 1 sigilo de ossos, 1 sigilo de carne, 1 runa de Mover e 1 runa de Moldar. Dificuldade: -105 no teste de conjuração. CCD: 10. Área: 1,5 m. Distância: toque. Tempo: 5 s. Efeito: anima um cadáver como servo obediente. O morto-vivo possui CCD 10, 30 pontos de atributo distribuíveis, 60 pontos de perícia, dano 1d4, 2 traços e 1 ação; executa ordens simples até ser destruído ou a magia falhar."
+  },
+  {
+    id: "manual_arcana_voo_curto",
+    name: "Voo curto",
+    tradition: "Arcana",
+    tierOrDomain: "Grimório Mundano • Arcana",
+    cost: "70 fórmulas",
+    effect: "Fórmula: 1 sigilo de ar e 3 runas de Mover. Dificuldade: -80 no teste de conjuração. Área: 1,5 m. Distância: 36 m. Tempo: 5 s. Efeito: correntes de ar suspendem o corpo do conjurador; ele pode voar em qualquer direção, subir, descer ou pairar, percorrendo até 36 m até o fim da magia."
+  },
+  {
+    id: "manual_arcana_raio_de_fogo",
+    name: "Raio de Fogo",
+    tradition: "Arcana",
+    tierOrDomain: "Grimório Mundano • Arcana",
+    cost: "25 fórmulas",
+    effect: "Fórmula: 1 sigilo de fogo e 1 runa de Mover. Dificuldade: -65 no teste de conjuração. PPD: 5. Área: 1,5 m. Distância: 9 m. Tempo: 5 s. Efeito: dispara um raio estreito de fogo concentrado contra o alvo, causando 2d4 de dano de fogo."
+  },
+  {
+    id: "manual_arcana_mao_da_forja",
+    name: "Mão da Forja",
+    tradition: "Arcana",
+    tierOrDomain: "Grimório Mundano • Arcana",
+    cost: "40 fórmulas",
+    effect: "Fórmula: 1 sigilo de ferro e 2 runas de Moldar. Dificuldade: -65 no teste de conjuração. Área: 1,5 m. Distância: toque. Tempo: 5 s. Efeito: reorganiza ferro já existente para formar um objeto metálico funcional, como chave, corrente, prego grande, algema rudimentar, ferramenta ou arma. Não cria metal do nada nem mecanismos delicados."
+  },
+  {
+    id: "manual_arcana_costurar_pele",
+    name: "Costurar pele",
+    tradition: "Arcana",
+    tierOrDomain: "Grimório Mundano • Arcana",
+    cost: "25 fórmulas",
+    effect: "Fórmula: 1 sigilo de pele e 1 runa de Moldar. Dificuldade: -40 no teste de conjuração. PPD: 5. Área: 1,5 m. Distância: toque. Tempo: 5 s. Efeito: fecha cortes e rasgos superficiais, remove sangramento comum e cura 1d4 PV. Não regenera membros nem corrige feridas profundas."
+  },
+  {
+    id: "manual_arcana_sangue_curativo",
+    name: "Sangue Curativo",
+    tradition: "Arcana",
+    tierOrDomain: "Grimório Mundano • Arcana",
+    cost: "65 fórmulas",
+    effect: "Fórmula: 3 sigilos de sangue, 1 runa de Mover e 1 runa de Moldar. Dificuldade: -65 no teste de conjuração. PPD: 13. Área: 1,5 m. Distância: 9 m. Tempo: 5 s. Efeito: projeta sangue e o conduz até o alvo, curando 1d6 PV, removendo sangramento comum e fechando feridas superficiais enquanto houver sangue suficiente. Não corrige feridas profundas, membros perdidos ou danos internos graves."
+  },
+  {
+    id: "manual_arcana_carne_em_pedra",
+    name: "Carne em pedra",
+    tradition: "Arcana",
+    tierOrDomain: "Grimório Mundano • Arcana",
+    cost: "65 fórmulas",
+    effect: "Fórmula: 3 sigilos de pele e 2 runas de Moldar. Dificuldade: -65 no teste de conjuração. Área: 1,5 m. Distância: toque. Tempo: 5 s. Efeito: petrifica a pele do alvo, que sofre -20 ou desvantagem em Destreza (escolhido na escrita da magia), -10 adicional em testes físicos afetados pela rigidez e deslocamento reduzido à metade."
+  },
+  {
+    id: "manual_arcana_forca_total",
+    name: "Força total",
+    tradition: "Arcana",
+    tierOrDomain: "Grimório Mundano • Arcana",
+    cost: "65 fórmulas",
+    effect: "Fórmula: 3 sigilos de carne, 1 runa de Aumentar e 1 runa de Moldar. Dificuldade: -75 no teste de conjuração. Área: 1,5 m. Distância: toque. Tempo: 5 s. Efeito: durante 1 hora, reforça o corpo do alvo; até o fim da cena, ele recebe +20 ou vantagem (escolhido na escrita da magia) em testes físicos que dependam de força e vigor muscular, respeitando o contador de instabilidade biológica."
+  }
+];
+
 export const POWER_CATALOG: CatalogPower[] = [
   ...LEGACY_POWER_CATALOG.filter(
     (power) => power.tradition === "Arcana" || power.tradition === "Encarnado"
   ),
-  ...MANUAL_POWER_CATALOG
+  ...MANUAL_POWER_CATALOG,
+  ...GRIMORIO_MUNDANO_CATALOG
 ];
