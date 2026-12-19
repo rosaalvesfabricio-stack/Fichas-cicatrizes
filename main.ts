@@ -6867,6 +6867,41 @@ function bestiaryTokenImage(enemy: EnemyPreset): string {
   return `https://rosaalvesfabricio-stack.github.io/Fichas-cicatrizes/tokens/${key}.svg?v=0.9.54`;
 }
 
+function buildEnemyCombatActions(enemy: EnemyPreset, sheet: CicatrizesCharacter): NonNullable<CicatrizesCharacter["combatActions"]> {
+  const normalize = (value: string) => value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
+  return (enemy.actions || []).flatMap(([name, effect], index) => {
+    const text = String(effect || "");
+    const accuracyMatch = text.match(/Acerto\\s*[:=]?\\s*(\\d+)/i);
+    const rawDamage = text.match(/dano\\s+([^,.;]+)/i)?.[1]?.trim() || "";
+    const damageFormula = rawDamage.replace(/\\s+/g, "");
+    const validDamage = /^(?:\\d+d(?:2|4|6|8|10|12|20|100)|\\d+)(?:[+-](?:\\d+d(?:2|4|6|8|10|12|20|100)|\\d+|BD))*$/i.test(damageFormula);
+    const rangeMatch = text.match(/(?:alcance|distancia)\\s*:?[ ]*(\\d+(?:[,.]\\d+)?)\\s*m/i);
+    const attackSkillMatch = text.match(/Teste de ([^,.;]+)/i);
+    const skillName = attackSkillMatch?.[1]?.trim() || "";
+    const skill = skillName ? sheet.skills.find(entry => normalize(entry.name) === normalize(skillName)) : undefined;
+    const isMagic = /magia|milagre|feitiço|conjura|ritual|pacto|arcano|sigilo|encantamento/i.test(name + " " + text);
+    const isCombatAction = Boolean(accuracyMatch || validDamage || isMagic || /ataque|golpe|mordida|garras|disparo|estocada|investida|sopro/i.test(name + " " + text));
+    if (!isCombatAction) return [];
+    const damageTypeMatch = text.match(/dano\\s+[^,.;]+?\\s+(?:de\\s+)?(cortante|perfurante|contundente|fogo|frio|veneno|ácido|elétrico|necrótico|arcano)/i);
+    const attacksMatch = text.match(/(\\d+)\\s+ataques?/i);
+    return [{
+      id: "enemy_action_" + enemy.id + "_" + index,
+      name: String(name || "Ação sem nome"),
+      kind: isMagic ? "Magia" as const : "Ataque" as const,
+      skillValue: accuracyMatch ? Math.max(0, Math.min(100, Number(accuracyMatch[1]))) : skill ? getSkillTotal(skill, sheet) : 0,
+      bonus: 0,
+      attacks: attacksMatch ? Math.max(1, Math.min(20, Number(attacksMatch[1]))) : 1,
+      rollMode: "normal" as const,
+      advantageCount: 0,
+      disadvantageCount: 0,
+      damageFormula: validDamage ? damageFormula : "",
+      rangeMeters: rangeMatch ? Number(rangeMatch[1].replace(",", ".")) : /corpo a corpo|adjacente|toque/i.test(text) ? 1.5 : 0,
+      damageType: damageTypeMatch?.[1] || "",
+      description: text
+    }];
+  });
+}
+
 function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
   const sheet = createBlankCharacter("Personalizada");
   const savedPortrait = (enemy as EnemyPreset & { portraitImage?: string }).portraitImage || "";
@@ -6910,10 +6945,11 @@ function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
   addEntries("Ação", enemy.actions);
   addEntries("Reação", enemy.reactions || []);
   sheet.feats = entries;
+  sheet.combatActions = buildEnemyCombatActions(enemy, sheet);
   sheet.hpCurrent = enemy.hp;
   sheet.showHpBar = false;
   sheet.hideHpBarForPlayers = true;
-  sheet.notes.portraitImage = enemy.portraitImage || "";
+  sheet.notes.portraitImage = enemy.portraitImage || bestiaryTokenImage(enemy);
   sheet.notes.concept = "Classificação: " + enemy.classification + ". Tipo: " + (enemy.creatureType || "Não especificado") + ". Categoria: " + (enemy.category || "Personalizada") + ". Calamidade: " + enemy.calamity + ". Porte no bestiário: " + enemy.size + ".";
   sheet.notes.backstory = (enemy.description ? enemy.description + "\n\n" : "") + "Movimento original do bestiário: " + enemy.move + ". Defesa total original: " + enemy.defense + ". RD original: " + enemy.rd + ". Fonte: " + (enemy.creatureType ? "Catálogo ampliado baseado no Manual dos Mercenários v0.9 e no Livro de Cenário v0.5; características novas são conteúdo original de NPC." : "Manual dos Mercenários — Cicatrizes v0.9.") + " Características, ações e reações foram preservadas em Feitos por categoria.";
   return hydrateCharacter(sheet);
