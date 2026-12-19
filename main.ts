@@ -3409,7 +3409,7 @@ function getCombatCatalogEntries(): CombatCatalogOption[] {
   const powers: CombatCatalogOption[] = POWER_CATALOG.map(power => {
     const effect = String(power.effect || "");
     const damageMatch = effect.match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)\s+de dano(?:\s+de\s+([\p{L}]+))?/iu);
-    const distanceMatch = effect.match(/Distância:\s*(\d+(?:[,.]\d+)?)\s*m/i) || effect.match(/até\s*(\d+(?:[,.]\d+)?)\s*(?:metros|m)/i);
+    const distanceMatch = effect.match(/(?:Distância|Alcance):?\s*(\d+(?:[,.]\d+)?)\s*m/i) || effect.match(/(?:linha|raio|área)\s+(?:de\s+)?(\d+(?:[,.]\d+)?)\s*m/i) || effect.match(/até\s*(\d+(?:[,.]\d+)?)\s*(?:metros|m)/i);
     return {
       id: power.id,
       name: power.name,
