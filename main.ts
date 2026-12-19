@@ -3439,11 +3439,12 @@ function getCombatCatalogEntries(): CombatCatalogOption[] {
         description: "Magia já registrada nesta ficha • Custo: " + magic.cost + ". " + effect
       };
     });
+  const calculatedElementalEnergyMax = Math.floor((getIncarnateVigor() + character.attributes.CAR) / 2);
   const incarnate: CombatCatalogOption[] = (character.incarnateAttacks || []).map(attack => {
     const stats = getIncarnateAttackStats(attack);
     const distanceIndex = Math.max(0, Math.min(INCARNATE_DISTANCE_BANDS.length - 1, attack.distanceBand || 0));
     const areaIndex = Math.max(0, Math.min(INCARNATE_AREA_BANDS.length - 1, attack.areaBand || 0));
-    const bde = getIncarnateBde(character.elementalEnergyMax);
+    const bde = getIncarnateBde(calculatedElementalEnergyMax);
     const validBde = !bde.includes("não definida") && bde !== "Sem faixa definida" && bde !== "Sem faixa definida";
     const distanceLabel = INCARNATE_DISTANCE_BANDS[distanceIndex].label;
     const areaLabel = INCARNATE_AREA_BANDS[areaIndex].label;
