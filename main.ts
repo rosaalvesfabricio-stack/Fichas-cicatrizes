@@ -6846,7 +6846,7 @@ function bestiaryTokenAssetKey(enemy: EnemyPreset): string {
   const category = String(enemy.category || meta?.category || "").toLowerCase();
   const source = enemy.id.toLowerCase() + " " + name + " " + type + " " + category;
   if (/urso|bear/.test(source)) return "urso";
-  if (/lobo|wolf|canideo/.test(source)) return "lobo";
+  if (/lobo|wolf|canideo|canino|canina|lupino|matilha|animal|besta|fauna/.test(source)) return "lobo";
   if (/leao|lion|felino/.test(source)) return "leao";
   if (/wyvern|draco|dragao|dragon/.test(source)) return "draco";
   if (/zumbi|zombie|apodrecido|ghoul/.test(source)) return "zumbi";
