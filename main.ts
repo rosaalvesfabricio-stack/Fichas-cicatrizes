@@ -6758,15 +6758,17 @@ async function showBestiarySelection() {
   if(!id){selectedBestiaryDocument=null;bestiaryPortraitDraft="";if(name)name.textContent="Nenhuma ficha encontrada";if(image)image.hidden=true;if(empty)empty.hidden=false;if(spawn)spawn.disabled=true;return;}
   if(name)name.textContent="Carregando criatura…";
   try{const doc=await loadBestiaryDocument(id);if(!doc||doc.schemaVersion!==1||doc.enemy?.id!==id)throw new Error("Ficha não encontrada ou inválida.");selectedBestiaryDocument=doc;
-    const portrait=String(doc.character?.notes?.portraitImage||doc.enemy.portraitImage||bestiaryTokenImage(doc.enemy));bestiaryPortraitDraft=portrait;
+    const savedPortrait=String(doc.character?.notes?.portraitImage||doc.enemy.portraitImage||"");
+    const previewPortrait=savedPortrait||bestiaryTokenImage(doc.enemy);bestiaryPortraitDraft=savedPortrait;
     if(name)name.textContent=doc.enemy.name;if(meta)meta.textContent=[doc.enemy.classification,doc.enemy.creatureType||"Tipo não informado",doc.enemy.category||"Categoria não informada","Calamidade: "+doc.enemy.calamity].join(" • ");
-    if(url)url.value=portrait.startsWith("http")?portrait:"";if(image){image.src=portrait;image.hidden=!portrait;}if(empty)empty.hidden=Boolean(portrait);if(spawn)spawn.disabled=!portrait;
-    const status=document.getElementById("bestiary-portrait-status");if(status)status.textContent=portrait?"Retrato carregado. O token usará esta mesma imagem.":"Esta ficha ainda não possui retrato. Escolha uma imagem antes de spawnar.";
+    if(url)url.value=savedPortrait.startsWith("http")?savedPortrait:"";if(image){image.src=previewPortrait;image.hidden=false;}if(empty)empty.hidden=true;if(spawn)spawn.disabled=false;
+    const status=document.getElementById("bestiary-portrait-status");if(status)status.textContent=savedPortrait?"Retrato personalizado carregado. O token usará esta mesma imagem.":"Token circular original disponível. Você pode substituí-lo por um retrato próprio.";
   }catch(error){selectedBestiaryDocument=null;bestiaryPortraitDraft="";if(name)name.textContent="Falha ao carregar ficha";if(meta)meta.textContent=error instanceof Error?error.message:"Não foi possível abrir a ficha.";if(image)image.hidden=true;if(empty)empty.hidden=false;if(spawn)spawn.disabled=true;}
 }
 function setBestiaryPortraitDraft(value: string) {
   bestiaryPortraitDraft=value;const image=document.getElementById("bestiary-preview-img") as HTMLImageElement|null,empty=document.getElementById("bestiary-preview-empty"),spawn=document.getElementById("btn-spawn-bestiary") as HTMLButtonElement|null,url=document.getElementById("bestiary-portrait-url") as HTMLInputElement|null;
-  if(image){image.src=value;image.hidden=!value;}if(empty)empty.hidden=Boolean(value);const savedPortrait=String(selectedBestiaryDocument?.character?.notes?.portraitImage||selectedBestiaryDocument?.enemy.portraitImage||(selectedBestiaryDocument?bestiaryTokenImage(selectedBestiaryDocument.enemy):""));if(spawn)spawn.disabled=!value||value!==savedPortrait;if(url)url.value=value.startsWith("http")?value:"";
+  const fallback=selectedBestiaryDocument?bestiaryTokenImage(selectedBestiaryDocument.enemy):"",preview=value||fallback;
+  if(image){image.src=preview;image.hidden=!preview;}if(empty)empty.hidden=Boolean(preview);const savedPortrait=String(selectedBestiaryDocument?.character?.notes?.portraitImage||selectedBestiaryDocument?.enemy.portraitImage||"");if(spawn)spawn.disabled=Boolean(value&&value!==savedPortrait);if(url)url.value=value.startsWith("http")?value:"";
 }
 async function compressBestiaryPortrait(file: File): Promise<string> {
   if(!file.type.startsWith("image/"))throw new Error("Selecione um arquivo de imagem.");
