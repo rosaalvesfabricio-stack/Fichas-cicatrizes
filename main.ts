@@ -7439,7 +7439,7 @@ async function importBestiaryEnemy() {
       throw new Error("Arquivo de ficha inválido ou indisponível.");
     }
     const enemy = ficha.enemy;
-    const sheet = ficha.character ? hydrateCharacter(ficha.character) : createEnemyCharacter(enemy);
+    const sheet = applyEnemyLoreToSheet(ficha.character ? hydrateCharacter(ficha.character) : createEnemyCharacter(enemy), enemy);
     await OBR.scene.items.updateItems(targetIds, drafts => {
       for (const draft of drafts) {
         const current = draft.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
