@@ -64,7 +64,8 @@
         "behaviorLore": "Sentinela de Unos costuma ser encontrado nas rotas fortificadas de Satis e nos domínios de Unos. Sua vida é organizada por vigílias, manutenção de equipamento, disciplina e leitura do terreno. Fora de combate, tende a observar acessos, medir distâncias e avaliar quem representa risco ou autoridade. O traço conhecido como “Posto de Muralha” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Machado de Guarda e o recurso “Posto de Muralha”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é buscar posição, proteger aliados ou cumprir seu objetivo.",
         "originLore": "Sentinela de Unos é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Soldado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Sentinela%20de%20Unos%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Sentinela de Unos no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Sentinela de Unos no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Dwarves/Dwarf_Battlerager_A1_01.webp"
       }
     },
     {
@@ -127,7 +128,8 @@
         "behaviorLore": "Besteiro de Unos costuma ser encontrado nas rotas fortificadas de Satis e nos domínios de Unos. Sua vida é organizada por vigílias, manutenção de equipamento, disciplina e leitura do terreno. Fora de combate, tende a observar acessos, medir distâncias e avaliar quem representa risco ou autoridade. O traço conhecido como “Tiro Preparado” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Virote de Muralha e o recurso “Tiro Preparado”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é buscar posição, proteger aliados ou cumprir seu objetivo.",
         "originLore": "Besteiro de Unos é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Soldado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Besteiro%20de%20Unos%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Besteiro de Unos no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Besteiro de Unos no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Dwarves/Dwarf_Ranger_A1_Bow_01.webp"
       }
     },
     {
@@ -190,7 +192,8 @@
         "behaviorLore": "Lanceiro da Muralha costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua vida é organizada por vigílias, manutenção de equipamento, disciplina e leitura do terreno. Fora de combate, tende a observar acessos, medir distâncias e avaliar quem representa risco ou autoridade. O traço conhecido como “Linha de Lanças” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Estocada de Contenção e o recurso “Linha de Lanças”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é buscar posição, proteger aliados ou cumprir seu objetivo.",
         "originLore": "Lanceiro da Muralha é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Soldado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Lanceiro%20da%20Muralha%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Lanceiro da Muralha no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Lanceiro da Muralha no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Guards/Guard_Spearman_A1_Spear_01.webp"
       }
     },
     {
@@ -253,7 +256,8 @@
         "behaviorLore": "Veterano de Muclaenia costuma ser encontrado nas regiões frias e nas rotas de Muclaenia. Sua vida é organizada por vigílias, manutenção de equipamento, disciplina e leitura do terreno. Fora de combate, tende a observar acessos, medir distâncias e avaliar quem representa risco ou autoridade. O traço conhecido como “Irmão de Matilha” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Corte de Matilha e o recurso “Irmão de Matilha”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é buscar posição, proteger aliados ou cumprir seu objetivo.",
         "originLore": "Veterano de Muclaenia é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Soldado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Veterano%20de%20Muclaenia%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Veterano de Muclaenia no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Veterano de Muclaenia no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Beastfolk/Caninefolk_Fighter_A1_Scythe_Scale300_01.webp"
       }
     },
     {
@@ -316,7 +320,8 @@
         "behaviorLore": "Caçadora de Licantropos costuma ser encontrado nas regiões frias e nas rotas de Muclaenia. Sua vida é organizada por vigílias, manutenção de equipamento, disciplina e leitura do terreno. Fora de combate, tende a observar acessos, medir distâncias e avaliar quem representa risco ou autoridade. O traço conhecido como “Rastreadora de Sangue” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Lâmina de Caça e o recurso “Rastreadora de Sangue”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é buscar posição, proteger aliados ou cumprir seu objetivo.",
         "originLore": "Caçadora de Licantropos é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Soldado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Ca%C3%A7adora%20de%20Licantropos%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Caçadora de Licantropos no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Caçadora de Licantropos no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Beastfolk/Caninefolk_Ranger_A1_Bow_Scale300_01.webp"
       }
     },
     {
@@ -379,7 +384,8 @@
         "behaviorLore": "Escudeira de Okú costuma ser encontrado nas florestas antigas e nos domínios ligados a Okú. Sua vida é organizada por vigílias, manutenção de equipamento, disciplina e leitura do terreno. Fora de combate, tende a observar acessos, medir distâncias e avaliar quem representa risco ou autoridade. O traço conhecido como “Vigia das Trilhas” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Lança de Guarda e o recurso “Vigia das Trilhas”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é buscar posição, proteger aliados ou cumprir seu objetivo.",
         "originLore": "Escudeira de Okú é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Soldado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Escudeira%20de%20Ok%C3%BA%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Escudeira de Okú no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Escudeira de Okú no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Elves/Elf_Bladesinger_A1_Sword_Magic_01.webp"
       }
     },
     {
@@ -442,7 +448,8 @@
         "behaviorLore": "Batedor das Areias costuma ser encontrado nas regiões áridas e nas rotas de areia. Sua vida é organizada por vigílias, manutenção de equipamento, disciplina e leitura do terreno. Fora de combate, tende a observar acessos, medir distâncias e avaliar quem representa risco ou autoridade. O traço conhecido como “Conhece o Deserto” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Flecha de Caça e o recurso “Conhece o Deserto”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é buscar posição, proteger aliados ou cumprir seu objetivo.",
         "originLore": "Batedor das Areias é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Soldado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Batedor%20das%20Areias%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Batedor das Areias no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Batedor das Areias no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Guards/Desert_Guards/Desert_Guard_Archer_A1_Bow_Scale300_01.webp"
       }
     },
     {
@@ -505,7 +512,8 @@
         "behaviorLore": "Pistoleiro da Estrada costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua vida é organizada por vigílias, manutenção de equipamento, disciplina e leitura do terreno. Fora de combate, tende a observar acessos, medir distâncias e avaliar quem representa risco ou autoridade. O traço conhecido como “Saque Rápido” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Disparo de Pistola e o recurso “Saque Rápido”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é buscar posição, proteger aliados ou cumprir seu objetivo.",
         "originLore": "Pistoleiro da Estrada é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Soldado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Pistoleiro%20da%20Estrada%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Pistoleiro da Estrada no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Pistoleiro da Estrada no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Pirates/Pirate_Longshot_A1_Blunderbuss_01.webp"
       }
     },
     {
@@ -568,7 +576,8 @@
         "behaviorLore": "Mercenária de Fronteira costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua vida é organizada por vigílias, manutenção de equipamento, disciplina e leitura do terreno. Fora de combate, tende a observar acessos, medir distâncias e avaliar quem representa risco ou autoridade. O traço conhecido como “Contrato Cumprido” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Machadada e o recurso “Contrato Cumprido”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é buscar posição, proteger aliados ou cumprir seu objetivo.",
         "originLore": "Mercenária de Fronteira é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Soldado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Mercen%C3%A1ria%20de%20Fronteira%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Mercenária de Fronteira no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Mercenária de Fronteira no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Bandits/Bandit_Fighter_A1_Sword_Shield_01.webp"
       }
     },
     {
@@ -631,7 +640,8 @@
         "behaviorLore": "Capitão de Patrulha costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua vida é organizada por vigílias, manutenção de equipamento, disciplina e leitura do terreno. Fora de combate, tende a observar acessos, medir distâncias e avaliar quem representa risco ou autoridade. O traço conhecido como “Comando de Patrulha” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Golpe de Comando e o recurso “Comando de Patrulha”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é buscar posição, proteger aliados ou cumprir seu objetivo.",
         "originLore": "Capitão de Patrulha é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Soldado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Capit%C3%A3o%20de%20Patrulha%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Capitão de Patrulha no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Capitão de Patrulha no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Guards/Guard_Fighter_A1_Sword_Shield_01.webp"
       }
     },
     {
@@ -694,7 +704,8 @@
         "behaviorLore": "Sargento de Campanha costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua vida é organizada por vigílias, manutenção de equipamento, disciplina e leitura do terreno. Fora de combate, tende a observar acessos, medir distâncias e avaliar quem representa risco ou autoridade. O traço conhecido como “Voz de Campo” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Martelo de Campanha e o recurso “Voz de Campo”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é buscar posição, proteger aliados ou cumprir seu objetivo.",
         "originLore": "Sargento de Campanha é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Soldado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Sargento%20de%20Campanha%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Sargento de Campanha no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Sargento de Campanha no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Humanoids/Humanoid_Veteran_A1_Dual_Swords_Crossbow_01.webp"
       }
     },
     {
@@ -758,7 +769,7 @@
         "originLore": "Arqueiro Tribal Goblin é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Soldado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Arqueiro%20Tribal%20Goblin%20Humanoides%20fantasy%20creature%20concept%20art",
         "imageSearchLabel": "Pesquisar imagens de Arqueiro Tribal Goblin no Wikimedia Commons",
-        "portraitImage": "https://tools.2minutetabletop.com/token-editor/token-uploads/humanoid/goblin11/preview.png?a=34",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Goblinoids/Goblin_Archer_A1_Bow_01.webp",
         "portraitAttribution": "2-Minute Tabletop — Token Editor",
         "portraitLicense": "CC BY-NC 4.0",
         "portraitSource": "https://tools.2minutetabletop.com/token-editor/"
@@ -824,7 +835,8 @@
         "behaviorLore": "Sentinela Avírio costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua vida é organizada por vigílias, manutenção de equipamento, disciplina e leitura do terreno. Fora de combate, tende a observar acessos, medir distâncias e avaliar quem representa risco ou autoridade. O traço conhecido como “Vigia Aérea” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Mergulho com Lança e o recurso “Vigia Aérea”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é buscar posição, proteger aliados ou cumprir seu objetivo.",
         "originLore": "Sentinela Avírio é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Soldado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Sentinela%20Av%C3%ADrio%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Sentinela Avírio no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Sentinela Avírio no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Beastfolk/Birdfolk_Fighter_A1_Crossbow_01.webp"
       }
     },
     {
@@ -887,7 +899,8 @@
         "behaviorLore": "Engenheira Gnoma de Campanha costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua vida é organizada por vigílias, manutenção de equipamento, disciplina e leitura do terreno. Fora de combate, tende a observar acessos, medir distâncias e avaliar quem representa risco ou autoridade. O traço conhecido como “Improviso Mecânico” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Desarmar Mecanismo e o recurso “Improviso Mecânico”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é buscar posição, proteger aliados ou cumprir seu objetivo.",
         "originLore": "Engenheira Gnoma de Campanha é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Soldado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Engenheira%20Gnoma%20de%20Campanha%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Engenheira Gnoma de Campanha no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Engenheira Gnoma de Campanha no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Humans/Human_Artificer_A1_Crossbow_01.webp"
       }
     },
     {
@@ -950,7 +963,8 @@
         "behaviorLore": "Cavaleiro de Satis costuma ser encontrado nas rotas fortificadas de Satis e nos domínios de Unos. Sua vida é organizada por vigílias, manutenção de equipamento, disciplina e leitura do terreno. Fora de combate, tende a observar acessos, medir distâncias e avaliar quem representa risco ou autoridade. O traço conhecido como “Juramento de Pedra” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Martelo de Satis e o recurso “Juramento de Pedra”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é buscar posição, proteger aliados ou cumprir seu objetivo.",
         "originLore": "Cavaleiro de Satis é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Soldado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Cavaleiro%20de%20Satis%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Cavaleiro de Satis no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Cavaleiro de Satis no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Dwarves/Dwarf_Fighter_B1_Sword_01.webp"
       }
     },
     {
@@ -1012,7 +1026,8 @@
         "behaviorLore": "Camponês de Filly costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua rotina depende de trabalho, trocas, relações de vizinhança e conhecimento prático. Em crise, procura abrigo, protege ferramentas e pessoas próximas e evita confrontos que não tragam uma saída concreta. O traço conhecido como “Conhece a Colheita” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Ferramenta de Campo e o recurso “Conhece a Colheita”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Camponês de Filly é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Civil” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Campon%C3%AAs%20de%20Filly%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Camponês de Filly no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Camponês de Filly no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/NPCs/Workers/Farmer_Human_A_A1_01.webp"
       }
     },
     {
@@ -1074,7 +1089,8 @@
         "behaviorLore": "Herbalista de Okú costuma ser encontrado nas florestas antigas e nos domínios ligados a Okú. Sua rotina depende de trabalho, trocas, relações de vizinhança e conhecimento prático. Em crise, procura abrigo, protege ferramentas e pessoas próximas e evita confrontos que não tragam uma saída concreta. O traço conhecido como “Conhecimento de Bosque” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Socorro de Campo e o recurso “Conhecimento de Bosque”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Herbalista de Okú é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Civil” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Herbalista%20de%20Ok%C3%BA%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Herbalista de Okú no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Herbalista de Okú no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/NPCs/Commoners/Elves/Elf_Commoner_F_001A_01.webp"
       }
     },
     {
@@ -1136,7 +1152,8 @@
         "behaviorLore": "Ferreiro de Unos costuma ser encontrado nas rotas fortificadas de Satis e nos domínios de Unos. Sua rotina depende de trabalho, trocas, relações de vizinhança e conhecimento prático. Em crise, procura abrigo, protege ferramentas e pessoas próximas e evita confrontos que não tragam uma saída concreta. O traço conhecido como “Mestre da Bigorna” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Reparar Equipamento e o recurso “Mestre da Bigorna”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Ferreiro de Unos é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Civil” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Ferreiro%20de%20Unos%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Ferreiro de Unos no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Ferreiro de Unos no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/NPCs/Workers/Blacksmith_Human_M_A1_01.webp"
       }
     },
     {
@@ -1198,7 +1215,8 @@
         "behaviorLore": "Mineiro Anão costuma ser encontrado nas rotas fortificadas de Satis e nos domínios de Unos. Sua rotina depende de trabalho, trocas, relações de vizinhança e conhecimento prático. Em crise, procura abrigo, protege ferramentas e pessoas próximas e evita confrontos que não tragam uma saída concreta. O traço conhecido como “Conhece a Rocha” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Escorar Túnel e o recurso “Conhece a Rocha”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Mineiro Anão é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Civil” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Mineiro%20An%C3%A3o%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Mineiro Anão no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Mineiro Anão no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/NPCs/Commoners/Dwarves/Dwarf_Commoner_M_001A_01.webp"
       }
     },
     {
@@ -1260,7 +1278,8 @@
         "behaviorLore": "Pastor de Fronteira costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua rotina depende de trabalho, trocas, relações de vizinhança e conhecimento prático. Em crise, procura abrigo, protege ferramentas e pessoas próximas e evita confrontos que não tragam uma saída concreta. O traço conhecido como “Conhece o Rebanho” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Conduzir Animais e o recurso “Conhece o Rebanho”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Pastor de Fronteira é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Civil” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Pastor%20de%20Fronteira%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Pastor de Fronteira no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Pastor de Fronteira no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/NPCs/Workers/Stablehand_Human_M_A1_01.webp"
       }
     },
     {
@@ -1322,7 +1341,8 @@
         "behaviorLore": "Carroceiro Errante costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua rotina depende de trabalho, trocas, relações de vizinhança e conhecimento prático. Em crise, procura abrigo, protege ferramentas e pessoas próximas e evita confrontos que não tragam uma saída concreta. O traço conhecido como “Rotas de Comércio” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Manobrar a Carroça e o recurso “Rotas de Comércio”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Carroceiro Errante é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Civil” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Carroceiro%20Errante%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Carroceiro Errante no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Carroceiro Errante no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/NPCs/Workers/Worker_Human_M_A1_01.webp"
       }
     },
     {
@@ -1384,7 +1404,8 @@
         "behaviorLore": "Curandeira de Estrada costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua rotina depende de trabalho, trocas, relações de vizinhança e conhecimento prático. Em crise, procura abrigo, protege ferramentas e pessoas próximas e evita confrontos que não tragam uma saída concreta. O traço conhecido como “Mãos Experientes” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Estancar Ferimento e o recurso “Mãos Experientes”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Curandeira de Estrada é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Civil” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Curandeira%20de%20Estrada%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Curandeira de Estrada no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Curandeira de Estrada no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Humans/Human_Herbalist_Spellcaster_A1_Wheelchair_Magic_01.webp"
       }
     },
     {
@@ -1446,7 +1467,8 @@
         "behaviorLore": "Mercadora dos Portos costuma ser encontrado nas costas, canais e Ilhas Abaixo. Sua rotina depende de trabalho, trocas, relações de vizinhança e conhecimento prático. Em crise, procura abrigo, protege ferramentas e pessoas próximas e evita confrontos que não tragam uma saída concreta. O traço conhecido como “Avaliar Mercadoria” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Negociar e o recurso “Avaliar Mercadoria”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Mercadora dos Portos é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Civil” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Mercadora%20dos%20Portos%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Mercadora dos Portos no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Mercadora dos Portos no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/NPCs/Workers/Peddler_Human_A_B1_01.webp"
       }
     },
     {
@@ -1508,7 +1530,8 @@
         "behaviorLore": "Barqueiro Submerso costuma ser encontrado nas costas, canais e Ilhas Abaixo. Sua rotina depende de trabalho, trocas, relações de vizinhança e conhecimento prático. Em crise, procura abrigo, protege ferramentas e pessoas próximas e evita confrontos que não tragam uma saída concreta. O traço conhecido como “Leitura das Correntes” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Manobra de Embarcação e o recurso “Leitura das Correntes”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Barqueiro Submerso é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Civil” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Barqueiro%20Submerso%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Barqueiro Submerso no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Barqueiro Submerso no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Elemental/Merfolk_Mermaid_A1_Medium_Elemental_01.webp"
       }
     },
     {
@@ -1570,7 +1593,8 @@
         "behaviorLore": "Coveiro da Ronda costuma ser encontrado em campos de batalha esquecidos, cemitérios e lugares marcados pela Ronda Eterna. Sua rotina depende de trabalho, trocas, relações de vizinhança e conhecimento prático. Em crise, procura abrigo, protege ferramentas e pessoas próximas e evita confrontos que não tragam uma saída concreta. O traço conhecido como “Sinais do Musgo” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Preparar o Sepultamento e o recurso “Sinais do Musgo”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Coveiro da Ronda é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Civil” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Coveiro%20da%20Ronda%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Coveiro da Ronda no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Coveiro da Ronda no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/NPCs/Workers/Priest_Human_M_A1_01.webp"
       }
     },
     {
@@ -1633,7 +1657,8 @@
         "behaviorLore": "Armadilheiro Goblin de Satis costuma ser encontrado nas rotas fortificadas de Satis e nos domínios de Unos. Seus hábitos refletem uma cultura e uma comunidade próprias; não deve ser tratado como fera apenas por viver longe dos centros urbanos. Costuma reconhecer sinais, costumes e códigos de seu povo, reagindo de modo diferente a visitantes respeitosos e invasores. O traço conhecido como “Trilhas Ocultas” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Armadilha Simples e o recurso “Trilhas Ocultas”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Armadilheiro Goblin de Satis é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Povo” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Armadilheiro%20Goblin%20de%20Satis%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Armadilheiro Goblin de Satis no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Armadilheiro Goblin de Satis no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Goblinoids/Goblin_Rogue_A1_Dagger_Crossbow_01.webp"
       }
     },
     {
@@ -1697,7 +1722,7 @@
         "originLore": "Caçador Orc é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Povo” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Ca%C3%A7ador%20Orc%20Humanoides%20fantasy%20creature%20concept%20art",
         "imageSearchLabel": "Pesquisar imagens de Caçador Orc no Wikimedia Commons",
-        "portraitImage": "https://tools.2minutetabletop.com/token-editor/token-uploads/humanoid/orcspear/preview.png?a=42",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Orcs/Orc_Archer_A1_Bow_Scale300_01.webp",
         "portraitAttribution": "2-Minute Tabletop — Token Editor",
         "portraitLicense": "CC BY-NC 4.0",
         "portraitSource": "https://tools.2minutetabletop.com/token-editor/"
@@ -1764,7 +1789,7 @@
         "originLore": "Observadora Élfica é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Povo” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Observadora%20%C3%89lfica%20Humanoides%20fantasy%20creature%20concept%20art",
         "imageSearchLabel": "Pesquisar imagens de Observadora Élfica no Wikimedia Commons",
-        "portraitImage": "https://tools.2minutetabletop.com/token-editor/token-uploads/humanoid/elfranger/download.png",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Elves/Elf_Scout_A1_Bow_Sword_01.webp",
         "portraitAttribution": "2-Minute Tabletop — Token Editor",
         "portraitLicense": "CC BY-NC 4.0",
         "portraitSource": "https://tools.2minutetabletop.com/token-editor/"
@@ -1830,7 +1855,8 @@
         "behaviorLore": "Explorador Mikró costuma ser encontrado nas costas, canais e Ilhas Abaixo. Seus hábitos refletem uma cultura e uma comunidade próprias; não deve ser tratado como fera apenas por viver longe dos centros urbanos. Costuma reconhecer sinais, costumes e códigos de seu povo, reagindo de modo diferente a visitantes respeitosos e invasores. O traço conhecido como “Abrigo de Toca” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Passagem Estreita e o recurso “Abrigo de Toca”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Explorador Mikró é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Povo” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Explorador%20Mikr%C3%B3%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Explorador Mikró no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Explorador Mikró no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Smallfolk/Smallfolk_Ranger_A1_Crossbow_01.webp"
       }
     },
     {
@@ -1893,7 +1919,8 @@
         "behaviorLore": "Mensageiro Cattus costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Seus hábitos refletem uma cultura e uma comunidade próprias; não deve ser tratado como fera apenas por viver longe dos centros urbanos. Costuma reconhecer sinais, costumes e códigos de seu povo, reagindo de modo diferente a visitantes respeitosos e invasores. O traço conhecido como “Instinto Cattus” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Entrega Veloz e o recurso “Instinto Cattus”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Mensageiro Cattus é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Povo” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Mensageiro%20Cattus%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Mensageiro Cattus no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Mensageiro Cattus no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Beastfolk/Catfolk_Rogue_A2_Dagger_01.webp"
       }
     },
     {
@@ -1956,7 +1983,8 @@
         "behaviorLore": "Guardião Panthari costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Seus hábitos refletem uma cultura e uma comunidade próprias; não deve ser tratado como fera apenas por viver longe dos centros urbanos. Costuma reconhecer sinais, costumes e códigos de seu povo, reagindo de modo diferente a visitantes respeitosos e invasores. O traço conhecido como “Carapaça Natural” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Lança de Guarda e o recurso “Carapaça Natural”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Guardião Panthari é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Povo” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Guardi%C3%A3o%20Panthari%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Guardião Panthari no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Guardião Panthari no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Beastfolk/Catfolk_Fighter_A1_Spear_Shield_01.webp"
       }
     },
     {
@@ -2019,7 +2047,8 @@
         "behaviorLore": "Sentinela Corvo Avírio costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Seus hábitos refletem uma cultura e uma comunidade próprias; não deve ser tratado como fera apenas por viver longe dos centros urbanos. Costuma reconhecer sinais, costumes e códigos de seu povo, reagindo de modo diferente a visitantes respeitosos e invasores. O traço conhecido como “Queda Suave” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Sinal de Alerta e o recurso “Queda Suave”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Sentinela Corvo Avírio é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Povo” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Sentinela%20Corvo%20Av%C3%ADrio%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Sentinela Corvo Avírio no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Sentinela Corvo Avírio no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Beastfolk/Birdfolk_Rogue_A1_Dagger_01.webp"
       }
     },
     {
@@ -2082,7 +2111,8 @@
         "behaviorLore": "Guerreiro de Forja Anão costuma ser encontrado nas rotas fortificadas de Satis e nos domínios de Unos. Seus hábitos refletem uma cultura e uma comunidade próprias; não deve ser tratado como fera apenas por viver longe dos centros urbanos. Costuma reconhecer sinais, costumes e códigos de seu povo, reagindo de modo diferente a visitantes respeitosos e invasores. O traço conhecido como “Firmeza Anã” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Martelo de Forja e o recurso “Firmeza Anã”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Guerreiro de Forja Anão é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Povo” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Guerreiro%20de%20Forja%20An%C3%A3o%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Guerreiro de Forja Anão no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Guerreiro de Forja Anão no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adventurers/Dwarves/Dwarf_Fighter_A1_Axe_01.webp"
       }
     },
     {
@@ -2145,7 +2175,8 @@
         "behaviorLore": "Guardião Canino da Matilha costuma ser encontrado nas regiões frias e nas rotas de Muclaenia. Seus hábitos refletem uma cultura e uma comunidade próprias; não deve ser tratado como fera apenas por viver longe dos centros urbanos. Costuma reconhecer sinais, costumes e códigos de seu povo, reagindo de modo diferente a visitantes respeitosos e invasores. O traço conhecido como “Laço de Matilha” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Uivo de Reunião e o recurso “Laço de Matilha”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Guardião Canino da Matilha é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Povo” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Guardi%C3%A3o%20Canino%20da%20Matilha%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Guardião Canino da Matilha no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Guardião Canino da Matilha no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Werecreatures/Werewolf_A1_Unarmed_01.webp"
       }
     },
     {
@@ -2208,7 +2239,8 @@
         "behaviorLore": "Mergulhadora das Ilhas Abaixo costuma ser encontrado nas costas, canais e Ilhas Abaixo. Seus hábitos refletem uma cultura e uma comunidade próprias; não deve ser tratado como fera apenas por viver longe dos centros urbanos. Costuma reconhecer sinais, costumes e códigos de seu povo, reagindo de modo diferente a visitantes respeitosos e invasores. O traço conhecido como “Conhece as Correntes” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Mergulho de Salvamento e o recurso “Conhece as Correntes”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Mergulhadora das Ilhas Abaixo é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Povo” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Mergulhadora%20das%20Ilhas%20Abaixo%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Mergulhadora das Ilhas Abaixo no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Mergulhadora das Ilhas Abaixo no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Elemental/Merfolk_Mermaid_Underwater_A2_Medium_Elemental_01.webp"
       }
     },
     {
@@ -2271,7 +2303,8 @@
         "behaviorLore": "Krorot Jovem costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua rotina gira em torno de alimento, água, abrigo, descanso e reprodução. A agressividade costuma surgir por fome, defesa de território, proteção de filhotes ou susto, e não por maldade ou estratégia humana. O traço conhecido como “Faro de Predador” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Mordida e o recurso “Faro de Predador”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é fugir, intimidar ou defender o território conforme fome e risco.",
         "originLore": "Krorot Jovem é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Falna e sua categoria “Besta” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Krorot%20Jovem%20Falna%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Krorot Jovem no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Krorot Jovem no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Monstrosity/Young_Kruthik_A1_Small_Monstrosity_01.webp"
       }
     },
     {
@@ -2334,7 +2367,8 @@
         "behaviorLore": "Krorot Adulto costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua rotina gira em torno de alimento, água, abrigo, descanso e reprodução. A agressividade costuma surgir por fome, defesa de território, proteção de filhotes ou susto, e não por maldade ou estratégia humana. O traço conhecido como “Territorial” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Mordida Pesada e o recurso “Territorial”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é fugir, intimidar ou defender o território conforme fome e risco.",
         "originLore": "Krorot Adulto é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Falna e sua categoria “Besta” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Krorot%20Adulto%20Falna%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Krorot Adulto no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Krorot Adulto no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Monstrosity/Gray_Render_A1_Large_Monstrosity_01.webp"
       }
     },
     {
@@ -2398,7 +2432,7 @@
         "originLore": "Lobo das Neves é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Falna e sua categoria “Besta” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Lobo%20das%20Neves%20Falna%20fantasy%20creature%20concept%20art",
         "imageSearchLabel": "Pesquisar imagens de Lobo das Neves no Wikimedia Commons",
-        "portraitImage": "https://tools.2minutetabletop.com/token-editor/token-uploads/beast/wolf/preview.png?a=34",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Monstrosity/Winter_Wolf_A1_Large_Monstrosity_01.webp",
         "portraitAttribution": "2-Minute Tabletop — Token Editor",
         "portraitLicense": "CC BY-NC 4.0",
         "portraitSource": "https://tools.2minutetabletop.com/token-editor/"
@@ -2464,7 +2498,8 @@
         "behaviorLore": "Serpente do Deserto costuma ser encontrado nas regiões áridas e nas rotas de areia. Sua rotina gira em torno de alimento, água, abrigo, descanso e reprodução. A agressividade costuma surgir por fome, defesa de território, proteção de filhotes ou susto, e não por maldade ou estratégia humana. O traço conhecido como “Camuflagem de Areia” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Mordida Venenosa e o recurso “Camuflagem de Areia”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é fugir, intimidar ou defender o território conforme fome e risco.",
         "originLore": "Serpente do Deserto é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Falna e sua categoria “Besta” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Serpente%20do%20Deserto%20Falna%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Serpente do Deserto no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Serpente do Deserto no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Beast/Reptiles/Giant_Constrictor_Snake_A1_Huge_Beast_01.webp"
       }
     },
     {
@@ -2528,7 +2563,7 @@
         "originLore": "Javali de Espinhos é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Falna e sua categoria “Besta” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Javali%20de%20Espinhos%20Falna%20fantasy%20creature%20concept%20art",
         "imageSearchLabel": "Pesquisar imagens de Javali de Espinhos no Wikimedia Commons",
-        "portraitImage": "https://tools.2minutetabletop.com/token-editor/token-uploads/beast/boar/preview.png?a=1",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Beast/Mammals/Giant_Boar_A1_Large_Scale140_Beast_01.webp",
         "portraitAttribution": "2-Minute Tabletop — Token Editor",
         "portraitLicense": "CC BY-NC 4.0",
         "portraitSource": "https://tools.2minutetabletop.com/token-editor/"
@@ -2594,7 +2629,8 @@
         "behaviorLore": "Ave de Rapina Gigante costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua rotina gira em torno de alimento, água, abrigo, descanso e reprodução. A agressividade costuma surgir por fome, defesa de território, proteção de filhotes ou susto, e não por maldade ou estratégia humana. O traço conhecido como “Predador dos Céus” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Rasante de Garras e o recurso “Predador dos Céus”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é fugir, intimidar ou defender o território conforme fome e risco.",
         "originLore": "Ave de Rapina Gigante é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Falna e sua categoria “Besta” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Ave%20de%20Rapina%20Gigante%20Falna%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Ave de Rapina Gigante no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Ave de Rapina Gigante no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Beast/Birds/Giant_Eagle_A1_Large_Scale275_Beast_01.webp"
       }
     },
     {
@@ -2657,7 +2693,8 @@
         "behaviorLore": "Cervo de Chifres Negros costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua rotina gira em torno de alimento, água, abrigo, descanso e reprodução. A agressividade costuma surgir por fome, defesa de território, proteção de filhotes ou susto, e não por maldade ou estratégia humana. O traço conhecido como “Fuga Repentina” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Chifrada e o recurso “Fuga Repentina”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é fugir, intimidar ou defender o território conforme fome e risco.",
         "originLore": "Cervo de Chifres Negros é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Falna e sua categoria “Besta” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Cervo%20de%20Chifres%20Negros%20Falna%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Cervo de Chifres Negros no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Cervo de Chifres Negros no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Beast/Mammals/Giant_Elk_A1_Huge_Beast_01.webp"
       }
     },
     {
@@ -2720,7 +2757,8 @@
         "behaviorLore": "Lagarto das Salinas costuma ser encontrado nas regiões áridas e nas rotas de areia. Sua rotina gira em torno de alimento, água, abrigo, descanso e reprodução. A agressividade costuma surgir por fome, defesa de território, proteção de filhotes ou susto, e não por maldade ou estratégia humana. O traço conhecido como “Escamas Claras” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Mordida Rápida e o recurso “Escamas Claras”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é fugir, intimidar ou defender o território conforme fome e risco.",
         "originLore": "Lagarto das Salinas é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Falna e sua categoria “Besta” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Lagarto%20das%20Salinas%20Falna%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Lagarto das Salinas no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Lagarto das Salinas no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Beast/Reptiles/Giant_Lizard_A1_Large_Scale130_Beast_01.webp"
       }
     },
     {
@@ -2784,7 +2822,7 @@
         "originLore": "Cavalo de Guerra é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Falna e sua categoria “Besta” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Cavalo%20de%20Guerra%20Falna%20fantasy%20creature%20concept%20art",
         "imageSearchLabel": "Pesquisar imagens de Cavalo de Guerra no Wikimedia Commons",
-        "portraitImage": "https://tools.2minutetabletop.com/token-editor/token-uploads/beast/horse/preview.png?a=19",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Mounts/Mount_Warhorse_A1_Large_Scale125_Beast_01.webp",
         "portraitAttribution": "2-Minute Tabletop — Token Editor",
         "portraitLicense": "CC BY-NC 4.0",
         "portraitSource": "https://tools.2minutetabletop.com/token-editor/"
@@ -2850,7 +2888,8 @@
         "behaviorLore": "Hiena das Cavernas costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua rotina gira em torno de alimento, água, abrigo, descanso e reprodução. A agressividade costuma surgir por fome, defesa de território, proteção de filhotes ou susto, e não por maldade ou estratégia humana. O traço conhecido como “Farejar Carniça” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Mordida e o recurso “Farejar Carniça”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é fugir, intimidar ou defender o território conforme fome e risco.",
         "originLore": "Hiena das Cavernas é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Falna e sua categoria “Besta” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Hiena%20das%20Cavernas%20Falna%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Hiena das Cavernas no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Hiena das Cavernas no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Beast/Mammals/Dire_Hyena_A1_Large_Scale200_Beast_01.webp"
       }
     },
     {
@@ -2912,7 +2951,8 @@
         "behaviorLore": "Zumbi do Musgo Negro costuma ser encontrado em campos de batalha esquecidos, cemitérios e lugares marcados pela Ronda Eterna. A morte interrompeu sua vida, mas não apagou necessariamente seus hábitos. Pode repetir gestos, rondar lugares familiares ou perseguir estímulos associados à sua morte; memória e lucidez variam de indivíduo para indivíduo. O traço conhecido como “Natureza Morta” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Golpe de Cadáver e o recurso “Natureza Morta”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é perseguir o estímulo ou a obsessão que o mantém ativo.",
         "originLore": "Zumbi do Musgo Negro é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Vagante e sua categoria “Vagante” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Zumbi%20do%20Musgo%20Negro%20Vagante%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Zumbi do Musgo Negro no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Zumbi do Musgo Negro no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Undead/Zombies/Zombie_Plague_Spreader_A3_Miasma_Unarmed_Undead_01.webp"
       }
     },
     {
@@ -2974,7 +3014,8 @@
         "behaviorLore": "Zumbi Corredor costuma ser encontrado em campos de batalha esquecidos, cemitérios e lugares marcados pela Ronda Eterna. A morte interrompeu sua vida, mas não apagou necessariamente seus hábitos. Pode repetir gestos, rondar lugares familiares ou perseguir estímulos associados à sua morte; memória e lucidez variam de indivíduo para indivíduo. O traço conhecido como “Fome sem Dor” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Mordida em Corrida e o recurso “Fome sem Dor”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é perseguir o estímulo ou a obsessão que o mantém ativo.",
         "originLore": "Zumbi Corredor é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Vagante e sua categoria “Vagante” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Zumbi%20Corredor%20Vagante%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Zumbi Corredor no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Zumbi Corredor no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Undead/Zombies/Zombie_Crawler_A1_Unarmed_Clothed_Scale300_Undead_01.webp"
       }
     },
     {
@@ -3036,7 +3077,8 @@
         "behaviorLore": "Esqueleto Arqueiro costuma ser encontrado em campos de batalha esquecidos, cemitérios e lugares marcados pela Ronda Eterna. A morte interrompeu sua vida, mas não apagou necessariamente seus hábitos. Pode repetir gestos, rondar lugares familiares ou perseguir estímulos associados à sua morte; memória e lucidez variam de indivíduo para indivíduo. O traço conhecido como “Memória de Mira” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Flecha Enferrujada e o recurso “Memória de Mira”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é perseguir o estímulo ou a obsessão que o mantém ativo.",
         "originLore": "Esqueleto Arqueiro é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Vagante e sua categoria “Vagante” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Esqueleto%20Arqueiro%20Vagante%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Esqueleto Arqueiro no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Esqueleto Arqueiro no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Undead/Skeletons/Skeleton_Archer_A1_Bow_Scale120_Undead_01.webp"
       }
     },
     {
@@ -3098,7 +3140,8 @@
         "behaviorLore": "Morto Errante costuma ser encontrado em campos de batalha esquecidos, cemitérios e lugares marcados pela Ronda Eterna. A morte interrompeu sua vida, mas não apagou necessariamente seus hábitos. Pode repetir gestos, rondar lugares familiares ou perseguir estímulos associados à sua morte; memória e lucidez variam de indivíduo para indivíduo. O traço conhecido como “Memória Fragmentada” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Arranhar e o recurso “Memória Fragmentada”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é perseguir o estímulo ou a obsessão que o mantém ativo.",
         "originLore": "Morto Errante é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Vagante e sua categoria “Vagante” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Morto%20Errante%20Vagante%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Morto Errante no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Morto Errante no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Undead/Zombies/Zombie_Shambler_A1_Unarmed_Undead_01.webp"
       }
     },
     {
@@ -3161,7 +3204,7 @@
         "originLore": "Veterano Retornado é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Vagante e sua categoria “Vagante” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Veterano%20Retornado%20Vagante%20fantasy%20creature%20concept%20art",
         "imageSearchLabel": "Pesquisar imagens de Veterano Retornado no Wikimedia Commons",
-        "portraitImage": "https://tools.2minutetabletop.com/token-editor/token-uploads/undead/cryptwalker/preview.png?a=44",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Undead/Skeletons/Skeleton_Soldier_C1_Sword_Shield_Undead_01.webp",
         "portraitAttribution": "2-Minute Tabletop — Token Editor",
         "portraitLicense": "CC BY-NC 4.0",
         "portraitSource": "https://tools.2minutetabletop.com/token-editor/"
@@ -3226,7 +3269,8 @@
         "behaviorLore": "Espectro de Prata costuma ser encontrado em campos de batalha esquecidos, cemitérios e lugares marcados pela Ronda Eterna. A morte interrompeu sua vida, mas não apagou necessariamente seus hábitos. Pode repetir gestos, rondar lugares familiares ou perseguir estímulos associados à sua morte; memória e lucidez variam de indivíduo para indivíduo. O traço conhecido como “Forma Incorpórea” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Toque Gelado e o recurso “Forma Incorpórea”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é perseguir o estímulo ou a obsessão que o mantém ativo.",
         "originLore": "Espectro de Prata é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Vagante e sua categoria “Vagante” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Espectro%20de%20Prata%20Vagante%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Espectro de Prata no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Espectro de Prata no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Undead/Specter_A1_Medium_Undead_01.webp"
       }
     },
     {
@@ -3288,7 +3332,8 @@
         "behaviorLore": "Noiva da Ronda costuma ser encontrado em campos de batalha esquecidos, cemitérios e lugares marcados pela Ronda Eterna. A morte interrompeu sua vida, mas não apagou necessariamente seus hábitos. Pode repetir gestos, rondar lugares familiares ou perseguir estímulos associados à sua morte; memória e lucidez variam de indivíduo para indivíduo. O traço conhecido como “Vontade Persistente” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Mãos do Luto e o recurso “Vontade Persistente”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é perseguir o estímulo ou a obsessão que o mantém ativo.",
         "originLore": "Noiva da Ronda é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Vagante e sua categoria “Vagante” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Noiva%20da%20Ronda%20Vagante%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Noiva da Ronda no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Noiva da Ronda no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Undead/Banshee_A1_Medium_Undead_01.webp"
       }
     },
     {
@@ -3350,7 +3395,8 @@
         "behaviorLore": "Carcereiro do Cemitério costuma ser encontrado em campos de batalha esquecidos, cemitérios e lugares marcados pela Ronda Eterna. A morte interrompeu sua vida, mas não apagou necessariamente seus hábitos. Pode repetir gestos, rondar lugares familiares ou perseguir estímulos associados à sua morte; memória e lucidez variam de indivíduo para indivíduo. O traço conhecido como “Vigia da Sepultura” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Maça de Túmulo e o recurso “Vigia da Sepultura”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é perseguir o estímulo ou a obsessão que o mantém ativo.",
         "originLore": "Carcereiro do Cemitério é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Vagante e sua categoria “Vagante” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Carcereiro%20do%20Cemit%C3%A9rio%20Vagante%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Carcereiro do Cemitério no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Carcereiro do Cemitério no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Undead/Skeletons/Skeleton_Guard_A1_Spear_Undead_01.webp"
       }
     },
     {
@@ -3412,7 +3458,8 @@
         "behaviorLore": "Portador de Musgo costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. A morte interrompeu sua vida, mas não apagou necessariamente seus hábitos. Pode repetir gestos, rondar lugares familiares ou perseguir estímulos associados à sua morte; memória e lucidez variam de indivíduo para indivíduo. O traço conhecido como “Colônia Necrótica” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Braços Cobertos e o recurso “Colônia Necrótica”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é perseguir o estímulo ou a obsessão que o mantém ativo.",
         "originLore": "Portador de Musgo é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Vagante e sua categoria “Vagante” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Portador%20de%20Musgo%20Vagante%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Portador de Musgo no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Portador de Musgo no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Undead/Lichen_Lich_A1_Medium_Scale300_Undead_01.webp"
       }
     },
     {
@@ -3474,7 +3521,8 @@
         "behaviorLore": "Cavaleiro sem Rosto costuma ser encontrado em campos de batalha esquecidos, cemitérios e lugares marcados pela Ronda Eterna. A morte interrompeu sua vida, mas não apagou necessariamente seus hábitos. Pode repetir gestos, rondar lugares familiares ou perseguir estímulos associados à sua morte; memória e lucidez variam de indivíduo para indivíduo. O traço conhecido como “Ambição Inacabada” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Corte do Retornado e o recurso “Ambição Inacabada”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é perseguir o estímulo ou a obsessão que o mantém ativo.",
         "originLore": "Cavaleiro sem Rosto é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Vagante e sua categoria “Vagante” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Cavaleiro%20sem%20Rosto%20Vagante%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Cavaleiro sem Rosto no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Cavaleiro sem Rosto no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Undead/Death_Knight_A1_Medium_Undead_01.webp"
       }
     },
     {
@@ -3536,7 +3584,8 @@
         "behaviorLore": "Elemental de Brasa Menor costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua existência depende da energia que o formou. Pode manifestar curiosidade, impulso, ciclos de expansão e recolhimento ou atração por fontes semelhantes; suas necessidades não devem ser presumidas como biológicas. O traço conhecido como “Encarnado Menor” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Estalo de Brasa e o recurso “Encarnado Menor”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Elemental de Brasa Menor é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Encarnado e sua categoria “Encarnado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Elemental%20de%20Brasa%20Menor%20Encarnado%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Elemental de Brasa Menor no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Elemental de Brasa Menor no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Elemental/Magmin_A1_Small_Elemental_01.webp"
       }
     },
     {
@@ -3598,7 +3647,8 @@
         "behaviorLore": "Elemental do Rio costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua existência depende da energia que o formou. Pode manifestar curiosidade, impulso, ciclos de expansão e recolhimento ou atração por fontes semelhantes; suas necessidades não devem ser presumidas como biológicas. O traço conhecido como “Origem Aquática” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Jato de Água e o recurso “Origem Aquática”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Elemental do Rio é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Encarnado e sua categoria “Encarnado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Elemental%20do%20Rio%20Encarnado%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Elemental do Rio no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Elemental do Rio no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Elemental/Water_A1_Large_Elemental_01.webp"
       }
     },
     {
@@ -3660,7 +3710,8 @@
         "behaviorLore": "Guardião de Pedra do Eixo costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua existência depende da energia que o formou. Pode manifestar curiosidade, impulso, ciclos de expansão e recolhimento ou atração por fontes semelhantes; suas necessidades não devem ser presumidas como biológicas. O traço conhecido como “Nascido do Solo” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Punho de Rocha e o recurso “Nascido do Solo”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Guardião de Pedra do Eixo é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Encarnado e sua categoria “Encarnado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Guardi%C3%A3o%20de%20Pedra%20do%20Eixo%20Encarnado%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Guardião de Pedra do Eixo no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Guardião de Pedra do Eixo no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Elemental/Earth_Elemental_A1_Large_Elemental_01.webp"
       }
     },
     {
@@ -3722,7 +3773,8 @@
         "behaviorLore": "Espírito do Vento costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua existência depende da energia que o formou. Pode manifestar curiosidade, impulso, ciclos de expansão e recolhimento ou atração por fontes semelhantes; suas necessidades não devem ser presumidas como biológicas. O traço conhecido como “Forma de Corrente” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Rajada e o recurso “Forma de Corrente”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Espírito do Vento é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Encarnado e sua categoria “Encarnado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Esp%C3%ADrito%20do%20Vento%20Encarnado%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Espírito do Vento no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Espírito do Vento no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Elemental/Air_A1_Large_Elemental_01.webp"
       }
     },
     {
@@ -3784,7 +3836,8 @@
         "behaviorLore": "Centelha do Altar costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua existência depende da energia que o formou. Pode manifestar curiosidade, impulso, ciclos de expansão e recolhimento ou atração por fontes semelhantes; suas necessidades não devem ser presumidas como biológicas. O traço conhecido como “Energia de Fé” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Clarão de Alento e o recurso “Energia de Fé”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Centelha do Altar é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Encarnado e sua categoria “Encarnado” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Centelha%20do%20Altar%20Encarnado%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Centelha do Altar no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Centelha do Altar no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Undead/Will_o_Wisp_A1_Tiny_Undead_01.webp"
       }
     },
     {
@@ -3846,7 +3899,8 @@
         "behaviorLore": "Serva de Céfiro costuma ser encontrado nas florestas antigas e nos domínios ligados a Okú. Seus costumes seguem uma lógica própria, por vezes simbólica. Promessas, nomes, hospitalidade, presentes e ofensas podem ter peso maior do que força física; sua reação pode parecer caprichosa, mas costuma obedecer a regras internas. O traço conhecido como “Laço de Okú” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Lâmina de Folhas e o recurso “Laço de Okú”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Serva de Céfiro é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Feérico e sua categoria “Feérico” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Serva%20de%20C%C3%A9firo%20Fe%C3%A9rico%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Serva de Céfiro no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Serva de Céfiro no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fey/Sprite_A1_Tiny_Fey_01.webp"
       }
     },
     {
@@ -3908,7 +3962,8 @@
         "behaviorLore": "Cervo Feérico costuma ser encontrado nas florestas antigas e nos domínios ligados a Okú. Seus costumes seguem uma lógica própria, por vezes simbólica. Promessas, nomes, hospitalidade, presentes e ofensas podem ter peso maior do que força física; sua reação pode parecer caprichosa, mas costuma obedecer a regras internas. O traço conhecido como “Rastro Luminoso” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Chifrada Feérica e o recurso “Rastro Luminoso”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Cervo Feérico é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Feérico e sua categoria “Feérico” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Cervo%20Fe%C3%A9rico%20Fe%C3%A9rico%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Cervo Feérico no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Cervo Feérico no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fey/Einhornchen_A1_Medium_Scale130_Fey_01.webp"
       }
     },
     {
@@ -3970,7 +4025,8 @@
         "behaviorLore": "Caçador Feérico costuma ser encontrado nas florestas antigas e nos domínios ligados a Okú. Seus costumes seguem uma lógica própria, por vezes simbólica. Promessas, nomes, hospitalidade, presentes e ofensas podem ter peso maior do que força física; sua reação pode parecer caprichosa, mas costuma obedecer a regras internas. O traço conhecido como “Caça de Eixo” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Arco de Espinhos e o recurso “Caça de Eixo”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Caçador Feérico é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Feérico e sua categoria “Feérico” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Ca%C3%A7ador%20Fe%C3%A9rico%20Fe%C3%A9rico%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Caçador Feérico no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Caçador Feérico no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fey/Night_Hound_A1_Large_Fey_01.webp"
       }
     },
     {
@@ -4032,7 +4088,8 @@
         "behaviorLore": "Diabo Corretor de Promessas costuma ser encontrado em ruínas, santuários clandestinos e comunidades tomadas por cultos. Sua conduta é orientada pela força que o originou e por relações de desejo, medo, domínio ou barganha. Pode observar comunidades antes de agir, testar limites e explorar contradições; acordos devem ser tratados com cautela. O traço conhecido como “Pacto Meticuloso” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Propor Promessa e o recurso “Pacto Meticuloso”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Diabo Corretor de Promessas é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Encarnado e sua categoria “Infernal” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Diabo%20Corretor%20de%20Promessas%20Encarnado%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Diabo Corretor de Promessas no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Diabo Corretor de Promessas no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fiend/Arcanaloth_A1_Medium_Fiend_01.webp"
       }
     },
     {
@@ -4094,7 +4151,8 @@
         "behaviorLore": "Diabo da Avareza costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua conduta é orientada pela força que o originou e por relações de desejo, medo, domínio ou barganha. Pode observar comunidades antes de agir, testar limites e explorar contradições; acordos devem ser tratados com cautela. O traço conhecido como “Desejo de Posse” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Corrente Dourada e o recurso “Desejo de Posse”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Diabo da Avareza é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Encarnado e sua categoria “Infernal” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Diabo%20da%20Avareza%20Encarnado%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Diabo da Avareza no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Diabo da Avareza no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fiend/Barbed_Devil_A1_Medium_Fiend_01.webp"
       }
     },
     {
@@ -4156,7 +4214,8 @@
         "behaviorLore": "Diaba da Luxúria costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua conduta é orientada pela força que o originou e por relações de desejo, medo, domínio ou barganha. Pode observar comunidades antes de agir, testar limites e explorar contradições; acordos devem ser tratados com cautela. O traço conhecido como “Sedução Calculada” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Sussurro do Desejo e o recurso “Sedução Calculada”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Diaba da Luxúria é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Encarnado e sua categoria “Infernal” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Diaba%20da%20Lux%C3%BAria%20Encarnado%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Diaba da Luxúria no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Diaba da Luxúria no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fiend/Succubus_A1_Medium_Scale300_Fiend_01.webp"
       }
     },
     {
@@ -4218,7 +4277,8 @@
         "behaviorLore": "Demônio do Desespero costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua conduta é orientada pela força que o originou e por relações de desejo, medo, domínio ou barganha. Pode observar comunidades antes de agir, testar limites e explorar contradições; acordos devem ser tratados com cautela. O traço conhecido como “Fome de Dor” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Punho de Agonia e o recurso “Fome de Dor”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Demônio do Desespero é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Encarnado e sua categoria “Infernal” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Dem%C3%B4nio%20do%20Desespero%20Encarnado%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Demônio do Desespero no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Demônio do Desespero no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Monstrosity/Sorrowsworn_Angry_A1_Medium_Monstrosity_01.webp"
       }
     },
     {
@@ -4280,7 +4340,8 @@
         "behaviorLore": "Demônio do Campo Morto costuma ser encontrado em campos de batalha esquecidos, cemitérios e lugares marcados pela Ronda Eterna. Sua conduta é orientada pela força que o originou e por relações de desejo, medo, domínio ou barganha. Pode observar comunidades antes de agir, testar limites e explorar contradições; acordos devem ser tratados com cautela. O traço conhecido como “Memória de Batalha” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Lâmina de Dor e o recurso “Memória de Batalha”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Demônio do Campo Morto é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Encarnado e sua categoria “Infernal” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Dem%C3%B4nio%20do%20Campo%20Morto%20Encarnado%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Demônio do Campo Morto no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Demônio do Campo Morto no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Hellfire/Hellfire_Legionnaire_A1_Greataxe_Scale300_Fiend_01.webp"
       }
     },
     {
@@ -4342,7 +4403,8 @@
         "behaviorLore": "Demônio da Dor costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua conduta é orientada pela força que o originou e por relações de desejo, medo, domínio ou barganha. Pode observar comunidades antes de agir, testar limites e explorar contradições; acordos devem ser tratados com cautela. O traço conhecido como “Forma Mutável” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Garras da Agonia e o recurso “Forma Mutável”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Demônio da Dor é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Encarnado e sua categoria “Infernal” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Dem%C3%B4nio%20da%20Dor%20Encarnado%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Demônio da Dor no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Demônio da Dor no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fiend/Bone_Devil_A1_Large_Scale200_Fiend_01.webp"
       }
     },
     {
@@ -4404,7 +4466,8 @@
         "behaviorLore": "Cria Infernal Mascarada costuma ser encontrado em ruínas, santuários clandestinos e comunidades tomadas por cultos. Sua conduta é orientada pela força que o originou e por relações de desejo, medo, domínio ou barganha. Pode observar comunidades antes de agir, testar limites e explorar contradições; acordos devem ser tratados com cautela. O traço conhecido como “Origem Incerta” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Promessa Oportuna e o recurso “Origem Incerta”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Cria Infernal Mascarada é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Encarnado e sua categoria “Infernal” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Cria%20Infernal%20Mascarada%20Encarnado%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Cria Infernal Mascarada no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Cria Infernal Mascarada no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fiend/Dretch_A1_Small_Fiend_01.webp"
       }
     },
     {
@@ -4466,7 +4529,8 @@
         "behaviorLore": "Cria Infernal Língua de Cobre costuma ser encontrado em ruínas, santuários clandestinos e comunidades tomadas por cultos. Sua conduta é orientada pela força que o originou e por relações de desejo, medo, domínio ou barganha. Pode observar comunidades antes de agir, testar limites e explorar contradições; acordos devem ser tratados com cautela. O traço conhecido como “Astúcia Afiada” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Meia-Verdade e o recurso “Astúcia Afiada”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Cria Infernal Língua de Cobre é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Encarnado e sua categoria “Infernal” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Cria%20Infernal%20L%C3%ADngua%20de%20Cobre%20Encarnado%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Cria Infernal Língua de Cobre no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Cria Infernal Língua de Cobre no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fiend/Rakshasa_A1_Medium_Fiend_01.webp"
       }
     },
     {
@@ -4528,7 +4592,8 @@
         "behaviorLore": "Cria Infernal Sombra do Contrato costuma ser encontrado em ruínas, santuários clandestinos e comunidades tomadas por cultos. Sua conduta é orientada pela força que o originou e por relações de desejo, medo, domínio ou barganha. Pode observar comunidades antes de agir, testar limites e explorar contradições; acordos devem ser tratados com cautela. O traço conhecido como “Pacto Imprevisível” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Contrato Falso e o recurso “Pacto Imprevisível”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Cria Infernal Sombra do Contrato é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Encarnado e sua categoria “Infernal” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Cria%20Infernal%20Sombra%20do%20Contrato%20Encarnado%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Cria Infernal Sombra do Contrato no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Cria Infernal Sombra do Contrato no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Fiend/Dark_Prince_Demon_A1_Large_Scale200_Fiend_01.webp"
       }
     },
     {
@@ -4589,7 +4654,8 @@
         "behaviorLore": "Trepadeira de Cemitério costuma ser encontrado em campos de batalha esquecidos, cemitérios e lugares marcados pela Ronda Eterna. Seu ciclo pode depender de luz, umidade, solo, matéria orgânica ou passagem de criaturas. Muitas formas vegetais permanecem imóveis por longos períodos e só reagem quando alimento, vibração ou ameaça alcança sua área. O traço conhecido como “Raiz Sepulcral” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Cipó Enredador e o recurso “Raiz Sepulcral”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Trepadeira de Cemitério é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Flora e sua categoria “Flora” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Trepadeira%20de%20Cemit%C3%A9rio%20Flora%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Trepadeira de Cemitério no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Trepadeira de Cemitério no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Plant/Shambling_Mound_A1_Large_Plant_01.webp"
       }
     },
     {
@@ -4650,7 +4716,8 @@
         "behaviorLore": "Fungo do Musgo Negro costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Seu ciclo pode depender de luz, umidade, solo, matéria orgânica ou passagem de criaturas. Muitas formas vegetais permanecem imóveis por longos períodos e só reagem quando alimento, vibração ou ameaça alcança sua área. O traço conhecido como “Colônia Tóxica” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Nuvem de Gases e o recurso “Colônia Tóxica”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Fungo do Musgo Negro é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Flora e sua categoria “Flora” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Fungo%20do%20Musgo%20Negro%20Flora%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Fungo do Musgo Negro no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Fungo do Musgo Negro no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Plant/Violet_Fungus_A1_Medium_Plant_01.webp"
       }
     },
     {
@@ -4712,7 +4779,8 @@
         "behaviorLore": "Quimera Ritualística costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Não existe garantia de comportamento estável ou de uma espécie organizada. Seus hábitos podem ser consequência de experimentos, deformações ou rituais; observar padrões individuais é mais seguro do que supor instintos comuns. O traço conhecido como “Corpo Impossível” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Garras Cruzadas e o recurso “Corpo Impossível”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Quimera Ritualística é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Monstruosidade e sua categoria “Monstruosidade” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Quimera%20Ritual%C3%ADstica%20Monstruosidade%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Quimera Ritualística no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Quimera Ritualística no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Monstrosity/Chimera_A1_Large_Scale200_Monstrosity_01.webp"
       }
     },
     {
@@ -4774,7 +4842,8 @@
         "behaviorLore": "Cão de Carne Costurada costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Não existe garantia de comportamento estável ou de uma espécie organizada. Seus hábitos podem ser consequência de experimentos, deformações ou rituais; observar padrões individuais é mais seguro do que supor instintos comuns. O traço conhecido como “Faro de Sangue” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Mordida Costurada e o recurso “Faro de Sangue”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Cão de Carne Costurada é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Monstruosidade e sua categoria “Monstruosidade” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=C%C3%A3o%20de%20Carne%20Costurada%20Monstruosidade%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Cão de Carne Costurada no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Cão de Carne Costurada no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Monstrosity/Death_Dog_A1_Medium_Scale130_Monstrosity_01.webp"
       }
     },
     {
@@ -4836,7 +4905,8 @@
         "behaviorLore": "Golem de Portão costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Não possui necessariamente fome, sono ou reprodução. Mantém-se por uma ordem, vínculo, mecanismo ou fonte de energia; fora de combate, pode patrulhar rotas fixas, repetir tarefas ou permanecer inerte até detectar uma condição de ativação. O traço conhecido como “Ordem de Guarda” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Punho de Pedra e o recurso “Ordem de Guarda”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é cumprir a ordem ou protocolo que o anima.",
         "originLore": "Golem de Portão é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Objeto e sua categoria “Construto” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Golem%20de%20Port%C3%A3o%20Objeto%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Golem de Portão no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Golem de Portão no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Creatures/Construct/Stone_Golem_A1_Large_Construct_01.webp"
       }
     },
     {
@@ -4898,7 +4968,8 @@
         "behaviorLore": "Acólito de Ftinó costuma ser encontrado em ruínas, santuários clandestinos e comunidades tomadas por cultos. Sua rotina é atravessada por doutrina, hierarquia, segredo e obrigações com o grupo. Pode levar vida aparentemente comum, recrutar discretamente e interpretar acontecimentos cotidianos como sinais de sua crença. O traço conhecido como “Ritos de Pestilência” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Adaga Ritual e o recurso “Ritos de Pestilência”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é buscar posição, proteger aliados ou cumprir seu objetivo.",
         "originLore": "Acólito de Ftinó é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Cultista” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Ac%C3%B3lito%20de%20Ftin%C3%B3%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Acólito de Ftinó no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Acólito de Ftinó no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Cultists/Cultist_Acolyte_A1_Dagger_01.webp"
       }
     },
     {
@@ -4960,7 +5031,8 @@
         "behaviorLore": "Devoto de Téfra costuma ser encontrado em ruínas, santuários clandestinos e comunidades tomadas por cultos. Sua rotina é atravessada por doutrina, hierarquia, segredo e obrigações com o grupo. Pode levar vida aparentemente comum, recrutar discretamente e interpretar acontecimentos cotidianos como sinais de sua crença. O traço conhecido como “Marca da Queimada” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Golpe de Machado e o recurso “Marca da Queimada”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é buscar posição, proteger aliados ou cumprir seu objetivo.",
         "originLore": "Devoto de Téfra é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Cultista” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Devoto%20de%20T%C3%A9fra%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Devoto de Téfra no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Devoto de Téfra no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Cultists/Cultist_Zealot_A1_Cat_o_Nine_Tails_01.webp"
       }
     },
     {
@@ -5022,7 +5094,8 @@
         "behaviorLore": "Ritualista de Pacto costuma ser encontrado em ruínas, santuários clandestinos e comunidades tomadas por cultos. Sua rotina é atravessada por doutrina, hierarquia, segredo e obrigações com o grupo. Pode levar vida aparentemente comum, recrutar discretamente e interpretar acontecimentos cotidianos como sinais de sua crença. O traço conhecido como “Estudioso de Promessas” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Traçar Círculo e o recurso “Estudioso de Promessas”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é buscar posição, proteger aliados ou cumprir seu objetivo.",
         "originLore": "Ritualista de Pacto é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Cultista” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Ritualista%20de%20Pacto%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Ritualista de Pacto no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Ritualista de Pacto no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Cultists/Cultist_Robed_A1_Book_01.webp"
       }
     },
     {
@@ -5084,7 +5157,8 @@
         "behaviorLore": "Arcanista de Eixo costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Sua rotina é atravessada por doutrina, hierarquia, segredo e obrigações com o grupo. Pode levar vida aparentemente comum, recrutar discretamente e interpretar acontecimentos cotidianos como sinais de sua crença. O traço conhecido como “Leitura de Eixo” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Analisar Manifestação e o recurso “Leitura de Eixo”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é buscar posição, proteger aliados ou cumprir seu objetivo.",
         "originLore": "Arcanista de Eixo é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Cultista” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Arcanista%20de%20Eixo%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Arcanista de Eixo no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Arcanista de Eixo no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Cultists/Cultist_Mage_A1_Staff_Magic_01.webp"
       }
     },
     {
@@ -5146,7 +5220,8 @@
         "behaviorLore": "Pregador do Culto Urbano costuma ser encontrado em ruínas, santuários clandestinos e comunidades tomadas por cultos. Sua rotina é atravessada por doutrina, hierarquia, segredo e obrigações com o grupo. Pode levar vida aparentemente comum, recrutar discretamente e interpretar acontecimentos cotidianos como sinais de sua crença. O traço conhecido como “Recrutador” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Discurso de Convocação e o recurso “Recrutador”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é buscar posição, proteger aliados ou cumprir seu objetivo.",
         "originLore": "Pregador do Culto Urbano é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Cultista” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Pregador%20do%20Culto%20Urbano%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Pregador do Culto Urbano no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Pregador do Culto Urbano no Wikimedia Commons",
+        "portraitImage": "https://raw.githubusercontent.com/rosaalvesfabricio-stack/Fichas-cicatrizes/main/public/fichas/inimigos/tokens-fa/FA_Tokens_Webp/Adversaries/Cultists/Cultist_Preacher_A1_Magic_01.webp"
       }
     }
   ],
