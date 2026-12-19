@@ -3433,7 +3433,7 @@ function getCombatCatalogEntries(): CombatCatalogOption[] {
       name,
       kind: "Ataque" as const,
       source: "Armas • Manual v0.9",
-      damageFormula: isMeleeOrThrown ? damage.replace(/\s/g, "") + "+BD" : damage.replace(/\\s/g, ""),
+      damageFormula: isMeleeOrThrown ? damage.replace(/\s/g, "") + "+BD" : damage.replace(/\s/g, ""),
       rangeMeters,
       damageType,
       description: "Dano base: " + damage + ". Traços: " + traits + ". " + (isMeleeOrThrown ? "Arma corpo a corpo/arremesso: soma BD ao dano, conforme o Manual v0.9." : "Arma de distância: normalmente não soma BD, conforme o Manual v0.9.")
@@ -3448,7 +3448,7 @@ function getCombatCatalogEntries(): CombatCatalogOption[] {
       name: power.name,
       kind: "Magia" as const,
       source: power.tradition,
-      damageFormula: damageMatch ? damageMatch[1].replace(/\\s/g, "") : "",
+      damageFormula: damageMatch ? damageMatch[1].replace(/\s/g, "") : "",
       rangeMeters: distanceMatch ? Number(distanceMatch[1].replace(",", ".")) : /toque/i.test(effect) ? 0 : 0,
       damageType: damageMatch?.[2] || "",
       description: power.tierOrDomain + " • Custo: " + power.cost + ". " + effect
