@@ -7194,6 +7194,17 @@ function buildCreatureImagePrompt(enemy: EnemyPreset, lore: EnemyLore): string {
   return "Arte de token para RPG de fantasia sombria do cenário Cicatrizes. Criatura: " + enemy.name + ". Tipo: " + (enemy.creatureType || enemy.classification) + ". Aparência: " + lore.description + " Postura: " + lore.behavior + ". Corpo inteiro visto diretamente de cima (top-down 90 graus, câmera ortográfica, sem perspectiva isométrica), pose legível, anatomia coerente e silhueta clara. Personagem centralizado, ocupando a maior parte do quadro, estilo semi-realista pintado, fantasia medieval sombria, detalhes nítidos. Fundo totalmente transparente, sem círculo, base, moldura, sombra projetada, texto, letras, interface, cenário ou partes cortadas. PNG com transparência, legível quando reduzido ao tamanho de um token de mesa.";
 }
 
+function applyEnemyLoreToSheet(sheet: CicatrizesCharacter, enemy: EnemyPreset): CicatrizesCharacter {
+  const lore=buildEnemyLore(enemy);
+  sheet.notes.creatureDescription=sheet.notes.creatureDescription||lore.description;
+  sheet.notes.creatureNature=sheet.notes.creatureNature||lore.nature;
+  sheet.notes.creatureBehavior=sheet.notes.creatureBehavior||lore.behavior;
+  sheet.notes.creatureOrigin=sheet.notes.creatureOrigin||lore.origin;
+  sheet.notes.creatureTactics=sheet.notes.creatureTactics||lore.tactics;
+  sheet.notes.imagePrompt=sheet.notes.imagePrompt||buildCreatureImagePrompt(enemy,lore);
+  return sheet;
+}
+
 function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
   const sheet = createBlankCharacter("Personalizada");
   const savedPortrait = (enemy as EnemyPreset & { portraitImage?: string }).portraitImage || "";
@@ -7328,7 +7339,7 @@ async function saveBestiaryPortrait() {
 }
 async function spawnBestiaryCreature() {
   if(playerRole!=="GM"||!obrReady||!selectedBestiaryDocument)return;
-  const doc=selectedBestiaryDocument,sheet=doc.character?hydrateCharacter(doc.character):createEnemyCharacter(doc.enemy);
+  const doc=selectedBestiaryDocument,sheet=applyEnemyLoreToSheet(doc.character?hydrateCharacter(doc.character):createEnemyCharacter(doc.enemy),doc.enemy);
   const portrait=String(bestiaryPortraitDraft||sheet.notes.portraitImage||doc.enemy.portraitImage||"");
   if(!portrait||/rosaalvesfabricio-stack\.github\.io\/Fichas-cicatrizes\/tokens\/.*\.svg/i.test(portrait)){
     showSimpleToast("Imagem necessária","Importe um PNG/WebP do Forgotten Adventures para a biblioteca Owlbear ou selecione uma imagem já enviada.");
