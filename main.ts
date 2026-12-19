@@ -3425,7 +3425,7 @@ function getCombatCatalogEntries(): CombatCatalogOption[] {
 }
 
 function getCombatCatalogSkillValue(entry: CombatCatalogOption): number {
-  const normalize = (value: string) => value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
+  const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   if (entry.kind === "Ataque") {
     const weaponCraft = character.crafts.find(craft => normalize(craft.name) === normalize(entry.name));
     return weaponCraft ? getCraftTotal(weaponCraft, character) : 0;
