@@ -770,7 +770,8 @@ function initOwlbearSDK() {
         HP_EDITOR_POPOVER_ID,
         `${EXT_ID}/attack-popover`,
         `${EXT_ID}/mesa-popover`,
-        `${EXT_ID}/my-characters-popover`
+        `${EXT_ID}/my-characters-popover`,
+        `${EXT_ID}/bestiary-popover`
       ];
       for (const popoverId of popoverIds) {
         void OBR.popover.close(popoverId).catch(() => {
@@ -835,7 +836,7 @@ function initOwlbearSDK() {
     // Atalho da Mesa permanece separado da navegação da ficha.
     // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
     const openedTab = new URLSearchParams(window.location.search).get("tab");
-    if (openedTab !== "mesa" && openedTab !== "meus-personagens") {
+    if (openedTab !== "mesa" && openedTab !== "meus-personagens" && openedTab !== "bestiary") {
       await OBR.tool.create({
         id: `${EXT_ID}/mesa-shortcut`,
         icons: [{ icon: iconUrl, label: "Abrir Mesa Cicatrizes" }],
@@ -847,6 +848,25 @@ function initOwlbearSDK() {
             url: mesaUrl.toString(),
             width: 1600,
             height: 1400,
+            anchorElementId: elementId,
+            anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+            transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
+          });
+          return false;
+        }
+      });
+    }
+
+    // Janela independente do bestiário, disponível somente para o Mestre.
+    if (playerRole === "GM" && openedTab !== "bestiary") {
+      await OBR.tool.create({
+        id: `${EXT_ID}/bestiary-shortcut`,
+        icons: [{ icon: iconUrl, label: "Bestiário Cicatrizes" }],
+        onClick(_context, elementId) {
+          const url = new URL("./index.html", window.location.href);
+          url.searchParams.set("tab", "bestiary");
+          void OBR.popover.open({
+            id: `${EXT_ID}/bestiary-popover`, url: url.toString(), width: 1180, height: 900,
             anchorElementId: elementId,
             anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
             transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
@@ -6869,10 +6889,7 @@ function renderTabMestre(): string {
       <label class="hp-bar-setting"><input type="checkbox" data-show-hp-bar="${t.id}" ${s.showHpBar?"checked":""}/><span><strong>Barra ativa</strong><small>Exibir no mapa</small></span></label>
       <label class="hp-bar-setting"><input type="checkbox" data-hide-hp-bar="${t.id}" ${s.hideHpBarForPlayers?"checked":""}/><span><strong>Ocultar dos jogadores</strong><small>Somente Mestre vê</small></span></label></div>`;
   }).join("");
-  return `
-    <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">SALVAR TOKEN NO BESTIÁRIO</h2><p class="section-sub">Selecione exatamente um token NPC no mapa e salve uma cópia completa da ficha na pasta public/fichas/inimigos do GitHub.</p></div><span class="panel-tag">SOMENTE MESTRE</span></div><div class="panel-actions"><button id="btn-save-selected-bestiary" type="button" class="btn btn-amber">Salvar token selecionado no GitHub</button></div><p class="section-sub">A ficha original do token não será alterada. Se já existir uma ficha com o mesmo nome, um sufixo será acrescentado.</p></section>
-    <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">IMPORTAR FICHAS DO BESTIÁRIO</h2><p class="section-sub">Importação exclusiva do Mestre. Selecione uma ficha e os tokens NPC de destino.</p></div><span class="panel-tag" id="gm-enemy-total">${bestiaryEntries.length} FICHAS</span></div><div class="field-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label class="field-group"><span>PESQUISAR FICHA</span><input id="gm-enemy-search" type="search" placeholder="Nome, criatura ou termo..." autocomplete="off" /></label><label class="field-group"><span>CATEGORIA</span><select id="gm-enemy-category"><option value="Todos">Todas</option><option value="Soldado">Soldados</option><option value="Civil">Civis e profissionais</option><option value="Povo">Povos de Filly</option><option value="Besta">Bestas</option><option value="Vagante">Vagantes</option><option value="Encarnado">Encarnados</option><option value="Feérico">Feéricos</option><option value="Infernal">Infernais</option><option value="Flora">Flora</option><option value="Monstruosidade">Monstruosidades</option><option value="Construto">Construtos</option><option value="Cultista">Cultistas e conjuradores</option><option value="Personalizada">Personalizadas</option></select></label><label class="field-group"><span>TIPO DE CRIATURA</span><select id="gm-enemy-type"><option value="Todos">Todos os tipos</option><option value="Dracos">Dracos</option><option value="Humanoides">Humanoides</option><option value="Falna">Falna</option><option value="Vagante">Vagante</option><option value="Encarnado">Encarnado</option><option value="Feérico">Feérico</option><option value="Flora">Flora</option><option value="Monstruosidade">Monstruosidade</option><option value="Objeto">Objeto</option><option value="Não classificado">Sem classificação</option></select></label><label class="field-group"><span>CALAMIDADE</span><select id="gm-enemy-calamity"><option value="Todos">Todas</option><option value="Menor">Menor</option><option value="Maior">Maior</option><option value="Avançada">Avançada</option><option value="Superior">Superior</option><option value="Desgraça">Desgraça</option><option value="Não classificada">Não classificada</option><option value="Não especificada">Não especificada</option></select></label></div><div class="panel-actions" style="margin-top:8px;align-items:center"><span id="gm-enemy-count">${bestiaryEntries.length} de ${bestiaryEntries.length} fichas encontradas</span><button id="btn-clear-bestiary-filters" type="button" class="btn btn-dark">Limpar filtros</button></div><div class="field-grid" style="margin-top:10px"><label class="field-group"><span>FICHA DO BESTIÁRIO</span><select id="gm-enemy-preset">${enemyOptions}</select></label></div><div class="derived-list" style="max-height:240px;overflow-y:auto;margin-top:10px">${importTargets || '<p class="section-sub">Nenhum token NPC disponível. Marque um token como NPC ou crie um novo token.</p>'}</div><div class="panel-actions" style="margin-top:12px"><button id="btn-import-bestiary" type="button" class="btn btn-amber">Importar ficha para tokens selecionados</button></div><p class="section-sub">A importação substitui fichas NPC selecionadas. Tokens marcados como Jogador nunca são sobrescritos.</p></section>
-    <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">CONTROLE DAS FICHAS</h2><p class="section-sub">Classifique tokens e controle a exibição das barras de vida.</p></div><button id="btn-refresh-gm" type="button" class="btn btn-dark">↻ Atualizar</button></div>
+  return `    <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">CONTROLE DAS FICHAS</h2><p class="section-sub">Classifique tokens e controle a exibição das barras de vida.</p></div><button id="btn-refresh-gm" type="button" class="btn btn-dark">↻ Atualizar</button></div>
     <div class="derived-list">${tokenRows||'<p class="section-sub">Nenhuma ficha vinculada à cena.</p>'}</div>
     <label class="hp-bar-setting" style="margin-top:10px"><input id="setting-hide-hp-bars" type="checkbox" ${hideHpBarsForPlayers?"checked":""}/><span><strong>Ocultar todas as barras dos jogadores</strong><small>O Mestre continua vendo as barras locais.</small></span></label></section>
     <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">REGISTRO DE ALTERAÇÕES — MESTRE</h2><p class="section-sub">Histórico de modificações nas fichas.</p></div><button id="btn-clear-audit" type="button" class="btn btn-dark">Limpar histórico</button></div>
@@ -6895,24 +6912,6 @@ async function saveGmSheetSetting(tokenId:string, patch:Partial<CicatrizesCharac
 function bindTabMestreEvents() {
   if(playerRole!=="GM")return;
   document.getElementById("btn-refresh-gm")?.addEventListener("click",()=>void refreshSceneTokens());
-  document.getElementById("btn-import-bestiary")?.addEventListener("click",()=>void importBestiaryEnemy());
-  document.getElementById("btn-save-selected-bestiary")?.addEventListener("click",()=>void saveSelectedTokenToBestiary());
-  document.getElementById("gm-enemy-search")?.addEventListener("input",()=>refreshBestiarySelect());
-  document.getElementById("gm-enemy-category")?.addEventListener("change",()=>refreshBestiarySelect());
-  document.getElementById("gm-enemy-type")?.addEventListener("change",()=>refreshBestiarySelect());
-  document.getElementById("gm-enemy-calamity")?.addEventListener("change",()=>refreshBestiarySelect());
-  document.getElementById("btn-clear-bestiary-filters")?.addEventListener("click",()=>{
-    const search=document.getElementById("gm-enemy-search") as HTMLInputElement|null;
-    const category=document.getElementById("gm-enemy-category") as HTMLSelectElement|null;
-    const creatureType=document.getElementById("gm-enemy-type") as HTMLSelectElement|null;
-    const calamity=document.getElementById("gm-enemy-calamity") as HTMLSelectElement|null;
-    if(search)search.value="";
-    if(category)category.value="Todos";
-    if(creatureType)creatureType.value="Todos";
-    if(calamity)calamity.value="Todos";
-    refreshBestiarySelect();
-  });
-  void loadDynamicBestiaryOptions();
   const globalHide=document.getElementById("setting-hide-hp-bars") as HTMLInputElement|null;
   globalHide?.addEventListener("change",async()=>{
     hideHpBarsForPlayers=globalHide.checked;
