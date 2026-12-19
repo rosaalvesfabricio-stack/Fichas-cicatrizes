@@ -836,7 +836,7 @@ function initOwlbearSDK() {
     OBR.party.onChange(() => void refreshRoomPlayers());
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
-    const iconUrl = new URL("./icon.svg?v=0.9.51", window.location.href).href;
+    const iconUrl = new URL("./icon.svg?v=0.9.52", window.location.href).href;
 
     // Atalho da Mesa permanece separado da navegação da ficha.
     // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
