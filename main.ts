@@ -6670,7 +6670,8 @@ function bestiaryTokenImage(enemy: EnemyPreset): string {
 
 function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
   const sheet = createBlankCharacter("Personalizada");
-  sheet.notes.portraitImage = bestiaryTokenImage(enemy);
+  const savedPortrait = (enemy as EnemyPreset & { portraitImage?: string }).portraitImage || "";
+  sheet.notes.portraitImage = savedPortrait || bestiaryTokenImage(enemy);
   sheet.name = enemy.name;
   sheet.player = "";
   sheet.characterType = "NPC";
