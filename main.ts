@@ -770,14 +770,16 @@ function initOwlbearSDK() {
         HP_EDITOR_POPOVER_ID,
         `${EXT_ID}/attack-popover`,
         `${EXT_ID}/mesa-popover`,
-        `${EXT_ID}/my-characters-popover`,
-        `${EXT_ID}/bestiary-popover`
+        `${EXT_ID}/my-characters-popover`
       ];
       for (const popoverId of popoverIds) {
         void OBR.popover.close(popoverId).catch(() => {
           // Ignora popovers que já foram fechados pelo próprio Owlbear.
         });
       }
+      void OBR.modal.close(`${EXT_ID}/bestiary-modal`).catch(() => {
+        // Ignora a janela do bestiário quando ela já estiver fechada.
+      });
     });
 
     // manifest.json define limites máximos; a Action API ajusta o tamanho
@@ -865,11 +867,11 @@ function initOwlbearSDK() {
         onClick(_context, elementId) {
           const url = new URL("./index.html", window.location.href);
           url.searchParams.set("tab", "bestiary");
-          void OBR.popover.open({
-            id: `${EXT_ID}/bestiary-popover`, url: url.toString(), width: 1180, height: 900,
-            anchorElementId: elementId,
-            anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
-            transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
+          void OBR.modal.open({
+            id: `${EXT_ID}/bestiary-modal`,
+            url: url.toString(),
+            width: 1420,
+            height: 900
           });
           return false;
         }
@@ -6636,8 +6638,39 @@ function renderTabMesa(): string {
 }
 
 
+function bestiaryTokenImage(enemy: EnemyPreset): string {
+  const extra = enemy as EnemyPreset & { creatureType?: string; category?: string };
+  const type = String(extra.creatureType || MANUAL_ENEMY_METADATA[enemy.id]?.creatureType || enemy.classification || "").toLowerCase();
+  const category = String(extra.category || MANUAL_ENEMY_METADATA[enemy.id]?.category || "").toLowerCase();
+  const title = String(enemy.name || "Criatura");
+  const initials = title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+  let glyph = "";
+  if (/vagante|morto|zumbi|esqueleto|undead/.test(type + " " + category)) {
+    glyph = '<path d="M-24 -8 Q-24 -31 0 -31 Q24 -31 24 -8 L19 19 Q0 34 -19 19Z" fill="#c6b89b" stroke="#4c3b2c" stroke-width="3"/><circle cx="-9" cy="-6" r="5" fill="#211c1a"/><circle cx="9" cy="-6" r="5" fill="#211c1a"/><path d="M-10 13H10M-6 8V18M0 8V18M6 8V18" stroke="#211c1a" stroke-width="3"/>';
+  } else if (/flora|planta|vegetal/.test(type + " " + category)) {
+    glyph = '<path d="M0 22 C-5 3 -5 -14 0 -25 C8 -8 7 8 0 22Z" fill="#73915a" stroke="#d0b16c" stroke-width="2"/><path d="M-2 8 C-29 7 -34 -12 -25 -23 C-8 -20 -1 -7 -2 8Z M3 3 C23 -3 31 -20 25 -29 C8 -26 1 -11 3 3Z" fill="#577b4b" stroke="#d0b16c" stroke-width="2"/><circle cy="-28" r="8" fill="#c58a49" stroke="#f0d39a" stroke-width="2"/>';
+  } else if (/draco|drag|wyvern/.test(type + " " + category)) {
+    glyph = '<path d="M0 -25 C-8 -16 -9 -5 -7 9 L0 25 L7 9 C9 -5 8 -16 0 -25Z" fill="#8b4b3f" stroke="#d9ad6b" stroke-width="2"/><path d="M-5 -9 Q-34 -35 -35 -5 Q-23 1 -8 8 Q-24 5 -31 20 Q-12 21 -2 12 M5 -9 Q34 -35 35 -5 Q23 1 8 8 Q24 5 31 20 Q12 21 2 12" fill="#9c5544" stroke="#d9ad6b" stroke-width="2"/><path d="M0 20 Q-7 31 -1 37 Q5 31 0 20" fill="none" stroke="#d9ad6b" stroke-width="3"/>';
+  } else if (/falna|animal|besta|monstruosidade/.test(type + " " + category)) {
+    glyph = '<ellipse cx="0" cy="0" rx="13" ry="24" fill="#8b765d" stroke="#e0c18a" stroke-width="2"/><circle cx="0" cy="-23" r="11" fill="#a58a68" stroke="#e0c18a" stroke-width="2"/><path d="M-9 -29L-16 -39L-3 -34 M9 -29L16 -39L3 -34 M-9 -2L-22 8L-25 20 M9 -2L22 8L25 20 M-7 15L-15 29 M7 15L15 29 M0 22Q-14 35 -23 28" fill="none" stroke="#e0c18a" stroke-width="4" stroke-linecap="round"/><circle cx="-4" cy="-24" r="2" fill="#211c1a"/><circle cx="4" cy="-24" r="2" fill="#211c1a"/>';
+  } else if (/encarnado|infernal|elemental/.test(type + " " + category)) {
+    glyph = '<path d="M0 -35 C-8 -20 -24 -11 -22 8 C-20 26 -8 34 0 34 C17 34 27 20 23 5 C20 -7 10 -13 11 -26 C4 -21 2 -14 3 -8 C-8 -13 -7 -25 0 -35Z" fill="#b64e36" stroke="#e4b46c" stroke-width="2"/><path d="M0 18 C-9 8 -5 -3 2 -12 C2 -2 14 2 11 12 C9 19 4 22 0 18Z" fill="#f0c27a"/>';
+  } else if (/fe[eé]rico|fada/.test(type + " " + category)) {
+    glyph = '<path d="M0 -8 Q-31 -38 -30 -5 Q-24 12 -3 10 Q-30 33 -12 35 Q0 30 0 12 Q12 30 24 35 Q30 12 3 10 Q24 12 30 -5 Q31 -38 0 -8Z" fill="#7f8d78" stroke="#e6c47d" stroke-width="2"/><circle cy="-4" r="7" fill="#e7cf91"/>';
+  } else if (/construto|objeto|golem/.test(type + " " + category)) {
+    glyph = '<path d="M0 -31L24 -17L24 17L0 31L-24 17L-24 -17Z" fill="#777b7b" stroke="#e1bd79" stroke-width="3"/><path d="M-12 -9H12M-12 2H12M-7 13H7" stroke="#292b2b" stroke-width="4"/><circle cx="0" cy="-18" r="4" fill="#d9a64e"/>';
+  } else if (/cultista|humanoide|soldado|civil|povo/.test(type + " " + category)) {
+    glyph = '<path d="M0 -29 Q-18 -29 -18 -10 L-14 1 L-25 14 L-22 29 H22 L25 14 L14 1 L18 -10 Q18 -29 0 -29Z" fill="#74706a" stroke="#d7b577" stroke-width="2"/><path d="M-20 -11Q0 -34 20 -11L16 -2H-16Z" fill="#9b7951" stroke="#e4c38b" stroke-width="2"/><circle cy="-10" r="5" fill="#252321"/><path d="M-7 9H7" stroke="#d7b577" stroke-width="2"/>';
+  } else {
+    glyph = '<circle r="24" fill="#686765" stroke="#d7b577" stroke-width="3"/><path d="M-13 -4H13M0 -17V17" stroke="#292725" stroke-width="4"/>';
+  }
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100"><defs><radialGradient id="bg"><stop offset="0" stop-color="#393431"/><stop offset="1" stop-color="#111111"/></radialGradient></defs><circle cx="50" cy="50" r="48" fill="url(#bg)" stroke="#b88a4d" stroke-width="2"/><circle cx="50" cy="50" r="43" fill="none" stroke="#6d573a" stroke-width="1"/><path d="M50 7V15M50 85V93M7 50H15M85 50H93" stroke="#d4b178" stroke-width="1.5"/><g transform="translate(50 48) scale(0.88)">' + glyph + '</g><rect x="30" y="77" width="40" height="14" rx="5" fill="#171412" stroke="#b88a4d" stroke-width="1"/><text x="50" y="87" text-anchor="middle" font-family="Georgia,serif" font-size="8" font-weight="bold" fill="#e4c58f">' + initials + '</text></svg>';
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
 function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
   const sheet = createBlankCharacter("Personalizada");
+  sheet.notes.portraitImage = bestiaryTokenImage(enemy);
   sheet.name = enemy.name;
   sheet.player = "";
   sheet.characterType = "NPC";
@@ -6725,7 +6758,7 @@ async function showBestiarySelection() {
   if(!id){selectedBestiaryDocument=null;bestiaryPortraitDraft="";if(name)name.textContent="Nenhuma ficha encontrada";if(image)image.hidden=true;if(empty)empty.hidden=false;if(spawn)spawn.disabled=true;return;}
   if(name)name.textContent="Carregando criatura…";
   try{const doc=await loadBestiaryDocument(id);if(!doc||doc.schemaVersion!==1||doc.enemy?.id!==id)throw new Error("Ficha não encontrada ou inválida.");selectedBestiaryDocument=doc;
-    const portrait=String(doc.character?.notes?.portraitImage||doc.enemy.portraitImage||"");bestiaryPortraitDraft=portrait;
+    const portrait=String(doc.character?.notes?.portraitImage||doc.enemy.portraitImage||bestiaryTokenImage(doc.enemy));bestiaryPortraitDraft=portrait;
     if(name)name.textContent=doc.enemy.name;if(meta)meta.textContent=[doc.enemy.classification,doc.enemy.creatureType||"Tipo não informado",doc.enemy.category||"Categoria não informada","Calamidade: "+doc.enemy.calamity].join(" • ");
     if(url)url.value=portrait.startsWith("http")?portrait:"";if(image){image.src=portrait;image.hidden=!portrait;}if(empty)empty.hidden=Boolean(portrait);if(spawn)spawn.disabled=!portrait;
     const status=document.getElementById("bestiary-portrait-status");if(status)status.textContent=portrait?"Retrato carregado. O token usará esta mesma imagem.":"Esta ficha ainda não possui retrato. Escolha uma imagem antes de spawnar.";
@@ -6733,7 +6766,7 @@ async function showBestiarySelection() {
 }
 function setBestiaryPortraitDraft(value: string) {
   bestiaryPortraitDraft=value;const image=document.getElementById("bestiary-preview-img") as HTMLImageElement|null,empty=document.getElementById("bestiary-preview-empty"),spawn=document.getElementById("btn-spawn-bestiary") as HTMLButtonElement|null,url=document.getElementById("bestiary-portrait-url") as HTMLInputElement|null;
-  if(image){image.src=value;image.hidden=!value;}if(empty)empty.hidden=Boolean(value);const savedPortrait=String(selectedBestiaryDocument?.character?.notes?.portraitImage||selectedBestiaryDocument?.enemy.portraitImage||"");if(spawn)spawn.disabled=!value||value!==savedPortrait;if(url)url.value=value.startsWith("http")?value:"";
+  if(image){image.src=value;image.hidden=!value;}if(empty)empty.hidden=Boolean(value);const savedPortrait=String(selectedBestiaryDocument?.character?.notes?.portraitImage||selectedBestiaryDocument?.enemy.portraitImage||(selectedBestiaryDocument?bestiaryTokenImage(selectedBestiaryDocument.enemy):""));if(spawn)spawn.disabled=!value||value!==savedPortrait;if(url)url.value=value.startsWith("http")?value:"";
 }
 async function compressBestiaryPortrait(file: File): Promise<string> {
   if(!file.type.startsWith("image/"))throw new Error("Selecione um arquivo de imagem.");
@@ -6756,8 +6789,8 @@ async function saveBestiaryPortrait() {
 }
 async function spawnBestiaryCreature() {
   if(playerRole!=="GM"||!obrReady||!selectedBestiaryDocument)return;
-  const doc=selectedBestiaryDocument,sheet=doc.character?hydrateCharacter(doc.character):createEnemyCharacter(doc.enemy),portrait=String(sheet.notes.portraitImage||doc.enemy.portraitImage||"");
-  if(!portrait){showSimpleToast("Retrato ausente","Escolha e salve uma imagem no bestiário antes de spawnar.");return;}
+  const doc=selectedBestiaryDocument,sheet=doc.character?hydrateCharacter(doc.character):createEnemyCharacter(doc.enemy),portrait=String(sheet.notes.portraitImage||doc.enemy.portraitImage||bestiaryTokenImage(doc.enemy));
+  sheet.notes.portraitImage=portrait;
   const countInput=document.getElementById("bestiary-spawn-count") as HTMLInputElement|null,count=Math.max(1,Math.min(5,Math.floor(Number(countInput?.value)||1)));
   try{const probe=new Image();probe.crossOrigin="anonymous";await new Promise<void>((resolve,reject)=>{probe.onload=()=>resolve();probe.onerror=()=>reject(new Error("A imagem não pôde ser carregada. Use arquivo importado ou link com CORS habilitado."));probe.src=portrait;});
     const width=probe.naturalWidth||probe.width,height=probe.naturalHeight||probe.height;if(!width||!height)throw new Error("Dimensões do retrato inválidas.");
@@ -6771,7 +6804,7 @@ async function spawnBestiaryCreature() {
 }
 function bindBestiaryWindowEvents() {
   if(playerRole!=="GM"&&obrReady)return;
-  document.getElementById("btn-close-bestiary")?.addEventListener("click",()=>void OBR.popover.close("com.rosaalvesfabricio.cicatrizes/bestiary-popover"));
+  document.getElementById("btn-close-bestiary")?.addEventListener("click",()=>void OBR.modal.close(`${EXT_ID}/bestiary-modal`));
   document.getElementById("btn-bestiary-settings")?.addEventListener("click",()=>{
     const url=document.getElementById("discord-backend-url") as HTMLInputElement|null;
     const key=document.getElementById("bestiary-upload-key") as HTMLInputElement|null;
