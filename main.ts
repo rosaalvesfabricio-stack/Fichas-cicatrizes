@@ -1,4 +1,4 @@
-import OBR, { Item, buildCurve, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
+import OBR, { Item, buildCurve, buildImage, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
 import {
   CatalogItem,
   FEAT_CATALOG,
@@ -88,7 +88,8 @@ type TabId =
   | "grupo"
   | "meus-personagens"
   | "mesa"
-  | "mestre";
+  | "mestre"
+  | "bestiary";
 
 let currentTab: TabId = "base";
 let character: CicatrizesCharacter = loadLocalSheet();
@@ -142,7 +143,7 @@ type EnemyPreset = {
   attributes: Record<AttributeKey, number>; skills: Record<string, number>;
   crafts?: Array<[string, number]>; passives: Array<[string, string]>;
   actions: Array<[string, string]>; reactions?: Array<[string, string]>;
-  creatureType?: string; category?: string; description?: string;
+  creatureType?: string; category?: string; description?: string; portraitImage?: string;
 };
 const ENEMY_PRESET_OPTIONS = [
   ["lobo","Lobo"],["lobo-alfa","Lobo Alfa"],["urso","Urso"],["leao","Leão"],
@@ -272,7 +273,8 @@ document.addEventListener("DOMContentLoaded", () => {
   window.addEventListener("resize", syncResponsiveMode, { passive: true });
 
   const requestedTab = new URLSearchParams(window.location.search).get("tab");
-  if (requestedTab === "mesa" || requestedTab === "grupo" || requestedTab === "meus-personagens") {
+  if (requestedTab === "bestiary") document.body.classList.add("bestiary-window-mode");
+  if (requestedTab === "mesa" || requestedTab === "grupo" || requestedTab === "meus-personagens" || requestedTab === "bestiary") {
     currentTab = requestedTab;
     document.body.classList.toggle("group-window-mode", requestedTab === "grupo");
     document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((button) => {
@@ -768,7 +770,8 @@ function initOwlbearSDK() {
         HP_EDITOR_POPOVER_ID,
         `${EXT_ID}/attack-popover`,
         `${EXT_ID}/mesa-popover`,
-        `${EXT_ID}/my-characters-popover`
+        `${EXT_ID}/my-characters-popover`,
+        `${EXT_ID}/bestiary-popover`
       ];
       for (const popoverId of popoverIds) {
         void OBR.popover.close(popoverId).catch(() => {
@@ -803,7 +806,7 @@ function initOwlbearSDK() {
       playerName = await OBR.player.getName();
       playerId = await OBR.player.getId();
       updateGmButtonVisibility();
-      if (currentTab === "mesa" || currentTab === "mestre") renderTabContent();
+      if (currentTab === "mesa" || currentTab === "mestre" || currentTab === "bestiary") renderTabContent();
     } catch {
       // fallback
     }
@@ -833,7 +836,7 @@ function initOwlbearSDK() {
     // Atalho da Mesa permanece separado da navegação da ficha.
     // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
     const openedTab = new URLSearchParams(window.location.search).get("tab");
-    if (openedTab !== "mesa" && openedTab !== "meus-personagens") {
+    if (openedTab !== "mesa" && openedTab !== "meus-personagens" && openedTab !== "bestiary") {
       await OBR.tool.create({
         id: `${EXT_ID}/mesa-shortcut`,
         icons: [{ icon: iconUrl, label: "Abrir Mesa Cicatrizes" }],
@@ -854,9 +857,28 @@ function initOwlbearSDK() {
       });
     }
 
+    // Janela independente do bestiário, disponível somente para o Mestre.
+    if (playerRole === "GM" && openedTab !== "bestiary") {
+      await OBR.tool.create({
+        id: `${EXT_ID}/bestiary-shortcut`,
+        icons: [{ icon: iconUrl, label: "Bestiário Cicatrizes" }],
+        onClick(_context, elementId) {
+          const url = new URL("./index.html", window.location.href);
+          url.searchParams.set("tab", "bestiary");
+          void OBR.popover.open({
+            id: `${EXT_ID}/bestiary-popover`, url: url.toString(), width: 1180, height: 900,
+            anchorElementId: elementId,
+            anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+            transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
+          });
+          return false;
+        }
+      });
+    }
+
     // Biblioteca pessoal dos jogadores: botão próprio na barra de ferramentas,
     // ao lado do acesso principal à ficha. O GM não recebe este atalho.
-    if (playerRole !== "GM" && new URLSearchParams(window.location.search).get("tab") !== "meus-personagens") {
+    if (playerRole !== "GM" && openedTab !== "meus-personagens" && openedTab !== "bestiary") {
       await OBR.tool.create({
         id: `${EXT_ID}/my-characters-shortcut`,
         icons: [{ icon: iconUrl, label: "Meus Personagens" }],
@@ -1072,6 +1094,7 @@ function initOwlbearSDK() {
     }
     const sharedBackendUrl = meta[ROOM_BACKEND_URL_KEY];
     if (typeof sharedBackendUrl === "string" && /^https:\/\//i.test(sharedBackendUrl)) localStorage.setItem(STORAGE_BACKEND_URL, sharedBackendUrl.replace(/\/$/, ""));
+    if (currentTab === "bestiary") void loadDynamicBestiaryOptions();
     const storedGroups = meta[ROOM_SAVED_GROUPS_KEY];
     if (Array.isArray(storedGroups)) {
       savedGroupRosters = storedGroups as SavedGroupRoster[];
@@ -2291,6 +2314,7 @@ function bindTopbarEvents() {
       showSimpleToast("Integração Salva", "Endereço do backend e chave do bestiário atualizados neste navegador.");
       githubStatusCheckKey = "";
       void refreshGithubSaveStatus();
+      if (currentTab === "bestiary") void loadDynamicBestiaryOptions();
     }
     modal?.classList.add("hidden");
   });
@@ -2601,6 +2625,10 @@ function renderTabContent() {
     case "mestre":
       root.innerHTML = renderTabMestre();
       bindTabMestreEvents();
+      break;
+    case "bestiary":
+      root.innerHTML = renderBestiaryWindow();
+      bindBestiaryWindowEvents();
       break;
   }
 
@@ -6652,9 +6680,119 @@ function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
   sheet.hpCurrent = enemy.hp;
   sheet.showHpBar = false;
   sheet.hideHpBarForPlayers = true;
+  sheet.notes.portraitImage = enemy.portraitImage || "";
   sheet.notes.concept = "Classificação: " + enemy.classification + ". Tipo: " + (enemy.creatureType || "Não especificado") + ". Categoria: " + (enemy.category || "Personalizada") + ". Calamidade: " + enemy.calamity + ". Porte no bestiário: " + enemy.size + ".";
   sheet.notes.backstory = (enemy.description ? enemy.description + "\n\n" : "") + "Movimento original do bestiário: " + enemy.move + ". Defesa total original: " + enemy.defense + ". RD original: " + enemy.rd + ". Fonte: " + (enemy.creatureType ? "Catálogo ampliado baseado no Manual dos Mercenários v0.9 e no Livro de Cenário v0.5; características novas são conteúdo original de NPC." : "Manual dos Mercenários — Cicatrizes v0.9.") + " Características, ações e reações foram preservadas em Feitos por categoria.";
   return hydrateCharacter(sheet);
+}
+
+let selectedBestiaryDocument: (EnemyCatalogDocument & { character?: CicatrizesCharacter; savedAt?: string }) | null = null;
+let bestiaryPortraitDraft = "";
+function renderBestiaryWindow(): string {
+  if (!obrReady) return '<section class="panel-card"><p class="section-sub">Autenticando acesso ao bestiário...</p></section>';
+  if (playerRole !== "GM") return '<section class="panel-card"><h2 class="section-title">ACESSO RESTRITO</h2><p class="section-sub">O bestiário é exclusivo do Mestre.</p></section>';
+  const entries=getBestiaryOptions();
+  const options=entries.map(entry=>'<option value="'+escapeHtml(entry.id)+'">'+escapeHtml(entry.name)+'</option>').join("");
+  const targets=sceneTokens.filter(token=>!token.sheet||token.sheet.characterType==="NPC").map(token=>'<label class="hp-bar-setting"><input type="checkbox" data-enemy-target="'+escapeHtml(token.id)+'"/><span><strong>'+escapeHtml(token.name)+'</strong><small>'+(token.sheet?"NPC — ficha será substituída":"Sem ficha")+'</small></span></label>').join("");
+  return '<div class="bestiary-window"><header class="bestiary-window-header"><div><span class="bestiary-kicker">CICATRIZES • FERRAMENTAS DO MESTRE</span><h1 class="section-title">BESTIÁRIO</h1><p class="section-sub">Consulte, importe, atualize retratos e invoque criaturas diretamente na cena.</p></div><div class="bestiary-header-actions"><span class="panel-tag">SOMENTE MESTRE</span><button id="btn-bestiary-settings" class="btn btn-dark" type="button">⚙ Configurar GitHub</button><button id="btn-close-bestiary" class="btn-close-sheet" type="button">✕ Fechar</button></div></header>'+
+  '<section class="panel-card bestiary-search-panel"><div class="panel-header"><div><h2 class="section-title">CATÁLOGO DE CRIATURAS</h2><p class="section-sub">Pesquise por nome, categoria, tipo ou calamidade.</p></div><span class="panel-tag" id="gm-enemy-total">'+entries.length+' FICHAS</span></div>'+
+  '<div class="field-grid bestiary-filter-grid"><label class="field-group"><span>PESQUISAR FICHA</span><input id="gm-enemy-search" type="search" placeholder="Nome, criatura ou termo..." autocomplete="off"/></label>'+
+  '<label class="field-group"><span>CATEGORIA</span><select id="gm-enemy-category"><option value="Todos">Todas</option><option value="Soldado">Soldados</option><option value="Civil">Civis e profissionais</option><option value="Povo">Povos de Filly</option><option value="Besta">Bestas</option><option value="Vagante">Vagantes</option><option value="Encarnado">Encarnados</option><option value="Feérico">Feéricos</option><option value="Infernal">Infernais</option><option value="Flora">Flora</option><option value="Monstruosidade">Monstruosidades</option><option value="Construto">Construtos</option><option value="Cultista">Cultistas e conjuradores</option><option value="Personalizada">Personalizadas</option></select></label>'+
+  '<label class="field-group"><span>TIPO DE CRIATURA</span><select id="gm-enemy-type"><option value="Todos">Todos os tipos</option><option value="Dracos">Dracos</option><option value="Humanoides">Humanoides</option><option value="Falna">Falna</option><option value="Vagante">Vagante</option><option value="Encarnado">Encarnado</option><option value="Feérico">Feérico</option><option value="Flora">Flora</option><option value="Monstruosidade">Monstruosidade</option><option value="Objeto">Objeto</option><option value="Não classificado">Sem classificação</option></select></label>'+
+  '<label class="field-group"><span>CALAMIDADE</span><select id="gm-enemy-calamity"><option value="Todos">Todas</option><option value="Menor">Menor</option><option value="Maior">Maior</option><option value="Avançada">Avançada</option><option value="Superior">Superior</option><option value="Desgraça">Desgraça</option><option value="Não classificada">Não classificada</option><option value="Não especificada">Não especificada</option></select></label></div>'+
+  '<div class="panel-actions bestiary-filter-actions"><span id="gm-enemy-count">'+entries.length+' de '+entries.length+' fichas encontradas</span><button id="btn-clear-bestiary-filters" type="button" class="btn btn-dark">Limpar filtros</button></div>'+
+  '<div class="bestiary-workspace"><div class="bestiary-picker-column"><label class="field-group"><span>FICHA DO BESTIÁRIO</span><select id="gm-enemy-preset" size="12">'+options+'</select></label>'+
+  '<section class="panel-card bestiary-existing-import"><h3 class="section-title">IMPORTAR EM TOKENS EXISTENTES</h3><p class="section-sub">Substitui apenas NPCs marcados abaixo. Tokens de jogadores são protegidos.</p><div class="derived-list bestiary-target-list">'+(targets||'<p class="section-sub">Nenhum token NPC disponível.</p>')+'</div><button id="btn-import-bestiary" type="button" class="btn btn-dark">Importar nos tokens selecionados</button></section></div>'+
+  '<div class="bestiary-detail-column"><section class="panel-card bestiary-creature-preview"><div class="panel-header"><div><h2 id="bestiary-selected-name" class="section-title">Selecione uma criatura</h2><p id="bestiary-selected-meta" class="section-sub">A ficha e o retrato aparecerão aqui.</p></div></div>'+
+  '<div class="bestiary-preview-layout"><div class="bestiary-image-preview"><img id="bestiary-preview-img" alt="Retrato da criatura" hidden/><span id="bestiary-preview-empty">SEM RETRATO</span></div><div class="bestiary-portrait-editor">'+
+  '<label class="field-group"><span>IMAGEM DO TOKEN / RETRATO DO PERSONAGEM</span><input id="bestiary-portrait-url" type="url" placeholder="https://site.com/imagem.jpg"/></label>'+
+  '<div class="panel-actions"><label for="bestiary-portrait-file" class="btn btn-dark">Escolher imagem</label><input id="bestiary-portrait-file" type="file" accept="image/*" hidden/><button id="btn-bestiary-use-url" type="button" class="btn btn-dark">Pré-visualizar link</button></div>'+
+  '<div class="panel-actions"><button id="btn-bestiary-save-portrait" type="button" class="btn btn-amber">Salvar retrato na ficha</button><button id="btn-bestiary-remove-portrait" type="button" class="btn-danger-mini">Remover retrato</button></div><p id="bestiary-portrait-status" class="section-sub" role="status">A imagem salva será usada no retrato da ficha e no token spawnado.</p></div></div></section>'+
+  '<section class="panel-card bestiary-spawn-panel"><div class="panel-header"><div><h2 class="section-title">ADICIONAR À MESA</h2><p class="section-sub">Cria tokens NPC vinculados à ficha e usando exatamente o retrato salvo acima.</p></div><span class="panel-tag">SPAWN DIRETO</span></div>'+
+  '<div class="field-grid" style="grid-template-columns:minmax(120px,180px) 1fr;align-items:end"><label class="field-group"><span>QUANTIDADE</span><input id="bestiary-spawn-count" type="number" min="1" max="5" step="1" value="1"/></label><button id="btn-spawn-bestiary" type="button" class="btn btn-amber" disabled>✦ Spawnar criatura na mesa</button></div><p class="section-sub">Os tokens serão colocados próximos ao centro da sua visão. Cada um recebe uma ficha NPC independente.</p></section>'+
+  '<section class="panel-card bestiary-save-panel"><div class="panel-header"><div><h2 class="section-title">SALVAR TOKEN NO BESTIÁRIO</h2><p class="section-sub">Selecione exatamente um token NPC no mapa para criar uma cópia no catálogo do GitHub.</p></div></div><button id="btn-save-selected-bestiary" type="button" class="btn btn-dark">Salvar token selecionado no GitHub</button></section></div></div></section></div>';
+}
+async function loadBestiaryDocument(id: string): Promise<(EnemyCatalogDocument & { character?: CicatrizesCharacter; savedAt?: string }) | null> {
+  const backendUrl=(localStorage.getItem(STORAGE_BACKEND_URL)||"").trim().replace(/\/$/,"");
+  if(backendUrl){const response=await fetch(backendUrl+"/api/bestiary/"+encodeURIComponent(id),{cache:"no-cache"}).catch(()=>null);if(response?.ok)return await response.json();}
+  const staticResponse=await fetch(import.meta.env.BASE_URL+"fichas/inimigos/"+encodeURIComponent(id)+".json",{cache:"no-cache"}).catch(()=>null);
+  if(staticResponse?.ok)return await staticResponse.json();
+  return staticBestiaryEntries.find(entry=>entry.enemy.id===id)||null;
+}
+async function showBestiarySelection() {
+  const id=(document.getElementById("gm-enemy-preset") as HTMLSelectElement|null)?.value||"",name=document.getElementById("bestiary-selected-name"),meta=document.getElementById("bestiary-selected-meta");
+  const image=document.getElementById("bestiary-preview-img") as HTMLImageElement|null,empty=document.getElementById("bestiary-preview-empty"),url=document.getElementById("bestiary-portrait-url") as HTMLInputElement|null,spawn=document.getElementById("btn-spawn-bestiary") as HTMLButtonElement|null;
+  if(!id){selectedBestiaryDocument=null;bestiaryPortraitDraft="";if(name)name.textContent="Nenhuma ficha encontrada";if(image)image.hidden=true;if(empty)empty.hidden=false;if(spawn)spawn.disabled=true;return;}
+  if(name)name.textContent="Carregando criatura…";
+  try{const doc=await loadBestiaryDocument(id);if(!doc||doc.schemaVersion!==1||doc.enemy?.id!==id)throw new Error("Ficha não encontrada ou inválida.");selectedBestiaryDocument=doc;
+    const portrait=String(doc.character?.notes?.portraitImage||doc.enemy.portraitImage||"");bestiaryPortraitDraft=portrait;
+    if(name)name.textContent=doc.enemy.name;if(meta)meta.textContent=[doc.enemy.classification,doc.enemy.creatureType||"Tipo não informado",doc.enemy.category||"Categoria não informada","Calamidade: "+doc.enemy.calamity].join(" • ");
+    if(url)url.value=portrait.startsWith("http")?portrait:"";if(image){image.src=portrait;image.hidden=!portrait;}if(empty)empty.hidden=Boolean(portrait);if(spawn)spawn.disabled=!portrait;
+    const status=document.getElementById("bestiary-portrait-status");if(status)status.textContent=portrait?"Retrato carregado. O token usará esta mesma imagem.":"Esta ficha ainda não possui retrato. Escolha uma imagem antes de spawnar.";
+  }catch(error){selectedBestiaryDocument=null;bestiaryPortraitDraft="";if(name)name.textContent="Falha ao carregar ficha";if(meta)meta.textContent=error instanceof Error?error.message:"Não foi possível abrir a ficha.";if(image)image.hidden=true;if(empty)empty.hidden=false;if(spawn)spawn.disabled=true;}
+}
+function setBestiaryPortraitDraft(value: string) {
+  bestiaryPortraitDraft=value;const image=document.getElementById("bestiary-preview-img") as HTMLImageElement|null,empty=document.getElementById("bestiary-preview-empty"),spawn=document.getElementById("btn-spawn-bestiary") as HTMLButtonElement|null,url=document.getElementById("bestiary-portrait-url") as HTMLInputElement|null;
+  if(image){image.src=value;image.hidden=!value;}if(empty)empty.hidden=Boolean(value);const savedPortrait=String(selectedBestiaryDocument?.character?.notes?.portraitImage||selectedBestiaryDocument?.enemy.portraitImage||"");if(spawn)spawn.disabled=!value||value!==savedPortrait;if(url)url.value=value.startsWith("http")?value:"";
+}
+async function compressBestiaryPortrait(file: File): Promise<string> {
+  if(!file.type.startsWith("image/"))throw new Error("Selecione um arquivo de imagem.");
+  const source=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error("Não foi possível ler a imagem."));reader.onload=()=>resolve(String(reader.result||""));reader.readAsDataURL(file);});
+  const image=new Image();await new Promise<void>((resolve,reject)=>{image.onload=()=>resolve();image.onerror=()=>reject(new Error("Imagem inválida ou não suportada."));image.src=source;});
+  const max=700,scale=Math.min(1,max/Math.max(image.width,image.height)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+  const context=canvas.getContext("2d");if(!context)throw new Error("Não foi possível processar a imagem.");context.drawImage(image,0,0,canvas.width,canvas.height);
+  const result=canvas.toDataURL("image/jpeg",0.7);if(result.length>500000)throw new Error("Imagem muito grande após compressão. Escolha uma imagem menor.");return result;
+}
+async function saveBestiaryPortrait() {
+  if(playerRole!=="GM"||!selectedBestiaryDocument)return;
+  const status=document.getElementById("bestiary-portrait-status"),button=document.getElementById("btn-bestiary-save-portrait") as HTMLButtonElement|null;
+  const backendUrl=(localStorage.getItem(STORAGE_BACKEND_URL)||"").trim().replace(/\/$/,""),key=(localStorage.getItem(STORAGE_BESTIARY_UPLOAD_KEY)||"").trim();
+  if(!backendUrl||!key){if(status)status.textContent="Configure a URL do backend e a chave do bestiário nas Configurações da ficha.";return;}
+  if(button)button.disabled=true;
+  try{const id=selectedBestiaryDocument.enemy.id;const response=await fetch(backendUrl+"/api/bestiary/"+encodeURIComponent(id)+"/portrait",{method:"PUT",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({portraitImage:bestiaryPortraitDraft})});
+    const result=await response.json().catch(()=>({})) as {ok?:boolean;error?:string};if(!response.ok||!result.ok)throw new Error(result.error||"Não foi possível atualizar o retrato no GitHub.");
+    selectedBestiaryDocument=await loadBestiaryDocument(id);await showBestiarySelection();const fresh=document.getElementById("bestiary-portrait-status");if(fresh)fresh.textContent="Retrato salvo no GitHub. Os próximos spawns usarão esta imagem.";
+  }catch(error){if(status)status.textContent=error instanceof Error?error.message:"Falha ao salvar retrato.";}finally{if(button)button.disabled=false;}
+}
+async function spawnBestiaryCreature() {
+  if(playerRole!=="GM"||!obrReady||!selectedBestiaryDocument)return;
+  const doc=selectedBestiaryDocument,sheet=doc.character?hydrateCharacter(doc.character):createEnemyCharacter(doc.enemy),portrait=String(sheet.notes.portraitImage||doc.enemy.portraitImage||"");
+  if(!portrait){showSimpleToast("Retrato ausente","Escolha e salve uma imagem no bestiário antes de spawnar.");return;}
+  const countInput=document.getElementById("bestiary-spawn-count") as HTMLInputElement|null,count=Math.max(1,Math.min(5,Math.floor(Number(countInput?.value)||1)));
+  try{const probe=new Image();probe.crossOrigin="anonymous";await new Promise<void>((resolve,reject)=>{probe.onload=()=>resolve();probe.onerror=()=>reject(new Error("A imagem não pôde ser carregada. Use arquivo importado ou link com CORS habilitado."));probe.src=portrait;});
+    const width=probe.naturalWidth||probe.width,height=probe.naturalHeight||probe.height;if(!width||!height)throw new Error("Dimensões do retrato inválidas.");
+    const center=await OBR.viewport.getPosition(),maxDimension=Math.max(width,height),tokenSheet=hydrateCharacter({...sheet,name:doc.enemy.name,characterType:"NPC",notes:{...sheet.notes,portraitImage:portrait},showHpBar:false,hideHpBarForPlayers:true});
+    const mime=portrait.startsWith("data:")?(portrait.match(/^data:([^;]+)/)?.[1]||"image/jpeg"):(/\.png(?:$|\?)/i.test(portrait)?"image/png":/\.webp(?:$|\?)/i.test(portrait)?"image/webp":"image/jpeg");
+    const items:Item[]=[];
+    for(let i=0;i<count;i++){const col=i%5,row=Math.floor(i/5),label=doc.enemy.name+(count>1?" "+(i+1):"");items.push(buildImage({width,height,mime,url:portrait},{dpi:maxDimension,offset:{x:width/2,y:height/2}}).name(label).plainText(label).textItemType("LABEL").position({x:center.x+(col-(Math.min(count,5)-1)/2)*110,y:center.y+(row-Math.floor((count-1)/5)/2)*110}).layer("CHARACTER").metadata({[TOKEN_META_KEY]:JSON.parse(JSON.stringify(tokenSheet)),[TOKEN_GROUP_KEY]:false}).build());}
+    await OBR.scene.items.addItems(items);await OBR.player.select(items.map(item=>item.id),true);await refreshSceneTokens();await syncAllHpBars();
+    void recordAudit("ADD","Spawn do bestiário",count+" token(s) de "+doc.enemy.name+" adicionados à cena.");showSimpleToast("Criatura adicionada",count+" token(s) de "+doc.enemy.name+" criados com o retrato da ficha.");
+  }catch(error){showSimpleToast("Falha no spawn",error instanceof Error?error.message:"Não foi possível adicionar a criatura.");}
+}
+function bindBestiaryWindowEvents() {
+  if(playerRole!=="GM"&&obrReady)return;
+  document.getElementById("btn-close-bestiary")?.addEventListener("click",()=>void OBR.popover.close("com.rosaalvesfabricio.cicatrizes/bestiary-popover"));
+  document.getElementById("btn-bestiary-settings")?.addEventListener("click",()=>{
+    const url=document.getElementById("discord-backend-url") as HTMLInputElement|null;
+    const key=document.getElementById("bestiary-upload-key") as HTMLInputElement|null;
+    if(url)url.value=localStorage.getItem(STORAGE_BACKEND_URL)||"";
+    if(key)key.value=localStorage.getItem(STORAGE_BESTIARY_UPLOAD_KEY)||"";
+    document.getElementById("settings-modal")?.classList.remove("hidden");
+  });
+  document.getElementById("btn-save-selected-bestiary")?.addEventListener("click",()=>void saveSelectedTokenToBestiary());
+  document.getElementById("btn-import-bestiary")?.addEventListener("click",()=>void importBestiaryEnemy());
+  document.getElementById("btn-spawn-bestiary")?.addEventListener("click",()=>void spawnBestiaryCreature());
+  document.getElementById("btn-bestiary-save-portrait")?.addEventListener("click",()=>void saveBestiaryPortrait());
+  document.getElementById("gm-enemy-preset")?.addEventListener("change",()=>void showBestiarySelection());
+  document.getElementById("gm-enemy-search")?.addEventListener("input",()=>refreshBestiarySelect());
+  document.getElementById("gm-enemy-category")?.addEventListener("change",()=>refreshBestiarySelect());
+  document.getElementById("gm-enemy-type")?.addEventListener("change",()=>refreshBestiarySelect());
+  document.getElementById("gm-enemy-calamity")?.addEventListener("change",()=>refreshBestiarySelect());
+  document.getElementById("btn-clear-bestiary-filters")?.addEventListener("click",()=>{for(const id of ["gm-enemy-search","gm-enemy-category","gm-enemy-type","gm-enemy-calamity"]){const el=document.getElementById(id) as HTMLInputElement|HTMLSelectElement|null;if(el)el.value=id==="gm-enemy-search"?"":"Todos";}refreshBestiarySelect();});
+  document.getElementById("btn-bestiary-use-url")?.addEventListener("click",()=>{const value=(document.getElementById("bestiary-portrait-url") as HTMLInputElement|null)?.value.trim()||"";if(!/^https:\/\//i.test(value)){const status=document.getElementById("bestiary-portrait-status");if(status)status.textContent="Informe um link HTTPS para a imagem.";return;}setBestiaryPortraitDraft(value);});
+  document.getElementById("bestiary-portrait-file")?.addEventListener("change",async event=>{const input=event.currentTarget as HTMLInputElement,file=input.files?.[0];if(!file)return;const status=document.getElementById("bestiary-portrait-status");try{setBestiaryPortraitDraft(await compressBestiaryPortrait(file));if(status)status.textContent="Imagem pronta para salvar. Confirme em Salvar retrato na ficha.";}catch(error){if(status)status.textContent=error instanceof Error?error.message:"Não foi possível importar a imagem.";}input.value="";});
+  document.getElementById("btn-bestiary-remove-portrait")?.addEventListener("click",()=>{bestiaryPortraitDraft="";const status=document.getElementById("bestiary-portrait-status");if(status)status.textContent="Retrato marcado para remoção. Salve para atualizar o GitHub.";const image=document.getElementById("bestiary-preview-img") as HTMLImageElement|null,empty=document.getElementById("bestiary-preview-empty"),spawn=document.getElementById("btn-spawn-bestiary") as HTMLButtonElement|null;if(image)image.hidden=true;if(empty)empty.hidden=false;if(spawn)spawn.disabled=true;});
+  void loadDynamicBestiaryOptions().then(()=>void showBestiarySelection());
 }
 
 function normalizeBestiaryText(value: string): string {
@@ -6699,6 +6837,7 @@ function refreshBestiarySelect(): void {
   if (count) count.textContent = filtered.length + " de " + all.length + " fichas encontradas";
   const badge = document.getElementById("gm-enemy-total");
   if (badge) badge.textContent = all.length + " FICHAS";
+  void showBestiarySelection();
 }
 
 async function loadDynamicBestiaryOptions() {
@@ -6863,10 +7002,7 @@ function renderTabMestre(): string {
       <label class="hp-bar-setting"><input type="checkbox" data-show-hp-bar="${t.id}" ${s.showHpBar?"checked":""}/><span><strong>Barra ativa</strong><small>Exibir no mapa</small></span></label>
       <label class="hp-bar-setting"><input type="checkbox" data-hide-hp-bar="${t.id}" ${s.hideHpBarForPlayers?"checked":""}/><span><strong>Ocultar dos jogadores</strong><small>Somente Mestre vê</small></span></label></div>`;
   }).join("");
-  return `
-    <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">SALVAR TOKEN NO BESTIÁRIO</h2><p class="section-sub">Selecione exatamente um token NPC no mapa e salve uma cópia completa da ficha na pasta public/fichas/inimigos do GitHub.</p></div><span class="panel-tag">SOMENTE MESTRE</span></div><div class="panel-actions"><button id="btn-save-selected-bestiary" type="button" class="btn btn-amber">Salvar token selecionado no GitHub</button></div><p class="section-sub">A ficha original do token não será alterada. Se já existir uma ficha com o mesmo nome, um sufixo será acrescentado.</p></section>
-    <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">IMPORTAR FICHAS DO BESTIÁRIO</h2><p class="section-sub">Importação exclusiva do Mestre. Selecione uma ficha e os tokens NPC de destino.</p></div><span class="panel-tag" id="gm-enemy-total">${bestiaryEntries.length} FICHAS</span></div><div class="field-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label class="field-group"><span>PESQUISAR FICHA</span><input id="gm-enemy-search" type="search" placeholder="Nome, criatura ou termo..." autocomplete="off" /></label><label class="field-group"><span>CATEGORIA</span><select id="gm-enemy-category"><option value="Todos">Todas</option><option value="Soldado">Soldados</option><option value="Civil">Civis e profissionais</option><option value="Povo">Povos de Filly</option><option value="Besta">Bestas</option><option value="Vagante">Vagantes</option><option value="Encarnado">Encarnados</option><option value="Feérico">Feéricos</option><option value="Infernal">Infernais</option><option value="Flora">Flora</option><option value="Monstruosidade">Monstruosidades</option><option value="Construto">Construtos</option><option value="Cultista">Cultistas e conjuradores</option><option value="Personalizada">Personalizadas</option></select></label><label class="field-group"><span>TIPO DE CRIATURA</span><select id="gm-enemy-type"><option value="Todos">Todos os tipos</option><option value="Dracos">Dracos</option><option value="Humanoides">Humanoides</option><option value="Falna">Falna</option><option value="Vagante">Vagante</option><option value="Encarnado">Encarnado</option><option value="Feérico">Feérico</option><option value="Flora">Flora</option><option value="Monstruosidade">Monstruosidade</option><option value="Objeto">Objeto</option><option value="Não classificado">Sem classificação</option></select></label><label class="field-group"><span>CALAMIDADE</span><select id="gm-enemy-calamity"><option value="Todos">Todas</option><option value="Menor">Menor</option><option value="Maior">Maior</option><option value="Avançada">Avançada</option><option value="Superior">Superior</option><option value="Desgraça">Desgraça</option><option value="Não classificada">Não classificada</option><option value="Não especificada">Não especificada</option></select></label></div><div class="panel-actions" style="margin-top:8px;align-items:center"><span id="gm-enemy-count">${bestiaryEntries.length} de ${bestiaryEntries.length} fichas encontradas</span><button id="btn-clear-bestiary-filters" type="button" class="btn btn-dark">Limpar filtros</button></div><div class="field-grid" style="margin-top:10px"><label class="field-group"><span>FICHA DO BESTIÁRIO</span><select id="gm-enemy-preset">${enemyOptions}</select></label></div><div class="derived-list" style="max-height:240px;overflow-y:auto;margin-top:10px">${importTargets || '<p class="section-sub">Nenhum token NPC disponível. Marque um token como NPC ou crie um novo token.</p>'}</div><div class="panel-actions" style="margin-top:12px"><button id="btn-import-bestiary" type="button" class="btn btn-amber">Importar ficha para tokens selecionados</button></div><p class="section-sub">A importação substitui fichas NPC selecionadas. Tokens marcados como Jogador nunca são sobrescritos.</p></section>
-    <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">CONTROLE DAS FICHAS</h2><p class="section-sub">Classifique tokens e controle a exibição das barras de vida.</p></div><button id="btn-refresh-gm" type="button" class="btn btn-dark">↻ Atualizar</button></div>
+  return `    <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">CONTROLE DAS FICHAS</h2><p class="section-sub">Classifique tokens e controle a exibição das barras de vida.</p></div><button id="btn-refresh-gm" type="button" class="btn btn-dark">↻ Atualizar</button></div>
     <div class="derived-list">${tokenRows||'<p class="section-sub">Nenhuma ficha vinculada à cena.</p>'}</div>
     <label class="hp-bar-setting" style="margin-top:10px"><input id="setting-hide-hp-bars" type="checkbox" ${hideHpBarsForPlayers?"checked":""}/><span><strong>Ocultar todas as barras dos jogadores</strong><small>O Mestre continua vendo as barras locais.</small></span></label></section>
     <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">REGISTRO DE ALTERAÇÕES — MESTRE</h2><p class="section-sub">Histórico de modificações nas fichas.</p></div><button id="btn-clear-audit" type="button" class="btn btn-dark">Limpar histórico</button></div>
@@ -6889,24 +7025,6 @@ async function saveGmSheetSetting(tokenId:string, patch:Partial<CicatrizesCharac
 function bindTabMestreEvents() {
   if(playerRole!=="GM")return;
   document.getElementById("btn-refresh-gm")?.addEventListener("click",()=>void refreshSceneTokens());
-  document.getElementById("btn-import-bestiary")?.addEventListener("click",()=>void importBestiaryEnemy());
-  document.getElementById("btn-save-selected-bestiary")?.addEventListener("click",()=>void saveSelectedTokenToBestiary());
-  document.getElementById("gm-enemy-search")?.addEventListener("input",()=>refreshBestiarySelect());
-  document.getElementById("gm-enemy-category")?.addEventListener("change",()=>refreshBestiarySelect());
-  document.getElementById("gm-enemy-type")?.addEventListener("change",()=>refreshBestiarySelect());
-  document.getElementById("gm-enemy-calamity")?.addEventListener("change",()=>refreshBestiarySelect());
-  document.getElementById("btn-clear-bestiary-filters")?.addEventListener("click",()=>{
-    const search=document.getElementById("gm-enemy-search") as HTMLInputElement|null;
-    const category=document.getElementById("gm-enemy-category") as HTMLSelectElement|null;
-    const creatureType=document.getElementById("gm-enemy-type") as HTMLSelectElement|null;
-    const calamity=document.getElementById("gm-enemy-calamity") as HTMLSelectElement|null;
-    if(search)search.value="";
-    if(category)category.value="Todos";
-    if(creatureType)creatureType.value="Todos";
-    if(calamity)calamity.value="Todos";
-    refreshBestiarySelect();
-  });
-  void loadDynamicBestiaryOptions();
   const globalHide=document.getElementById("setting-hide-hp-bars") as HTMLInputElement|null;
   globalHide?.addEventListener("change",async()=>{
     hideHpBarsForPlayers=globalHide.checked;

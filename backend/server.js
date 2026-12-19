@@ -89,14 +89,89 @@ app.get("/api/bestiary/:id", async (req, res) => {
   const id = safeBestiaryId(req.params.id);
   if (!id || id !== req.params.id) return res.status(400).json({ error: "Identificador de ficha inválido." });
   try {
-    const url = "https://api.github.com/repos/" + GITHUB_REPOSITORY + "/contents/" + BESTIARY_PATH + "/" + id + ".json";
-    const response = await fetch(url, { headers: GITHUB_TOKEN ? githubHeaders() : { "Accept": "application/vnd.github+json" } });
+    const baseUrl = "https://api.github.com/repos/" + GITHUB_REPOSITORY + "/contents/" + BESTIARY_PATH + "/";
+    let response = await fetch(baseUrl + id + ".json", { headers: GITHUB_TOKEN ? githubHeaders() : { "Accept": "application/vnd.github+json" } });
+    if (response.status === 404) {
+      response = await fetch(baseUrl + "catalogo-extra.json", { headers: GITHUB_TOKEN ? githubHeaders() : { "Accept": "application/vnd.github+json" } });
+      if (response.ok) {
+        const catalogFile = await response.json();
+        const catalog = JSON.parse(Buffer.from(catalogFile.content || "", "base64").toString("utf8"));
+        const entry = Array.isArray(catalog.entries) ? catalog.entries.find(item => item?.enemy?.id === id) : null;
+        if (entry) return res.json(entry);
+        return res.status(404).json({ error: "Ficha não encontrada no bestiário." });
+      }
+    }
     if (!response.ok) return res.status(response.status === 404 ? 404 : 502).json({ error: "Ficha não encontrada no bestiário." });
     const file = await response.json();
     const content = Buffer.from(file.content || "", "base64").toString("utf8");
     return res.type("application/json").send(content);
   } catch {
     return res.status(502).json({ error: "Falha ao carregar a ficha do bestiário." });
+  }
+});
+
+app.put("/api/bestiary/:id/portrait", async (req, res) => {
+  if (!GITHUB_TOKEN || !BESTIARY_UPLOAD_KEY) return res.status(503).json({ error: "Integração do GitHub não configurada no backend." });
+  if (!hasValidUploadKey(req)) return res.status(403).json({ error: "Chave de autorização inválida." });
+  const id = safeBestiaryId(req.params.id);
+  if (!id || id !== req.params.id) return res.status(400).json({ error: "Identificador de ficha inválido." });
+  const portraitImage = typeof req.body?.portraitImage === "string" ? req.body.portraitImage : null;
+  if (portraitImage === null || portraitImage.length > 1200000 ||
+      (portraitImage !== "" && !/^https:\/\//i.test(portraitImage) && !/^data:image\/(?:jpeg|png|webp|gif);base64,/i.test(portraitImage))) {
+    return res.status(400).json({ error: "Imagem inválida. Use HTTPS ou um arquivo PNG/JPEG/WebP/GIF com até 900 KB." });
+  }
+  try {
+    const api = "https://api.github.com/repos/" + GITHUB_REPOSITORY + "/contents/";
+    let path = BESTIARY_PATH + "/" + id + ".json";
+    let fileResponse = await fetch(api + path, { headers: githubHeaders() });
+    let isCatalog = false;
+    if (fileResponse.status === 404) {
+      path = BESTIARY_PATH + "/catalogo-extra.json";
+      fileResponse = await fetch(api + path, { headers: githubHeaders() });
+      isCatalog = true;
+    }
+    if (!fileResponse.ok) return res.status(fileResponse.status === 404 ? 404 : 502).json({ error: "Ficha não encontrada no bestiário do GitHub." });
+    const file = await fileResponse.json();
+    const document = JSON.parse(Buffer.from(file.content || "", "base64").toString("utf8"));
+    let changed = false;
+    const updateEnemy = (enemy) => {
+      if (!enemy || enemy.id !== id) return false;
+      enemy.portraitImage = portraitImage;
+      changed = true;
+      return true;
+    };
+    if (isCatalog) {
+      if (!Array.isArray(document.entries)) return res.status(502).json({ error: "Catálogo ampliado inválido." });
+      const entry = document.entries.find(item => item?.enemy?.id === id);
+      if (!entry) return res.status(404).json({ error: "Criatura não encontrada no catálogo ampliado." });
+      updateEnemy(entry.enemy);
+      if (entry.character && typeof entry.character === "object") {
+        entry.character.notes = { ...(entry.character.notes || {}), portraitImage };
+      }
+    } else {
+      if (!updateEnemy(document.enemy)) return res.status(400).json({ error: "O arquivo não corresponde à criatura solicitada." });
+      if (document.character && typeof document.character === "object") {
+        document.character.notes = { ...(document.character.notes || {}), portraitImage };
+      }
+    }
+    document.updatedAt = new Date().toISOString();
+    const response = await fetch(api + path, {
+      method: "PUT",
+      headers: githubHeaders(),
+      body: JSON.stringify({
+        message: "Atualizar retrato de " + id + " no bestiário",
+        sha: file.sha,
+        content: Buffer.from(JSON.stringify(document, null, 2)).toString("base64")
+      })
+    });
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      return res.status(502).json({ error: detail.message || "O GitHub recusou a atualização do retrato." });
+    }
+    return res.json({ ok: true, id, path, portraitUpdated: true });
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao atualizar retrato do bestiário:", error);
+    return res.status(502).json({ error: "Não foi possível atualizar o retrato no GitHub." });
   }
 });
 
