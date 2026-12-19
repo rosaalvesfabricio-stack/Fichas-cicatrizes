@@ -7297,7 +7297,7 @@ async function showBestiarySelection() {
   try{const doc=await loadBestiaryDocument(id);if(!doc||doc.schemaVersion!==1||doc.enemy?.id!==id)throw new Error("Ficha não encontrada ou inválida.");selectedBestiaryDocument=doc;
     const savedPortrait=String(doc.character?.notes?.portraitImage||doc.enemy.portraitImage||"");
     const legacySvg=/rosaalvesfabricio-stack\.github\.io\/Fichas-cicatrizes\/tokens\/.*\.svg/i.test(savedPortrait);
-    bestiaryPortraitDraft=legacySvg?"":savedPortrait;selectedBestiaryImage=null;
+    bestiaryPortraitDraft=legacySvg?"":savedPortrait;if(selectedBestiaryImage?.url!==bestiaryPortraitDraft)selectedBestiaryImage=null;
     if(name)name.textContent=doc.enemy.name;if(meta)meta.textContent=[doc.enemy.classification,doc.enemy.creatureType||"Tipo não informado",doc.enemy.category||"Categoria não informada","Calamidade: "+doc.enemy.calamity].join(" • ");
     if(url)url.value=bestiaryPortraitDraft.startsWith("http")?bestiaryPortraitDraft:"";if(image&&bestiaryPortraitDraft){image.src=bestiaryPortraitDraft;image.hidden=false;}else if(image)image.hidden=true;if(empty)empty.hidden=Boolean(bestiaryPortraitDraft);if(spawn)spawn.disabled=!bestiaryPortraitDraft;
     const status=document.getElementById("bestiary-portrait-status");if(status)status.textContent=bestiaryPortraitDraft?"Retrato carregado. O token usará exatamente esta imagem.":"Selecione um PNG/WebP da biblioteca do Owlbear ou importe um arquivo baixado do Forgotten Adventures. O SVG antigo foi desativado porque não renderiza de forma confiável como token.";
@@ -7328,18 +7328,45 @@ async function saveBestiaryPortrait() {
 }
 async function spawnBestiaryCreature() {
   if(playerRole!=="GM"||!obrReady||!selectedBestiaryDocument)return;
-  const doc=selectedBestiaryDocument,sheet=doc.character?hydrateCharacter(doc.character):createEnemyCharacter(doc.enemy),portrait=String(sheet.notes.portraitImage||doc.enemy.portraitImage||bestiaryTokenImage(doc.enemy));
+  const doc=selectedBestiaryDocument,sheet=doc.character?hydrateCharacter(doc.character):createEnemyCharacter(doc.enemy);
+  const portrait=String(bestiaryPortraitDraft||sheet.notes.portraitImage||doc.enemy.portraitImage||"");
+  if(!portrait||/rosaalvesfabricio-stack\.github\.io\/Fichas-cicatrizes\/tokens\/.*\.svg/i.test(portrait)){
+    showSimpleToast("Imagem necessária","Importe um PNG/WebP do Forgotten Adventures para a biblioteca Owlbear ou selecione uma imagem já enviada.");
+    return;
+  }
   sheet.notes.portraitImage=portrait;
   const countInput=document.getElementById("bestiary-spawn-count") as HTMLInputElement|null,count=Math.max(1,Math.min(5,Math.floor(Number(countInput?.value)||1)));
-  try{const probe=new Image();probe.crossOrigin="anonymous";await new Promise<void>((resolve,reject)=>{probe.onload=()=>resolve();probe.onerror=()=>reject(new Error("A imagem não pôde ser carregada. Use arquivo importado ou link com CORS habilitado."));probe.src=portrait;});
-    const width=probe.naturalWidth||probe.width,height=probe.naturalHeight||probe.height;if(!width||!height)throw new Error("Dimensões do retrato inválidas.");
-    const center=await OBR.viewport.getPosition(),maxDimension=Math.max(width,height),tokenSheet=hydrateCharacter({...sheet,name:doc.enemy.name,characterType:"NPC",notes:{...sheet.notes,portraitImage:portrait},showHpBar:false,hideHpBarForPlayers:true});
-    const mime=portrait.startsWith("data:")?(portrait.match(/^data:([^;]+)/)?.[1]||"image/jpeg"):(/\.svg(?:$|\?)/i.test(portrait)?"image/svg+xml":/\.png(?:$|\?)/i.test(portrait)?"image/png":/\.webp(?:$|\?)/i.test(portrait)?"image/webp":"image/jpeg");
+  try {
+    let width=0,height=0,mime="image/png";
+    if(selectedBestiaryImage?.url===portrait){
+      width=selectedBestiaryImage.width;height=selectedBestiaryImage.height;mime=selectedBestiaryImage.mime||"image/png";
+    } else {
+      const probe=new Image();probe.crossOrigin="anonymous";
+      await new Promise<void>((resolve,reject)=>{probe.onload=()=>resolve();probe.onerror=()=>reject(new Error("A imagem não pôde ser carregada. Selecione novamente pela biblioteca Owlbear para usar o endereço armazenado pelo Owlbear."));probe.src=portrait;});
+      width=probe.naturalWidth||probe.width;height=probe.naturalHeight||probe.height;
+      mime=portrait.startsWith("data:")?(portrait.match(/^data:([^;]+)/)?.[1]||"image/png"):(/\.webp(?:$|\?)/i.test(portrait)?"image/webp":/\.jpe?g(?:$|\?)/i.test(portrait)?"image/jpeg":"image/png");
+    }
+    if(!width||!height)throw new Error("Dimensões do retrato inválidas.");
+    const center=await OBR.viewport.getPosition();
+    const tokenSheet=hydrateCharacter({...sheet,name:doc.enemy.name,characterType:"NPC",notes:{...sheet.notes,portraitImage:portrait},showHpBar:false,hideHpBarForPlayers:true});
     const items:Item[]=[];
-    for(let i=0;i<count;i++){const col=i%5,row=Math.floor(i/5),label=doc.enemy.name+(count>1?" "+(i+1):"");items.push(buildImage({width,height,mime,url:portrait},{dpi:maxDimension,offset:{x:width/2,y:height/2}}).name(label).plainText(label).textItemType("LABEL").position({x:center.x+(col-(Math.min(count,5)-1)/2)*110,y:center.y+(row-Math.floor((count-1)/5)/2)*110}).layer("CHARACTER").metadata({[TOKEN_META_KEY]:JSON.parse(JSON.stringify(tokenSheet)),[TOKEN_GROUP_KEY]:false}).build());}
-    await OBR.scene.items.addItems(items);await OBR.player.select(items.map(item=>item.id),true);await refreshSceneTokens();await syncAllHpBars();
-    void recordAudit("ADD","Spawn do bestiário",count+" token(s) de "+doc.enemy.name+" adicionados à cena.");showSimpleToast("Criatura adicionada",count+" token(s) de "+doc.enemy.name+" criados com o retrato da ficha.");
-  }catch(error){showSimpleToast("Falha no spawn",error instanceof Error?error.message:"Não foi possível adicionar a criatura.");}
+    for(let i=0;i<count;i++){
+      const label=doc.enemy.name+(count>1?" "+(i+1):"");
+      items.push(buildImage({width,height,mime,url:portrait},{dpi:Math.max(width,height),offset:{x:width/2,y:height/2}})
+        .name(label).plainText(label).textItemType("LABEL")
+        .position({x:center.x,y:center.y})
+        .layer("CHARACTER")
+        .metadata({[TOKEN_META_KEY]:JSON.parse(JSON.stringify(tokenSheet)),[TOKEN_GROUP_KEY]:false})
+        .build());
+    }
+    await OBR.scene.items.addItems(items);
+    await OBR.player.select(items.map(item=>item.id),true);
+    await refreshSceneTokens();await syncAllHpBars();
+    void recordAudit("ADD","Spawn do bestiário",count+" token(s) de "+doc.enemy.name+" adicionados ao centro da visão do Mestre.");
+    showSimpleToast("Criatura adicionada",count+" token(s) de "+doc.enemy.name+" criados exatamente no centro da sua visão, usando o retrato da ficha.");
+  } catch(error) {
+    showSimpleToast("Falha no spawn",error instanceof Error?error.message:"Não foi possível adicionar a criatura.");
+  }
 }
 async function chooseBestiaryImageFromLibrary(defaultSearch = ""): Promise<void> {
   const status=document.getElementById("bestiary-portrait-status");
