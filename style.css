@@ -2232,3 +2232,64 @@ body.bestiary-window-mode #tab-content{width:100%;max-width:none;margin:0;paddin
   .bestiary-preview-layout{grid-template-columns:1fr}
   .bestiary-image-preview{min-height:180px}
 }
+
+
+/* Bestiário em modal central do Owlbear */
+body.bestiary-window-mode {
+  width: 100%;
+  min-width: 0;
+  min-height: 100vh;
+  height: 100vh;
+  overflow: auto;
+}
+body.bestiary-window-mode #app {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 18px;
+}
+body.bestiary-window-mode #sheet-layout {
+  display: block !important;
+  width: 100%;
+  max-width: 1500px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 0;
+  box-sizing: border-box;
+}
+body.bestiary-window-mode .tab-column {
+  display: block !important;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 0;
+}
+body.bestiary-window-mode #tab-content {
+  width: 100%;
+  max-width: 1440px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 0;
+  box-sizing: border-box;
+  overflow: visible;
+}
+body.bestiary-window-mode .bestiary-window {
+  width: 100%;
+  max-width: 1440px;
+  min-height: calc(100vh - 36px);
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+.bestiary-image-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+@media(max-width:700px) {
+  body.bestiary-window-mode #app { padding: 8px; }
+  body.bestiary-window-mode .bestiary-window { min-height: calc(100vh - 16px); }
+}
