@@ -522,10 +522,11 @@ function initAttackEditor(tokenId: string | null) {
           let best: NonNullable<RollLogEntry["outcome"]> = "FALHA";
           for (let n=0;n<action.attacks;n++) {
             const dice = action.automatic ? [] : Array.from({length: Math.max(1, Math.abs(netRolls) + 1)}, () => Math.floor(Math.random()*100)+1);
-            const roll = netRolls > 0 ? Math.min(...dice) : netRolls < 0 ? Math.max(...dice) : dice[0];
+            const roll = action.automatic ? 0 : netRolls > 0 ? Math.min(...dice) : netRolls < 0 ? Math.max(...dice) : dice[0];
             const outcome = action.automatic ? "SUCESSO" : (evaluateD100(roll,chance) ?? "FALHA") as NonNullable<RollLogEntry["outcome"]>; allRolls.push(...dice);
+            const resultLabel = action.automatic ? "ACERTO AUTOMÁTICO (100%)" : outcome;
+            const rollLabel = action.automatic ? "" : ` [${dice.join("/")}] `;
             if (rank[outcome] > rank[best]) best = outcome;
-            if (action.automatic) logs.push(`Golpe ${n+1}: ACERTO AUTOMÁTICO (100%)`);
             if (["CRÍTICO","ÓTIMO","SUCESSO"].includes(outcome) && damageFormula.trim()) {
               const damage = rollWeaponDamage(damageFormula,source);
               if (!damage) throw new Error(`Fórmula de dano inválida: ${damageFormula}`);
@@ -533,8 +534,8 @@ function initAttackEditor(tokenId: string | null) {
               const applied = Math.max(0,damage.total-rd);
               allRolls.push(...damage.rolls);
               targetSheet.hpCurrent -= applied; totalDamage += applied;
-              logs.push(`Golpe ${n+1}: ${outcome} [${dice.join("/")}] • dano ${applied} (RD ${rd})`);
-            } else logs.push(`Golpe ${n+1}: ${outcome} [${dice.join("/")}] ${action.damageFormula ? "" : "• sem dano configurado"}`);
+              logs.push(`Golpe ${n+1}: ${resultLabel}${rollLabel}• dano ${applied} (RD ${rd})`);
+            } else logs.push(`Golpe ${n+1}: ${resultLabel}${rollLabel}${action.damageFormula ? "" : "• sem dano configurado"}`);
           }
           if (totalDamage > 0) {
             await OBR.scene.items.updateItems([targetId], drafts => { for (const draft of drafts) {
