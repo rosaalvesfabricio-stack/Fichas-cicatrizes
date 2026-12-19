@@ -840,7 +840,7 @@ function initOwlbearSDK() {
     OBR.party.onChange(() => void refreshRoomPlayers());
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
-    const iconUrl = new URL("./icon.svg?v=0.9.59", window.location.href).href;
+    const iconUrl = new URL("./icon.svg?v=0.9.60", window.location.href).href;
 
     // Atalho da Mesa permanece separado da navegação da ficha.
     // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -6944,7 +6944,7 @@ function bestiaryTokenAssetKey(enemy: EnemyPreset): string {
 
 function bestiaryTokenImage(enemy: EnemyPreset): string {
   const key = bestiaryTokenAssetKey(enemy);
-  return `https://rosaalvesfabricio-stack.github.io/Fichas-cicatrizes/tokens/${key}.svg?v=0.9.59`;
+  return `https://rosaalvesfabricio-stack.github.io/Fichas-cicatrizes/tokens/${key}.svg?v=0.9.60`;
 }
 
 function buildEnemyCombatActions(enemy: EnemyPreset, sheet: CicatrizesCharacter): NonNullable<CicatrizesCharacter["combatActions"]> {
