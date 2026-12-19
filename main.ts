@@ -7275,7 +7275,8 @@ function renderBestiaryWindow(): string {
   '<div class="bestiary-detail-column"><section class="panel-card bestiary-creature-preview"><div class="panel-header"><div><h2 id="bestiary-selected-name" class="section-title">Selecione uma criatura</h2><p id="bestiary-selected-meta" class="section-sub">A ficha e o retrato aparecerão aqui.</p></div></div>'+
   '<div class="bestiary-preview-layout"><div class="bestiary-image-preview"><img id="bestiary-preview-img" alt="Retrato da criatura" hidden/><span id="bestiary-preview-empty">SEM RETRATO</span></div><div class="bestiary-portrait-editor">'+
   '<label class="field-group"><span>IMAGEM DO TOKEN / RETRATO DO PERSONAGEM</span><input id="bestiary-portrait-url" type="url" placeholder="https://site.com/imagem.jpg"/></label>'+
-  '<div class="panel-actions"><label for="bestiary-portrait-file" class="btn btn-dark">Escolher imagem</label><input id="bestiary-portrait-file" type="file" accept="image/*" hidden/><button id="btn-bestiary-use-url" type="button" class="btn btn-dark">Pré-visualizar link</button></div>'+
+  '<div class="panel-actions"><label for="bestiary-portrait-file" class="btn btn-dark">Importar PNG/WebP para Owlbear</label><input id="bestiary-portrait-file" type="file" accept="image/png,image/webp,image/jpeg" hidden/><button id="btn-bestiary-pick-library" type="button" class="btn btn-dark">Escolher da biblioteca Owlbear</button></div>'+
+  '<div class="panel-actions"><input id="bestiary-portrait-url" type="url" placeholder="https://site.com/imagem.png" aria-label="Link de imagem" /><button id="btn-bestiary-use-url" type="button" class="btn btn-dark">Usar link HTTPS</button></div>'+
   '<div class="panel-actions"><button id="btn-bestiary-save-portrait" type="button" class="btn btn-amber">Salvar retrato na ficha</button><button id="btn-bestiary-remove-portrait" type="button" class="btn-danger-mini">Remover retrato</button></div><p id="bestiary-portrait-status" class="section-sub" role="status">A imagem salva será usada no retrato da ficha e no token spawnado.</p></div></div></section>'+
   '<section class="panel-card bestiary-spawn-panel"><div class="panel-header"><div><h2 class="section-title">ADICIONAR À MESA</h2><p class="section-sub">Cria tokens NPC vinculados à ficha e usando exatamente o retrato salvo acima.</p></div><span class="panel-tag">SPAWN DIRETO</span></div>'+
   '<div class="field-grid" style="grid-template-columns:minmax(120px,180px) 1fr;align-items:end"><label class="field-group"><span>QUANTIDADE</span><input id="bestiary-spawn-count" type="number" min="1" max="5" step="1" value="1"/></label><button id="btn-spawn-bestiary" type="button" class="btn btn-amber" disabled>✦ Spawnar criatura na mesa</button></div><p class="section-sub">Os tokens serão colocados próximos ao centro da sua visão. Cada um recebe uma ficha NPC independente.</p></section>'+
@@ -7295,16 +7296,16 @@ async function showBestiarySelection() {
   if(name)name.textContent="Carregando criatura…";
   try{const doc=await loadBestiaryDocument(id);if(!doc||doc.schemaVersion!==1||doc.enemy?.id!==id)throw new Error("Ficha não encontrada ou inválida.");selectedBestiaryDocument=doc;
     const savedPortrait=String(doc.character?.notes?.portraitImage||doc.enemy.portraitImage||"");
-    const previewPortrait=savedPortrait||bestiaryTokenImage(doc.enemy);bestiaryPortraitDraft=savedPortrait;
+    const legacySvg=/rosaalvesfabricio-stack\.github\.io\/Fichas-cicatrizes\/tokens\/.*\.svg/i.test(savedPortrait);
+    bestiaryPortraitDraft=legacySvg?"":savedPortrait;selectedBestiaryImage=null;
     if(name)name.textContent=doc.enemy.name;if(meta)meta.textContent=[doc.enemy.classification,doc.enemy.creatureType||"Tipo não informado",doc.enemy.category||"Categoria não informada","Calamidade: "+doc.enemy.calamity].join(" • ");
-    if(url)url.value=savedPortrait.startsWith("http")?savedPortrait:"";if(image){image.src=previewPortrait;image.hidden=false;}if(empty)empty.hidden=true;if(spawn)spawn.disabled=false;
-    const status=document.getElementById("bestiary-portrait-status");if(status)status.textContent=savedPortrait?"Retrato personalizado carregado. O token usará esta mesma imagem.":"Token circular original disponível. Você pode substituí-lo por um retrato próprio.";
+    if(url)url.value=bestiaryPortraitDraft.startsWith("http")?bestiaryPortraitDraft:"";if(image&&bestiaryPortraitDraft){image.src=bestiaryPortraitDraft;image.hidden=false;}else if(image)image.hidden=true;if(empty)empty.hidden=Boolean(bestiaryPortraitDraft);if(spawn)spawn.disabled=!bestiaryPortraitDraft;
+    const status=document.getElementById("bestiary-portrait-status");if(status)status.textContent=bestiaryPortraitDraft?"Retrato carregado. O token usará exatamente esta imagem.":"Selecione um PNG/WebP da biblioteca do Owlbear ou importe um arquivo baixado do Forgotten Adventures. O SVG antigo foi desativado porque não renderiza de forma confiável como token.";
   }catch(error){selectedBestiaryDocument=null;bestiaryPortraitDraft="";if(name)name.textContent="Falha ao carregar ficha";if(meta)meta.textContent=error instanceof Error?error.message:"Não foi possível abrir a ficha.";if(image)image.hidden=true;if(empty)empty.hidden=false;if(spawn)spawn.disabled=true;}
 }
 function setBestiaryPortraitDraft(value: string) {
   bestiaryPortraitDraft=value;const image=document.getElementById("bestiary-preview-img") as HTMLImageElement|null,empty=document.getElementById("bestiary-preview-empty"),spawn=document.getElementById("btn-spawn-bestiary") as HTMLButtonElement|null,url=document.getElementById("bestiary-portrait-url") as HTMLInputElement|null;
-  const fallback=selectedBestiaryDocument?bestiaryTokenImage(selectedBestiaryDocument.enemy):"",preview=value||fallback;
-  if(image){image.src=preview;image.hidden=!preview;}if(empty)empty.hidden=Boolean(preview);const savedPortrait=String(selectedBestiaryDocument?.character?.notes?.portraitImage||selectedBestiaryDocument?.enemy.portraitImage||"");if(spawn)spawn.disabled=value!==savedPortrait;if(url)url.value=value.startsWith("http")?value:"";
+  if(image){image.src=value;image.hidden=!value;}if(empty)empty.hidden=Boolean(value);if(spawn)spawn.disabled=!value;if(url&&url.value!==value)url.value=value.startsWith("http")?value:"";
 }
 async function compressBestiaryPortrait(file: File): Promise<string> {
   if(!file.type.startsWith("image/"))throw new Error("Selecione um arquivo de imagem.");
@@ -7340,6 +7341,29 @@ async function spawnBestiaryCreature() {
     void recordAudit("ADD","Spawn do bestiário",count+" token(s) de "+doc.enemy.name+" adicionados à cena.");showSimpleToast("Criatura adicionada",count+" token(s) de "+doc.enemy.name+" criados com o retrato da ficha.");
   }catch(error){showSimpleToast("Falha no spawn",error instanceof Error?error.message:"Não foi possível adicionar a criatura.");}
 }
+async function chooseBestiaryImageFromLibrary(defaultSearch = ""): Promise<void> {
+  const status=document.getElementById("bestiary-portrait-status");
+  try {
+    const selected=await OBR.assets.downloadImages(false,defaultSearch,"CHARACTER");
+    if(!selected.length)return;
+    const image=selected[0].image;
+    if(!image?.url||!image.width||!image.height)throw new Error("A imagem selecionada não possui URL ou dimensões válidas.");
+    selectedBestiaryImage={url:image.url,width:image.width,height:image.height,mime:image.mime||"image/png"};
+    setBestiaryPortraitDraft(image.url);
+    if(status)status.textContent="Imagem da biblioteca Owlbear selecionada. Salve o retrato para reutilizá-lo em futuros spawns.";
+  } catch(error) {
+    if(status)status.textContent=error instanceof Error?error.message:"Não foi possível abrir a biblioteca de imagens do Owlbear.";
+  }
+}
+
+async function importBestiaryImageToOwlbear(file: File): Promise<void> {
+  if(!file.type.startsWith("image/"))throw new Error("Selecione um PNG, WebP ou JPEG.");
+  const data=await file.arrayBuffer();
+  const safeFile=new File([data],file.name,{type:file.type});
+  await OBR.assets.uploadImages([buildImageUpload(safeFile).build()],"CHARACTER");
+  await chooseBestiaryImageFromLibrary(file.name);
+}
+
 function bindBestiaryWindowEvents() {
   if(playerRole!=="GM"&&obrReady)return;
   document.getElementById("btn-close-bestiary")?.addEventListener("click",()=>void OBR.modal.close(`${EXT_ID}/bestiary-modal`));
@@ -7361,7 +7385,8 @@ function bindBestiaryWindowEvents() {
   document.getElementById("gm-enemy-calamity")?.addEventListener("change",()=>refreshBestiarySelect());
   document.getElementById("btn-clear-bestiary-filters")?.addEventListener("click",()=>{for(const id of ["gm-enemy-search","gm-enemy-category","gm-enemy-type","gm-enemy-calamity"]){const el=document.getElementById(id) as HTMLInputElement|HTMLSelectElement|null;if(el)el.value=id==="gm-enemy-search"?"":"Todos";}refreshBestiarySelect();});
   document.getElementById("btn-bestiary-use-url")?.addEventListener("click",()=>{const value=(document.getElementById("bestiary-portrait-url") as HTMLInputElement|null)?.value.trim()||"";if(!/^https:\/\//i.test(value)){const status=document.getElementById("bestiary-portrait-status");if(status)status.textContent="Informe um link HTTPS para a imagem.";return;}setBestiaryPortraitDraft(value);});
-  document.getElementById("bestiary-portrait-file")?.addEventListener("change",async event=>{const input=event.currentTarget as HTMLInputElement,file=input.files?.[0];if(!file)return;const status=document.getElementById("bestiary-portrait-status");try{setBestiaryPortraitDraft(await compressBestiaryPortrait(file));if(status)status.textContent="Imagem pronta para salvar. Confirme em Salvar retrato na ficha.";}catch(error){if(status)status.textContent=error instanceof Error?error.message:"Não foi possível importar a imagem.";}input.value="";});
+  document.getElementById("btn-bestiary-pick-library")?.addEventListener("click",()=>void chooseBestiaryImageFromLibrary(selectedBestiaryDocument?.enemy.name||""));
+  document.getElementById("bestiary-portrait-file")?.addEventListener("change",async event=>{const input=event.currentTarget as HTMLInputElement,file=input.files?.[0];if(!file)return;const status=document.getElementById("bestiary-portrait-status");try{await importBestiaryImageToOwlbear(file);}catch(error){if(status)status.textContent=error instanceof Error?error.message:"Não foi possível importar a imagem para o Owlbear.";}input.value="";});
   document.getElementById("btn-bestiary-remove-portrait")?.addEventListener("click",()=>{setBestiaryPortraitDraft("");const status=document.getElementById("bestiary-portrait-status");if(status)status.textContent="Retrato personalizado marcado para remoção. Salve para voltar ao token circular padrão.";});
   void loadDynamicBestiaryOptions().then(()=>void showBestiarySelection());
 }
