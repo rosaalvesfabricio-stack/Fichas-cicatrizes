@@ -3424,6 +3424,18 @@ function getCombatCatalogEntries(): CombatCatalogOption[] {
   return [...weapons, ...powers];
 }
 
+function getCombatCatalogSkillValue(entry: CombatCatalogOption): number {
+  const normalize = (value: string) => value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
+  if (entry.kind === "Ataque") {
+    const weaponCraft = character.crafts.find(craft => normalize(craft.name) === normalize(entry.name));
+    return weaponCraft ? getCraftTotal(weaponCraft, character) : 0;
+  }
+  if (entry.source === "Encarnado") return getIncarnateAttackSkillValue();
+  const skillName = entry.source === "Arcana" ? "Arcano" : entry.source === "Milagre" ? "Religião" : "Ocultismo";
+  const skill = character.skills.find(candidate => normalize(candidate.name) === normalize(skillName));
+  return skill ? getSkillTotal(skill, character) : 0;
+}
+
 function renderCombatActionCatalogBox(): string {
   const all = getCombatCatalogEntries();
   const filters = ["Todas", "Armas", "Arcana", "Milagre", "Pacto", "Usurpação", "Encarnado"];
@@ -3492,7 +3504,7 @@ function renderTabCombate(): string {
       <div class="grid-3">
         <label class="field-group"><span>NOME</span><input data-combat-action-field="name" data-action-id="${escapeHtml(action.id)}" value="${escapeHtml(action.name)}" placeholder="Golpe / magia"/></label>
         <label class="field-group"><span>TIPO</span><select data-combat-action-field="kind" data-action-id="${escapeHtml(action.id)}"><option value="Ataque" ${action.kind==="Ataque"?"selected":""}>Ataque</option><option value="Magia" ${action.kind==="Magia"?"selected":""}>Magia</option></select></label>
-        <label class="field-group"><span>PERÍCIA (%)</span><input type="number" min="1" max="100" data-combat-action-field="skillValue" data-action-id="${escapeHtml(action.id)}" value="${action.skillValue}"/></label>
+        <label class="field-group"><span>PERÍCIA (%)</span><input type="number" min="0" max="100" data-combat-action-field="skillValue" data-action-id="${escapeHtml(action.id)}" value="${action.skillValue}"/></label>
       </div>
       <div class="grid-3">
         <label class="field-group"><span>BÔNUS</span><input type="number" data-combat-action-field="bonus" data-action-id="${escapeHtml(action.id)}" value="${action.bonus}"/></label>
@@ -3870,7 +3882,7 @@ function bindTabCombateEvents() {
       id: "act_catalog_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
       name: selected.name,
       kind: selected.kind,
-      skillValue: 50,
+      skillValue: getCombatCatalogSkillValue(selected),
       bonus: 0,
       attacks: 1,
       rollMode: "normal",
