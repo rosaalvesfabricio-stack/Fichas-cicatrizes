@@ -1693,7 +1693,8 @@
         "behaviorLore": "Caçador Orc costuma ser encontrado nas proximidades de manifestações de energia e dos Eixos. Seus hábitos refletem uma cultura e uma comunidade próprias; não deve ser tratado como fera apenas por viver longe dos centros urbanos. Costuma reconhecer sinais, costumes e códigos de seu povo, reagindo de modo diferente a visitantes respeitosos e invasores. O traço conhecido como “Corpo Resistente” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Machado de Caça e o recurso “Corpo Resistente”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é responder de acordo com a energia, pacto ou impulso que o originou.",
         "originLore": "Caçador Orc é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Humanoides e sua categoria “Povo” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Ca%C3%A7ador%20Orc%20Humanoides%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Caçador Orc no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Caçador Orc no Wikimedia Commons",
+        "portraitImage": "https://tools.2minutetabletop.com/token-editor/token-uploads/humanoid/orcspear/preview.png?a=42"
       }
     },
     {
@@ -3140,7 +3141,8 @@
         "behaviorLore": "Veterano Retornado costuma ser encontrado em campos de batalha esquecidos, cemitérios e lugares marcados pela Ronda Eterna. A morte interrompeu sua vida, mas não apagou necessariamente seus hábitos. Pode repetir gestos, rondar lugares familiares ou perseguir estímulos associados à sua morte; memória e lucidez variam de indivíduo para indivíduo. O traço conhecido como “Treinamento Remanescente” sugere que esse indivíduo também organiza sua conduta em torno dessa especialidade, mesmo quando não está lutando.\n\nEm confronto, tende a explorar Golpe de Veterano e o recurso “Treinamento Remanescente”. O Mestre deve interpretar essas capacidades conforme a ficha mecânica já existente, sem conceder bônus, resistências ou ações adicionais por causa deste texto. Fora disso, sua reação mais plausível é perseguir o estímulo ou a obsessão que o mantém ativo.",
         "originLore": "Veterano Retornado é uma criação original do catálogo ampliado de Cicatrizes. Sua classificação como Vagante e sua categoria “Vagante” orientam a interpretação. Catálogo ampliado: conteúdo original de NPC baseado no Manual dos Mercenários — Cicatrizes v0.9 e no Livro de Cenário — Cicatrizes v0.5. A origem detalhada apresentada aqui é uma proposta narrativa para uso do Mestre, não um fato canônico adicional do manual.",
         "imageSearchUrl": "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=Veterano%20Retornado%20Vagante%20fantasy%20creature%20concept%20art",
-        "imageSearchLabel": "Pesquisar imagens de Veterano Retornado no Wikimedia Commons"
+        "imageSearchLabel": "Pesquisar imagens de Veterano Retornado no Wikimedia Commons",
+        "portraitImage": "https://tools.2minutetabletop.com/token-editor/token-uploads/undead/cryptwalker/preview.png?a=44"
       }
     },
     {
