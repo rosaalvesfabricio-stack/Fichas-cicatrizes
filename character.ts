@@ -318,6 +318,14 @@ export interface CicatrizesCharacter {
     vowsAndTaboos: string;
     contacts: string;
     backstory: string;
+    /** Dossiê narrativo para NPCs e criaturas; conteúdo descritivo, sem alterar regras. */
+    creatureDescription?: string;
+    creatureNature?: string;
+    creatureBehavior?: string;
+    creatureOrigin?: string;
+    creatureTactics?: string;
+    /** Prompt editável para gerar uma arte top-down da criatura/personagem. */
+    imagePrompt?: string;
   };
 }
 
@@ -685,7 +693,13 @@ export function createBlankCharacter(raceName = "Humano", subraceName?: string):
       concept: "",
       vowsAndTaboos: "",
       contacts: "",
-      backstory: ""
+      backstory: "",
+      creatureDescription: "",
+      creatureNature: "",
+      creatureBehavior: "",
+      creatureOrigin: "",
+      creatureTactics: "",
+      imagePrompt: ""
     }
   };
 
