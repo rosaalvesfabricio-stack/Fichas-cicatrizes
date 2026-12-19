@@ -6852,7 +6852,7 @@ function bestiaryTokenAssetKey(enemy: EnemyPreset): string {
 
 function bestiaryTokenImage(enemy: EnemyPreset): string {
   const key = bestiaryTokenAssetKey(enemy);
-  return `${import.meta.env.BASE_URL}tokens/${key}.svg`;
+  return `https://rosaalvesfabricio-stack.github.io/Fichas-cicatrizes/tokens/${key}.svg?v=0.9.52`;
 }
 
 function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
