@@ -1094,6 +1094,7 @@ function initOwlbearSDK() {
     }
     const sharedBackendUrl = meta[ROOM_BACKEND_URL_KEY];
     if (typeof sharedBackendUrl === "string" && /^https:\/\//i.test(sharedBackendUrl)) localStorage.setItem(STORAGE_BACKEND_URL, sharedBackendUrl.replace(/\/$/, ""));
+    if (currentTab === "bestiary") void loadDynamicBestiaryOptions();
     const storedGroups = meta[ROOM_SAVED_GROUPS_KEY];
     if (Array.isArray(storedGroups)) {
       savedGroupRosters = storedGroups as SavedGroupRoster[];
@@ -2313,6 +2314,7 @@ function bindTopbarEvents() {
       showSimpleToast("Integração Salva", "Endereço do backend e chave do bestiário atualizados neste navegador.");
       githubStatusCheckKey = "";
       void refreshGithubSaveStatus();
+      if (currentTab === "bestiary") void loadDynamicBestiaryOptions();
     }
     modal?.classList.add("hidden");
   });
@@ -6692,7 +6694,7 @@ function renderBestiaryWindow(): string {
   const entries=getBestiaryOptions();
   const options=entries.map(entry=>'<option value="'+escapeHtml(entry.id)+'">'+escapeHtml(entry.name)+'</option>').join("");
   const targets=sceneTokens.filter(token=>!token.sheet||token.sheet.characterType==="NPC").map(token=>'<label class="hp-bar-setting"><input type="checkbox" data-enemy-target="'+escapeHtml(token.id)+'"/><span><strong>'+escapeHtml(token.name)+'</strong><small>'+(token.sheet?"NPC — ficha será substituída":"Sem ficha")+'</small></span></label>').join("");
-  return '<div class="bestiary-window"><header class="bestiary-window-header"><div><span class="bestiary-kicker">CICATRIZES • FERRAMENTAS DO MESTRE</span><h1 class="section-title">BESTIÁRIO</h1><p class="section-sub">Consulte, importe, atualize retratos e invoque criaturas diretamente na cena.</p></div><div class="bestiary-header-actions"><span class="panel-tag">SOMENTE MESTRE</span><button id="btn-close-bestiary" class="btn-close-sheet" type="button">✕ Fechar</button></div></header>'+
+  return '<div class="bestiary-window"><header class="bestiary-window-header"><div><span class="bestiary-kicker">CICATRIZES • FERRAMENTAS DO MESTRE</span><h1 class="section-title">BESTIÁRIO</h1><p class="section-sub">Consulte, importe, atualize retratos e invoque criaturas diretamente na cena.</p></div><div class="bestiary-header-actions"><span class="panel-tag">SOMENTE MESTRE</span><button id="btn-bestiary-settings" class="btn btn-dark" type="button">⚙ Configurar GitHub</button><button id="btn-close-bestiary" class="btn-close-sheet" type="button">✕ Fechar</button></div></header>'+
   '<section class="panel-card bestiary-search-panel"><div class="panel-header"><div><h2 class="section-title">CATÁLOGO DE CRIATURAS</h2><p class="section-sub">Pesquise por nome, categoria, tipo ou calamidade.</p></div><span class="panel-tag" id="gm-enemy-total">'+entries.length+' FICHAS</span></div>'+
   '<div class="field-grid bestiary-filter-grid"><label class="field-group"><span>PESQUISAR FICHA</span><input id="gm-enemy-search" type="search" placeholder="Nome, criatura ou termo..." autocomplete="off"/></label>'+
   '<label class="field-group"><span>CATEGORIA</span><select id="gm-enemy-category"><option value="Todos">Todas</option><option value="Soldado">Soldados</option><option value="Civil">Civis e profissionais</option><option value="Povo">Povos de Filly</option><option value="Besta">Bestas</option><option value="Vagante">Vagantes</option><option value="Encarnado">Encarnados</option><option value="Feérico">Feéricos</option><option value="Infernal">Infernais</option><option value="Flora">Flora</option><option value="Monstruosidade">Monstruosidades</option><option value="Construto">Construtos</option><option value="Cultista">Cultistas e conjuradores</option><option value="Personalizada">Personalizadas</option></select></label>'+
@@ -6770,6 +6772,13 @@ async function spawnBestiaryCreature() {
 function bindBestiaryWindowEvents() {
   if(playerRole!=="GM"&&obrReady)return;
   document.getElementById("btn-close-bestiary")?.addEventListener("click",()=>void OBR.popover.close("com.rosaalvesfabricio.cicatrizes/bestiary-popover"));
+  document.getElementById("btn-bestiary-settings")?.addEventListener("click",()=>{
+    const url=document.getElementById("discord-backend-url") as HTMLInputElement|null;
+    const key=document.getElementById("bestiary-upload-key") as HTMLInputElement|null;
+    if(url)url.value=localStorage.getItem(STORAGE_BACKEND_URL)||"";
+    if(key)key.value=localStorage.getItem(STORAGE_BESTIARY_UPLOAD_KEY)||"";
+    document.getElementById("settings-modal")?.classList.remove("hidden");
+  });
   document.getElementById("btn-save-selected-bestiary")?.addEventListener("click",()=>void saveSelectedTokenToBestiary());
   document.getElementById("btn-import-bestiary")?.addEventListener("click",()=>void importBestiaryEnemy());
   document.getElementById("btn-spawn-bestiary")?.addEventListener("click",()=>void spawnBestiaryCreature());
