@@ -127,6 +127,9 @@ let skillCategoryFilter = "Todas";
 let featCategoryFilter: "Todas" | FeatCategory = "Todas";
 let featCatalogQuery = "";
 let selectedCatalogFeatId = FEAT_CATALOG[0]?.id || "";
+let combatCatalogQuery = "";
+let combatCatalogFilter = "Todas";
+let selectedCombatCatalogId = "";
 
 let itemPickerOpen = false;
 let itemPickerTypeFilter: "Todos" | ItemKind = "Todos";
@@ -3338,6 +3341,149 @@ function renderTabCombate(): string {
       ? `${firstIncarnateStats.damage}${firstIncarnateBde}`
       : "";
 
+type CombatCatalogOption = {
+  id: string;
+  name: string;
+  kind: "Ataque" | "Magia";
+  source: string;
+  damageFormula: string;
+  rangeMeters: number;
+  damageType: string;
+  description: string;
+};
+
+const MANUAL_WEAPON_ACTIONS_RAW = `
+Manoplas|1d4|1.5|Leve, Contundente
+Katar|1d4+1|1.5|Leve, Perfurante
+Soco-Inglês|1d4|1.5|Leve, Contundente, Oculta
+Luva Lâminada|1d4+1|1.5|Leve, Fina, Oculta
+Adaga|1d4|18|Leve, Fina, Arremesso 6/18 m, Oculta
+Faca de Combate|1d4|18|Leve, Arremesso 6/18 m
+Espada Curta|1d4|1.5|Leve, Fina
+Rapieira|1d6|1.5|Fina, Aparar
+Espada Longa|1d6|1.5|Versátil, Cortante
+Katana|1d6+1|1.5|Versátil, Fina, Cortante
+Sabre|1d8|1.5|Cortante
+Cimitarra Longa|1d6+1|1.5|Leve, Cortante
+Espada Bastarda|1d8|1.5|Versátil, Pesada, Cortante, longa
+Montante Colossal|1d10|1.5|Enorme, Duas Mãos, Brutal, Cortante, longa
+Espada Colossal|2d6-1|1.5|Enorme, Duas Mãos, Brutal, Cortante, longa
+Zweihänder|1d10+1|1.5|Enorme, Duas Mãos, Brutal, Perfurante, longa
+Espadão de Cerco|2d6|1.5|Enorme, Duas Mãos, Brutal, Pesada, longa
+Lança Curta|1d4|27|Arremesso 9/27 m, Perfurante
+Azagaia|1d4|27|Leve, Arremesso 9/27 m, Perfurante
+Javelin|1d4|36|Leve, Arremesso 12/36 m, Perfurante
+Tridente Curto|1d4|18|Arremesso 6/18 m, Perfurante, Gancho
+Lança Longa|1d6|1.5|Versátil, Alcance, Perfurante, longa
+Pique|1d8|1.5|Pesada, Alcance, Duas Mãos, Perfurante, longa
+Alabarda|1d8|1.5|Pesada, Alcance, Duas Mãos, Cortante, Gancho, longa
+Glaive|1d8|1.5|Pesada, Alcance, Duas Mãos, Cortante, longa
+Tridente de Guerra|1d6|1.5|Versátil, Alcance, Perfurante, Gancho, longa
+Lança de Cavalaria|1d10|1.5|Enorme, Montada, Duas Mãos, Perfurante
+Lança de Investida|1d8|1.5|Enorme, Montada, Duas Mãos, Perfurante
+Lança de Torneio|1d8|1.5|Enorme, Montada, Duas Mãos, Perfurante
+Machadinha|1d4|18|Leve, Arremesso 6/18 m, Cortante
+Machado de Mão|1d4|1.5|Leve, Cortante
+Machado de Caça|1d4|1.5|Leve, Cortante
+Machado de Guerra|1d6|1.5|Versátil, Cortante
+Machado Barbado|1d8|1.5|Pesada, Gancho, Cortante, longa
+Machado de Batalha|1d8|1.5|Versátil, Brutal, Cortante
+Machado Colossal|1d10+1|1.5|Enorme, Duas Mãos, Brutal, Cortante, longa
+Machado de Cerco|2d6|1.5|Enorme, Duas Mãos, Brutal, Contundente, longa
+Machado do Carrasco|2d4+2|1.5|Enorme, Duas Mãos, Brutal, Cortante, longa
+Clava|1d4|1.5|Contundente
+Maça|1d6|1.5|Contundente
+Martelo Leve|1d4|1.5|Leve, Contundente
+Martelo de Guerra|1d6|1.5|Versátil, Contundente
+Maça Pesada|1d8|1.5|Pesada, Contundente
+Porrete Pesado|1d6|1.5|Duas Mãos, Contundente
+Malho Militar|1d8|1.5|Pesada, Duas Mãos, Contundente
+Martelo Colossal|2d6|1.5|Enorme, Duas Mãos, Brutal, Contundente, longa
+Malho de Guerra|2d4+2|1.5|Enorme, Duas Mãos, Brutal, Contundente, longa
+Quebra-Portes|2d6|1.5|Enorme, Duas Mãos, Brutal, Contundente, longa
+Arco Curto|1d6+1|54|Duas Mãos, Munição • alcance curto 18 m / longo 54 m
+Arco Longo|2d4+1|90|Pesada, Duas Mãos, Munição, Precisa • alcance curto 30 m / longo 90 m
+Arco Composto|2d4|72|Pesada, Duas Mãos, Munição, Brutal • alcance curto 24 m / longo 72 m
+Besta de Mão|1d6+1|27|Leve, Munição, Recarregar, Oculta • alcance curto 9 m / longo 27 m
+Besta Leve|2d4|54|Duas Mãos, Munição, Recarregar, Perfurante • alcance curto 18 m / longo 54 m
+Besta Pesada|2d6|72|Pesada, Duas Mãos, Munição, Recarregar, Perfurante • alcance curto 24 m / longo 72 m
+Besta de Repetição|1d8|54|Duas Mãos, Munição, Recarregar • alcance curto 18 m / longo 54 m
+Rifle de Caça|1d10|90|Precisa, Munição, Recarregar • alcance curto 30 m / longo 90 m
+Rifle Longo|1d10+1|135|Pesada, Precisa, Munição, Recarregar • alcance curto 45 m / longo 135 m
+Mosquete Raiado|1d12|108|Pesada, Precisa, Munição, Recarregar • alcance curto 36 m / longo 108 m
+Carabina de Precisão|1d8+1|72|Precisa, Munição, Recarregar • alcance curto 24 m / longo 72 m
+Pistola|1d8|36|Munição, Recarregar, Oculta • alcance curto 12 m / longo 36 m
+Revólver|1d8+1|45|Munição, Precisa • alcance curto 15 m / longo 45 m
+Pistola Pesada|1d10|36|Brutal, Munição, Recarregar • alcance curto 12 m / longo 36 m
+Escopeta|2d6|18|Dispersão, Munição, Recarregar, Brutal • alcance curto 6 m / longo 18 m
+Bacamarte|2d8|18|Dispersão, Munição, Recarregar, Instável • alcance curto 6 m / longo 18 m
+Metralhadora Leve|1d8|72|Munição, Automática, Pesada • alcance curto 24 m / longo 72 m
+Escopeta Serrada|2d6|9|Leve, Dispersão, Munição, Recarregar, Oculta • alcance curto 3 m / longo 9 m
+`.trim();
+
+function getCombatCatalogEntries(): CombatCatalogOption[] {
+  const weapons: CombatCatalogOption[] = MANUAL_WEAPON_ACTIONS_RAW.split(/\\r?\\n/).map((line, index) => {
+    const [name, damage, rangeText, traitText] = line.split("|");
+    const rangeMeters = Math.max(0, Number(rangeText) || 1.5);
+    const traits = traitText || "";
+    const isMeleeOrThrown = rangeMeters <= 1.5 || /Arremesso/.test(traits);
+    const damageType = /Cortante/.test(traits) ? "Cortante" : /Perfurante/.test(traits) ? "Perfurante" : /Contundente/.test(traits) ? "Contundente" : "Físico";
+    return {
+      id: "manual_weapon_" + index,
+      name,
+      kind: "Ataque" as const,
+      source: "Armas • Manual v0.9",
+      damageFormula: isMeleeOrThrown ? damage.replace(/\\s/g, "") + "+BD" : damage.replace(/\\s/g, ""),
+      rangeMeters,
+      damageType,
+      description: "Dano base: " + damage + ". Traços: " + traits + ". " + (isMeleeOrThrown ? "Arma corpo a corpo/arremesso: soma BD ao dano, conforme o Manual v0.9." : "Arma de distância: normalmente não soma BD, conforme o Manual v0.9.")
+    };
+  });
+  const powers: CombatCatalogOption[] = POWER_CATALOG.map(power => {
+    const effect = String(power.effect || "");
+    const damageMatch = effect.match(/(\\d+d\\d+(?:\\s*[+-]\\s*\\d+)?)\\s+de dano(?:\\s+de\\s+([\\p{L}]+))?/iu);
+    const distanceMatch = effect.match(/Distância:\\s*(\\d+(?:[,.]\\d+)?)\\s*m/i) || effect.match(/até\\s*(\\d+(?:[,.]\\d+)?)\\s*(?:metros|m)/i);
+    return {
+      id: power.id,
+      name: power.name,
+      kind: "Magia" as const,
+      source: power.tradition,
+      damageFormula: damageMatch ? damageMatch[1].replace(/\\s/g, "") : "",
+      rangeMeters: distanceMatch ? Number(distanceMatch[1].replace(",", ".")) : /toque/i.test(effect) ? 0 : 0,
+      damageType: damageMatch?.[2] || "",
+      description: power.tierOrDomain + " • Custo: " + power.cost + ". " + effect
+    };
+  });
+  return [...weapons, ...powers];
+}
+
+function renderCombatActionCatalogBox(): string {
+  const all = getCombatCatalogEntries();
+  const filters = ["Todas", "Armas", "Arcana", "Milagre", "Pacto", "Usurpação", "Encarnado"];
+  const filtered = all.filter(entry => {
+    const matchesSource = combatCatalogFilter === "Todas" || (combatCatalogFilter === "Armas" ? entry.source.startsWith("Armas") : entry.source === combatCatalogFilter);
+    const query = combatCatalogQuery.trim().toLocaleLowerCase("pt-BR");
+    return matchesSource && (!query || entry.name.toLocaleLowerCase("pt-BR").includes(query) || entry.description.toLocaleLowerCase("pt-BR").includes(query));
+  });
+  const active = filtered.find(entry => entry.id === selectedCombatCatalogId) || filtered[0];
+  selectedCombatCatalogId = active?.id || "";
+  const options = filtered.map(entry => '<option value="' + escapeHtml(entry.id) + '" ' + (entry.id === selectedCombatCatalogId ? "selected" : "") + '>[' + escapeHtml(entry.source) + '] ' + escapeHtml(entry.name) + '</option>').join("");
+  return `
+    <div class="combat-catalog-picker">
+      <div class="panel-header"><div><h3 class="section-title">CATÁLOGO DO MANUAL • v0.9</h3><p class="section-sub">Armas, magias arcanas, milagres, pactos e rituais de usurpação. Selecione apenas o que pertence a esta ficha.</p></div><span class="panel-tag">${filtered.length} / ${all.length} registros</span></div>
+      <div class="grid-3">
+        <label class="field-group"><span>PESQUISAR NO CATÁLOGO</span><input id="combat-catalog-search" value="${escapeHtml(combatCatalogQuery)}" placeholder="Nome ou efeito..." /></label>
+        <label class="field-group"><span>ORIGEM</span><select id="combat-catalog-filter">${filters.map(filter => '<option value="' + filter + '" ' + (combatCatalogFilter === filter ? "selected" : "") + '>' + filter + '</option>').join("")}</select></label>
+        <label class="field-group"><span>ATAQUE / MAGIA</span><select id="combat-catalog-select" ${filtered.length ? "" : "disabled"}>${options || '<option value="">Nenhum registro encontrado</option>'}</select></label>
+      </div>
+      <div class="catalog-preview">${active ? '<strong>' + escapeHtml(active.name) + '</strong> • ' + escapeHtml(active.description) : "Nenhuma entrada corresponde à pesquisa."}</div>
+      <div class="combat-catalog-actions"><button id="btn-add-combat-catalog" type="button" class="btn btn-amber" ${active ? "" : "disabled"}>+ Adicionar selecionado à ficha</button></div>
+    </div>
+  `;
+}
+
+  const combatCatalogBox = renderCombatActionCatalogBox();
+
   const actionCards = (character.combatActions || []).map(action => `
     <article class="list-card combat-action-card">
       <div class="panel-header"><strong>${escapeHtml(action.name || "Ação sem nome")}</strong><div class="combat-action-card-tools"><button type="button" class="btn-icon" data-toggle-combat-action-details="${escapeHtml(action.id)}">Detalhes</button><button type="button" class="btn-danger-mini" data-delete-combat-action="${escapeHtml(action.id)}">Excluir</button></div></div>
@@ -3487,6 +3633,7 @@ function renderTabCombate(): string {
       </section>
     </div>
 
+    ${combatCatalogBox}
     <section class="panel-card">
       <div class="panel-header"><div><h2 class="section-title">ATAQUES &amp; MAGIAS CADASTRADOS</h2><p class="section-sub">Defina perícia, bônus, número de ataques, vantagem/desvantagem, dano e alcance. As configurações ficam salvas nesta ficha.</p></div><button id="btn-add-combat-action" type="button" class="btn btn-amber">+ Novo ataque / magia</button></div>
       <div class="combat-actions-toolbar"><label><input type="checkbox" id="combat-actions-collapse-all" ${character.combatActionsCollapsed ? "checked" : ""}/> Ocultar detalhes dos ataques</label></div>
@@ -3696,6 +3843,47 @@ function bindTabCombateEvents() {
   bindCNum("c-armor-init", "armorInitPenalty");
   bindCNum("c-armor-move", "armorMovePenalty");
   bindCNum("c-attacks-turn", "attacksPerTurn");
+
+  document.getElementById("combat-catalog-search")?.addEventListener("input", event => {
+    combatCatalogQuery = (event.currentTarget as HTMLInputElement).value;
+    renderTabContent();
+  });
+  document.getElementById("combat-catalog-filter")?.addEventListener("change", event => {
+    combatCatalogFilter = (event.currentTarget as HTMLSelectElement).value;
+    selectedCombatCatalogId = "";
+    renderTabContent();
+  });
+  document.getElementById("combat-catalog-select")?.addEventListener("change", event => {
+    selectedCombatCatalogId = (event.currentTarget as HTMLSelectElement).value;
+    renderTabContent();
+  });
+  document.getElementById("btn-add-combat-catalog")?.addEventListener("click", () => {
+    const selected = getCombatCatalogEntries().find(entry => entry.id === selectedCombatCatalogId);
+    if (!selected) return;
+    character.combatActions ||= [];
+    if (character.combatActions.some(action => action.kind === selected.kind && action.name.trim().toLocaleLowerCase("pt-BR") === selected.name.trim().toLocaleLowerCase("pt-BR"))) {
+      showSimpleToast("Registro já cadastrado", selected.name + " já está nesta ficha.");
+      return;
+    }
+    character.combatActions.push({
+      id: "act_catalog_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+      name: selected.name,
+      kind: selected.kind,
+      skillValue: 50,
+      bonus: 0,
+      attacks: 1,
+      rollMode: "normal",
+      advantageCount: 0,
+      disadvantageCount: 0,
+      damageFormula: selected.damageFormula,
+      rangeMeters: selected.rangeMeters,
+      damageType: selected.damageType,
+      description: selected.description
+    });
+    renderTabContent();
+    scheduleSave();
+    showSimpleToast("Adicionado à ficha", selected.name + " foi cadastrado. Confira perícia e alcance antes de usar.");
+  });
 
   document.getElementById("btn-add-combat-action")?.addEventListener("click", () => {
     character.combatActions ||= [];
@@ -6638,34 +6826,31 @@ function renderTabMesa(): string {
 }
 
 
+function bestiaryTokenAssetKey(enemy: EnemyPreset): string {
+  const meta = MANUAL_ENEMY_METADATA[enemy.id];
+  const name = String(enemy.name || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+  const type = String(enemy.creatureType || meta?.creatureType || enemy.classification || "").toLowerCase();
+  const category = String(enemy.category || meta?.category || "").toLowerCase();
+  const source = enemy.id.toLowerCase() + " " + name + " " + type + " " + category;
+  if (/urso|bear/.test(source)) return "urso";
+  if (/lobo|wolf|canideo/.test(source)) return "lobo";
+  if (/leao|lion|felino/.test(source)) return "leao";
+  if (/wyvern|draco|dragao|dragon/.test(source)) return "draco";
+  if (/zumbi|zombie|apodrecido|ghoul/.test(source)) return "zumbi";
+  if (/esqueleto|vagante|morto-vivo|undead|necrot/.test(source)) return "esqueleto-soldado";
+  if (/flora|planta|vegetal|fungo|parasita/.test(source)) return "flora-parasita";
+  if (/abiss|tita|horror|aberr|monstruosidade|tentac|vazio/.test(source)) return "aberracao-abissal";
+  if (/elemental|incendi|fogo|chama|infernal/.test(source)) return "elemental-fogo";
+  if (/inseto|aracn|aranha|besouro|verme|insect/.test(source)) return "inseto";
+  if (/goblin|goblin|goblin|kobold|gnoll|orc/.test(source)) return "goblin";
+  if (/golem|construto|construct|pedra|metal/.test(source)) return "golem";
+  if (/humano|soldado|cultista|campon|mercenario|bandido|guarda|povo|humanoid|npc/.test(source)) return "humanoide";
+  return "humanoide";
+}
+
 function bestiaryTokenImage(enemy: EnemyPreset): string {
-  const extra = enemy as EnemyPreset & { creatureType?: string; category?: string };
-  const type = String(extra.creatureType || MANUAL_ENEMY_METADATA[enemy.id]?.creatureType || enemy.classification || "").toLowerCase();
-  const category = String(extra.category || MANUAL_ENEMY_METADATA[enemy.id]?.category || "").toLowerCase();
-  const title = String(enemy.name || "Criatura");
-  const initials = title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase();
-  let glyph = "";
-  if (/vagante|morto|zumbi|esqueleto|undead/.test(type + " " + category)) {
-    glyph = '<path d="M-24 -8 Q-24 -31 0 -31 Q24 -31 24 -8 L19 19 Q0 34 -19 19Z" fill="#c6b89b" stroke="#4c3b2c" stroke-width="3"/><circle cx="-9" cy="-6" r="5" fill="#211c1a"/><circle cx="9" cy="-6" r="5" fill="#211c1a"/><path d="M-10 13H10M-6 8V18M0 8V18M6 8V18" stroke="#211c1a" stroke-width="3"/>';
-  } else if (/flora|planta|vegetal/.test(type + " " + category)) {
-    glyph = '<path d="M0 22 C-5 3 -5 -14 0 -25 C8 -8 7 8 0 22Z" fill="#73915a" stroke="#d0b16c" stroke-width="2"/><path d="M-2 8 C-29 7 -34 -12 -25 -23 C-8 -20 -1 -7 -2 8Z M3 3 C23 -3 31 -20 25 -29 C8 -26 1 -11 3 3Z" fill="#577b4b" stroke="#d0b16c" stroke-width="2"/><circle cy="-28" r="8" fill="#c58a49" stroke="#f0d39a" stroke-width="2"/>';
-  } else if (/draco|drag|wyvern/.test(type + " " + category)) {
-    glyph = '<path d="M0 -25 C-8 -16 -9 -5 -7 9 L0 25 L7 9 C9 -5 8 -16 0 -25Z" fill="#8b4b3f" stroke="#d9ad6b" stroke-width="2"/><path d="M-5 -9 Q-34 -35 -35 -5 Q-23 1 -8 8 Q-24 5 -31 20 Q-12 21 -2 12 M5 -9 Q34 -35 35 -5 Q23 1 8 8 Q24 5 31 20 Q12 21 2 12" fill="#9c5544" stroke="#d9ad6b" stroke-width="2"/><path d="M0 20 Q-7 31 -1 37 Q5 31 0 20" fill="none" stroke="#d9ad6b" stroke-width="3"/>';
-  } else if (/falna|animal|besta|monstruosidade/.test(type + " " + category)) {
-    glyph = '<ellipse cx="0" cy="0" rx="13" ry="24" fill="#8b765d" stroke="#e0c18a" stroke-width="2"/><circle cx="0" cy="-23" r="11" fill="#a58a68" stroke="#e0c18a" stroke-width="2"/><path d="M-9 -29L-16 -39L-3 -34 M9 -29L16 -39L3 -34 M-9 -2L-22 8L-25 20 M9 -2L22 8L25 20 M-7 15L-15 29 M7 15L15 29 M0 22Q-14 35 -23 28" fill="none" stroke="#e0c18a" stroke-width="4" stroke-linecap="round"/><circle cx="-4" cy="-24" r="2" fill="#211c1a"/><circle cx="4" cy="-24" r="2" fill="#211c1a"/>';
-  } else if (/encarnado|infernal|elemental/.test(type + " " + category)) {
-    glyph = '<path d="M0 -35 C-8 -20 -24 -11 -22 8 C-20 26 -8 34 0 34 C17 34 27 20 23 5 C20 -7 10 -13 11 -26 C4 -21 2 -14 3 -8 C-8 -13 -7 -25 0 -35Z" fill="#b64e36" stroke="#e4b46c" stroke-width="2"/><path d="M0 18 C-9 8 -5 -3 2 -12 C2 -2 14 2 11 12 C9 19 4 22 0 18Z" fill="#f0c27a"/>';
-  } else if (/fe[eé]rico|fada/.test(type + " " + category)) {
-    glyph = '<path d="M0 -8 Q-31 -38 -30 -5 Q-24 12 -3 10 Q-30 33 -12 35 Q0 30 0 12 Q12 30 24 35 Q30 12 3 10 Q24 12 30 -5 Q31 -38 0 -8Z" fill="#7f8d78" stroke="#e6c47d" stroke-width="2"/><circle cy="-4" r="7" fill="#e7cf91"/>';
-  } else if (/construto|objeto|golem/.test(type + " " + category)) {
-    glyph = '<path d="M0 -31L24 -17L24 17L0 31L-24 17L-24 -17Z" fill="#777b7b" stroke="#e1bd79" stroke-width="3"/><path d="M-12 -9H12M-12 2H12M-7 13H7" stroke="#292b2b" stroke-width="4"/><circle cx="0" cy="-18" r="4" fill="#d9a64e"/>';
-  } else if (/cultista|humanoide|soldado|civil|povo/.test(type + " " + category)) {
-    glyph = '<path d="M0 -29 Q-18 -29 -18 -10 L-14 1 L-25 14 L-22 29 H22 L25 14 L14 1 L18 -10 Q18 -29 0 -29Z" fill="#74706a" stroke="#d7b577" stroke-width="2"/><path d="M-20 -11Q0 -34 20 -11L16 -2H-16Z" fill="#9b7951" stroke="#e4c38b" stroke-width="2"/><circle cy="-10" r="5" fill="#252321"/><path d="M-7 9H7" stroke="#d7b577" stroke-width="2"/>';
-  } else {
-    glyph = '<circle r="24" fill="#686765" stroke="#d7b577" stroke-width="3"/><path d="M-13 -4H13M0 -17V17" stroke="#292725" stroke-width="4"/>';
-  }
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100"><defs><radialGradient id="bg"><stop offset="0" stop-color="#393431"/><stop offset="1" stop-color="#111111"/></radialGradient></defs><circle cx="50" cy="50" r="48" fill="url(#bg)" stroke="#b88a4d" stroke-width="2"/><circle cx="50" cy="50" r="43" fill="none" stroke="#6d573a" stroke-width="1"/><path d="M50 7V15M50 85V93M7 50H15M85 50H93" stroke="#d4b178" stroke-width="1.5"/><g transform="translate(50 48) scale(0.88)">' + glyph + '</g><rect x="30" y="77" width="40" height="14" rx="5" fill="#171412" stroke="#b88a4d" stroke-width="1"/><text x="50" y="87" text-anchor="middle" font-family="Georgia,serif" font-size="8" font-weight="bold" fill="#e4c58f">' + initials + '</text></svg>';
-  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  const key = bestiaryTokenAssetKey(enemy);
+  return `${import.meta.env.BASE_URL}tokens/${key}.svg`;
 }
 
 function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
