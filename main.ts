@@ -3543,7 +3543,7 @@ function renderTabCombate(): string {
 
   const actionCards = (character.combatActions || []).map(action => `
     <article class="list-card combat-action-card">
-      <div class="panel-header"><strong>${escapeHtml(action.name || "Ação sem nome")}</strong><div class="combat-action-card-tools"><button type="button" class="btn-icon" data-toggle-combat-action-details="${escapeHtml(action.id)}">Detalhes</button><button type="button" class="btn-danger-mini" data-delete-combat-action="${escapeHtml(action.id)}">Excluir</button></div></div>
+      <div class="panel-header"><strong>${escapeHtml(action.name || "Ação sem nome")}</strong>${action.automatic ? '<span class="combat-auto-label">ACERTO AUTOMÁTICO</span>' : ""}<div class="combat-action-card-tools"><button type="button" class="btn-icon" data-toggle-combat-action-details="${escapeHtml(action.id)}">Detalhes</button><button type="button" class="btn-danger-mini" data-delete-combat-action="${escapeHtml(action.id)}">Excluir</button></div></div>
       <div class="combat-action-details" ${character.combatActionsCollapsed ? "hidden" : ""}>
       <div class="grid-3">
         <label class="field-group"><span>NOME</span><input data-combat-action-field="name" data-action-id="${escapeHtml(action.id)}" value="${escapeHtml(action.name)}" placeholder="Golpe / magia"/></label>
@@ -6925,7 +6925,8 @@ function buildEnemyCombatActions(enemy: EnemyPreset, sheet: CicatrizesCharacter)
     const skillName = attackSkillMatch?.[1]?.trim() || "";
     const skill = skillName ? sheet.skills.find(entry => normalize(entry.name) === normalize(skillName)) : undefined;
     const isMagic = /magia|milagre|feitiço|conjura|ritual|pacto|arcano|sigilo|encantamento|raio|invocação|místico/i.test(name + " " + text);
-    const isCombatAction = Boolean(accuracyMatch || validDamage || isMagic || /ataque|golpe|mordida|garras|disparo|estocada|investida|sopro/i.test(name + " " + text));
+    const automatic = /acerto automático|sem teste de acerto|100% de acerto/i.test(text);
+    const isCombatAction = Boolean(accuracyMatch || validDamage || isMagic || automatic || /ataque|golpe|mordida|garras|disparo|estocada|investida|sopro/i.test(name + " " + text));
     if (!isCombatAction) return [];
     const damageTypeMatch = text.match(/dano\s+[^,.;]+?\s+(?:de\s+)?(cortante|perfurante|contundente|fogo|frio|veneno|ácido|elétrico|necrótico|arcano)/i);
     const attacksMatch = text.match(/(\d+)\s+ataques?/i);
@@ -6942,7 +6943,8 @@ function buildEnemyCombatActions(enemy: EnemyPreset, sheet: CicatrizesCharacter)
       damageFormula: validDamage ? damageFormula : "",
       rangeMeters: rangeMatch ? Number(rangeMatch[1].replace(",", ".")) : /corpo a corpo|adjacente|toque/i.test(text) ? 1.5 : 0,
       damageType: damageTypeMatch?.[1] || "",
-      description: text
+      description: text,
+      automatic
     }];
   });
 }
