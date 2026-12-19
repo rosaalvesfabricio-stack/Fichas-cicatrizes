@@ -89,8 +89,18 @@ app.get("/api/bestiary/:id", async (req, res) => {
   const id = safeBestiaryId(req.params.id);
   if (!id || id !== req.params.id) return res.status(400).json({ error: "Identificador de ficha inválido." });
   try {
-    const url = "https://api.github.com/repos/" + GITHUB_REPOSITORY + "/contents/" + BESTIARY_PATH + "/" + id + ".json";
-    const response = await fetch(url, { headers: GITHUB_TOKEN ? githubHeaders() : { "Accept": "application/vnd.github+json" } });
+    const baseUrl = "https://api.github.com/repos/" + GITHUB_REPOSITORY + "/contents/" + BESTIARY_PATH + "/";
+    let response = await fetch(baseUrl + id + ".json", { headers: GITHUB_TOKEN ? githubHeaders() : { "Accept": "application/vnd.github+json" } });
+    if (response.status === 404) {
+      response = await fetch(baseUrl + "catalogo-extra.json", { headers: GITHUB_TOKEN ? githubHeaders() : { "Accept": "application/vnd.github+json" } });
+      if (response.ok) {
+        const catalogFile = await response.json();
+        const catalog = JSON.parse(Buffer.from(catalogFile.content || "", "base64").toString("utf8"));
+        const entry = Array.isArray(catalog.entries) ? catalog.entries.find(item => item?.enemy?.id === id) : null;
+        if (entry) return res.json(entry);
+        return res.status(404).json({ error: "Ficha não encontrada no bestiário." });
+      }
+    }
     if (!response.ok) return res.status(response.status === 404 ? 404 : 502).json({ error: "Ficha não encontrada no bestiário." });
     const file = await response.json();
     const content = Buffer.from(file.content || "", "base64").toString("utf8");
