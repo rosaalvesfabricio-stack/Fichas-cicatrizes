@@ -6813,7 +6813,7 @@ async function importBestiaryEnemy() {
   if (!window.confirm("Importar " + preset.name + " para " + targetIds.length + " token(s)? As fichas NPC selecionadas serão substituídas. Jogadores não são alterados.\n\nDestino: " + targetNames)) return;
   try {
     const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
-    let ficha: { schemaVersion: number; source: string; enemy: EnemyPreset; character?: CicatrizesCharacter } | null = null;
+    let ficha: { schemaVersion: number; source?: string; enemy: EnemyPreset; character?: CicatrizesCharacter } | null = null;
     if (backendUrl) {
       const remoteResponse = await fetch(backendUrl + "/api/bestiary/" + encodeURIComponent(presetId), { cache: "no-cache" }).catch(() => null);
       if (remoteResponse?.ok) ficha = await remoteResponse.json();
