@@ -1,0 +1,19 @@
+name: Empacotar arquivos alterados do bestiario
+on:
+  push:
+    branches: ["feat/bestiario-100-fichas"]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Empacotar somente os arquivos modificados
+        run: zip -r Cicatrizes-Bestiario-100.zip main.ts public/fichas/inimigos/catalogo-extra.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cicatrizes-Bestiario-100
+          path: Cicatrizes-Bestiario-100.zip
+          if-no-files-found: error
+          retention-days: 3
