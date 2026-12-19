@@ -878,7 +878,7 @@ function initOwlbearSDK() {
 
     // Biblioteca pessoal dos jogadores: botão próprio na barra de ferramentas,
     // ao lado do acesso principal à ficha. O GM não recebe este atalho.
-    if (playerRole !== "GM" && new URLSearchParams(window.location.search).get("tab") !== "meus-personagens") {
+    if (playerRole !== "GM" && openedTab !== "meus-personagens" && openedTab !== "bestiary") {
       await OBR.tool.create({
         id: `${EXT_ID}/my-characters-shortcut`,
         icons: [{ icon: iconUrl, label: "Meus Personagens" }],
@@ -6687,7 +6687,8 @@ function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
 let selectedBestiaryDocument: (EnemyCatalogDocument & { character?: CicatrizesCharacter; savedAt?: string }) | null = null;
 let bestiaryPortraitDraft = "";
 function renderBestiaryWindow(): string {
-  if (obrReady && playerRole !== "GM") return '<section class="panel-card"><h2 class="section-title">ACESSO RESTRITO</h2><p class="section-sub">O bestiário é exclusivo do Mestre.</p></section>';
+  if (!obrReady) return '<section class="panel-card"><p class="section-sub">Autenticando acesso ao bestiário...</p></section>';
+  if (playerRole !== "GM") return '<section class="panel-card"><h2 class="section-title">ACESSO RESTRITO</h2><p class="section-sub">O bestiário é exclusivo do Mestre.</p></section>';
   const entries=getBestiaryOptions();
   const options=entries.map(entry=>'<option value="'+escapeHtml(entry.id)+'">'+escapeHtml(entry.name)+'</option>').join("");
   const targets=sceneTokens.filter(token=>!token.sheet||token.sheet.characterType==="NPC").map(token=>'<label class="hp-bar-setting"><input type="checkbox" data-enemy-target="'+escapeHtml(token.id)+'"/><span><strong>'+escapeHtml(token.name)+'</strong><small>'+(token.sheet?"NPC — ficha será substituída":"Sem ficha")+'</small></span></label>').join("");
