@@ -6678,6 +6678,7 @@ function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
   sheet.hpCurrent = enemy.hp;
   sheet.showHpBar = false;
   sheet.hideHpBarForPlayers = true;
+  sheet.notes.portraitImage = enemy.portraitImage || "";
   sheet.notes.concept = "Classificação: " + enemy.classification + ". Tipo: " + (enemy.creatureType || "Não especificado") + ". Categoria: " + (enemy.category || "Personalizada") + ". Calamidade: " + enemy.calamity + ". Porte no bestiário: " + enemy.size + ".";
   sheet.notes.backstory = (enemy.description ? enemy.description + "\n\n" : "") + "Movimento original do bestiário: " + enemy.move + ". Defesa total original: " + enemy.defense + ". RD original: " + enemy.rd + ". Fonte: " + (enemy.creatureType ? "Catálogo ampliado baseado no Manual dos Mercenários v0.9 e no Livro de Cenário v0.5; características novas são conteúdo original de NPC." : "Manual dos Mercenários — Cicatrizes v0.9.") + " Características, ações e reações foram preservadas em Feitos por categoria.";
   return hydrateCharacter(sheet);
@@ -6744,7 +6745,6 @@ async function saveBestiaryPortrait() {
   const status=document.getElementById("bestiary-portrait-status"),button=document.getElementById("btn-bestiary-save-portrait") as HTMLButtonElement|null;
   const backendUrl=(localStorage.getItem(STORAGE_BACKEND_URL)||"").trim().replace(/\/$/,""),key=(localStorage.getItem(STORAGE_BESTIARY_UPLOAD_KEY)||"").trim();
   if(!backendUrl||!key){if(status)status.textContent="Configure a URL do backend e a chave do bestiário nas Configurações da ficha.";return;}
-  if(!bestiaryPortraitDraft){if(status)status.textContent="Escolha uma imagem antes de salvar.";return;}
   if(button)button.disabled=true;
   try{const id=selectedBestiaryDocument.enemy.id;const response=await fetch(backendUrl+"/api/bestiary/"+encodeURIComponent(id)+"/portrait",{method:"PUT",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({portraitImage:bestiaryPortraitDraft})});
     const result=await response.json().catch(()=>({})) as {ok?:boolean;error?:string};if(!response.ok||!result.ok)throw new Error(result.error||"Não foi possível atualizar o retrato no GitHub.");
@@ -6827,6 +6827,7 @@ function refreshBestiarySelect(): void {
   if (count) count.textContent = filtered.length + " de " + all.length + " fichas encontradas";
   const badge = document.getElementById("gm-enemy-total");
   if (badge) badge.textContent = all.length + " FICHAS";
+  void showBestiarySelection();
 }
 
 async function loadDynamicBestiaryOptions() {
