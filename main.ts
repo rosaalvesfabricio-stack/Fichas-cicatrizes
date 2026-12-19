@@ -6733,7 +6733,7 @@ async function showBestiarySelection() {
 }
 function setBestiaryPortraitDraft(value: string) {
   bestiaryPortraitDraft=value;const image=document.getElementById("bestiary-preview-img") as HTMLImageElement|null,empty=document.getElementById("bestiary-preview-empty"),spawn=document.getElementById("btn-spawn-bestiary") as HTMLButtonElement|null,url=document.getElementById("bestiary-portrait-url") as HTMLInputElement|null;
-  if(image){image.src=value;image.hidden=!value;}if(empty)empty.hidden=Boolean(value);if(spawn)spawn.disabled=!value;if(url)url.value=value.startsWith("http")?value:"";
+  if(image){image.src=value;image.hidden=!value;}if(empty)empty.hidden=Boolean(value);const savedPortrait=String(selectedBestiaryDocument?.character?.notes?.portraitImage||selectedBestiaryDocument?.enemy.portraitImage||"");if(spawn)spawn.disabled=!value||value!==savedPortrait;if(url)url.value=value.startsWith("http")?value:"";
 }
 async function compressBestiaryPortrait(file: File): Promise<string> {
   if(!file.type.startsWith("image/"))throw new Error("Selecione um arquivo de imagem.");
