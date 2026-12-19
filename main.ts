@@ -1,4 +1,4 @@
-import OBR, { Item, buildCurve, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
+import OBR, { Item, buildCurve, buildImage, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
 import {
   CatalogItem,
   FEAT_CATALOG,
@@ -88,7 +88,8 @@ type TabId =
   | "grupo"
   | "meus-personagens"
   | "mesa"
-  | "mestre";
+  | "mestre"
+  | "bestiary";
 
 let currentTab: TabId = "base";
 let character: CicatrizesCharacter = loadLocalSheet();
@@ -142,7 +143,7 @@ type EnemyPreset = {
   attributes: Record<AttributeKey, number>; skills: Record<string, number>;
   crafts?: Array<[string, number]>; passives: Array<[string, string]>;
   actions: Array<[string, string]>; reactions?: Array<[string, string]>;
-  creatureType?: string; category?: string; description?: string;
+  creatureType?: string; category?: string; description?: string; portraitImage?: string;
 };
 const ENEMY_PRESET_OPTIONS = [
   ["lobo","Lobo"],["lobo-alfa","Lobo Alfa"],["urso","Urso"],["leao","Leão"],
@@ -272,7 +273,8 @@ document.addEventListener("DOMContentLoaded", () => {
   window.addEventListener("resize", syncResponsiveMode, { passive: true });
 
   const requestedTab = new URLSearchParams(window.location.search).get("tab");
-  if (requestedTab === "mesa" || requestedTab === "grupo" || requestedTab === "meus-personagens") {
+  if (requestedTab === "bestiary") document.body.classList.add("bestiary-window-mode");
+  if (requestedTab === "mesa" || requestedTab === "grupo" || requestedTab === "meus-personagens" || requestedTab === "bestiary") {
     currentTab = requestedTab;
     document.body.classList.toggle("group-window-mode", requestedTab === "grupo");
     document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((button) => {
@@ -803,7 +805,7 @@ function initOwlbearSDK() {
       playerName = await OBR.player.getName();
       playerId = await OBR.player.getId();
       updateGmButtonVisibility();
-      if (currentTab === "mesa" || currentTab === "mestre") renderTabContent();
+      if (currentTab === "mesa" || currentTab === "mestre" || currentTab === "bestiary") renderTabContent();
     } catch {
       // fallback
     }
@@ -2601,6 +2603,10 @@ function renderTabContent() {
     case "mestre":
       root.innerHTML = renderTabMestre();
       bindTabMestreEvents();
+      break;
+    case "bestiary":
+      root.innerHTML = renderBestiaryWindow();
+      bindBestiaryWindowEvents();
       break;
   }
 
