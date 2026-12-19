@@ -6868,22 +6868,22 @@ function bestiaryTokenImage(enemy: EnemyPreset): string {
 }
 
 function buildEnemyCombatActions(enemy: EnemyPreset, sheet: CicatrizesCharacter): NonNullable<CicatrizesCharacter["combatActions"]> {
-  const normalize = (value: string) => value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
+  const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   return (enemy.actions || []).flatMap(([name, effect], index) => {
     const text = String(effect || "");
-    const accuracyMatch = text.match(/Acerto\\s*[:=]?\\s*(\\d+)/i);
-    const rawDamage = text.match(/dano\\s+([^,.;]+)/i)?.[1]?.trim() || "";
-    const damageFormula = rawDamage.replace(/\\s+/g, "");
-    const validDamage = /^(?:\\d+d(?:2|4|6|8|10|12|20|100)|\\d+)(?:[+-](?:\\d+d(?:2|4|6|8|10|12|20|100)|\\d+|BD))*$/i.test(damageFormula);
-    const rangeMatch = text.match(/(?:alcance|distancia)\\s*:?[ ]*(\\d+(?:[,.]\\d+)?)\\s*m/i);
+    const accuracyMatch = text.match(/Acerto\s*[:=]?\s*(\d+)/i);
+    const rawDamage = text.match(/dano\s+([^,.;]+)/i)?.[1]?.trim() || "";
+    const damageFormula = rawDamage.replace(/\s+/g, "");
+    const validDamage = /^(?:\d+d(?:2|4|6|8|10|12|20|100)|\d+)(?:[+-](?:\d+d(?:2|4|6|8|10|12|20|100)|\d+|BD))*$/i.test(damageFormula);
+    const rangeMatch = text.match(/(?:alcance|distancia)\s*:?[ ]*(\d+(?:[,.]\d+)?)\s*m/i);
     const attackSkillMatch = text.match(/Teste de ([^,.;]+)/i);
     const skillName = attackSkillMatch?.[1]?.trim() || "";
     const skill = skillName ? sheet.skills.find(entry => normalize(entry.name) === normalize(skillName)) : undefined;
     const isMagic = /magia|milagre|feitiço|conjura|ritual|pacto|arcano|sigilo|encantamento/i.test(name + " " + text);
     const isCombatAction = Boolean(accuracyMatch || validDamage || isMagic || /ataque|golpe|mordida|garras|disparo|estocada|investida|sopro/i.test(name + " " + text));
     if (!isCombatAction) return [];
-    const damageTypeMatch = text.match(/dano\\s+[^,.;]+?\\s+(?:de\\s+)?(cortante|perfurante|contundente|fogo|frio|veneno|ácido|elétrico|necrótico|arcano)/i);
-    const attacksMatch = text.match(/(\\d+)\\s+ataques?/i);
+    const damageTypeMatch = text.match(/dano\s+[^,.;]+?\s+(?:de\s+)?(cortante|perfurante|contundente|fogo|frio|veneno|ácido|elétrico|necrótico|arcano)/i);
+    const attacksMatch = text.match(/(\d+)\s+ataques?/i);
     return [{
       id: "enemy_action_" + enemy.id + "_" + index,
       name: String(name || "Ação sem nome"),
