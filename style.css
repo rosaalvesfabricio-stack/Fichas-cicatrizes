@@ -2185,3 +2185,50 @@ body.group-window-mode .group-roster{width:100%}
 .btn-save-github:disabled{opacity:.58;cursor:not-allowed}
 @keyframes github-save-pulse{50%{opacity:.35}}
 @media(max-width:768px){.github-save-status{order:20}.btn-save-github{order:21}}
+
+
+/* Janela independente do Bestiário Cicatrizes — painel exclusivo do Mestre */
+body.bestiary-window-mode #topbar-controls,
+body.bestiary-window-mode .mobile-menu-row,
+body.bestiary-window-mode #sheet-layout .basic-column,
+body.bestiary-window-mode .sheet-tabs{display:none!important}
+body.bestiary-window-mode #sheet-layout{display:block!important;min-height:100vh;margin:0;padding:0}
+body.bestiary-window-mode .tab-column{display:block!important;width:100%;max-width:none;padding:0}
+body.bestiary-window-mode #tab-content{width:100%;max-width:none;margin:0;padding:12px;overflow:visible}
+.bestiary-window{display:flex;flex-direction:column;gap:14px;min-height:100%;color:var(--text-primary)}
+.bestiary-window-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 4px 12px;border-bottom:1px solid var(--border-gold)}
+.bestiary-kicker{font-size:10px;letter-spacing:.16em;color:var(--accent-gold);font-weight:800}
+.bestiary-window-header .section-title{font-family:"Cinzel",serif;font-size:24px;margin:3px 0}
+.bestiary-header-actions{display:flex;align-items:center;gap:10px}
+.bestiary-filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.bestiary-filter-actions{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.bestiary-workspace{display:grid;grid-template-columns:minmax(250px,.78fr) minmax(430px,1.22fr);gap:14px;margin-top:12px;align-items:start}
+.bestiary-picker-column,.bestiary-detail-column{display:flex;flex-direction:column;gap:12px;min-width:0}
+#gm-enemy-preset{width:100%;min-height:280px;background:var(--input-bg,#151719);color:var(--text-primary);border:1px solid var(--border-gold);border-radius:8px;padding:8px}
+#gm-enemy-preset option{padding:7px}
+.bestiary-target-list{max-height:180px;overflow:auto;margin:8px 0}
+.bestiary-existing-import .btn{width:100%}
+.bestiary-preview-layout{display:grid;grid-template-columns:minmax(160px,.72fr) minmax(220px,1.28fr);gap:16px;align-items:start}
+.bestiary-image-preview{display:flex;align-items:center;justify-content:center;min-height:220px;max-height:300px;overflow:hidden;border:1px solid var(--border-gold);border-radius:10px;background:#100e0d;color:var(--text-muted);font-size:11px;letter-spacing:.12em}
+.bestiary-image-preview img{display:block;width:100%;height:100%;max-height:300px;object-fit:contain}
+.bestiary-portrait-editor{display:flex;flex-direction:column;gap:10px;min-width:0}
+.bestiary-portrait-editor .panel-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bestiary-spawn-panel .field-grid{display:grid;gap:12px}
+.bestiary-spawn-panel #btn-spawn-bestiary{min-height:42px}
+.bestiary-spawn-panel #btn-spawn-bestiary:disabled{opacity:.45;cursor:not-allowed}
+.bestiary-save-panel .btn{width:100%}
+@media(max-width:850px){
+  .bestiary-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bestiary-workspace{grid-template-columns:1fr}
+  .bestiary-picker-column{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #gm-enemy-preset{min-height:220px}
+}
+@media(max-width:560px){
+  body.bestiary-window-mode #tab-content{padding:8px}
+  .bestiary-window-header{align-items:flex-start;flex-direction:column}
+  .bestiary-header-actions{width:100%;justify-content:space-between}
+  .bestiary-filter-grid{grid-template-columns:1fr}
+  .bestiary-picker-column{display:flex}
+  .bestiary-preview-layout{grid-template-columns:1fr}
+  .bestiary-image-preview{min-height:180px}
+}
