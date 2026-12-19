@@ -6772,11 +6772,6 @@ function renderTabOrigem(): string {
       </div>
       <p class="section-sub">As táticas são orientações de interpretação para o Mestre, não regras novas nem bônus automáticos.</p>
     </section>
-    <section class="panel-card creature-image-prompt-panel">
-      <div class="panel-header"><div><h2 class="section-title">PROMPT PARA GERAR IMAGEM</h2><p class="section-sub">Prompt preparado para arte de token top-down, corpo inteiro e fundo transparente. Você pode editar e copiar para o gerador de imagens que preferir.</p></div><span class="panel-tag">ARTE TOP-DOWN</span></div>
-      <label class="field-group"><span>PROMPT DA CRIATURA / PERSONAGEM</span><textarea id="nt-image-prompt" rows="7" placeholder="Descreva a arte desejada...">${escapeHtml(character.notes.imagePrompt || ("Arte de token para RPG de fantasia sombria Cicatrizes. Personagem: " + (character.name || "personagem") + ". Raça: " + (character.race || "não definida") + ". Conceito: " + (character.notes.concept || "sobrevivente de um mundo brutal") + ". Corpo inteiro visto diretamente de cima (top-down 90 graus, câmera ortográfica), pose legível, centralizado, estilo semi-realista pintado, fantasia medieval sombria, fundo transparente, sem círculo, sem moldura, sem texto, sem cenário e sem partes cortadas. PNG com transparência, legível em tamanho pequeno de token."))}</textarea></label>
-      <div class="panel-actions"><button id="nt-copy-image-prompt" type="button" class="btn btn-amber">Copiar prompt</button><span id="nt-image-prompt-status" class="section-sub" role="status"></span></div>
-    </section>
     <section class="panel-card creature-ecology-panel">
       <div class="panel-header"><div><h2 class="section-title">ECOLOGIA &amp; VIDA COTIDIANA</h2><p class="section-sub">Como vive quando não está enfrentando os personagens: necessidades, relações e sinais de presença.</p></div><span class="panel-tag">DOSSIÊ DE CAMPO</span></div>
       <div class="field-grid">
