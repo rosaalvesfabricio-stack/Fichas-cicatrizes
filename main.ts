@@ -6760,6 +6760,22 @@ function renderTabOrigem(): string {
         </div>
       </section>
     </div>
+    <section class="panel-card creature-dossier-panel">
+      <div class="panel-header"><div><h2 class="section-title">DOSSIÊ &amp; LORE</h2><p class="section-sub">Descrição, natureza, comportamento e origem. Para criaturas do manual, o texto respeita o que está estabelecido; lacunas ficam identificadas para o Mestre.</p></div><span class="panel-tag">REGISTRO NARRATIVO</span></div>
+      <div class="field-grid">
+        <label class="field-group"><span>O QUE É / DESCRIÇÃO</span><textarea id="nt-creature-description" rows="4" placeholder="Aparência, porte, características e o que torna esta criatura reconhecível...">${escapeHtml(character.notes.creatureDescription || "")}</textarea></label>
+        <label class="field-group"><span>NATUREZA / CLASSIFICAÇÃO</span><textarea id="nt-creature-nature" rows="4" placeholder="Espécie, natureza, relação com magia, Eixos, Calamidades ou mundo natural...">${escapeHtml(character.notes.creatureNature || "")}</textarea></label>
+        <label class="field-group"><span>COMPORTAMENTO / COMO AGE</span><textarea id="nt-creature-behavior" rows="4" placeholder="Instintos, motivações, hábitos, relações sociais e sinais de alerta...">${escapeHtml(character.notes.creatureBehavior || "")}</textarea></label>
+        <label class="field-group"><span>ORIGEM / HABITAT</span><textarea id="nt-creature-origin" rows="4" placeholder="Onde surgiu, onde vive, como se reproduz e o que se sabe sobre sua história...">${escapeHtml(character.notes.creatureOrigin || "")}</textarea></label>
+        <label class="field-group span-2"><span>INTELIGÊNCIA &amp; TÁTICAS DE COMBATE</span><textarea id="nt-creature-tactics" rows="5" placeholder="Objetivos em combate, uso do terreno, prioridades, recuo, emboscadas e como reage a mudanças...">${escapeHtml(character.notes.creatureTactics || "")}</textarea></label>
+      </div>
+      <p class="section-sub">As táticas são orientações de interpretação para o Mestre, não regras novas nem bônus automáticos.</p>
+    </section>
+    <section class="panel-card creature-image-prompt-panel">
+      <div class="panel-header"><div><h2 class="section-title">PROMPT PARA GERAR IMAGEM</h2><p class="section-sub">Prompt preparado para arte de token top-down, corpo inteiro e fundo transparente. Você pode editar e copiar para o gerador de imagens que preferir.</p></div><span class="panel-tag">ARTE TOP-DOWN</span></div>
+      <label class="field-group"><span>PROMPT DA CRIATURA / PERSONAGEM</span><textarea id="nt-image-prompt" rows="7" placeholder="Descreva a arte desejada...">${escapeHtml(character.notes.imagePrompt || ("Arte de token para RPG de fantasia sombria Cicatrizes. Personagem: " + (character.name || "personagem") + ". Raça: " + (character.race || "não definida") + ". Conceito: " + (character.notes.concept || "sobrevivente de um mundo brutal") + ". Corpo inteiro visto diretamente de cima (top-down 90 graus, câmera ortográfica), pose legível, centralizado, estilo semi-realista pintado, fantasia medieval sombria, fundo transparente, sem círculo, sem moldura, sem texto, sem cenário e sem partes cortadas. PNG com transparência, legível em tamanho pequeno de token."))}</textarea></label>
+      <div class="panel-actions"><button id="nt-copy-image-prompt" type="button" class="btn btn-amber">Copiar prompt</button><span id="nt-image-prompt-status" class="section-sub" role="status"></span></div>
+    </section>
   `;
 }
 
@@ -6825,6 +6841,22 @@ function bindTabOrigemEvents() {
   bindNote("nt-vows", "vowsAndTaboos");
   bindNote("nt-contacts", "contacts");
   bindNote("nt-backstory", "backstory");
+  bindNote("nt-creature-description", "creatureDescription");
+  bindNote("nt-creature-nature", "creatureNature");
+  bindNote("nt-creature-behavior", "creatureBehavior");
+  bindNote("nt-creature-origin", "creatureOrigin");
+  bindNote("nt-creature-tactics", "creatureTactics");
+  bindNote("nt-image-prompt", "imagePrompt");
+  document.getElementById("nt-copy-image-prompt")?.addEventListener("click", async () => {
+    const prompt = (document.getElementById("nt-image-prompt") as HTMLTextAreaElement | null)?.value || "";
+    const status = document.getElementById("nt-image-prompt-status");
+    try {
+      await navigator.clipboard.writeText(prompt);
+      if (status) status.textContent = "Prompt copiado.";
+    } catch {
+      if (status) status.textContent = "Não foi possível copiar automaticamente. Selecione o texto e copie manualmente.";
+    }
+  });
 }
 
 /* ---------------------------------------------------------
