@@ -146,7 +146,7 @@ type EnemyPreset = {
   attributes: Record<AttributeKey, number>; skills: Record<string, number>;
   crafts?: Array<[string, number]>; passives: Array<[string, string]>;
   actions: Array<[string, string]>; reactions?: Array<[string, string]>;
-  creatureType?: string; category?: string; description?: string; portraitImage?: string;
+  creatureType?: string; category?: string; description?: string; portraitImage?: string; imageSearchUrl?: string; lore?: string; originLore?: string; behaviorLore?: string; ecology?: { dailyLife?: string; diet?: string; reproduction?: string; social?: string; territory?: string; signs?: string };
 };
 const ENEMY_PRESET_OPTIONS = [
   ["lobo","Lobo"],["lobo-alfa","Lobo Alfa"],["urso","Urso"],["leao","Leão"],
@@ -7141,18 +7141,19 @@ function buildEnemyEcology(enemy: EnemyPreset): {
 
 function applyEnemyLoreToSheet(sheet: CicatrizesCharacter, enemy: EnemyPreset): CicatrizesCharacter {
   const lore=buildEnemyLore(enemy);
-  const ecology=buildEnemyEcology(enemy);
-  sheet.notes.creatureDescription=sheet.notes.creatureDescription||lore.description;
-  sheet.notes.creatureNature=sheet.notes.creatureNature||lore.nature;
-  sheet.notes.creatureBehavior=sheet.notes.creatureBehavior||(lore.behavior+"\n\nFORA DE COMBATE: "+ecology.dailyLife);
-  sheet.notes.creatureOrigin=sheet.notes.creatureOrigin||lore.origin;
+  const fallbackEcology=buildEnemyEcology(enemy);
+  const ecology=enemy.ecology||{};
+  sheet.notes.creatureDescription=sheet.notes.creatureDescription||enemy.description||lore.description;
+  sheet.notes.creatureNature=sheet.notes.creatureNature||[enemy.creatureType,enemy.category,enemy.classification].filter(Boolean).join(" • ")||lore.nature;
+  sheet.notes.creatureBehavior=sheet.notes.creatureBehavior||enemy.behaviorLore||(lore.behavior+"\n\nFORA DE COMBATE: "+(ecology.dailyLife||fallbackEcology.dailyLife));
+  sheet.notes.creatureOrigin=sheet.notes.creatureOrigin||enemy.originLore||lore.origin;
   sheet.notes.creatureTactics=sheet.notes.creatureTactics||lore.tactics;
-  sheet.notes.creatureDailyLife=sheet.notes.creatureDailyLife||ecology.dailyLife;
-  sheet.notes.creatureDiet=sheet.notes.creatureDiet||ecology.diet;
-  sheet.notes.creatureReproduction=sheet.notes.creatureReproduction||ecology.reproduction;
-  sheet.notes.creatureSocial=sheet.notes.creatureSocial||ecology.social;
-  sheet.notes.creatureTerritory=sheet.notes.creatureTerritory||ecology.territory;
-  sheet.notes.creatureSigns=sheet.notes.creatureSigns||ecology.signs;
+  sheet.notes.creatureDailyLife=sheet.notes.creatureDailyLife||ecology.dailyLife||fallbackEcology.dailyLife;
+  sheet.notes.creatureDiet=sheet.notes.creatureDiet||ecology.diet||fallbackEcology.diet;
+  sheet.notes.creatureReproduction=sheet.notes.creatureReproduction||ecology.reproduction||fallbackEcology.reproduction;
+  sheet.notes.creatureSocial=sheet.notes.creatureSocial||ecology.social||fallbackEcology.social;
+  sheet.notes.creatureTerritory=sheet.notes.creatureTerritory||ecology.territory||fallbackEcology.territory;
+  sheet.notes.creatureSigns=sheet.notes.creatureSigns||ecology.signs||fallbackEcology.signs;
   sheet.notes.imagePrompt=sheet.notes.imagePrompt||buildCreatureImagePrompt(enemy,lore);
   return sheet;
 }
@@ -7236,7 +7237,7 @@ function renderBestiaryWindow(): string {
   '<section class="panel-card bestiary-existing-import"><h3 class="section-title">IMPORTAR EM TOKENS EXISTENTES</h3><p class="section-sub">Substitui apenas NPCs marcados abaixo. Tokens de jogadores são protegidos.</p><div class="derived-list bestiary-target-list">'+(targets||'<p class="section-sub">Nenhum token NPC disponível.</p>')+'</div><button id="btn-import-bestiary" type="button" class="btn btn-dark">Importar nos tokens selecionados</button></section></div>'+
   '<div class="bestiary-detail-column"><section class="panel-card bestiary-creature-preview"><div class="panel-header"><div><h2 id="bestiary-selected-name" class="section-title">Selecione uma criatura</h2><p id="bestiary-selected-meta" class="section-sub">A ficha e o retrato aparecerão aqui.</p></div></div>'+
   '<div class="bestiary-preview-layout"><div class="bestiary-image-preview"><img id="bestiary-preview-img" alt="Retrato da criatura" hidden/><span id="bestiary-preview-empty">SEM RETRATO</span></div><div class="bestiary-portrait-editor">'+
-  '<label class="field-group"><span>IMAGEM DO TOKEN / RETRATO DO PERSONAGEM</span><input id="bestiary-portrait-url" type="url" placeholder="https://site.com/imagem.jpg"/></label>'+
+  '<label class="field-group"><span>LINK DIRETO DA IMAGEM (HTTPS)</span><input id="bestiary-portrait-url" type="url" placeholder="https://site.com/imagem.jpg"/></label><p class="section-sub">Use um endereço direto de imagem (JPG, PNG, WebP ou GIF). A imagem fica vinculada à ficha, sem precisar ser enviada ao Owlbear.</p><p class="section-sub" id="bestiary-image-search-wrap"></p>'+
   '<div class="panel-actions"><label for="bestiary-portrait-file" class="btn btn-dark">Importar PNG/WebP para Owlbear</label><input id="bestiary-portrait-file" type="file" accept="image/png,image/webp,image/jpeg" hidden/><button id="btn-bestiary-pick-library" type="button" class="btn btn-dark">Escolher da biblioteca Owlbear</button></div>'+
   '<div class="panel-actions"><button id="btn-bestiary-use-url" type="button" class="btn btn-dark">Usar link HTTPS</button><a class="btn btn-dark" href="https://forgottenadventures.piwigo.com/index?/category/1351-fa_topdown_tokens" target="_blank" rel="noopener noreferrer">Abrir Forgotten Adventures</a></div>'+
   '<div class="panel-actions"><button id="btn-bestiary-save-portrait" type="button" class="btn btn-amber">Salvar retrato na ficha</button><button id="btn-bestiary-remove-portrait" type="button" class="btn-danger-mini">Remover retrato</button></div><p id="bestiary-portrait-status" class="section-sub" role="status">A imagem salva será usada no retrato da ficha e no token spawnado.</p></div></div></section>'+
@@ -7262,7 +7263,7 @@ async function showBestiarySelection() {
     bestiaryPortraitDraft=legacySvg?"":savedPortrait;if(selectedBestiaryImage?.url!==bestiaryPortraitDraft)selectedBestiaryImage=null;
     if(name)name.textContent=doc.enemy.name;if(meta)meta.textContent=[doc.enemy.classification,doc.enemy.creatureType||"Tipo não informado",doc.enemy.category||"Categoria não informada","Calamidade: "+doc.enemy.calamity].join(" • ");
     if(url)url.value=bestiaryPortraitDraft.startsWith("http")?bestiaryPortraitDraft:"";if(image&&bestiaryPortraitDraft){image.src=bestiaryPortraitDraft;image.hidden=false;}else if(image)image.hidden=true;if(empty)empty.hidden=Boolean(bestiaryPortraitDraft);if(spawn)spawn.disabled=!bestiaryPortraitDraft;
-    const status=document.getElementById("bestiary-portrait-status");if(status)status.textContent=bestiaryPortraitDraft?"Retrato carregado. O token usará exatamente esta imagem.":"Selecione um PNG/WebP da biblioteca do Owlbear ou importe um arquivo baixado do Forgotten Adventures. O SVG antigo foi desativado porque não renderiza de forma confiável como token.";
+    const searchWrap=document.getElementById("bestiary-image-search-wrap");if(searchWrap){const searchUrl=String(doc.enemy.imageSearchUrl||"");searchWrap.innerHTML=searchUrl?'<a href="'+escapeHtml(searchUrl)+'" target="_blank" rel="noopener noreferrer">Pesquisar imagens de '+escapeHtml(doc.enemy.name)+' na internet ↗</a>':"";} const status=document.getElementById("bestiary-portrait-status");if(status)status.textContent=bestiaryPortraitDraft?"Link de imagem carregado e associado à ficha.":"Cole um link direto de imagem ou use a pesquisa visual da criatura. A busca abre fora do Owlbear.";
   }catch(error){selectedBestiaryDocument=null;bestiaryPortraitDraft="";if(name)name.textContent="Falha ao carregar ficha";if(meta)meta.textContent=error instanceof Error?error.message:"Não foi possível abrir a ficha.";if(image)image.hidden=true;if(empty)empty.hidden=false;if(spawn)spawn.disabled=true;}
 }
 function setBestiaryPortraitDraft(value: string) {
