@@ -3421,19 +3421,19 @@ function getCombatCatalogEntries(): CombatCatalogOption[] {
       description: power.tierOrDomain + " • Custo: " + power.cost + ". " + effect
     };
   });
-  const knownPowerNames = new Set(powers.map(entry => entry.name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase()));
+  const knownPowerNames = new Set(powers.map(entry => entry.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()));
   const sheetMagics: CombatCatalogOption[] = (character.magics || [])
-    .filter(magic => !knownPowerNames.has(magic.name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase()))
+    .filter(magic => !knownPowerNames.has(magic.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()))
     .map(magic => {
       const effect = String(magic.effect || "");
-      const damageMatch = effect.match(/(\\d+d\\d+(?:\\s*[+-]\\s*\\d+)?)\\s+de dano(?:\\s+de\\s+([\\p{L}]+))?/iu);
-      const distanceMatch = effect.match(/(?:Distância|Alcance):?\\s*(\\d+(?:[,.]\\d+)?)\\s*m/i) || effect.match(/até\\s*(\\d+(?:[,.]\\d+)?)\\s*(?:metros|m)/i);
+      const damageMatch = effect.match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)\s+de dano(?:\s+de\s+([\p{L}]+))?/iu);
+      const distanceMatch = effect.match(/(?:Distância|Alcance):?\s*(\d+(?:[,.]\d+)?)\s*m/i) || effect.match(/até\s*(\d+(?:[,.]\d+)?)\s*(?:metros|m)/i);
       return {
         id: "sheet_magic_" + magic.id,
         name: magic.name,
         kind: "Magia" as const,
         source: magic.type,
-        damageFormula: damageMatch ? damageMatch[1].replace(/\\s/g, "") : "",
+        damageFormula: damageMatch ? damageMatch[1].replace(/\s/g, "") : "",
         rangeMeters: distanceMatch ? Number(distanceMatch[1].replace(",", ".")) : 0,
         damageType: damageMatch?.[2] || "",
         description: "Magia já registrada nesta ficha • Custo: " + magic.cost + ". " + effect
