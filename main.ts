@@ -7165,7 +7165,7 @@ function buildCreatureImagePrompt(enemy: EnemyPreset, lore: EnemyLore): string {
 function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
   const sheet = createBlankCharacter("Personalizada");
   const savedPortrait = (enemy as EnemyPreset & { portraitImage?: string }).portraitImage || "";
-  sheet.notes.portraitImage = savedPortrait || bestiaryTokenImage(enemy);
+  sheet.notes.portraitImage = savedPortrait;
   sheet.name = enemy.name;
   sheet.player = "";
   sheet.characterType = "NPC";
@@ -7209,9 +7209,16 @@ function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
   sheet.hpCurrent = enemy.hp;
   sheet.showHpBar = false;
   sheet.hideHpBarForPlayers = true;
-  sheet.notes.portraitImage = enemy.portraitImage || bestiaryTokenImage(enemy);
+  sheet.notes.portraitImage = enemy.portraitImage || "";
+  const lore = buildEnemyLore(enemy);
   sheet.notes.concept = "Classificação: " + enemy.classification + ". Tipo: " + (enemy.creatureType || "Não especificado") + ". Categoria: " + (enemy.category || "Personalizada") + ". Calamidade: " + enemy.calamity + ". Porte no bestiário: " + enemy.size + ".";
-  sheet.notes.backstory = (enemy.description ? enemy.description + "\n\n" : "") + "Movimento original do bestiário: " + enemy.move + ". Defesa total original: " + enemy.defense + ". RD original: " + enemy.rd + ". Fonte: " + (enemy.creatureType ? "Catálogo ampliado baseado no Manual dos Mercenários v0.9 e no Livro de Cenário v0.5; características novas são conteúdo original de NPC." : "Manual dos Mercenários — Cicatrizes v0.9.") + " Características, ações e reações foram preservadas em Feitos por categoria.";
+  sheet.notes.backstory = (enemy.description ? enemy.description + "\\n\\n" : "") + "Movimento original do bestiário: " + enemy.move + ". Defesa total original: " + enemy.defense + ". RD original: " + enemy.rd + ". Fonte: Manual dos Mercenários — Cicatrizes v0.9 e catálogo da extensão. Características, ações e reações foram preservadas em Feitos por categoria.";
+  sheet.notes.creatureDescription = lore.description;
+  sheet.notes.creatureNature = lore.nature;
+  sheet.notes.creatureBehavior = lore.behavior;
+  sheet.notes.creatureOrigin = lore.origin;
+  sheet.notes.creatureTactics = lore.tactics;
+  sheet.notes.imagePrompt = buildCreatureImagePrompt(enemy, lore);
   return hydrateCharacter(sheet);
 }
 
