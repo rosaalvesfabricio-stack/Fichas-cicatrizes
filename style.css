@@ -2293,3 +2293,50 @@ body.bestiary-window-mode .bestiary-window {
   body.bestiary-window-mode #app { padding: 8px; }
   body.bestiary-window-mode .bestiary-window { min-height: calc(100vh - 16px); }
 }
+
+
+/* Catálogo oficial de ataques, armas e poderes do Manual v0.9 */
+.combat-catalog-picker {
+  margin: 0 0 14px;
+  padding: 14px;
+  border: 1px solid rgba(190, 151, 91, .42);
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgba(40, 39, 37, .98), rgba(25, 27, 28, .98));
+}
+.combat-catalog-picker .panel-header {
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.combat-catalog-picker .section-title {
+  color: #d6b77f;
+}
+.combat-catalog-picker .catalog-preview {
+  margin-top: 10px;
+  max-height: 150px;
+  overflow: auto;
+  white-space: normal;
+  line-height: 1.5;
+}
+.combat-catalog-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+.combat-catalog-picker select,
+.combat-catalog-picker input {
+  min-width: 0;
+  width: 100%;
+}
+@media(max-width:700px) {
+  .combat-catalog-picker .grid-3 {
+    grid-template-columns: 1fr;
+  }
+  .combat-catalog-picker .panel-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .combat-catalog-actions .btn {
+    width: 100%;
+  }
+}
