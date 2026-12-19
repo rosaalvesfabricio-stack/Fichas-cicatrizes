@@ -3394,9 +3394,9 @@ Escopeta Serrada|2d6|9|Leve, Dispersão, Munição, Recarregar, Oculta • alcan
 function getCombatCatalogEntries(): CombatCatalogOption[] {
   const weapons: CombatCatalogOption[] = MANUAL_WEAPON_ACTIONS_RAW.split(/\r?\n/).map((line, index) => {
     const [name, damage, rangeText, traitText] = line.split("|");
-    const rangeMeters = Math.max(0, Number(rangeText) || 1.5);
     const traits = traitText || "";
-    const isMeleeOrThrown = rangeMeters <= 1.5 || /Arremesso/.test(traits);
+    const rangeMeters = /Alcance/.test(traits) ? 3 : Math.max(0, Number(rangeText) || 1.5);
+    const isMeleeOrThrown = rangeMeters <= 3 || /Arremesso/.test(traits);
     const damageType = /Cortante/.test(traits) ? "Cortante" : /Perfurante/.test(traits) ? "Perfurante" : /Contundente/.test(traits) ? "Contundente" : "Físico";
     return {
       id: "manual_weapon_" + index,
@@ -3406,7 +3406,7 @@ function getCombatCatalogEntries(): CombatCatalogOption[] {
       damageFormula: isMeleeOrThrown ? damage.replace(/\s/g, "") + "+BD" : damage.replace(/\s/g, ""),
       rangeMeters,
       damageType,
-      description: "Dano base: " + damage + ". Traços: " + traits + ". " + (isMeleeOrThrown ? "Arma corpo a corpo/arremesso: soma BD ao dano, conforme o Manual v0.9." : "Arma de distância: normalmente não soma BD, conforme o Manual v0.9.")
+      description: "Dano base: " + damage + ". Traços: " + traits + ". " + (/Alcance/.test(traits) ? "Alcance de 3 m; sofre -5 no Acerto contra alvos adjacentes a 1,5 m. " : "") + (isMeleeOrThrown ? "Arma corpo a corpo/arremesso: soma BD ao dano, conforme o Manual v0.9." : "Arma de distância: normalmente não soma BD, conforme o Manual v0.9.")
     };
   });
   const powers: CombatCatalogOption[] = POWER_CATALOG.map(power => {
