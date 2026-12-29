@@ -28,7 +28,7 @@ function renderEditor() {
   const root = el("chest-edit-list");
   if (!root) return;
   root.innerHTML = editItems.map(item => `<div class="item"><div><strong>${esc(item.name)} × ${item.qty}</strong><small>${esc(item.notes)}</small></div><button type="button" data-remove="${esc(item.id)}">Remover</button></div>`).join("") || "<p>Nenhum item cadastrado.</p>";
-  root.querySelectorAll<HTMLButtonElement>("[data-remove]").forEach(button => button.addEventListener("click", () => { editItems = editItems.filter(item => item.id !== button.dataset.remove); renderEditor(); }));
+  root.querySelectorAll<HTMLButtonElement>("[data-remove]").forEach(button => button.addEventListener("click", () => { editItems = editItems.filter(item => item.id !== button.dataset.remove); renderEditor(); void saveChest(); }));
 }
 function renderContents() {
   const root = el("chest-items");
@@ -45,7 +45,13 @@ async function saveChest() {
     const latest = all[chest.itemId] || chest;
     const next: Chest = { ...latest, name: (el<HTMLInputElement>("chest-name")?.value || latest.name).trim() || "Baú", description: el<HTMLTextAreaElement>("chest-description")?.value || "", items: editItems.map(item => ({...item})), updatedAt: Date.now() };
     await OBR.room.setMetadata({ [ROOM_CHESTS_KEY]: { ...all, [chest.itemId]: next } });
-    chest = next;
+    const confirmation = await readChests();
+    const persisted = confirmation[chest.itemId];
+    if (!persisted || persisted.items.length !== next.items.length || persisted.items.some((entry, index) => entry.id !== next.items[index]?.id || entry.qty !== next.items[index]?.qty)) {
+      throw new Error("O Owlbear não confirmou a gravação do conteúdo do baú.");
+    }
+    chest = persisted;
+    editItems = persisted.items.map(item => ({ ...item }));
     const title = el("chest-title"); if (title) title.textContent = next.name.toUpperCase();
     const subtitle = el("chest-subtitle"); if (subtitle) subtitle.textContent = next.description || "Conteúdo compartilhado da sala";
     status("Baú salvo e sincronizado com a sala.");
@@ -131,6 +137,8 @@ async function init() {
         const input = el<HTMLInputElement>("item-name"); if (input) input.value = "";
         const select = el<HTMLSelectElement>("item-catalog"); if (select) select.value = "";
         renderEditor();
+        status("Item adicionado. Salvando automaticamente…");
+        void saveChest();
       });
       el("chest-save")?.addEventListener("click", () => void saveChest());
       OBR.room.onMetadataChange(() => { void readChests().then(allLatest => { if (allLatest[itemId]) { chest = allLatest[itemId]; renderContents(); } }).catch(() => {}); });
