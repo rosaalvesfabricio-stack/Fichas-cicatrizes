@@ -878,7 +878,7 @@ function initOwlbearSDK() {
     if (playerRole === "GM" && openedTab !== "bestiary") {
       await OBR.tool.create({
         id: `${EXT_ID}/bestiary-shortcut`,
-        icons: [{ icon: iconUrl, label: "Bestiário Cicatrizes" }],
+        icons: [{ icon: iconUrl, label: "Mestre & Bestiário" }],
         onClick(_context, elementId) {
           const url = new URL("./index.html", window.location.href);
           url.searchParams.set("tab", "bestiary");
@@ -2314,10 +2314,10 @@ function bindTopbarEvents() {
   document.getElementById("btn-save-github")?.addEventListener("click", () => { void saveCharacterToGithub(); });
 
   document.getElementById("btn-mestre")?.addEventListener("click", () => {
-    if (obrReady && playerRole !== "GM") return;
-    currentTab = "mestre";
-    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-    renderTabContent();
+    if (!obrReady || playerRole !== "GM") return;
+    const url = new URL("./index.html", window.location.href);
+    url.searchParams.set("tab", "bestiary");
+    void OBR.modal.open({ id: `${EXT_ID}/bestiary-modal`, url: url.toString(), width: 1420, height: 900 });
   });
 
   document.getElementById("btn-log-toggle")?.addEventListener("click", () => {
@@ -7304,7 +7304,7 @@ function renderBestiaryWindow(): string {
   '<div class="panel-actions"><button id="btn-bestiary-save-portrait" type="button" class="btn btn-amber">Salvar retrato na ficha</button><button id="btn-bestiary-remove-portrait" type="button" class="btn-danger-mini">Remover retrato</button></div><p id="bestiary-portrait-status" class="section-sub" role="status">A imagem salva será usada no retrato da ficha e no token spawnado.</p></div></div></section>'+
   '<section class="panel-card bestiary-spawn-panel"><div class="panel-header"><div><h2 class="section-title">ADICIONAR À MESA</h2><p class="section-sub">Cria tokens NPC vinculados à ficha e usando exatamente o retrato salvo acima.</p></div><span class="panel-tag">SPAWN DIRETO</span></div>'+
   '<div class="field-grid" style="grid-template-columns:minmax(120px,180px) 1fr;align-items:end"><label class="field-group"><span>QUANTIDADE</span><input id="bestiary-spawn-count" type="number" min="1" max="5" step="1" value="1"/></label><button id="btn-spawn-bestiary" type="button" class="btn btn-amber" disabled>✦ Spawnar criatura na mesa</button></div><p class="section-sub">Os tokens serão colocados próximos ao centro da sua visão. Cada um recebe uma ficha NPC independente.</p></section>'+
-  '<section class="panel-card bestiary-save-panel"><div class="panel-header"><div><h2 class="section-title">SALVAR TOKEN NO BESTIÁRIO</h2><p class="section-sub">Selecione exatamente um token NPC no mapa para criar uma cópia no catálogo do GitHub.</p></div></div><button id="btn-save-selected-bestiary" type="button" class="btn btn-dark">Salvar token selecionado no GitHub</button></section></div></div></section></div>';
+  '<section class="panel-card bestiary-save-panel"><div class="panel-header"><div><h2 class="section-title">SALVAR TOKEN NO BESTIÁRIO</h2><p class="section-sub">Selecione exatamente um token NPC no mapa para criar uma cópia no catálogo do GitHub.</p></div></div><button id="btn-save-selected-bestiary" type="button" class="btn btn-dark">Salvar token selecionado no GitHub</button></section></div></div></section></div>' + renderTabMestre();
 }
 function normalizeBestiaryDocument(raw: EnemyCatalogDocument | null): EnemyCatalogDocument | null {
   if (!raw?.enemy) return null;
