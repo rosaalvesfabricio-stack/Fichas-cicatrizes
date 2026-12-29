@@ -1,5 +1,4 @@
 import { defineConfig } from "vite";
-import { resolve } from "node:path";
 
 export default defineConfig({
   base: "./",
@@ -8,9 +7,9 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       input: {
-        main: resolve(__dirname, "index.html"),
-        travel: resolve(__dirname, "travel.html"),
-        chest: resolve(__dirname, "chest.html")
+        main: "index.html",
+        travel: "travel.html",
+        chest: "chest.html"
       }
     }
   }
