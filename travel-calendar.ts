@@ -253,7 +253,7 @@ function showCalendarEditor() {
   const config = cachedCalendar!.config, date = cachedCalendar!.date;
   const area = byId("calendar-editor"); if (!area) return;
   area.hidden=false;
-  (byId<HTMLInputElement>("cal-months")!).value=config.months.join(", ");
+  (byId<HTMLInputElement>("cal-month-names")!).value=config.months.join(", ");
   (byId<HTMLInputElement>("cal-days")!).value=String(config.daysPerMonth);
   (byId<HTMLInputElement>("cal-weekdays")!).value=config.weekdays.join(", ");
   (byId<HTMLInputElement>("cal-hours")!).value=String(config.hoursPerDay);
@@ -269,18 +269,25 @@ function bindWindowEvents(tokenId: string | null, tokenName: string) {
   byId<HTMLButtonElement>("calendar-edit-open")?.addEventListener("click",()=>{ if(currentRole==="GM")showCalendarEditor(); });
   byId<HTMLButtonElement>("calendar-save")?.addEventListener("click",async()=>{
     if(currentRole!=="GM"||!cachedCalendar)return;
-    const months=(byId<HTMLInputElement>("cal-months")?.value||"").split(",").map(x=>x.trim()).filter(Boolean);
+    const months=(byId<HTMLInputElement>("cal-month-names")?.value||"").split(",").map(x=>x.trim()).filter(Boolean);
     const weekdays=(byId<HTMLInputElement>("cal-weekdays")?.value||"").split(",").map(x=>x.trim()).filter(Boolean);
     if(!months.length||!weekdays.length){setStatus("Informe ao menos um mês e um dia da semana.");return;}
     const config=normalizeConfig({months,weekdays,daysPerMonth:byId<HTMLInputElement>("cal-days")?.value,hoursPerDay:byId<HTMLInputElement>("cal-hours")?.value,minutesPerHour:byId<HTMLInputElement>("cal-minutes")?.value,startYear:byId<HTMLInputElement>("cal-year")?.value});
     const date=normalizeDate({year:byId<HTMLInputElement>("cal-year")?.value,month:byId<HTMLInputElement>("cal-month")?.value,day:byId<HTMLInputElement>("cal-day")?.value,hour:byId<HTMLInputElement>("cal-hour")?.value,minute:byId<HTMLInputElement>("cal-minute")?.value,dayIndex:cachedCalendar.date.dayIndex},config);
-    await saveCalendar(config,date); renderWindowHeader(config,date); showCalendarEditor(); setStatus("Calendário da sala salvo e sincronizado.");
+    try {
+      await saveCalendar(config,date);
+      const verify = await OBR.room.getMetadata();
+      const saved = verify[ROOM_CALENDAR_KEY] as any;
+      if (!saved?.config || !saved?.date || saved.config.months?.join("|") !== config.months.join("|") || saved.date.year !== date.year || saved.date.month !== date.month || saved.date.day !== date.day) throw new Error("A sala não confirmou os dados gravados.");
+      cachedCalendar = { config: normalizeConfig(saved.config), date: normalizeDate(saved.date, config) };
+      renderWindowHeader(cachedCalendar.config,cachedCalendar.date); setStatus("Calendário salvo e confirmado na sala.");
+    } catch (error) { console.error("[Cicatrizes] Falha ao salvar calendário:",error); setStatus("ERRO: não foi possível salvar o calendário na sala. Verifique se você é Mestre e tente novamente."); }
   });
   byId<HTMLButtonElement>("calendar-advance")?.addEventListener("click",async()=>{
     if(currentRole!=="GM"||!cachedCalendar)return;
     const hours=Math.max(0,Math.floor(safeNumber(byId<HTMLInputElement>("calendar-advance-hours")?.value,8)));
     const next=advanceDate(cachedCalendar.config,cachedCalendar.date,hours*cachedCalendar.config.minutesPerHour);
-    await saveCalendar(cachedCalendar.config,next);renderWindowHeader(cachedCalendar.config,next);setStatus(`Tempo avançado em ${hours} hora(s).`);
+    try { await saveCalendar(cachedCalendar.config,next); const verify=await OBR.room.getMetadata(); const saved=(verify[ROOM_CALENDAR_KEY] as any)?.date; if(!saved || saved.year!==next.year || saved.month!==next.month || saved.day!==next.day || saved.hour!==next.hour || saved.minute!==next.minute) throw new Error("Gravação não confirmada."); cachedCalendar.date=next; renderWindowHeader(cachedCalendar.config,next); setStatus(`Tempo avançado em ${hours} hora(s) e confirmado na sala.`); } catch(error) { console.error("[Cicatrizes] Falha ao avançar calendário:",error); setStatus("ERRO: não foi possível salvar o avanço do relógio."); }
   });
   byId<HTMLButtonElement>("travel-create")?.addEventListener("click",async()=>{
     if(currentRole!=="GM"||!tokenId)return;
