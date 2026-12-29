@@ -106,6 +106,7 @@ let savedGroupRosters: SavedGroupRoster[] = [];
 type MediaEntry = { id: string; name: string; url: string; kind: "image" | "audio" | "video" | "embed"; createdAt: number; uploaded?: boolean; storageId?: string };
 type MediaPresentation = { id: string; name: string; url: string; kind: "image" | "audio" | "video" | "embed"; action: "open" | "close"; updatedAt: number };
 let roomMediaLibrary: MediaEntry[] = [];
+let selectedRoomMediaId = "";
 let roomMediaPresentation: MediaPresentation | null = null;
 let roomPlayers: Array<{ id: string; name: string }> = [];
 let primarySheetAssignments: Record<string,string> = {};
@@ -7779,8 +7780,19 @@ function renderTabMestre(): string {
         <button id="btn-media-add" type="button" class="btn btn-amber">＋ Adicionar mídia</button>
       </div>
       <div id="media-library-list" class="media-library-list">
-        ${roomMediaLibrary.map(media => `<div class="media-library-item"><div><strong>${escapeHtml(media.name)}</strong><small>${media.kind === "image" ? "Imagem" : media.kind === "audio" ? "Áudio" : media.kind === "video" ? "Vídeo" : "Cinemática"} · ${escapeHtml(media.url)}</small></div><div class="media-item-actions"><button type="button" class="btn btn-amber" data-media-present="${escapeHtml(media.id)}">▶ Apresentar</button><button type="button" class="btn btn-dark" data-media-remove="${escapeHtml(media.id)}">Remover</button></div></div>`).join("") || '<p class="section-sub">Nenhuma mídia cadastrada ainda.</p>'}
+        ${roomMediaLibrary.map(media => `<div class="media-library-item ${selectedRoomMediaId===media.id?"is-selected":""}"><div><strong>${escapeHtml(media.name)}</strong><small>${media.kind === "image" ? "Imagem" : media.kind === "audio" ? "Áudio" : media.kind === "video" ? "Vídeo" : "Cinemática"} · ${escapeHtml(media.url)}</small></div><div class="media-item-actions"><button type="button" class="btn btn-dark" data-media-preview="${escapeHtml(media.id)}">◉ Pré-visualizar</button><button type="button" class="btn btn-dark" data-media-remove="${escapeHtml(media.id)}">Remover</button></div></div>`).join("") || '<p class="section-sub">Nenhuma mídia cadastrada ainda.</p>'}
       </div>
+      ${(() => {
+        const selected=roomMediaLibrary.find(item=>item.id===selectedRoomMediaId);
+        if(!selected) return '<section class="media-preview-panel"><p class="section-sub">Selecione “Pré-visualizar” em uma mídia para conferir antes de apresentar.</p></section>';
+        const url=escapeHtml(selected.url);
+        let preview="";
+        if(selected.kind==="image") preview='<img src="'+url+'" alt="'+escapeHtml(selected.name)+'">';
+        else if(selected.kind==="audio") preview='<audio src="'+url+'" controls preload="metadata"></audio>';
+        else if(selected.kind==="video") preview='<video src="'+url+'" controls preload="metadata" playsinline></video>';
+        else preview='<iframe src="'+url+'" title="'+escapeHtml(selected.name)+'" allow="fullscreen; picture-in-picture" allowfullscreen></iframe>';
+        return '<section class="media-preview-panel"><div class="media-preview-heading"><div><strong>PRÉ-VISUALIZAÇÃO</strong><span>'+escapeHtml(selected.name)+'</span></div><button type="button" class="btn btn-amber" data-media-present="'+escapeHtml(selected.id)+'">▶ Apresentar aos jogadores</button></div><div class="media-preview-stage">'+preview+'</div></section>';
+      })()}
       <p class="section-sub media-help">Imagens são enviadas ao armazenamento nativo do Owlbear e vinculadas à biblioteca compartilhada da sala. Áudios e vídeos devem ser cadastrados por link público (MP3, WAV, MP4 ou WebM). A sala sincroniza os links e a apresentação; o arquivo permanece hospedado na origem. Alguns navegadores exigem que cada jogador pressione reproduzir.</p>
     </section>`;
 }
@@ -7801,6 +7813,7 @@ async function saveGmSheetSetting(tokenId:string, patch:Partial<CicatrizesCharac
 function bindTabMestreEvents() {
   if(playerRole!=="GM")return;
   document.getElementById("btn-media-add")?.addEventListener("click",()=>void addRoomMedia());
+  document.querySelectorAll<HTMLButtonElement>("[data-media-preview]").forEach(button=>button.addEventListener("click",()=>{selectedRoomMediaId=button.dataset.mediaPreview||"";renderTabContent();}));
   document.querySelectorAll<HTMLButtonElement>("[data-media-present]").forEach(button=>button.addEventListener("click",()=>void presentRoomMedia(button.dataset.mediaPresent!)));
   document.querySelectorAll<HTMLButtonElement>("[data-media-remove]").forEach(button=>button.addEventListener("click",()=>void removeRoomMedia(button.dataset.mediaRemove!)));
   document.getElementById("btn-refresh-gm")?.addEventListener("click",()=>void refreshSceneTokens());
@@ -7924,7 +7937,7 @@ async function addRoomMedia() {
       const uploadFile = new File([data], file.name, { type: file.type });
       // O nome do asset no Owlbear deve ser o nome REAL do arquivo escolhido.
       // O campo "Nome da mídia" é apenas o rótulo da biblioteca da extensão.
-      const assetName = file.name.trim();
+      const assetName = `CICATRIZES_${Date.now()}_${file.name.trim()}`;
       const upload = buildImageUpload(uploadFile).name(assetName).description("Mídia da mesa Cicatrizes").build();
       await OBR.assets.uploadImages([upload], "PROP");
 
@@ -7967,6 +7980,7 @@ async function addRoomMedia() {
     uploaded: !!file
   };
   const next = [...roomMediaLibrary.filter(item => item.id !== entry.id), entry];
+  selectedRoomMediaId = entry.id;
   try {
     await OBR.room.setMetadata({ [ROOM_MEDIA_LIBRARY_KEY]: next });
     roomMediaLibrary = next;
@@ -7982,6 +7996,7 @@ async function addRoomMedia() {
 async function removeRoomMedia(id: string) {
   if (playerRole !== "GM" || !obrReady) return;
   const next = roomMediaLibrary.filter(item => item.id !== id);
+  if (selectedRoomMediaId === id) selectedRoomMediaId = "";
   try { await OBR.room.setMetadata({ [ROOM_MEDIA_LIBRARY_KEY]: next }); roomMediaLibrary = next; renderTabContent(); }
   catch { showSimpleToast("Falha ao remover", "Não foi possível atualizar a biblioteca compartilhada."); }
 }
