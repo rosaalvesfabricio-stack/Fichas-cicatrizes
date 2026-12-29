@@ -844,14 +844,14 @@ function initOwlbearSDK() {
       try {
         const players = await OBR.party.getPlayers();
         roomPlayers = players.map(player => ({ id: player.id, name: player.name || "Jogador sem nome" })).sort((a,b) => a.name.localeCompare(b.name, "pt-BR"));
-        if (playerRole === "GM" && currentTab === "grupo") renderTabContent();
+        if (playerRole === "GM" && (currentTab === "grupo" || currentTab === "bestiary")) renderTabContent();
       } catch (error) { console.warn("[Cicatrizes] Não foi possível listar os jogadores da sala:", error); }
     };
     void refreshRoomPlayers();
     OBR.party.onChange(() => void refreshRoomPlayers());
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
-    const iconUrl = new URL("./icon.svg?v=0.9.64", window.location.href).href;
+    const iconUrl = new URL("./icon.svg?v=0.9.65", window.location.href).href;
 
     // Atalho da Mesa permanece separado da navegação da ficha.
     // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
