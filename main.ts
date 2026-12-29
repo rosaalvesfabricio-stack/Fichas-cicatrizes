@@ -1512,11 +1512,16 @@ async function syncAllHpBarsInternal() {
       const barX = bounds.min.x + (bounds.width - barWidth) / 2;
       const barY = bounds.max.y - barHeight * 1.7;
       const hpMax = Math.max(1, calculateDerivedStats(sheet).hpMax);
-      const hpRatio = Math.max(0, Math.min(1, sheet.hpCurrent / hpMax));
+      const hpCurrent = Number(sheet.hpCurrent);
+      const safeHpCurrent = Number.isFinite(hpCurrent) ? hpCurrent : 0;
+      const hpRatio = Math.max(0, Math.min(1, safeHpCurrent / hpMax));
       const fillWidth = barWidth * hpRatio;
+      // O zIndex é explícito porque a ordem de criação/atualização de itens
+      // locais não garante a sobreposição visual desejada. A base preta fica
+      // atrás e o preenchimento verde sempre fica à frente.
       const layout = [
-        { part: "background", width: barWidth, x: barX, color: "#050505" },
-        { part: "fill", width: fillWidth, x: barX, color: "#16d34a" }
+        { part: "background", width: barWidth, x: barX, color: "#050505", zIndex: 100 },
+        { part: "fill", width: fillWidth, x: barX, color: "#16d34a", zIndex: 101 }
       ];
 
       await upsertHpBarParts(true, token.id, layout, barHeight, barY, true);
@@ -1604,7 +1609,7 @@ function createHpBarPoints(width: number, height: number): Array<{ x: number; y:
 async function upsertHpBarParts(
   local: boolean,
   tokenId: string,
-  parts: Array<{ part: string; width: number; x: number; color: string }>,
+  parts: Array<{ part: string; width: number; x: number; color: string; zIndex: number }>,
   height: number,
   y: number,
   visible: boolean
@@ -1645,6 +1650,7 @@ async function upsertHpBarParts(
         nearlyEqual(current.position?.y ?? Number.NaN, position.y) &&
         samePoints &&
         current.style?.fillColor === part.color &&
+        current.zIndex === part.zIndex &&
         current.visible === visible;
       if (!unchanged) {
         await updateItems([found.id], (drafts) => {
@@ -1654,10 +1660,12 @@ async function upsertHpBarParts(
               points: Array<{ x: number; y: number }>;
               style: { fillColor: string };
               visible: boolean;
+              zIndex: number;
             };
             curve.position = position;
             curve.points = points;
             curve.style.fillColor = part.color;
+            curve.zIndex = part.zIndex;
             curve.visible = visible;
           }
         });
@@ -1680,6 +1688,7 @@ async function upsertHpBarParts(
         .visible(visible)
         .metadata({ [HP_BAR_META_KEY]: { tokenId, part: part.part } })
         .build();
+      curve.zIndex = part.zIndex;
       toAdd.push(curve);
     }
   }
