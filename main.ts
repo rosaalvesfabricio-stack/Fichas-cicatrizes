@@ -1041,15 +1041,25 @@ function initOwlbearSDK() {
 
     await OBR.contextMenu.create({
       id: `${EXT_ID}/merchant-context-menu`,
-      icons: [{ icon: iconUrl, label: "CRIAR MERCADOR", filter: { roles: ["GM"], max: 1, every: [{ key: "layer", value: "CHARACTER" }, { key: ["metadata", TOKEN_META_KEY, "characterType"], value: "NPC" }] } }],
+      icons: [
+        { icon: iconUrl, label: "CRIAR MERCADOR", filter: { roles: ["GM"], max: 1, every: [{ key: "layer", value: "CHARACTER" }, { key: ["metadata", TOKEN_META_KEY, "characterType"], value: "NPC" }, { key: ["metadata", `${EXT_ID}/merchant-enabled`], value: undefined }] } },
+        { icon: iconUrl, label: "VER SERVIÇOS", filter: { max: 1, every: [{ key: "layer", value: "CHARACTER" }, { key: ["metadata", `${EXT_ID}/merchant-enabled`], value: true }] } }
+      ],
       async onClick(context) {
         const token = context.items.find(item => item.layer === "CHARACTER");
-        if (!token || playerRole !== "GM") return;
+        if (!token) return;
+        const isMerchant = token.metadata[`${EXT_ID}/merchant-enabled`] === true;
+        if (playerRole !== "GM" && !isMerchant) return;
+        if (!isMerchant && playerRole === "GM") {
+          await OBR.scene.items.updateItems([token.id], items => {
+            for (const item of items) item.metadata[`${EXT_ID}/merchant-enabled`] = true;
+          });
+        }
         const url = new URL("./merchant.html", window.location.href);
         url.searchParams.set("tokenId", token.id);
         const windowId = `${EXT_ID}/merchant-modal/${crypto.randomUUID()}`;
         url.searchParams.set("windowId", windowId);
-        await OBR.modal.open({ id: windowId, url: url.toString(), width: 720, height: 700 });
+        await OBR.modal.open({ id: windowId, url: url.toString(), width: 820, height: 820 });
       }
     });
 
