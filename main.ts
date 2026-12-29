@@ -103,7 +103,7 @@ type CombatCondition = { id: string; name: string; emoji: string; remainingTurns
 type CombatTurnState = { active: boolean; round: number; groupIndex: number; groups: string[][]; updatedAt: number };
 type SavedGroupRoster = { id: string; name: string; createdAt: number; updatedAt: number; members: Item[] };
 let savedGroupRosters: SavedGroupRoster[] = [];
-type MediaEntry = { id: string; name: string; url: string; kind: "image" | "audio" | "video" | "embed"; createdAt: number; uploaded?: boolean };
+type MediaEntry = { id: string; name: string; url: string; kind: "image" | "audio" | "video" | "embed"; createdAt: number; uploaded?: boolean; storageId?: string };
 type MediaPresentation = { id: string; name: string; url: string; kind: "image" | "audio" | "video" | "embed"; action: "open" | "close"; updatedAt: number };
 let roomMediaLibrary: MediaEntry[] = [];
 let roomMediaPresentation: MediaPresentation | null = null;
@@ -7867,7 +7867,7 @@ async function addRoomMedia() {
     try { const parsed = new URL(url); if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("protocol"); }
     catch { showSimpleToast("Link inválido", "Informe uma URL HTTP ou HTTPS válida."); return; }
   }
-  const entry: MediaEntry = { id: `media_${Date.now()}_${Math.random().toString(36).slice(2,8)}`, name: name.slice(0,100), url: mediaUrl, kind, createdAt: Date.now(), uploaded };
+  const entry: MediaEntry = { id: `media_${Date.now()}_${Math.random().toString(36).slice(2,8)}`, name: name.slice(0,100), url: mediaUrl, kind, createdAt: Date.now(), uploaded, ...(uploaded ? { storageId: mediaUrl.split("/").pop() } : {}) };
   const next = [...roomMediaLibrary, entry];
   try { await OBR.room.setMetadata({ [ROOM_MEDIA_LIBRARY_KEY]: next }); roomMediaLibrary = next; if (nameInput) nameInput.value = ""; if (urlInput) urlInput.value = ""; if (fileInput) fileInput.value = ""; renderTabContent(); showSimpleToast("Mídia adicionada", name); }
   catch { showSimpleToast("Falha ao salvar", "Não foi possível sincronizar a biblioteca com a sala."); }
@@ -7882,9 +7882,22 @@ async function presentRoomMedia(id: string) {
   if (playerRole !== "GM" || !obrReady) return;
   const media = roomMediaLibrary.find(item => item.id === id);
   if (!media) return;
-  const presentation: MediaPresentation = { ...media, action: "open", updatedAt: Date.now() };
-  try { await OBR.room.setMetadata({ [ROOM_MEDIA_PRESENTATION_KEY]: presentation }); roomMediaPresentation = presentation; showRoomMediaPresentation(presentation); }
-  catch { showSimpleToast("Falha ao apresentar", "Não foi possível compartilhar a mídia com a sala."); }
+  try {
+    let presentationUrl = media.url;
+    if (media.storageId) {
+      const backend = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
+      const uploadKey = (localStorage.getItem(STORAGE_BESTIARY_UPLOAD_KEY) || "").trim();
+      if (!backend || !uploadKey) throw new Error("Configure o backend e a chave de upload.");
+      const response = await fetch(`${backend}/api/media/${encodeURIComponent(media.storageId)}/present`, { method: "POST", headers: { "Authorization": `Bearer ${uploadKey}` } });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.url) throw new Error(result.error || "Não foi possível liberar a mídia.");
+      presentationUrl = new URL(result.url, backend).toString();
+    }
+    const presentation: MediaPresentation = { ...media, url: presentationUrl, action: "open", updatedAt: Date.now() };
+    await OBR.room.setMetadata({ [ROOM_MEDIA_PRESENTATION_KEY]: presentation });
+    roomMediaPresentation = presentation;
+    showRoomMediaPresentation(presentation);
+  } catch (error) { showSimpleToast("Falha ao apresentar", error instanceof Error ? error.message : "Não foi possível compartilhar a mídia com a sala."); }
 }
 async function closeRoomMediaPresentation() {
   if (playerRole === "GM" && obrReady) {
