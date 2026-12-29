@@ -201,11 +201,11 @@ async function advanceTripSegment(id: string) {
   if (trip.coveredKm >= trip.totalKm) trip.status="completed";
   trip.updatedAt=Date.now();
   await saveTravel(cachedTravel);
-  const minutes = trip.hoursPerSegment * cachedCalendar.config.minutesPerHour;
+  const minutes = cachedCalendar.config.hoursPerDay * cachedCalendar.config.minutesPerHour;
   const nextDate = advanceDate(cachedCalendar.config,cachedCalendar.date,minutes);
   await saveCalendar(cachedCalendar.config,nextDate);
   renderWindowHeader(cachedCalendar.config,nextDate); renderTripList();
-  setStatus(`Trecho registrado: ${distance.toFixed(1)} km. Custo estimado: ${cost.toFixed(2)} PO. Calendário avançado ${trip.hoursPerSegment} hora(s).`);
+  setStatus(`Trecho registrado: ${distance.toFixed(1)} km. Custo estimado: ${cost.toFixed(2)} PO. Calendário avançado um dia completo (incluindo descanso).`);
 }
 function showCalendarEditor() {
   const config = cachedCalendar!.config, date = cachedCalendar!.date;
