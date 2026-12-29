@@ -7794,7 +7794,7 @@ function renderTabMestre(): string {
         else preview='<iframe src="'+url+'" title="'+escapeHtml(selected.name)+'" allow="fullscreen; picture-in-picture" allowfullscreen></iframe>';
         return '<section class="media-preview-panel"><div class="media-preview-heading"><div><strong>PRÉ-VISUALIZAÇÃO</strong><span>'+escapeHtml(selected.name)+'</span></div><button type="button" class="btn btn-amber" data-media-present="'+escapeHtml(selected.id)+'">▶ Apresentar aos jogadores</button></div><div class="media-preview-stage">'+preview+'</div></section>';
       })()}
-      <p class="section-sub media-help">Imagens são enviadas ao armazenamento nativo do Owlbear e vinculadas à biblioteca compartilhada da sala. Áudios e vídeos devem ser cadastrados por link público (MP3, WAV, MP4 ou WebM). A sala sincroniza os links e a apresentação; o arquivo permanece hospedado na origem. Alguns navegadores exigem que cada jogador pressione reproduzir.</p>
+      <p class="section-sub media-help">Imagens são enviadas ao armazenamento pessoal do Owlbear (sem forçar a pasta Props) e a referência é sincronizada com a sala. Áudios e vídeos importados como arquivo ainda usam o armazenamento externo configurado; a API pública do SDK não oferece upload de áudio/vídeo para a cota pessoal do Owlbear. Links públicos também são aceitos.</p>
     </section>`;
 }
 
@@ -7944,11 +7944,14 @@ async function addRoomMedia() {
         const uploadFile = new File([data], file.name, { type: file.type });
         const assetName = `CICATRIZES_${Date.now()}_${file.name.trim()}`;
         const upload = buildImageUpload(uploadFile).name(assetName).description("Mídia da mesa Cicatrizes").build();
-        await OBR.assets.uploadImages([upload], "PROP");
-        const selected = await OBR.assets.downloadImages(false, assetName, "PROP");
-        const chosenAsset = selected[0];
-        if (!chosenAsset?.image?.url || chosenAsset.name.trim().toLocaleLowerCase() !== assetName.toLocaleLowerCase()) {
-          throw new Error("Selecione o arquivo recém-enviado para confirmar a imagem.");
+        // Não forçar PROP: esse hint coloca todas as imagens na pasta de Props.
+        // Sem typeHint, o Owlbear usa o fluxo padrão de armazenamento pessoal.
+        await OBR.assets.uploadImages([upload]);
+        // O seletor também não deve ser limitado à categoria Props.
+        const selected = await OBR.assets.downloadImages(false, assetName);
+        const chosenAsset = selected.find(asset => asset.name.trim().toLocaleLowerCase() === assetName.toLocaleLowerCase());
+        if (!chosenAsset?.image?.url) {
+          throw new Error("A imagem foi enviada, mas não foi selecionada. Procure pelo arquivo CICATRIZES_ recém-enviado.");
         }
         mediaUrl = chosenAsset.image.url;
         kind = "image";
