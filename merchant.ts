@@ -8,6 +8,7 @@ const SHEET_KEY = `${EXT}/sheet`;
 const EDIT_KEY = `${EXT}/edit-access-player-ids`;
 const PRIMARY_KEY = `${EXT}/primary-player-sheets`;
 const STOCK_KEY = `${EXT}/merchant-stock`;
+const PORTRAIT_VISIBILITY_KEY = `${EXT}/merchant-show-portrait`;
 type Coin = "po"|"pl"|"pp"|"pc";
 type Offer = {id:string;kind:"item"|"service";name:string;description:string;price:number;coin:Coin;itemType:ItemEntry["itemType"];itemData?:ItemEntry};
 let tokenId = "";
@@ -18,21 +19,43 @@ let playerId = "";
 const app = document.getElementById("merchant-app")!;
 const esc = (v:string) => v.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
 function toast(message:string){const el=document.getElementById("merchant-status");if(el)el.textContent=message;else window.alert(message);}
+function safePortrait(value: unknown): string {
+ if(typeof value!=="string"||!value.trim())return "";
+ const raw=value.trim();
+ if(/^data:image\/(png|jpeg|jpg|webp|gif|avif);base64,/i.test(raw))return raw;
+ try{const url=new URL(raw);return url.protocol==="https:"||url.protocol==="http:"?url.toString():"";}catch{return "";}
+}
+function formatPrice(value:number,coin:Coin):string{return `${Number(value).toLocaleString("pt-BR")} ${coin.toUpperCase()}`;}
 function render(){
- if(!merchant){app.innerHTML='<section class="panel-card"><h2 class="section-title">MERCADOR INDISPONÍVEL</h2><p>Token não encontrado.</p></section>';return;}
+ if(!merchant){app.innerHTML='<section class="merchant-error"><span class="merchant-error-mark">✕</span><h1>MERCADOR INDISPONÍVEL</h1><p>Não foi possível encontrar este comerciante na cena.</p></section>';return;}
  const offers=(merchant.metadata[STOCK_KEY] as Offer[]||[]);
- app.innerHTML='<section class="panel-card"><div class="panel-header"><div><span class="bestiary-kicker">CICATRIZES • COMÉRCIO</span><h1 class="section-title">'+esc(merchant.name||"Mercador")+'</h1><p class="section-sub">'+(role==="GM"?"Cadastre mercadorias e serviços.":"As compras usam sua ficha principal definida pelo Mestre.")+'</p></div><button id="close" class="btn btn-dark">Fechar</button></div><div class="derived-list">'+(offers.map(o=>'<div class="derived-row"><div style="flex:1"><strong class="derived-title">'+esc(o.name)+'</strong><small class="derived-formula">'+esc(o.description)+' · '+o.price+' '+o.coin.toUpperCase()+'</small></div>'+(role==="GM"?'<button class="btn-danger-mini" data-remove="'+esc(o.id)+'">Remover</button>':'<button class="btn btn-amber" data-buy="'+esc(o.id)+'">Comprar</button>')+'</div>').join("")||'<p class="section-sub">Nenhuma oferta cadastrada.</p>')+'</div>'+(role==="GM"?'<section class="panel-card"><h2 class="section-title">NOVA OFERTA</h2><div class="field-grid"><label class="field-group"><span>TIPO</span><select id="kind"><option value="item">Mercadoria</option><option value="service">Serviço</option></select></label><label class="field-group"><span>NOME</span><input id="name" maxlength="100"/></label><label class="field-group"><span>DESCRIÇÃO</span><input id="description" maxlength="240"/></label><label class="field-group"><span>PREÇO</span><input id="price" type="number" min="0" step="1" value="1"/></label><label class="field-group"><span>MOEDA</span><select id="coin"><option value="po">PO</option><option value="pl">PL</option><option value="pp">PP</option><option value="pc">PC</option></select></label><label class="field-group"><span>ITEM DO CATÁLOGO CICATRIZES</span><select id="catalog-item"><option value="">Selecione um item…</option>'+ITEM_CATALOG.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.name)+' — '+esc(item.itemType)+'</option>').join("")+'</select></label></div><button id="add" class="btn btn-amber">＋ Adicionar oferta</button></section>':'')+'<p id="merchant-status" class="section-sub"></p></section>';
- document.getElementById("close")?.addEventListener("click",()=>{
-  const windowId=new URLSearchParams(location.search).get("windowId");
-  if(windowId) void OBR.modal.close(windowId);
- });
+ const sheet=merchant.metadata[SHEET_KEY] as CicatrizesCharacter|undefined;
+ const portrait=safePortrait(sheet?.notes?.portraitImage);
+ const showPortrait=merchant.metadata[PORTRAIT_VISIBILITY_KEY]===true;
+ const displayPortrait=portrait&&showPortrait;
+ const items=offers.filter(o=>o.kind==="item"),services=offers.filter(o=>o.kind==="service");
+ const portraitMarkup=displayPortrait?`<div class="merchant-portrait"><img src="${esc(portrait)}" alt="Retrato de ${esc(merchant.name||"Mercador")}" /><span class="merchant-portrait-frame"></span></div>`:'<div class="merchant-portrait merchant-portrait-placeholder"><span>✦</span><small>CASA DE COMÉRCIO</small></div>';
+ const offerCard=(o:Offer)=>`<article class="merchant-offer-card ${o.kind==="service"?"is-service":"is-item"}"><div class="merchant-offer-symbol">${o.kind==="service"?"⚒":"◇"}</div><div class="merchant-offer-copy"><span class="merchant-offer-type">${o.kind==="service"?"SERVIÇO":"MERCADORIA"} · ${esc(o.itemType||"Geral")}</span><h3>${esc(o.name)}</h3><p>${esc(o.description|| (o.kind==="item"?"Item disponível para aquisição.":"Serviço disponível mediante pagamento."))}</p><div class="merchant-offer-foot"><strong class="merchant-price">${formatPrice(o.price,o.coin)}</strong>${role==="GM"?`<button class="merchant-remove" data-remove="${esc(o.id)}" title="Remover oferta" aria-label="Remover ${esc(o.name)}">×</button>`:`<button class="btn btn-amber merchant-buy" data-buy="${esc(o.id)}">Adquirir <span>↗</span></button>`}</div></div></article>`;
+ app.innerHTML=`<div class="merchant-frame">
+  <header class="merchant-topline"><div class="merchant-brand"><span class="merchant-brand-seal">C</span><div><span class="merchant-eyebrow">CICATRIZES · MERCADO & OFÍCIOS</span><strong>REGISTRO COMERCIAL</strong></div></div><div class="merchant-top-actions"><span class="merchant-status"><i></i>${role==="GM"?"GESTÃO DO ESTABELECIMENTO":"ESTABELECIMENTO ABERTO"}</span><button id="close" class="merchant-close" type="button">Fechar <b>×</b></button></div></header>
+  <section class="merchant-hero">
+   ${portraitMarkup}
+   <div class="merchant-intro"><span class="merchant-kicker">✦ NEGÓCIOS, SERVIÇOS E PROVISÕES ✦</span><h1>${esc(merchant.name||"Mercador")}</h1><p>${esc(sheet?.notes?.concept?.trim()||"Um estabelecimento à disposição de quem sabe o valor de uma boa negociação.")}</p><div class="merchant-hero-rule"><span></span><small>CATÁLOGO DE OFERTAS</small><span></span></div></div>
+   <div class="merchant-summary"><div><strong>${offers.length}</strong><span>OFERTAS</span></div><div><strong>${items.length}</strong><span>ITENS</span></div><div><strong>${services.length}</strong><span>SERVIÇOS</span></div></div>
+  </section>
+  ${role==="GM"?`<section class="merchant-admin-strip"><div><strong>PAINEL DO COMERCIANTE</strong><small>Gerencie o catálogo e a apresentação do estabelecimento.</small></div><label class="merchant-portrait-toggle"><input id="merchant-show-portrait" type="checkbox" ${showPortrait?"checked":""}/><span class="merchant-toggle-track"></span><span>Exibir retrato da biografia aos jogadores</span></label></section>`:""}
+  <section class="merchant-catalog">
+   <div class="merchant-section-heading"><div><span class="merchant-kicker">DISPONÍVEL NESTA CASA</span><h2>Catálogo</h2></div><span class="merchant-count">${offers.length} REGISTRO(S)</span></div>
+   ${offers.length?`<div class="merchant-offer-grid">${offers.map(offerCard).join("")}</div>`:'<div class="merchant-empty"><span>◇</span><h3>O balcão ainda está vazio</h3><p>Não há mercadorias ou serviços cadastrados neste estabelecimento.</p></div>'}
+  </section>
+  ${role==="GM"?`<section class="merchant-editor"><div class="merchant-section-heading"><div><span class="merchant-kicker">GESTÃO DO ESTOQUE</span><h2>Registrar nova oferta</h2></div><span class="merchant-editor-stamp">ACESSO DO MESTRE</span></div><div class="merchant-form-grid"><label class="merchant-field"><span>CATEGORIA</span><select id="kind"><option value="item">Mercadoria</option><option value="service">Serviço</option></select></label><label class="merchant-field merchant-field-wide"><span>ITEM DO CATÁLOGO CICATRIZES</span><select id="catalog-item"><option value="">Selecione um item…</option>${ITEM_CATALOG.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.name)+' — '+esc(item.itemType)+'</option>').join("")}</select></label><label class="merchant-field"><span>NOME DA OFERTA</span><input id="name" maxlength="100" placeholder="Ex.: Lâmina de campanha"/></label><label class="merchant-field"><span>DESCRIÇÃO</span><input id="description" maxlength="240" placeholder="Detalhes, condições ou qualidade…"/></label><label class="merchant-field"><span>PREÇO</span><input id="price" type="number" min="0" step="1" value="1"/></label><label class="merchant-field"><span>MOEDA</span><select id="coin"><option value="po">PO</option><option value="pl">PL</option><option value="pp">PP</option><option value="pc">PC</option></select></label></div><div class="merchant-editor-actions"><p>Itens do catálogo preservam suas definições de arma, armadura e escudo ao serem comprados.</p><button id="add" class="btn btn-amber">＋ Registrar oferta</button></div></section>`:""}
+  <footer class="merchant-footer"><span>CICATRIZES · REGISTRO DE COMÉRCIO</span><span>QUE TODA TROCA TENHA SEU PREÇO.</span></footer>
+  <p id="merchant-status" class="merchant-status-message" role="status" aria-live="polite"></p>
+ </div>`;
+ document.getElementById("close")?.addEventListener("click",()=>{const windowId=new URLSearchParams(location.search).get("windowId");if(windowId)void OBR.modal.close(windowId);});
  document.getElementById("add")?.addEventListener("click",()=>void addOffer());
- document.getElementById("catalog-item")?.addEventListener("change",event=>{
-  const select=event.currentTarget as HTMLSelectElement;
-  const selected=ITEM_CATALOG.find(item=>item.id===select.value);
-  const nameInput=document.getElementById("name") as HTMLInputElement|null;
-  if(selected&&nameInput)nameInput.value=selected.name;
- });
+ document.getElementById("catalog-item")?.addEventListener("change",event=>{const select=event.currentTarget as HTMLSelectElement;const selected=ITEM_CATALOG.find(item=>item.id===select.value);const nameInput=document.getElementById("name") as HTMLInputElement|null;if(selected&&nameInput)nameInput.value=selected.name;});
+ document.getElementById("merchant-show-portrait")?.addEventListener("change",event=>{const checked=(event.currentTarget as HTMLInputElement).checked;void OBR.scene.items.updateItems([tokenId],items=>{for(const item of items)item.metadata[PORTRAIT_VISIBILITY_KEY]=checked;}).then(async()=>{merchant=(await OBR.scene.items.getItems(i=>i.id===tokenId))[0]||null;render();}).catch(()=>toast("Não foi possível salvar a exibição do retrato."));});
  document.querySelectorAll<HTMLElement>("[data-remove]").forEach(b=>b.addEventListener("click",()=>void removeOffer(b.dataset.remove!)));
  document.querySelectorAll<HTMLElement>("[data-buy]").forEach(b=>b.addEventListener("click",()=>void buy(b.dataset.buy!)));
 }
