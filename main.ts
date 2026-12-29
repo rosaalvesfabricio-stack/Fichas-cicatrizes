@@ -2051,7 +2051,9 @@ async function sendRollToDiscord(entry: RollLogEntry): Promise<boolean> {
       const result = await response.json().catch(() => ({})) as { error?: string; ok?: boolean };
       if (response.ok && result.ok) return true;
       lastError = result.error || `O backend respondeu com HTTP ${response.status}.`;
-      if (response.status >= 400 && response.status < 500) break;
+      // Uma resposta HTTP já confirma que o backend recebeu a rolagem.
+      // Repetir POSTs 429/502 pode agravar limites e duplicar mensagens.
+      break;
     } catch (error) {
       lastError = error instanceof Error ? error.message : String(error);
     }
