@@ -2713,6 +2713,7 @@ function renderTabContent() {
     case "bestiary":
       root.innerHTML = renderBestiaryWindow();
       bindBestiaryWindowEvents();
+      bindTabMestreEvents();
       break;
   }
 
