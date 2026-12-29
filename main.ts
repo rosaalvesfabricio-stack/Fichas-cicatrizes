@@ -1,4 +1,5 @@
 import OBR, { Item, buildCurve, buildImage, buildImageUpload, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
+import { initTravelCalendar } from "./travel-calendar";
 import {
   CatalogItem,
   FEAT_CATALOG,
@@ -295,6 +296,7 @@ document.addEventListener("DOMContentLoaded", () => {
   bindThemeSelector();
   renderAll();
   initOwlbearSDK();
+  initTravelCalendar();
 });
 
 
