@@ -1,5 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
 import type { CicatrizesCharacter, ItemEntry } from "./character";
+import { ITEM_CATALOG } from "./catalogs";
 
 const EXT_ID = "com.rosaalvesfabricio.cicatrizes";
 const CHEST_META_KEY = `${EXT_ID}/chest`;
@@ -7,7 +8,7 @@ const TOKEN_META_KEY = `${EXT_ID}/sheet`;
 const ROOM_CHESTS_KEY = `${EXT_ID}/chest-inventory`;
 const MODAL_ID = `${EXT_ID}/chest-window`;
 const EDIT_ACCESS_KEY = `${EXT_ID}/edit-access-player-ids`;
-type ChestItem = { id: string; name: string; qty: number; notes: string };
+type ChestItem = { id: string; name: string; qty: number; notes: string; catalogId?: string; itemData?: Partial<ItemEntry> };
 type Chest = { itemId: string; name: string; description: string; items: ChestItem[]; updatedAt: number };
 let role: "GM" | "PLAYER" = "PLAYER";
 let playerId = "";
@@ -70,10 +71,11 @@ async function collectItem(itemId: string) {
     if (!ownToken) { status("Não encontrei uma ficha sua na cena. Coloque seu personagem na mesa antes de coletar."); return; }
     const raw = ownToken.metadata[TOKEN_META_KEY] as CicatrizesCharacter;
     const updated = JSON.parse(JSON.stringify(raw)) as CicatrizesCharacter;
-    const existing = updated.items.find(entry => entry.name.toLocaleLowerCase() === item.name.toLocaleLowerCase() && entry.itemType === "Geral");
+    const existing = updated.items.find(entry => entry.name.toLocaleLowerCase() === item.name.toLocaleLowerCase() && entry.itemType === (item.itemData?.itemType || "Geral"));
     if (existing) existing.qty += 1;
     else {
-      const newItem: ItemEntry = { id: crypto.randomUUID(), name: item.name, itemType: "Geral", qty: 1, weight: "", charges: "", notes: item.notes, equipped: false };
+      const template = item.itemData;
+      const newItem: ItemEntry = { ...(template || {}), id: crypto.randomUUID(), name: item.name, itemType: template?.itemType || "Geral", qty: 1, weight: template?.weight || "", charges: template?.charges || "", notes: item.notes || template?.notes || "", equipped: false } as ItemEntry;
       updated.items.push(newItem);
     }
     const nextItems = latest.items.map(entry => entry.id === itemId ? { ...entry, qty: entry.qty - 1 } : entry).filter(entry => entry.qty > 0);
@@ -109,17 +111,25 @@ async function init() {
         const name = el<HTMLInputElement>("chest-name"); if (name) name.value = chest.name;
       }
       const desc = el<HTMLTextAreaElement>("chest-description"); if (desc) desc.value = chest.description;
+      const catalogSelect = el<HTMLSelectElement>("item-catalog");
+      if (catalogSelect) catalogSelect.innerHTML = `<option value="">Item personalizado…</option>` + ITEM_CATALOG.map(entry => `<option value="${esc(entry.id)}">[${esc(entry.itemType)}] ${esc(entry.name)}</option>`).join("");
       editItems = chest.items.map(item => ({...item}));
       renderEditor(); renderContents();
       el("chest-close")?.addEventListener("click", () => void OBR.modal.close(MODAL_ID));
       el("item-add")?.addEventListener("click", () => {
         if (role !== "GM") return;
-        const name = (el<HTMLInputElement>("item-name")?.value || "").trim();
+        const selectedId = el<HTMLSelectElement>("item-catalog")?.value || "";
+        const customName = (el<HTMLInputElement>("item-name")?.value || "").trim();
+        const catalogItem = ITEM_CATALOG.find(entry => entry.id === selectedId);
+        const name = catalogItem?.name || customName;
         const qty = Math.max(1, Math.min(999, Math.floor(Number(el<HTMLInputElement>("item-qty")?.value || 1))));
-        const notes = (el<HTMLInputElement>("item-notes")?.value || "").trim();
+        const notesInput = (el<HTMLInputElement>("item-notes")?.value || "").trim();
+        const notes = notesInput || catalogItem?.notes || "";
         if (!name) { status("Informe o nome do item."); return; }
-        editItems.push({ id: crypto.randomUUID(), name, qty, notes });
+        const itemData: Partial<ItemEntry> | undefined = catalogItem ? { itemType: catalogItem.itemType, weight: catalogItem.weight, charges: catalogItem.charges, notes: catalogItem.notes, ...(catalogItem.weaponData ? { damage: catalogItem.weaponData.damage, damageType: catalogItem.weaponData.damageType, range: catalogItem.weaponData.range, weaponAttr: catalogItem.weaponData.attr, traits: catalogItem.weaponData.traits } : {}), ...(catalogItem.armorData ? { armorDefBonus: catalogItem.armorData.defBonus, armorRD: catalogItem.armorData.rd, armorInitPenalty: catalogItem.armorData.initPenalty, armorMovePenalty: catalogItem.armorData.movePenalty, armorStealthPenalty: catalogItem.armorData.stealthPenalty } : {}), ...(catalogItem.shieldData ? { shieldDefBonus: catalogItem.shieldData.defBonus, shieldBlockReaction: catalogItem.shieldData.blockReaction, shieldFamilyAbility: catalogItem.shieldData.familyAbility, shieldMovePenalty: catalogItem.shieldData.movePenalty } : {}) } : undefined;
+        editItems.push({ id: crypto.randomUUID(), name, qty, notes, catalogId: catalogItem?.id, itemData });
         const input = el<HTMLInputElement>("item-name"); if (input) input.value = "";
+        const select = el<HTMLSelectElement>("item-catalog"); if (select) select.value = "";
         renderEditor();
       });
       el("chest-save")?.addEventListener("click", () => void saveChest());
