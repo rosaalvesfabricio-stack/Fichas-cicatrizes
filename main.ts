@@ -765,6 +765,48 @@ async function recordAudit(
   }
 }
 
+/* Leva cada jogador ao próprio personagem ao carregar/reentrar na sala.
+   A operação altera somente o viewport local; não sincroniza a câmera dos demais. */
+async function focusPlayerCharacterOnJoin(): Promise<void> {
+  if (playerRole !== "PLAYER") return;
+  try {
+    const ready = await OBR.scene.isReady();
+    if (!ready) return;
+    const tokens = await OBR.scene.items.getItems(item => item.layer === "CHARACTER");
+    const eligible = tokens.filter(token => {
+      const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+      const grants = Array.isArray(token.metadata[EDIT_ACCESS_KEY])
+        ? token.metadata[EDIT_ACCESS_KEY] as string[]
+        : [];
+      return Boolean(sheet && sheet.characterType === "PLAYER"
+        && canAccessCharacterSheet(sheet, token.createdUserId, grants));
+    });
+    if (!eligible.length) return;
+
+    // A ficha principal definida pelo Mestre tem prioridade; depois, o token
+    // criado pelo próprio jogador; por último, uma ficha cujo campo JOGADOR
+    // corresponde ao nome dele ou que recebeu acesso explícito.
+    const assignedId = primarySheetAssignments[playerId] || "";
+    const chosen = eligible.find(token => token.id === assignedId)
+      || eligible.find(token => token.createdUserId === playerId)
+      || eligible[0];
+    const width = await OBR.viewport.getWidth();
+    const height = await OBR.viewport.getHeight();
+    const currentPosition = await OBR.viewport.getPosition();
+    const screenCenterWorld = await OBR.viewport.inverseTransformPoint({
+      x: width / 2,
+      y: height / 2
+    });
+    await OBR.viewport.setPosition({
+      x: chosen.position.x - (screenCenterWorld.x + currentPosition.x),
+      y: chosen.position.y - (screenCenterWorld.y + currentPosition.y)
+    });
+    console.info("[Cicatrizes] Visão posicionada no personagem do jogador:", chosen.name);
+  } catch (error) {
+    console.warn("[Cicatrizes] Não foi possível focar o personagem do jogador:", error);
+  }
+}
+
 /* =========================================================
    INTEGRAÇÃO OWLBEAR RODEO 2 SDK
 ========================================================= */
@@ -823,6 +865,7 @@ function initOwlbearSDK() {
       playerName = await OBR.player.getName();
       playerId = await OBR.player.getId();
       updateGmButtonVisibility();
+      await focusPlayerCharacterOnJoin();
       if (currentTab === "mesa" || currentTab === "mestre" || currentTab === "bestiary") renderTabContent();
     } catch {
       // fallback
