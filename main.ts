@@ -1039,6 +1039,7 @@ function initOwlbearSDK() {
       }
     });
 
+    // O acesso VER SERVIÇOS é liberado pelo marcador persistente no próprio token mercador.
     await OBR.contextMenu.create({
       id: `${EXT_ID}/merchant-context-menu`,
       icons: [
