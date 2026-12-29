@@ -103,8 +103,8 @@ type CombatCondition = { id: string; name: string; emoji: string; remainingTurns
 type CombatTurnState = { active: boolean; round: number; groupIndex: number; groups: string[][]; updatedAt: number };
 type SavedGroupRoster = { id: string; name: string; createdAt: number; updatedAt: number; members: Item[] };
 let savedGroupRosters: SavedGroupRoster[] = [];
-type MediaEntry = { id: string; name: string; url: string; kind: "image" | "video" | "embed"; createdAt: number };
-type MediaPresentation = { id: string; name: string; url: string; kind: "image" | "video" | "embed"; action: "open" | "close"; updatedAt: number };
+type MediaEntry = { id: string; name: string; url: string; kind: "image" | "audio" | "video" | "embed"; createdAt: number; uploaded?: boolean };
+type MediaPresentation = { id: string; name: string; url: string; kind: "image" | "audio" | "video" | "embed"; action: "open" | "close"; updatedAt: number };
 let roomMediaLibrary: MediaEntry[] = [];
 let roomMediaPresentation: MediaPresentation | null = null;
 let roomPlayers: Array<{ id: string; name: string }> = [];
@@ -841,7 +841,7 @@ function initOwlbearSDK() {
       try {
         const players = await OBR.party.getPlayers();
         roomPlayers = players.map(player => ({ id: player.id, name: player.name || "Jogador sem nome" })).sort((a,b) => a.name.localeCompare(b.name, "pt-BR"));
-        if (playerRole === "GM" && (currentTab === "grupo" || currentTab === "bestiary")) renderTabContent();
+        if (playerRole === "GM" && (currentTab === "grupo" || currentTab === "bestiary" || currentTab === "mestre")) renderTabContent();
       } catch (error) { console.warn("[Cicatrizes] Não foi possível listar os jogadores da sala:", error); }
     };
     void refreshRoomPlayers();
@@ -7699,7 +7699,7 @@ function renderTabMestre(): string {
   const importTargets = sceneTokens.filter(token => !token.sheet || token.sheet.characterType === "NPC").map(token =>
     '<label class="hp-bar-setting"><input type="checkbox" data-enemy-target="' + token.id + '"/><span><strong>' + escapeHtml(token.name) + '</strong><small>' + (token.sheet ? "NPC — ficha será substituída" : "Sem ficha") + '</small></span></label>'
   ).join("");
-  const primaryRows = roomPlayers.map(p => { const choices = sceneTokens.filter(t => t.hasSheet && t.sheet?.characterType === "PLAYER" && (t.ownerId === p.id || normalizePlayerName(t.sheet.player) === normalizePlayerName(p.name))); const selected = primarySheetAssignments[p.id] || ""; return `<div class="derived-row"><strong class="derived-title" style="flex:1">${escapeHtml(p.name)}</strong><select data-primary-player="${escapeHtml(p.id)}"><option value="">Sem ficha principal</option>${choices.map(t => `<option value="${escapeHtml(t.id)}" ${selected === t.id ? "selected" : ""}>${escapeHtml(t.name)}</option>`).join("")}</select></div>`; }).join("");
+  const primaryRows = roomPlayers.map(p => { const allPlayerSheets = sceneTokens.filter(t => t.hasSheet && t.sheet?.characterType === "PLAYER"); const matched = allPlayerSheets.filter(t => t.ownerId === p.id || normalizePlayerName(t.sheet?.player || "") === normalizePlayerName(p.name)); const choices = matched.length ? matched : allPlayerSheets; const selected = primarySheetAssignments[p.id] || ""; return `<div class="derived-row"><strong class="derived-title" style="flex:1">${escapeHtml(p.name)}</strong><select data-primary-player="${escapeHtml(p.id)}"><option value="">Sem ficha principal</option>${choices.map(t => `<option value="${escapeHtml(t.id)}" ${selected === t.id ? "selected" : ""}>${escapeHtml(t.name)}${matched.length ? "" : " (seleção manual)"}</option>`).join("")}</select></div>`; }).join("");
   const tokenRows=sceneTokens.filter(t=>t.hasSheet&&t.sheet).map(t=>{
     const s=t.sheet!;
     return `<div class="derived-row"><div style="min-width:160px;flex:1"><span class="derived-title">${escapeHtml(s.name||t.name)}</span><span class="derived-formula">Vida: ${s.hpCurrent}/${calculateDerivedStats(s).hpMax}</span></div>
@@ -7718,13 +7718,14 @@ function renderTabMestre(): string {
       <div class="media-add-grid">
         <label class="field-group"><span>NOME DA MÍDIA</span><input id="media-name" type="text" maxlength="100" placeholder="Ex.: A chegada à Grande Fenda"/></label>
         <label class="field-group"><span>TIPO</span><select id="media-kind"><option value="image">Imagem</option><option value="video">Vídeo MP4/WebM</option><option value="embed">Cinemática / link incorporável</option></select></label>
-        <label class="field-group media-url-field"><span>LINK PÚBLICO</span><input id="media-url" type="url" placeholder="https://..."/></label>
+        <label class="field-group media-url-field"><span>LINK PÚBLICO (OPCIONAL)</span><input id="media-url" type="url" placeholder="https://..."/></label>
+        <label class="field-group media-url-field"><span>OU IMPORTAR ARQUIVO</span><input id="media-file" type="file" accept="image/*,audio/*,video/*"/></label>
         <button id="btn-media-add" type="button" class="btn btn-amber">＋ Adicionar mídia</button>
       </div>
       <div id="media-library-list" class="media-library-list">
-        ${roomMediaLibrary.map(media => `<div class="media-library-item"><div><strong>${escapeHtml(media.name)}</strong><small>${media.kind === "image" ? "Imagem" : media.kind === "video" ? "Vídeo" : "Cinemática"} · ${escapeHtml(media.url)}</small></div><div class="media-item-actions"><button type="button" class="btn btn-amber" data-media-present="${escapeHtml(media.id)}">▶ Apresentar</button><button type="button" class="btn btn-dark" data-media-remove="${escapeHtml(media.id)}">Remover</button></div></div>`).join("") || '<p class="section-sub">Nenhuma mídia cadastrada ainda.</p>'}
+        ${roomMediaLibrary.map(media => `<div class="media-library-item"><div><strong>${escapeHtml(media.name)}</strong><small>${media.kind === "image" ? "Imagem" : media.kind === "audio" ? "Áudio" : media.kind === "video" ? "Vídeo" : "Cinemática"} · ${escapeHtml(media.url)}</small></div><div class="media-item-actions"><button type="button" class="btn btn-amber" data-media-present="${escapeHtml(media.id)}">▶ Apresentar</button><button type="button" class="btn btn-dark" data-media-remove="${escapeHtml(media.id)}">Remover</button></div></div>`).join("") || '<p class="section-sub">Nenhuma mídia cadastrada ainda.</p>'}
       </div>
-      <p class="section-sub media-help">Use links públicos diretos. Para vídeos, prefira arquivos MP4 ou WebM hospedados em um serviço que permita reprodução externa. Links de páginas comuns podem não ser incorporáveis.</p>
+      <p class="section-sub media-help">Arquivos importados ficam na biblioteca privada do Mestre até serem apresentados. Limite de 200 MB por arquivo; áudio e vídeo podem exigir que cada jogador pressione reproduzir por causa das restrições de autoplay do navegador.</p>
     </section>`;
 }
 
@@ -7751,10 +7752,12 @@ function bindTabMestreEvents() {
     const id = (select.dataset.primaryPlayer || "").trim();
     const tokenId = select.value.trim();
     if (!id) { showSimpleToast("Erro ao salvar", "Identificador do jogador inválido."); return; }
-    const next = { ...primarySheetAssignments };
-    if (tokenId) next[id] = tokenId; else delete next[id];
     try {
-      // Grava no metadata compartilhado da sala e confirma a leitura antes de informar sucesso.
+      // Mescla com o valor mais recente para não sobrescrever vínculos gravados por outra janela.
+      const latestRoom = await OBR.room.getMetadata();
+      const latest = (latestRoom[ROOM_PRIMARY_SHEETS_KEY] || {}) as Record<string, string>;
+      const next = { ...latest };
+      if (tokenId) next[id] = tokenId; else delete next[id];
       await OBR.room.setMetadata({ [ROOM_PRIMARY_SHEETS_KEY]: next });
       const savedRoom = await OBR.room.getMetadata();
       const saved = (savedRoom[ROOM_PRIMARY_SHEETS_KEY] || {}) as Record<string, string>;
@@ -7840,13 +7843,33 @@ async function addRoomMedia() {
   const kindInput = document.getElementById("media-kind") as HTMLSelectElement | null;
   const name = (nameInput?.value || "").trim();
   const url = (urlInput?.value || "").trim();
-  const kind = (kindInput?.value || "image") as MediaEntry["kind"];
-  if (!name || !url) { showSimpleToast("Dados incompletos", "Informe o nome e o link público da mídia."); return; }
-  try { const parsed = new URL(url); if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("protocol"); }
-  catch { showSimpleToast("Link inválido", "Informe uma URL HTTP ou HTTPS válida."); return; }
-  const entry: MediaEntry = { id: `media_${Date.now()}_${Math.random().toString(36).slice(2,8)}`, name: name.slice(0,100), url, kind, createdAt: Date.now() };
+  const fileInput = document.getElementById("media-file") as HTMLInputElement | null;
+  const file = fileInput?.files?.[0] || null;
+  let kind = (kindInput?.value || "image") as MediaEntry["kind"];
+  if (!name || (!url && !file)) { showSimpleToast("Dados incompletos", "Informe o nome e selecione um arquivo ou forneça um link."); return; }
+  let mediaUrl = url;
+  let uploaded = false;
+  if (file) {
+    const backend = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
+    const uploadKey = (localStorage.getItem(STORAGE_BESTIARY_UPLOAD_KEY) || "").trim();
+    if (!backend || !uploadKey) { showSimpleToast("Configuração necessária", "Configure a URL do backend e a chave de upload em Configurações."); return; }
+    if (file.size > 200 * 1024 * 1024) { showSimpleToast("Arquivo muito grande", "O limite por arquivo é 200 MB."); return; }
+    kind = file.type.startsWith("image/") ? "image" : file.type.startsWith("audio/") ? "audio" : file.type.startsWith("video/") ? "video" : "embed";
+    if (kind === "embed") { showSimpleToast("Formato não suportado", "Importe uma imagem, áudio ou vídeo compatível."); return; }
+    try {
+      const response = await fetch(`${backend}/api/media`, { method: "POST", headers: { "Authorization": `Bearer ${uploadKey}`, "Content-Type": "application/octet-stream", "X-Media-Name": encodeURIComponent(file.name), "X-Media-Type": file.type }, body: file });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.url) throw new Error(result.error || "O backend recusou o arquivo.");
+      mediaUrl = new URL(result.url, backend).toString();
+      uploaded = true;
+    } catch (error) { showSimpleToast("Falha no envio", error instanceof Error ? error.message : "Não foi possível enviar o arquivo."); return; }
+  } else {
+    try { const parsed = new URL(url); if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("protocol"); }
+    catch { showSimpleToast("Link inválido", "Informe uma URL HTTP ou HTTPS válida."); return; }
+  }
+  const entry: MediaEntry = { id: `media_${Date.now()}_${Math.random().toString(36).slice(2,8)}`, name: name.slice(0,100), url: mediaUrl, kind, createdAt: Date.now(), uploaded };
   const next = [...roomMediaLibrary, entry];
-  try { await OBR.room.setMetadata({ [ROOM_MEDIA_LIBRARY_KEY]: next }); roomMediaLibrary = next; renderTabContent(); showSimpleToast("Mídia adicionada", name); }
+  try { await OBR.room.setMetadata({ [ROOM_MEDIA_LIBRARY_KEY]: next }); roomMediaLibrary = next; if (nameInput) nameInput.value = ""; if (urlInput) urlInput.value = ""; if (fileInput) fileInput.value = ""; renderTabContent(); showSimpleToast("Mídia adicionada", name); }
   catch { showSimpleToast("Falha ao salvar", "Não foi possível sincronizar a biblioteca com a sala."); }
 }
 async function removeRoomMedia(id: string) {
@@ -7887,6 +7910,8 @@ function showRoomMediaPresentation(media: MediaPresentation) {
   let content = "";
   if (media.kind === "image") {
     content = `<img id="cicatrizes-media-image" src="${escapeHtml(driveImageUrl)}" alt="${escapeHtml(media.name)}"><p id="cicatrizes-media-error" hidden>Não foi possível carregar esta imagem. Confira se o arquivo está compartilhado como “Qualquer pessoa com o link”. <a href="${safeUrl}" target="_blank" rel="noopener noreferrer">Abrir arquivo original</a></p>`;
+  } else if (media.kind === "audio") {
+    content = `<audio src="${safeUrl}" controls autoplay></audio>`;
   } else if (media.kind === "video" && isDriveFile) {
     content = `<iframe src="${escapeHtml(drivePreviewUrl)}" title="${escapeHtml(media.name)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
   } else if (media.kind === "video") {
