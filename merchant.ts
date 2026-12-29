@@ -1,5 +1,5 @@
 import OBR, { Item } from "@owlbear-rodeo/sdk";
-import { CicatrizesCharacter, ItemEntry, hydrateCharacter } from "./character";
+import { CicatrizesCharacter, ItemEntry, createBlankCharacter } from "./character";
 
 const EXT = "com.rosaalvesfabricio.cicatrizes";
 const SHEET_KEY = `${EXT}/sheet`;
@@ -44,7 +44,7 @@ async function buy(id:string){
   const raw=target.metadata[SHEET_KEY] as CicatrizesCharacter|undefined;if(!raw)throw new Error("A ficha principal está sem dados.");
   const grants=Array.isArray(target.metadata[EDIT_KEY])?target.metadata[EDIT_KEY] as string[]:[];
   if(target.createdUserId!==playerId&&!grants.includes(playerId)&&String(raw.player||"").trim().toLocaleLowerCase()!==String(await OBR.player.getName()).trim().toLocaleLowerCase())throw new Error("Você não tem permissão para usar esta ficha principal.");
-  const updated=hydrateCharacter(raw);if((updated.coins?.[offer.coin]||0)<offer.price)throw new Error("Saldo insuficiente.");
+  const updated=Object.assign(createBlankCharacter(),raw) as CicatrizesCharacter;updated.coins={...createBlankCharacter().coins,...raw.coins};updated.items=Array.isArray(raw.items)?raw.items:[];if((updated.coins?.[offer.coin]||0)<offer.price)throw new Error("Saldo insuficiente.");
   updated.coins[offer.coin]-=offer.price;
   if(offer.kind==="item"){const found=updated.items.find(i=>i.name.toLocaleLowerCase()===offer.name.toLocaleLowerCase()&&i.itemType===(offer.itemType||"Geral"));if(found)found.qty+=1;else updated.items.push({id:"merchant_"+Date.now(),name:offer.name,itemType:offer.itemType||"Geral",qty:1,weight:"",charges:"",notes:offer.description,equipped:false});}
   await OBR.scene.items.updateItems([primaryId],items=>{for(const item of items)item.metadata[SHEET_KEY]=JSON.parse(JSON.stringify(updated));});
