@@ -2031,22 +2031,36 @@ function acquireDiscordRelay(): boolean {
   }
 }
 
-async function sendRollToDiscord(entry: RollLogEntry) {
-  const backendUrl = localStorage.getItem(STORAGE_BACKEND_URL)?.trim();
+async function sendRollToDiscord(entry: RollLogEntry): Promise<boolean> {
+  const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
   if (!backendUrl) {
-    console.warn("[Cicatrizes] URL do backend Discord não configurada neste cliente do Mestre.");
-    return;
+    const message = "URL do backend Discord não configurada neste navegador do Mestre.";
+    console.error("[Cicatrizes] " + message);
+    showSimpleToast("Discord não configurado", message);
+    return false;
   }
-  try {
-    const response = await fetch(`${backendUrl.replace(/\/$/, "")}/api/roll`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(entry)
-    });
-    if (!response.ok) console.warn("[Cicatrizes] Backend recusou o envio ao Discord:", response.status);
-  } catch (error) {
-    console.warn("[Cicatrizes] Não foi possível encaminhar a rolagem ao Discord:", error);
+
+  let lastError = "Falha desconhecida ao encaminhar a rolagem.";
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      const response = await fetch(`${backendUrl}/api/roll`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(entry)
+      });
+      const result = await response.json().catch(() => ({})) as { error?: string; ok?: boolean };
+      if (response.ok && result.ok) return true;
+      lastError = result.error || `O backend respondeu com HTTP ${response.status}.`;
+      if (response.status >= 400 && response.status < 500) break;
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+    }
+    if (attempt < 3) await new Promise(resolve => window.setTimeout(resolve, 700 * attempt));
   }
+
+  console.error("[Cicatrizes] A rolagem não chegou ao Discord:", lastError);
+  showSimpleToast("Falha no envio ao Discord", lastError);
+  return false;
 }
 
 function rollD100Check(
@@ -2334,15 +2348,40 @@ function bindTopbarEvents() {
       if (resEl) resEl.textContent = "Informe a URL do serviço no Render primeiro.";
       return;
     }
-    if (resEl) resEl.textContent = "Testando conexão com o backend...";
+    if (resEl) resEl.textContent = "Verificando backend e enviando uma mensagem real de teste ao Discord...";
     try {
-      const resp = await fetch(`${targetUrl}/health`);
-      const data = await resp.json();
-      if (resEl) {
-        resEl.textContent = `Conectado! Status: ${data.status} | Discord: ${data.discordConfigured ? "Sim" : "Não"} | Bestiário: ${data.bestiaryConfigured ? "Configurado" : "Pendente no Render"}`;
+      // Salva o endereço testado no navegador do Mestre e compartilha com a sala.
+      localStorage.setItem(STORAGE_BACKEND_URL, targetUrl);
+      if (obrReady && playerRole === "GM") {
+        void OBR.room.setMetadata({ [ROOM_BACKEND_URL_KEY]: targetUrl }).catch(error => console.warn("[Cicatrizes] Falha ao compartilhar backend:", error));
       }
-    } catch {
-      if (resEl) resEl.textContent = "Falha ao conectar. Verifique a URL do serviço Render e se ele está ativo.";
+      const healthResponse = await fetch(`${targetUrl}/health`);
+      const health = await healthResponse.json();
+      if (!healthResponse.ok || health.status !== "ok") throw new Error("O backend não respondeu corretamente ao teste de saúde.");
+      if (!health.discordConfigured) throw new Error("O Render não possui DISCORD_WEBHOOK_URL configurado.");
+
+      const testEntry: RollLogEntry = {
+        id: `discord_test_${Date.now()}`,
+        timestamp: new Date().toLocaleTimeString("pt-BR"),
+        characterName: "Integração Cicatrizes",
+        playerName: playerName || "Mestre",
+        label: "Teste de conexão com Discord",
+        formula: "1d100",
+        total: 42,
+        rolls: [42]
+      };
+      const discordResponse = await fetch(`${targetUrl}/api/roll`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(testEntry)
+      });
+      const discordResult = await discordResponse.json().catch(() => ({})) as { ok?: boolean; error?: string };
+      if (!discordResponse.ok || !discordResult.ok) throw new Error(discordResult.error || `Falha no envio ao Discord (HTTP ${discordResponse.status}).`);
+      if (resEl) resEl.textContent = "Sucesso! Uma mensagem de teste foi enviada ao canal do Discord. O endereço também foi salvo neste navegador.";
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Falha inesperada no teste.";
+      console.error("[Cicatrizes] Teste da integração Discord falhou:", error);
+      if (resEl) resEl.textContent = "Falha: " + message;
     }
   });
 }
