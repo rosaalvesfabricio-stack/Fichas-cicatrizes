@@ -7772,12 +7772,12 @@ function renderTabMestre(): string {
     <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">REGISTRO DE ALTERAÇÕES — MESTRE</h2><p class="section-sub">Histórico de modificações nas fichas.</p></div><button id="btn-clear-audit" type="button" class="btn btn-dark">Limpar histórico</button></div>
     <div class="derived-list" style="max-height:360px;overflow-y:auto">${auditRows||'<p class="section-sub">Nenhuma alteração registrada.</p>'}</div></section>
     <section class="panel-card media-master-panel" style="border-color:var(--border-gold)">
-      <div class="panel-header"><div><h2 class="section-title">MÍDIA DA MESA</h2><p class="section-sub">Cadastre imagens, vídeos e cinemáticas por link público. Ao apresentar, a mídia será aberta para todos na sala.</p></div></div>
+      <div class="panel-header"><div><h2 class="section-title">MÍDIA DA MESA</h2><p class="section-sub">Importe imagens, áudios e vídeos do computador ou cadastre links públicos. Ao apresentar, a mídia será aberta para todos na sala.</p></div></div>
       <div class="media-add-grid">
         <label class="field-group"><span>NOME DA MÍDIA</span><input id="media-name" type="text" maxlength="100" placeholder="Ex.: A chegada à Grande Fenda"/></label>
         <label class="field-group"><span>TIPO</span><select id="media-kind"><option value="image">Imagem</option><option value="audio">Áudio</option><option value="video">Vídeo MP4/WebM</option><option value="embed">Cinemática / link incorporável</option></select></label>
         <label class="field-group media-url-field"><span>LINK PÚBLICO (OPCIONAL)</span><input id="media-url" type="url" placeholder="https://..."/></label>
-        <label class="field-group media-url-field"><span>ENVIAR IMAGEM PARA O OWLBEAR</span><input id="media-file" type="file" accept="image/*"/></label>
+        <label class="field-group media-url-field"><span>IMPORTAR ARQUIVO (IMAGEM, ÁUDIO OU VÍDEO)</span><input id="media-file" type="file" accept="image/*,audio/*,video/mp4,video/webm,video/ogg,video/quicktime,.mp3,.m4a,.wav,.ogg,.flac,.mp4,.webm,.mov"/></label>
         <button id="btn-media-add" type="button" class="btn btn-amber">＋ Adicionar mídia</button>
       </div>
       <div id="media-library-list" class="media-library-list">
@@ -7917,46 +7917,65 @@ async function addRoomMedia() {
   const file = fileInput?.files?.[0] || null;
   let kind = (kindInput?.value || "image") as MediaEntry["kind"];
   if (!name || (!url && !file)) {
-    showSimpleToast("Dados incompletos", "Informe o nome e selecione uma imagem ou forneça um link público.");
+    showSimpleToast("Dados incompletos", "Informe o nome e selecione um arquivo de mídia ou forneça um link público.");
     return;
   }
 
   let mediaUrl = url;
   if (file) {
-    if (!file.type.startsWith("image/")) {
-      showSimpleToast("Formato não suportado", "O Owlbear permite enviar imagens pelo SDK. Para áudio e vídeo, informe um link público.");
+    const mime = (file.type || "").toLowerCase();
+    const fileKind: MediaEntry["kind"] = mime.startsWith("image/") ? "image" : mime.startsWith("audio/") ? "audio" : mime.startsWith("video/") ? "video" : "embed";
+    if (fileKind === "embed") {
+      showSimpleToast("Formato não suportado", "Escolha uma imagem, áudio ou vídeo compatível (MP3, M4A, WAV, OGG, MP4, WebM ou MOV).");
       return;
     }
-    if (file.size > 50 * 1024 * 1024) {
-      showSimpleToast("Imagem muito grande", "Reduza o arquivo antes de enviá-lo ao armazenamento do Owlbear.");
+    const allowed = /^(image\/(jpeg|png|gif|webp|avif)|audio\/(mpeg|mp4|ogg|wav|webm|flac)|video\/(mp4|webm|ogg|quicktime))$/i.test(mime);
+    if (!allowed) {
+      showSimpleToast("Formato não suportado", "Formato aceito: JPG, PNG, WebP, GIF, MP3, M4A, WAV, OGG, MP4, WebM ou MOV.");
       return;
     }
-    try {
-      // OBR.assets guarda a imagem na conta do Mestre. Em seguida, o seletor
-      // compartilha a referência do asset com a extensão, que é sincronizada na sala.
-      const data = await file.arrayBuffer();
-      const uploadFile = new File([data], file.name, { type: file.type });
-      // O nome do asset no Owlbear deve ser o nome REAL do arquivo escolhido.
-      // O campo "Nome da mídia" é apenas o rótulo da biblioteca da extensão.
-      const assetName = `CICATRIZES_${Date.now()}_${file.name.trim()}`;
-      const upload = buildImageUpload(uploadFile).name(assetName).description("Mídia da mesa Cicatrizes").build();
-      await OBR.assets.uploadImages([upload], "PROP");
-
-      // uploadImages grava na biblioteca do Owlbear, mas não devolve a URL.
-      // downloadImages é necessário para o usuário selecionar/compartilhar o asset
-      // com a extensão. A busca precisa usar o nome do arquivo, não o rótulo
-      // digitado em "Nome da mídia" (que pode ser completamente diferente).
-      const selected = await OBR.assets.downloadImages(false, assetName, "PROP");
-      const chosenAsset = selected[0];
-      if (!chosenAsset?.image?.url) throw new Error("Nenhuma imagem foi selecionada. O cadastro foi cancelado.");
-      if (chosenAsset.name.trim().toLocaleLowerCase() !== assetName.toLocaleLowerCase()) {
-        throw new Error(`Você selecionou "${chosenAsset.name}", mas o arquivo enviado foi "${assetName}". Selecione o arquivo recém-enviado.`);
+    if (file.size > 200 * 1024 * 1024) {
+      showSimpleToast("Arquivo muito grande", "O limite de importação é 200 MB.");
+      return;
+    }
+    if (fileKind === "image") {
+      try {
+        const data = await file.arrayBuffer();
+        const uploadFile = new File([data], file.name, { type: file.type });
+        const assetName = `CICATRIZES_${Date.now()}_${file.name.trim()}`;
+        const upload = buildImageUpload(uploadFile).name(assetName).description("Mídia da mesa Cicatrizes").build();
+        await OBR.assets.uploadImages([upload], "PROP");
+        const selected = await OBR.assets.downloadImages(false, assetName, "PROP");
+        const chosenAsset = selected[0];
+        if (!chosenAsset?.image?.url || chosenAsset.name.trim().toLocaleLowerCase() !== assetName.toLocaleLowerCase()) {
+          throw new Error("Selecione o arquivo recém-enviado para confirmar a imagem.");
+        }
+        mediaUrl = chosenAsset.image.url;
+        kind = "image";
+      } catch (error) {
+        showSimpleToast("Falha ao enviar imagem", error instanceof Error ? error.message : "O Owlbear não concluiu o envio.");
+        return;
       }
-      mediaUrl = chosenAsset.image.url;
-      kind = "image";
-    } catch (error) {
-      showSimpleToast("Falha ao enviar imagem", error instanceof Error ? error.message : "O Owlbear não concluiu o envio.");
-      return;
+    } else {
+      const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
+      if (!backendUrl) {
+        showSimpleToast("Backend não configurado", "Para importar áudio e vídeo, configure a URL do backend nas Configurações. Não é necessária chave de upload.");
+        return;
+      }
+      try {
+        const response = await fetch(`${backendUrl}/api/media`, {
+          method: "POST",
+          headers: { "Content-Type": "application/octet-stream", "X-Media-Type": mime, "X-Media-Name": encodeURIComponent(file.name) },
+          body: file
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || typeof result.url !== "string") throw new Error(result.error || `Falha HTTP ${response.status}`);
+        mediaUrl = new URL(result.url, backendUrl).toString();
+        kind = fileKind;
+      } catch (error) {
+        showSimpleToast("Falha ao importar arquivo", error instanceof Error ? error.message : "Não foi possível enviar a mídia ao armazenamento.");
+        return;
+      }
     }
   } else {
     try {
