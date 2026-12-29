@@ -7722,15 +7722,15 @@ function renderTabMestre(): string {
       <div class="panel-header"><div><h2 class="section-title">MÍDIA DA MESA</h2><p class="section-sub">Cadastre imagens, vídeos e cinemáticas por link público. Ao apresentar, a mídia será aberta para todos na sala.</p></div></div>
       <div class="media-add-grid">
         <label class="field-group"><span>NOME DA MÍDIA</span><input id="media-name" type="text" maxlength="100" placeholder="Ex.: A chegada à Grande Fenda"/></label>
-        <label class="field-group"><span>TIPO</span><select id="media-kind"><option value="image">Imagem</option><option value="video">Vídeo MP4/WebM</option><option value="embed">Cinemática / link incorporável</option></select></label>
+        <label class="field-group"><span>TIPO</span><select id="media-kind"><option value="image">Imagem</option><option value="audio">Áudio</option><option value="video">Vídeo MP4/WebM</option><option value="embed">Cinemática / link incorporável</option></select></label>
         <label class="field-group media-url-field"><span>LINK PÚBLICO (OPCIONAL)</span><input id="media-url" type="url" placeholder="https://..."/></label>
-        <label class="field-group media-url-field"><span>OU IMPORTAR ARQUIVO</span><input id="media-file" type="file" accept="image/*,audio/*,video/*"/></label>
+        <label class="field-group media-url-field"><span>ENVIAR IMAGEM PARA O OWLBEAR</span><input id="media-file" type="file" accept="image/*"/></label>
         <button id="btn-media-add" type="button" class="btn btn-amber">＋ Adicionar mídia</button>
       </div>
       <div id="media-library-list" class="media-library-list">
         ${roomMediaLibrary.map(media => `<div class="media-library-item"><div><strong>${escapeHtml(media.name)}</strong><small>${media.kind === "image" ? "Imagem" : media.kind === "audio" ? "Áudio" : media.kind === "video" ? "Vídeo" : "Cinemática"} · ${escapeHtml(media.url)}</small></div><div class="media-item-actions"><button type="button" class="btn btn-amber" data-media-present="${escapeHtml(media.id)}">▶ Apresentar</button><button type="button" class="btn btn-dark" data-media-remove="${escapeHtml(media.id)}">Remover</button></div></div>`).join("") || '<p class="section-sub">Nenhuma mídia cadastrada ainda.</p>'}
       </div>
-      <p class="section-sub media-help">Arquivos importados ficam na biblioteca privada do Mestre até serem apresentados. Limite de 200 MB por arquivo; áudio e vídeo podem exigir que cada jogador pressione reproduzir por causa das restrições de autoplay do navegador.</p>
+      <p class="section-sub media-help">Imagens são enviadas ao armazenamento nativo do Owlbear e vinculadas à biblioteca compartilhada da sala. Áudios e vídeos devem ser cadastrados por link público (MP3, WAV, MP4 ou WebM). A sala sincroniza os links e a apresentação; o arquivo permanece hospedado na origem. Alguns navegadores exigem que cada jogador pressione reproduzir.</p>
     </section>`;
 }
 
@@ -7846,36 +7846,76 @@ async function addRoomMedia() {
   const nameInput = document.getElementById("media-name") as HTMLInputElement | null;
   const urlInput = document.getElementById("media-url") as HTMLInputElement | null;
   const kindInput = document.getElementById("media-kind") as HTMLSelectElement | null;
+  const fileInput = document.getElementById("media-file") as HTMLInputElement | null;
   const name = (nameInput?.value || "").trim();
   const url = (urlInput?.value || "").trim();
-  const fileInput = document.getElementById("media-file") as HTMLInputElement | null;
   const file = fileInput?.files?.[0] || null;
   let kind = (kindInput?.value || "image") as MediaEntry["kind"];
-  if (!name || (!url && !file)) { showSimpleToast("Dados incompletos", "Informe o nome e selecione um arquivo ou forneça um link."); return; }
-  let mediaUrl = url;
-  let uploaded = false;
-  if (file) {
-    const backend = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
-    const uploadKey = (localStorage.getItem(STORAGE_BESTIARY_UPLOAD_KEY) || "").trim();
-    if (!backend || !uploadKey) { showSimpleToast("Configuração necessária", "Configure a URL do backend e a chave de upload em Configurações."); return; }
-    if (file.size > 200 * 1024 * 1024) { showSimpleToast("Arquivo muito grande", "O limite por arquivo é 200 MB."); return; }
-    kind = file.type.startsWith("image/") ? "image" : file.type.startsWith("audio/") ? "audio" : file.type.startsWith("video/") ? "video" : "embed";
-    if (kind === "embed") { showSimpleToast("Formato não suportado", "Importe uma imagem, áudio ou vídeo compatível."); return; }
-    try {
-      const response = await fetch(`${backend}/api/media`, { method: "POST", headers: { "Authorization": `Bearer ${uploadKey}`, "Content-Type": "application/octet-stream", "X-Media-Name": encodeURIComponent(file.name), "X-Media-Type": file.type }, body: file });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.url) throw new Error(result.error || "O backend recusou o arquivo.");
-      mediaUrl = new URL(result.url, backend).toString();
-      uploaded = true;
-    } catch (error) { showSimpleToast("Falha no envio", error instanceof Error ? error.message : "Não foi possível enviar o arquivo."); return; }
-  } else {
-    try { const parsed = new URL(url); if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("protocol"); }
-    catch { showSimpleToast("Link inválido", "Informe uma URL HTTP ou HTTPS válida."); return; }
+  if (!name || (!url && !file)) {
+    showSimpleToast("Dados incompletos", "Informe o nome e selecione uma imagem ou forneça um link público.");
+    return;
   }
-  const entry: MediaEntry = { id: `media_${Date.now()}_${Math.random().toString(36).slice(2,8)}`, name: name.slice(0,100), url: mediaUrl, kind, createdAt: Date.now(), uploaded, ...(uploaded ? { storageId: mediaUrl.split("/").pop() } : {}) };
-  const next = [...roomMediaLibrary, entry];
-  try { await OBR.room.setMetadata({ [ROOM_MEDIA_LIBRARY_KEY]: next }); roomMediaLibrary = next; if (nameInput) nameInput.value = ""; if (urlInput) urlInput.value = ""; if (fileInput) fileInput.value = ""; renderTabContent(); showSimpleToast("Mídia adicionada", name); }
-  catch { showSimpleToast("Falha ao salvar", "Não foi possível sincronizar a biblioteca com a sala."); }
+
+  let mediaUrl = url;
+  if (file) {
+    if (!file.type.startsWith("image/")) {
+      showSimpleToast("Formato não suportado", "O Owlbear permite enviar imagens pelo SDK. Para áudio e vídeo, informe um link público.");
+      return;
+    }
+    if (file.size > 50 * 1024 * 1024) {
+      showSimpleToast("Imagem muito grande", "Reduza o arquivo antes de enviá-lo ao armazenamento do Owlbear.");
+      return;
+    }
+    try {
+      // OBR.assets guarda a imagem na conta do Mestre. Em seguida, o seletor
+      // compartilha a referência do asset com a extensão, que é sincronizada na sala.
+      const data = await file.arrayBuffer();
+      const uploadFile = new File([data], file.name, { type: file.type });
+      const upload = buildImageUpload(uploadFile).name(name.slice(0, 100)).description("Mídia da mesa Cicatrizes").build();
+      await OBR.assets.uploadImages([upload], "PROP");
+      const selected = await OBR.assets.downloadImages(false, name, "PROP");
+      const image = selected[0]?.image;
+      if (!image?.url) throw new Error("A imagem foi enviada, mas não foi selecionada no seletor do Owlbear.");
+      mediaUrl = image.url;
+      kind = "image";
+    } catch (error) {
+      showSimpleToast("Falha ao enviar imagem", error instanceof Error ? error.message : "O Owlbear não concluiu o envio.");
+      return;
+    }
+  } else {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("protocol");
+    } catch {
+      showSimpleToast("Link inválido", "Informe uma URL HTTP ou HTTPS pública válida.");
+      return;
+    }
+    if (kind === "image" && !/\.(png|jpe?g|webp|gif|avif|svg)(\?.*)?$/i.test(url)) {
+      showSimpleToast("Link de imagem", "Para imagens, use um link direto para o arquivo ou envie a imagem pelo Owlbear.");
+      return;
+    }
+  }
+
+  const entry: MediaEntry = {
+    id: `media_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,
+    name: name.slice(0, 100),
+    url: mediaUrl,
+    kind,
+    createdAt: Date.now(),
+    uploaded: !!file
+  };
+  const next = [...roomMediaLibrary.filter(item => item.id !== entry.id), entry];
+  try {
+    await OBR.room.setMetadata({ [ROOM_MEDIA_LIBRARY_KEY]: next });
+    roomMediaLibrary = next;
+    if (nameInput) nameInput.value = "";
+    if (urlInput) urlInput.value = "";
+    if (fileInput) fileInput.value = "";
+    renderTabContent();
+    showSimpleToast("Mídia adicionada", "Referência sincronizada com a sala: " + name);
+  } catch {
+    showSimpleToast("Falha ao salvar", "Não foi possível sincronizar a biblioteca com a sala.");
+  }
 }
 async function removeRoomMedia(id: string) {
   if (playerRole !== "GM" || !obrReady) return;
@@ -7888,21 +7928,13 @@ async function presentRoomMedia(id: string) {
   const media = roomMediaLibrary.find(item => item.id === id);
   if (!media) return;
   try {
-    let presentationUrl = media.url;
-    if (media.storageId) {
-      const backend = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
-      const uploadKey = (localStorage.getItem(STORAGE_BESTIARY_UPLOAD_KEY) || "").trim();
-      if (!backend || !uploadKey) throw new Error("Configure o backend e a chave de upload.");
-      const response = await fetch(`${backend}/api/media/${encodeURIComponent(media.storageId)}/present`, { method: "POST", headers: { "Authorization": `Bearer ${uploadKey}` } });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.url) throw new Error(result.error || "Não foi possível liberar a mídia.");
-      presentationUrl = new URL(result.url, backend).toString();
-    }
-    const presentation: MediaPresentation = { ...media, url: presentationUrl, action: "open", updatedAt: Date.now() };
+    const presentation: MediaPresentation = { ...media, action: "open", updatedAt: Date.now() };
     await OBR.room.setMetadata({ [ROOM_MEDIA_PRESENTATION_KEY]: presentation });
     roomMediaPresentation = presentation;
     showRoomMediaPresentation(presentation);
-  } catch (error) { showSimpleToast("Falha ao apresentar", error instanceof Error ? error.message : "Não foi possível compartilhar a mídia com a sala."); }
+  } catch (error) {
+    showSimpleToast("Falha ao apresentar", error instanceof Error ? error.message : "Não foi possível compartilhar a mídia com a sala.");
+  }
 }
 async function closeRoomMediaPresentation() {
   if (playerRole === "GM" && obrReady) {
