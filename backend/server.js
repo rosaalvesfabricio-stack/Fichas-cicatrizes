@@ -1,5 +1,7 @@
 import express from "express";
 import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
 import cors from "cors";
 import dotenv from "dotenv";
 
@@ -12,6 +14,7 @@ const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || "";
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || "";
 const GITHUB_REPOSITORY = process.env.GITHUB_REPOSITORY || "rosaalvesfabricio-stack/Fichas-cicatrizes";
 const BESTIARY_UPLOAD_KEY = process.env.BESTIARY_UPLOAD_KEY || "";
+const MEDIA_STORAGE_DIR = process.env.MEDIA_STORAGE_DIR || "";
 const BESTIARY_PATH = "public/fichas/inimigos";
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "https://rosaalvesfabricio-stack.github.io")
   .split(",").map((value) => value.trim()).filter(Boolean);
@@ -43,8 +46,63 @@ function cleanText(value, fallback, maxLength = 180) {
   return String(value ?? fallback).replace(/[\u0000-\u001f\u007f]/g, "").slice(0, maxLength);
 }
 
+
+// Imported session media is stored only on a configured persistent volume.
+const MEDIA_MAX_BYTES = 200 * 1024 * 1024;
+const MEDIA_MIME_TYPES = new Set([
+  "image/jpeg", "image/png", "image/gif", "image/webp", "image/avif",
+  "audio/mpeg", "audio/mp4", "audio/ogg", "audio/wav", "audio/webm",
+  "video/mp4", "video/webm", "video/ogg", "video/quicktime"
+]);
+app.post("/api/media", express.raw({ type: "application/octet-stream", limit: "200mb" }), async (req, res) => {
+  if (!hasValidUploadKey(req)) return res.status(401).json({ error: "Chave de upload inválida." });
+  if (!MEDIA_STORAGE_DIR) return res.status(503).json({ error: "Armazenamento persistente não configurado no backend (MEDIA_STORAGE_DIR)." });
+  if (!Buffer.isBuffer(req.body) || req.body.length === 0) return res.status(400).json({ error: "Arquivo vazio." });
+  if (req.body.length > MEDIA_MAX_BYTES) return res.status(413).json({ error: "Arquivo acima de 200 MB." });
+  const mime = String(req.headers["x-media-type"] || "").toLowerCase().split(";")[0].trim();
+  if (!MEDIA_MIME_TYPES.has(mime)) return res.status(415).json({ error: "Formato de mídia não permitido." });
+  try {
+    await fs.mkdir(MEDIA_STORAGE_DIR, { recursive: true });
+    const id = crypto.randomBytes(24).toString("hex");
+    const extByMime = { "image/jpeg":".jpg", "image/png":".png", "image/gif":".gif", "image/webp":".webp", "image/avif":".avif", "audio/mpeg":".mp3", "audio/mp4":".m4a", "audio/ogg":".ogg", "audio/wav":".wav", "audio/webm":".weba", "video/mp4":".mp4", "video/webm":".webm", "video/ogg":".ogv", "video/quicktime":".mov" };
+    const filename = id + (extByMime[mime] || "");
+    await fs.writeFile(path.join(MEDIA_STORAGE_DIR, filename), req.body, { flag: "wx" });
+    return res.status(201).json({ id, url: "/api/media/" + id, mime, size: req.body.length });
+  } catch (error) {
+    console.error("[media] upload failed", error);
+    return res.status(500).json({ error: "Não foi possível armazenar a mídia." });
+  }
+});
+app.get("/api/media/:id", async (req, res) => {
+  if (!MEDIA_STORAGE_DIR || !/^[a-f0-9]{48}$/.test(req.params.id)) return res.sendStatus(404);
+  try {
+    const entries = await fs.readdir(MEDIA_STORAGE_DIR);
+    const filename = entries.find(name => name.startsWith(req.params.id + "."));
+    if (!filename) return res.sendStatus(404);
+    const fullPath = path.join(MEDIA_STORAGE_DIR, filename);
+    const stat = await fs.stat(fullPath);
+    const range = req.headers.range;
+    const mime = filename.endsWith(".jpg") ? "image/jpeg" : filename.endsWith(".png") ? "image/png" : filename.endsWith(".gif") ? "image/gif" : filename.endsWith(".webp") ? "image/webp" : filename.endsWith(".avif") ? "image/avif" : filename.endsWith(".mp3") ? "audio/mpeg" : filename.endsWith(".m4a") ? "audio/mp4" : filename.endsWith(".ogg") ? "application/ogg" : filename.endsWith(".wav") ? "audio/wav" : filename.endsWith(".weba") ? "audio/webm" : filename.endsWith(".mp4") ? "video/mp4" : filename.endsWith(".webm") ? "video/webm" : filename.endsWith(".ogv") ? "video/ogg" : "video/quicktime";
+    res.setHeader("Content-Type", mime);
+    res.setHeader("Accept-Ranges", "bytes");
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    if (range) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+      if (!match) return res.status(416).end();
+      const start = match[1] ? Number(match[1]) : 0;
+      const end = match[2] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1;
+      if (start > end || start >= stat.size) return res.status(416).end();
+      res.status(206).setHeader("Content-Range", `bytes ${start}-${end}/${stat.size}`);
+      res.setHeader("Content-Length", end - start + 1);
+      return res.send(await fs.readFile(fullPath).then(buffer => buffer.subarray(start, end + 1)));
+    }
+    res.setHeader("Content-Length", stat.size);
+    return res.sendFile(fullPath);
+  } catch { return res.sendStatus(404); }
+});
+
 app.get("/health", (_req, res) => {
-  res.json({ status: "ok", discordConfigured: Boolean(DISCORD_WEBHOOK_URL), bestiaryConfigured: Boolean(GITHUB_TOKEN && BESTIARY_UPLOAD_KEY) });
+  res.json({ status: "ok", discordConfigured: Boolean(DISCORD_WEBHOOK_URL), bestiaryConfigured: Boolean(GITHUB_TOKEN && BESTIARY_UPLOAD_KEY), mediaConfigured: Boolean(MEDIA_STORAGE_DIR && BESTIARY_UPLOAD_KEY) });
 });
 
 function githubHeaders() {
