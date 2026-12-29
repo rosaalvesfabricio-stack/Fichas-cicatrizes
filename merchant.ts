@@ -61,10 +61,25 @@ async function removeOffer(id:string){if(role!=="GM")return;await saveStock((mer
 async function buy(id:string){
  try{
   const offer=(merchant?.metadata[STOCK_KEY] as Offer[]||[]).find(o=>o.id===id);if(!offer)throw new Error("Oferta indisponível.");
-  const room=await OBR.room.getMetadata(),mapping=(room[PRIMARY_KEY]||{}) as Record<string,string>,primaryId=mapping[playerId];
-  if(!primaryId)throw new Error("O Mestre ainda não definiu sua ficha principal.");
-  const tokens=await OBR.scene.items.getItems(i=>i.id===primaryId&&i.layer==="CHARACTER"),target=tokens[0];
-  if(!target)throw new Error("Sua ficha principal não está na cena.");
+  const room=await OBR.room.getMetadata();
+  const mapping=(room[PRIMARY_KEY]||{}) as Record<string,string>;
+  const playerName=await OBR.player.getName();
+  const normalized=(value:string)=>value.trim().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLocaleLowerCase();
+  let primaryId=String(mapping[playerId]||mapping[playerId.toLowerCase()]||"").trim();
+  let target:Item|undefined;
+  let tokens=await OBR.scene.items.getItems(i=>i.layer==="CHARACTER");
+  if(primaryId) target=tokens.find(item=>item.id===primaryId);
+  // Compatibilidade: recupera vínculo antigo por proprietário ou nome do jogador
+  // quando a chave gravada na sala não corresponde ao ID retornado nesta janela.
+  if(!target) {
+    const owned=tokens.filter(item=>{
+      const raw=item.metadata[SHEET_KEY] as CicatrizesCharacter|undefined;
+      return Boolean(raw) && (item.createdUserId===playerId || normalized(String(raw?.player||""))===normalized(playerName));
+    });
+    if(owned.length===1) target=owned[0];
+  }
+  if(!target)throw new Error(primaryId ? "A ficha principal salva não está disponível nesta cena." : "O vínculo da ficha principal não foi encontrado para este jogador. Peça ao Mestre para salvar novamente.");
+  primaryId=target.id;
   const raw=target.metadata[SHEET_KEY] as CicatrizesCharacter|undefined;if(!raw)throw new Error("A ficha principal está sem dados.");
   const grants=Array.isArray(target.metadata[EDIT_KEY])?target.metadata[EDIT_KEY] as string[]:[];
   if(target.createdUserId!==playerId&&!grants.includes(playerId)&&String(raw.player||"").trim().toLocaleLowerCase()!==String(await OBR.player.getName()).trim().toLocaleLowerCase())throw new Error("Você não tem permissão para usar esta ficha principal.");
