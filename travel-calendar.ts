@@ -127,7 +127,14 @@ async function openCalendarWindow() {
   const url = new URL("./travel.html?calendar=1", window.location.href).toString();
   await OBR.modal.open({ id: WINDOW_ID, url, width: 900, height: 760 });
 }
-async function openChestWindow(itemId: string, itemName: string, create: boolean) {\n  const url = new URL("./chest.html", window.location.href);\n  url.searchParams.set("itemId", itemId);\n  url.searchParams.set("itemName", itemName);\n  if (create) url.searchParams.set("create", "1");\n  await OBR.modal.open({ id: CHEST_WINDOW_ID, url: url.toString(), width: 620, height: 720 });\n}\nasync function openTripWindow(tokenId: string, tokenName: string) {
+async function openChestWindow(itemId: string, itemName: string, create: boolean) {
+  const url = new URL("./chest.html", window.location.href);
+  url.searchParams.set("itemId", itemId);
+  url.searchParams.set("itemName", itemName);
+  if (create) url.searchParams.set("create", "1");
+  await OBR.modal.open({ id: CHEST_WINDOW_ID, url: url.toString(), width: 620, height: 720 });
+}
+async function openTripWindow(tokenId: string, tokenName: string) {
   const url = new URL("./travel.html", window.location.href);
   url.searchParams.set("tokenId", tokenId);
   url.searchParams.set("tokenName", tokenName);
