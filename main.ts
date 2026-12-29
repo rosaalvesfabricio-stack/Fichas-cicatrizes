@@ -60,6 +60,7 @@ const TOKEN_GROUP_KEY = `${EXT_ID}/in-group`;
 const ROOM_SAVED_GROUPS_KEY = `${EXT_ID}/saved-groups`;
 const ROOM_MEDIA_LIBRARY_KEY = `${EXT_ID}/media-library`;
 const ROOM_MEDIA_PRESENTATION_KEY = `${EXT_ID}/media-presentation`;
+const ROOM_PRIMARY_SHEETS_KEY = `${EXT_ID}/primary-player-sheets`;
 const ROOM_BACKEND_URL_KEY = `${EXT_ID}/backup-backend-url`;
 const GROUP_MEMBER_ID_KEY = `${EXT_ID}/saved-group-member-id`;
 const EDIT_ACCESS_KEY = `${EXT_ID}/edit-access-player-ids`;
@@ -107,6 +108,7 @@ type MediaPresentation = { id: string; name: string; url: string; kind: "image" 
 let roomMediaLibrary: MediaEntry[] = [];
 let roomMediaPresentation: MediaPresentation | null = null;
 let roomPlayers: Array<{ id: string; name: string }> = [];
+let primarySheetAssignments: Record<string,string> = {};
 let selectedSavedGroupId = "";
 type EditingSavedGroupMember = { groupId: string; memberId: string; displayName: string; returnTab: "grupo" | "meus-personagens" };
 let editingSavedGroupMember: EditingSavedGroupMember | null = null;
@@ -414,6 +416,7 @@ function initAttackEditor(tokenId: string | null) {
     playerName = await OBR.player.getName();
     playerId = await OBR.player.getId();
     const roomMetadata = await OBR.room.getMetadata();
+    primarySheetAssignments = (roomMetadata[ROOM_PRIMARY_SHEETS_KEY] || {}) as Record<string,string>;
     if (Array.isArray(roomMetadata[ROOM_LOG_KEY])) rollLog = roomMetadata[ROOM_LOG_KEY] as RollLogEntry[];
     const content = document.getElementById("attack-editor-content");
     const status = document.getElementById("attack-editor-status");
@@ -7677,6 +7680,7 @@ function renderTabMestre(): string {
   const importTargets = sceneTokens.filter(token => !token.sheet || token.sheet.characterType === "NPC").map(token =>
     '<label class="hp-bar-setting"><input type="checkbox" data-enemy-target="' + token.id + '"/><span><strong>' + escapeHtml(token.name) + '</strong><small>' + (token.sheet ? "NPC — ficha será substituída" : "Sem ficha") + '</small></span></label>'
   ).join("");
+  const primaryRows = roomPlayers.map(p => { const choices = sceneTokens.filter(t => t.hasSheet && t.sheet?.characterType === "PLAYER" && (t.ownerId === p.id || normalizePlayerName(t.sheet.player) === normalizePlayerName(p.name))); const selected = primarySheetAssignments[p.id] || ""; return `<div class="derived-row"><strong class="derived-title" style="flex:1">${escapeHtml(p.name)}</strong><select data-primary-player="${escapeHtml(p.id)}"><option value="">Sem ficha principal</option>${choices.map(t => `<option value="${escapeHtml(t.id)}" ${selected === t.id ? "selected" : ""}>${escapeHtml(t.name)}</option>`).join("")}</select></div>`; }).join("");
   const tokenRows=sceneTokens.filter(t=>t.hasSheet&&t.sheet).map(t=>{
     const s=t.sheet!;
     return `<div class="derived-row"><div style="min-width:160px;flex:1"><span class="derived-title">${escapeHtml(s.name||t.name)}</span><span class="derived-formula">Vida: ${s.hpCurrent}/${calculateDerivedStats(s).hpMax}</span></div>
@@ -7687,6 +7691,7 @@ function renderTabMestre(): string {
   return `    <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">CONTROLE DAS FICHAS</h2><p class="section-sub">Classifique tokens e controle a exibição das barras de vida.</p></div><button id="btn-refresh-gm" type="button" class="btn btn-dark">↻ Atualizar</button></div>
     <div class="derived-list">${tokenRows||'<p class="section-sub">Nenhuma ficha vinculada à cena.</p>'}</div>
     <label class="hp-bar-setting" style="margin-top:10px"><input id="setting-hide-hp-bars" type="checkbox" ${hideHpBarsForPlayers?"checked":""}/><span><strong>Ocultar todas as barras dos jogadores</strong><small>O Mestre continua vendo as barras locais.</small></span></label></section>
+    <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">FICHAS PRINCIPAIS</h2><p class="section-sub">Defina uma ficha central por jogador; as outras fichas autorizadas continuam acessíveis.</p></div></div><div class="derived-list">${primaryRows || '<p class="section-sub">Nenhum jogador com ficha identificada.</p>'}</div></section>
     <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">REGISTRO DE ALTERAÇÕES — MESTRE</h2><p class="section-sub">Histórico de modificações nas fichas.</p></div><button id="btn-clear-audit" type="button" class="btn btn-dark">Limpar histórico</button></div>
     <div class="derived-list" style="max-height:360px;overflow-y:auto">${auditRows||'<p class="section-sub">Nenhuma alteração registrada.</p>'}</div></section>
     <section class="panel-card media-master-panel" style="border-color:var(--border-gold)">
@@ -7723,6 +7728,8 @@ function bindTabMestreEvents() {
   document.querySelectorAll<HTMLButtonElement>("[data-media-present]").forEach(button=>button.addEventListener("click",()=>void presentRoomMedia(button.dataset.mediaPresent!)));
   document.querySelectorAll<HTMLButtonElement>("[data-media-remove]").forEach(button=>button.addEventListener("click",()=>void removeRoomMedia(button.dataset.mediaRemove!)));
   document.getElementById("btn-refresh-gm")?.addEventListener("click",()=>void refreshSceneTokens());
+  document.querySelectorAll<HTMLSelectElement>("[data-primary-player]").forEach(select => select.addEventListener("change", async () => { const id = select.dataset.primaryPlayer || ""; const next = { ...primarySheetAssignments }; if (select.value) next[id] = select.value; else delete next[id]; try { await OBR.room.setMetadata({ [ROOM_PRIMARY_SHEETS_KEY]: next }); primarySheetAssignments = next; showSimpleToast("Ficha principal salva", "Compras usarão a ficha selecionada."); } catch { showSimpleToast("Erro ao salvar", "Não foi possível definir a ficha principal."); } }));
+  
   const globalHide=document.getElementById("setting-hide-hp-bars") as HTMLInputElement|null;
   globalHide?.addEventListener("change",async()=>{
     hideHpBarsForPlayers=globalHide.checked;
