@@ -7817,13 +7817,28 @@ function showRoomMediaPresentation(media: MediaPresentation) {
   if (media.action !== "open") { document.getElementById("cicatrizes-media-overlay")?.remove(); return; }
   let overlay = document.getElementById("cicatrizes-media-overlay");
   if (!overlay) { overlay = document.createElement("div"); overlay.id = "cicatrizes-media-overlay"; document.body.appendChild(overlay); }
+  const parsedUrl = new URL(media.url);
+  const driveMatch = parsedUrl.hostname === "drive.google.com"
+    ? (parsedUrl.pathname.match(/\/file\/d\/([^/]+)/)?.[1] || parsedUrl.searchParams.get("id"))
+    : null;
+  const isDriveFile = Boolean(driveMatch);
+  const drivePreviewUrl = isDriveFile ? `https://drive.google.com/file/d/${encodeURIComponent(driveMatch!)}/preview` : media.url;
+  const driveImageUrl = isDriveFile ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveMatch!)}&sz=w2000` : media.url;
   const safeUrl = escapeHtml(media.url);
   const closeButton = playerRole === "GM" ? '<button type="button" id="btn-media-close-presentation" aria-label="Fechar apresentação">✕</button>' : "";
   let content = "";
-  if (media.kind === "image") content = `<img src="${safeUrl}" alt="${escapeHtml(media.name)}">`;
-  else if (media.kind === "video") content = `<video src="${safeUrl}" controls autoplay playsinline></video>`;
-  else content = `<iframe src="${safeUrl}" title="${escapeHtml(media.name)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
+  if (media.kind === "image") {
+    content = `<img id="cicatrizes-media-image" src="${escapeHtml(driveImageUrl)}" alt="${escapeHtml(media.name)}"><p id="cicatrizes-media-error" hidden>Não foi possível carregar esta imagem. Confira se o arquivo está compartilhado como “Qualquer pessoa com o link”. <a href="${safeUrl}" target="_blank" rel="noopener noreferrer">Abrir arquivo original</a></p>`;
+  } else if (media.kind === "video" && isDriveFile) {
+    content = `<iframe src="${escapeHtml(drivePreviewUrl)}" title="${escapeHtml(media.name)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
+  } else if (media.kind === "video") {
+    content = `<video src="${safeUrl}" controls autoplay playsinline></video>`;
+  } else {
+    content = `<iframe src="${escapeHtml(isDriveFile ? drivePreviewUrl : media.url)}" title="${escapeHtml(media.name)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
+  }
   overlay.innerHTML = `<div class="media-presentation-backdrop"><section class="media-presentation-window"><header><strong>${escapeHtml(media.name)}</strong>${closeButton}</header><div class="media-presentation-content">${content}</div></section></div>`;
+  const image = overlay.querySelector<HTMLImageElement>("#cicatrizes-media-image");
+  image?.addEventListener("error", () => { const message = overlay?.querySelector<HTMLElement>("#cicatrizes-media-error"); if (message) message.hidden = false; });
   overlay.querySelector<HTMLButtonElement>("#btn-media-close-presentation")?.addEventListener("click",()=>void closeRoomMediaPresentation());
 }
 
