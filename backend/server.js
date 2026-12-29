@@ -408,7 +408,19 @@ app.post("/api/sheet-backup", async (req, res) => {
     const result = await response.json(); return res.json({ ok: true, path, url: result.content?.html_url || "", commit: result.commit?.sha || "" });
   } catch (error) { console.error("[Cicatrizes] Erro no backup de ficha:", error); return res.status(502).json({ error: "Falha ao gravar o backup da ficha no GitHub." }); }
 });
+// Bloqueio global temporário: evita continuar chamando o webhook enquanto o Discord
+// ou uma camada intermediária informa um rate limit.
+let discordBlockedUntil = 0;
+
 app.post("/api/roll", async (req, res) => {
+  const now = Date.now();
+  if (now < discordBlockedUntil) {
+    const retryAfter = Math.ceil((discordBlockedUntil - now) / 1000);
+    res.set("Retry-After", String(retryAfter));
+    return res.status(429).json({
+      error: "O envio ao Discord está em pausa por limite temporário. Aguarde aproximadamente " + retryAfter + " segundo(s)."
+    });
+  }
   if (!DISCORD_WEBHOOK_URL) return res.status(503).json({ error: "Webhook do Discord não configurado no servidor." });
   let webhook;
   try { webhook = new URL(DISCORD_WEBHOOK_URL); }
@@ -476,8 +488,15 @@ app.post("/api/roll", async (req, res) => {
         429: "O Discord ou a camada de proteção limitou temporariamente o envio."
       };
       const explanation = explanations[response.status] || "O Discord recusou a solicitação.";
-      const waitMessage = response.status === 429 && retryAfter > 0
-        ? " Aguarde aproximadamente " + Math.ceil(retryAfter) + " segundo(s) antes de tentar novamente."
+      if (response.status === 429) {
+        // Discord costuma informar retry_after em segundos. Se a resposta vier
+        // de uma camada intermediária sem esse campo, aplica pausa conservadora.
+        const cooldownSeconds = Math.max(1, Math.ceil(retryAfter || 60));
+        discordBlockedUntil = Date.now() + cooldownSeconds * 1000;
+        res.set("Retry-After", String(cooldownSeconds));
+      }
+      const waitMessage = response.status === 429
+        ? " Aguarde aproximadamente " + Math.max(1, Math.ceil(retryAfter || 60)) + " segundo(s) antes de tentar novamente."
         : "";
       console.error("[Cicatrizes] Discord webhook HTTP " + response.status + (discordDetail ? ": " + discordDetail : ""));
       return res.status(response.status === 429 ? 429 : 502).json({
