@@ -1038,6 +1038,18 @@ function initOwlbearSDK() {
     });
 
     await OBR.contextMenu.create({
+      id: `${EXT_ID}/merchant-context-menu`,
+      icons: [{ icon: iconUrl, label: "CRIAR MERCADOR", filter: { roles: ["GM"], max: 1, every: [{ key: "layer", value: "CHARACTER" }, { key: ["metadata", TOKEN_META_KEY, "characterType"], value: "NPC" }] } }],
+      async onClick(context) {
+        const token = context.items.find(item => item.layer === "CHARACTER");
+        if (!token || playerRole !== "GM") return;
+        const url = new URL("./merchant.html", window.location.href);
+        url.searchParams.set("tokenId", token.id);
+        await OBR.modal.open({ id: `${EXT_ID}/merchant-modal`, url: url.toString(), width: 720, height: 700 });
+      }
+    });
+
+    await OBR.contextMenu.create({
       id: `${EXT_ID}/attack-context-menu`,
       icons: [{ icon: iconUrl, label: "ATACAR", filter: { max: 1, every: [{ key: "layer", value: "CHARACTER" }] } }],
       async onClick(context) {
