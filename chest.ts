@@ -6,10 +6,12 @@ const CHEST_META_KEY = `${EXT_ID}/chest`;
 const TOKEN_META_KEY = `${EXT_ID}/sheet`;
 const ROOM_CHESTS_KEY = `${EXT_ID}/chest-inventory`;
 const MODAL_ID = `${EXT_ID}/chest-window`;
+const EDIT_ACCESS_KEY = `${EXT_ID}/edit-access-player-ids`;
 type ChestItem = { id: string; name: string; qty: number; notes: string };
 type Chest = { itemId: string; name: string; description: string; items: ChestItem[]; updatedAt: number };
 let role: "GM" | "PLAYER" = "PLAYER";
 let playerId = "";
+let playerName = "";
 let chest: Chest | null = null;
 let editItems: ChestItem[] = [];
 let busy = false;
@@ -43,6 +45,8 @@ async function saveChest() {
     const next: Chest = { ...latest, name: (el<HTMLInputElement>("chest-name")?.value || latest.name).trim() || "Baú", description: el<HTMLTextAreaElement>("chest-description")?.value || "", items: editItems.map(item => ({...item})), updatedAt: Date.now() };
     await OBR.room.setMetadata({ [ROOM_CHESTS_KEY]: { ...all, [chest.itemId]: next } });
     chest = next;
+    const title = el("chest-title"); if (title) title.textContent = next.name.toUpperCase();
+    const subtitle = el("chest-subtitle"); if (subtitle) subtitle.textContent = next.description || "Conteúdo compartilhado da sala";
     status("Baú salvo e sincronizado com a sala.");
     renderContents();
   } catch (error) { console.error(error); status("Falha ao salvar o baú. Tente novamente."); }
@@ -57,7 +61,12 @@ async function collectItem(itemId: string) {
     const item = latest?.items.find(entry => entry.id === itemId);
     if (!latest || !item || item.qty < 1) { status("Este item não está mais disponível."); return; }
     const sceneItems = await OBR.scene.items.getItems();
-    const ownToken = sceneItems.find(token => token.layer === "CHARACTER" && token.createdUserId === playerId && token.metadata[TOKEN_META_KEY]);
+    const ownToken = sceneItems.find(token => {
+      if (token.layer !== "CHARACTER" || !token.metadata[TOKEN_META_KEY]) return false;
+      const access = token.metadata[EDIT_ACCESS_KEY];
+      const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter;
+      return token.createdUserId === playerId || (Array.isArray(access) && access.includes(playerId)) || sheet.player === playerName;
+    });
     if (!ownToken) { status("Não encontrei uma ficha sua na cena. Coloque seu personagem na mesa antes de coletar."); return; }
     const raw = ownToken.metadata[TOKEN_META_KEY] as CicatrizesCharacter;
     const updated = JSON.parse(JSON.stringify(raw)) as CicatrizesCharacter;
@@ -83,6 +92,7 @@ async function init() {
     try {
       role = await OBR.player.getRole();
       playerId = await OBR.player.getId();
+      playerName = await OBR.player.getName();
       const params = new URLSearchParams(location.search);
       const itemId = params.get("itemId");
       const itemName = params.get("itemName") || "Baú";
