@@ -864,6 +864,8 @@ function initOwlbearSDK() {
       playerRole = await OBR.player.getRole();
       playerName = await OBR.player.getName();
       playerId = await OBR.player.getId();
+      const joinRoomMetadata = await OBR.room.getMetadata();
+      primarySheetAssignments = (joinRoomMetadata[ROOM_PRIMARY_SHEETS_KEY] || {}) as Record<string,string>;
       updateGmButtonVisibility();
       await focusPlayerCharacterOnJoin();
       if (currentTab === "mesa" || currentTab === "mestre" || currentTab === "bestiary") renderTabContent();
