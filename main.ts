@@ -790,16 +790,13 @@ async function focusPlayerCharacterOnJoin(): Promise<void> {
     const chosen = eligible.find(token => token.id === assignedId)
       || eligible.find(token => token.createdUserId === playerId)
       || eligible[0];
-    const width = await OBR.viewport.getWidth();
-    const height = await OBR.viewport.getHeight();
+    // OBR.viewport.setPosition recebe o deslocamento do viewport, não
+    // a coordenada do centro da tela. A origem correta é o canto superior esquerdo.
     const currentPosition = await OBR.viewport.getPosition();
-    const screenCenterWorld = await OBR.viewport.inverseTransformPoint({
-      x: width / 2,
-      y: height / 2
-    });
+    const viewportTopLeft = await OBR.viewport.inverseTransformPoint({ x: 0, y: 0 });
     await OBR.viewport.setPosition({
-      x: chosen.position.x - (screenCenterWorld.x + currentPosition.x),
-      y: chosen.position.y - (screenCenterWorld.y + currentPosition.y)
+      x: chosen.position.x - (viewportTopLeft.x + currentPosition.x),
+      y: chosen.position.y - (viewportTopLeft.y + currentPosition.y)
     });
     console.info("[Cicatrizes] Visão posicionada no personagem do jogador:", chosen.name);
   } catch (error) {
@@ -7918,10 +7915,16 @@ async function addRoomMedia() {
       const uploadFile = new File([data], file.name, { type: file.type });
       const upload = buildImageUpload(uploadFile).name(name.slice(0, 100)).description("Mídia da mesa Cicatrizes").build();
       await OBR.assets.uploadImages([upload], "PROP");
+      // O SDK não retorna a URL do asset recém-enviado. O segundo passo
+      // compartilha a imagem com a extensão; já abrimos o seletor filtrado
+      // pelo nome cadastrado para evitar escolher outro asset por engano.
       const selected = await OBR.assets.downloadImages(false, name, "PROP");
-      const image = selected[0]?.image;
-      if (!image?.url) throw new Error("A imagem foi enviada, mas não foi selecionada no seletor do Owlbear.");
-      mediaUrl = image.url;
+      const chosenAsset = selected[0];
+      if (!chosenAsset?.image?.url) throw new Error("Nenhuma imagem foi selecionada. O cadastro foi cancelado.");
+      if (chosenAsset.name.trim().toLocaleLowerCase() !== name.trim().toLocaleLowerCase()) {
+        throw new Error(`A imagem selecionada foi "${chosenAsset.name}", mas o cadastro espera "${name}". Selecione a imagem recém-enviada.`);
+      }
+      mediaUrl = chosenAsset.image.url;
       kind = "image";
     } catch (error) {
       showSimpleToast("Falha ao enviar imagem", error instanceof Error ? error.message : "O Owlbear não concluiu o envio.");
