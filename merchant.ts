@@ -27,6 +27,12 @@ function render(){
   if(windowId) void OBR.modal.close(windowId);
  });
  document.getElementById("add")?.addEventListener("click",()=>void addOffer());
+ document.getElementById("catalog-item")?.addEventListener("change",event=>{
+  const select=event.currentTarget as HTMLSelectElement;
+  const selected=ITEM_CATALOG.find(item=>item.id===select.value);
+  const nameInput=document.getElementById("name") as HTMLInputElement|null;
+  if(selected&&nameInput)nameInput.value=selected.name;
+ });
  document.querySelectorAll<HTMLElement>("[data-remove]").forEach(b=>b.addEventListener("click",()=>void removeOffer(b.dataset.remove!)));
  document.querySelectorAll<HTMLElement>("[data-buy]").forEach(b=>b.addEventListener("click",()=>void buy(b.dataset.buy!)));
 }
