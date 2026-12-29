@@ -54,8 +54,17 @@ const MEDIA_MIME_TYPES = new Set([
   "audio/mpeg", "audio/mp4", "audio/ogg", "audio/wav", "audio/webm",
   "video/mp4", "video/webm", "video/ogg", "video/quicktime"
 ]);
+const mediaUploadBuckets = new Map();
 app.post("/api/media", express.raw({ type: "application/octet-stream", limit: "200mb" }), async (req, res) => {
-  if (!hasValidUploadKey(req)) return res.status(401).json({ error: "Chave de upload inválida." });
+  // Acesso sem chave: a biblioteca da sala precisa permitir upload pelo Mestre
+  // sem expor um segredo no navegador. Limitação por IP reduz abuso básico.
+  const now = Date.now();
+  const ip = req.ip || req.socket.remoteAddress || "unknown";
+  const bucket = mediaUploadBuckets.get(ip) || { count: 0, resetAt: now + 60 * 60 * 1000 };
+  if (now > bucket.resetAt) { bucket.count = 0; bucket.resetAt = now + 60 * 60 * 1000; }
+  bucket.count += 1;
+  mediaUploadBuckets.set(ip, bucket);
+  if (bucket.count > 20) return res.status(429).json({ error: "Limite de 20 arquivos por hora atingido para este endereço." });
   if (!MEDIA_STORAGE_DIR) return res.status(503).json({ error: "Armazenamento persistente não configurado no backend (MEDIA_STORAGE_DIR)." });
   if (!Buffer.isBuffer(req.body) || req.body.length === 0) return res.status(400).json({ error: "Arquivo vazio." });
   if (req.body.length > MEDIA_MAX_BYTES) return res.status(413).json({ error: "Arquivo acima de 200 MB." });
@@ -77,20 +86,21 @@ function mediaSignature(id, expires) {
   return crypto.createHmac("sha256", BESTIARY_UPLOAD_KEY).update(id + "." + expires).digest("hex");
 }
 app.post("/api/media/:id/present", (req, res) => {
-  if (!hasValidUploadKey(req)) return res.status(401).json({ error: "Chave de upload inválida." });
   if (!MEDIA_STORAGE_DIR || !/^[a-f0-9]{48}$/.test(req.params.id)) return res.sendStatus(404);
-  const expires = Math.floor(Date.now() / 1000) + 60 * 60 * 12;
-  const sig = mediaSignature(req.params.id, expires);
-  return res.json({ url: "/api/media/" + req.params.id + "?expires=" + expires + "&sig=" + sig });
+  // O ID aleatório de 192 bits funciona como referência não enumerável.
+  return res.json({ url: "/api/media/" + req.params.id });
 });
 app.get("/api/media/:id", async (req, res) => {
   if (!MEDIA_STORAGE_DIR || !/^[a-f0-9]{48}$/.test(req.params.id)) return res.sendStatus(404);
-  const expires = Number(req.query.expires);
-  const signature = String(req.query.sig || "");
-  const expected = mediaSignature(req.params.id, expires);
-  const suppliedBuffer = Buffer.from(signature);
-  const expectedBuffer = Buffer.from(expected);
-  if (!Number.isFinite(expires) || expires < Math.floor(Date.now() / 1000) || suppliedBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(suppliedBuffer, expectedBuffer)) return res.sendStatus(403);
+  const hasSignedAccess = req.query.expires !== undefined || req.query.sig !== undefined;
+  if (hasSignedAccess) {
+    const expires = Number(req.query.expires);
+    const signature = String(req.query.sig || "");
+    const expected = mediaSignature(req.params.id, expires);
+    const suppliedBuffer = Buffer.from(signature);
+    const expectedBuffer = Buffer.from(expected);
+    if (!Number.isFinite(expires) || expires < Math.floor(Date.now() / 1000) || suppliedBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(suppliedBuffer, expectedBuffer)) return res.sendStatus(403);
+  }
   try {
     const entries = await fs.readdir(MEDIA_STORAGE_DIR);
     const filename = entries.find(name => name.startsWith(req.params.id + "."));
