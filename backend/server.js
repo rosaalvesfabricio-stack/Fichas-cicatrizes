@@ -452,10 +452,35 @@ app.post("/api/roll", async (req, res) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ embeds: [embed], allowed_mentions: { parse: [] } })
     });
-    if (!response.ok) return res.status(502).json({ error: "O Discord recusou a mensagem. Verifique o webhook e os limites de envio." });
+    if (!response.ok) {
+      const discordBody = await response.text().catch(() => "");
+      let discordDetail = "";
+      try {
+        const parsed = JSON.parse(discordBody);
+        discordDetail = cleanText(parsed.message || parsed.code || "", "", 220);
+        if (response.status === 429 && Number.isFinite(Number(parsed.retry_after))) {
+          discordDetail = "Tente novamente em " + Math.ceil(Number(parsed.retry_after)) + " segundo(s).";
+        }
+      } catch {
+        discordDetail = cleanText(discordBody, "", 220);
+      }
+      const explanations = {
+        400: "O Discord considerou o conteúdo da mensagem inválido.",
+        401: "O token do webhook é inválido ou foi revogado.",
+        403: "O Discord proibiu o uso deste webhook.",
+        404: "O webhook não existe mais. Confira se a URL foi copiada por inteiro.",
+        429: "O webhook atingiu o limite temporário de envio."
+      };
+      const explanation = explanations[response.status] || "O Discord recusou a solicitação.";
+      console.error("[Cicatrizes] Discord webhook HTTP " + response.status + (discordDetail ? ": " + discordDetail : ""));
+      return res.status(502).json({
+        error: explanation + " (HTTP " + response.status + ")" + (discordDetail ? " — " + discordDetail : "")
+      });
+    }
     return res.json({ ok: true });
-  } catch {
-    return res.status(502).json({ error: "Falha ao encaminhar a rolagem ao Discord." });
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao encaminhar rolagem ao Discord:", error);
+    return res.status(502).json({ error: "Falha de rede ao encaminhar a rolagem ao Discord." });
   }
 });
 
