@@ -151,7 +151,7 @@ export function initTravelCalendar() {
           await openTripWindow(item.id, item.name || "Montaria");
         }
       });
-      OBR.room.onChange(() => { void readRoom().then(renderCalendarStrip).catch(() => {}); });
+      OBR.room.onMetadataChange(() => { void readRoom().then(renderCalendarStrip).catch(() => {}); });
     } catch (error) {
       console.error("[Cicatrizes] Falha ao iniciar calendário e viagens:", error);
     }
@@ -279,7 +279,7 @@ export function initTravelWindow() {
       }
       if(currentRole!=="GM")byId("travel-gm-only")?.setAttribute("hidden","");
       renderTripList();
-      OBR.room.onChange(()=>{void readRoom().then(next=>{renderWindowHeader(next.config,next.date);renderTripList();}).catch(()=>{});});
+      OBR.room.onMetadataChange(()=>{void readRoom().then(next=>{renderWindowHeader(next.config,next.date);renderTripList();}).catch(()=>{});});
       if(!params.has("calendar"))byId("travel-planner")?.removeAttribute("hidden");
     }catch(error){setStatus("Não foi possível carregar os dados compartilhados da sala.");console.error(error);}
   });
