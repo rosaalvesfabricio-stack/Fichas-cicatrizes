@@ -1,0 +1,593 @@
+{
+  "schemaVersion": 1,
+  "source": "Backup automático — Ficha de jogador Cicatrizes",
+  "memberId": "d6b8ff1a-2053-471f-9674-e52bc7a3a836",
+  "playerName": "GM",
+  "character": {
+    "version": "0.9",
+    "pointCostVersion": 2,
+    "name": "Draguiin",
+    "player": "",
+    "race": "Goblin",
+    "subrace": "",
+    "archetype": "Batedor",
+    "porteMode": "auto",
+    "deityOrPatron": "",
+    "origin": "",
+    "racialPassives": "+10 Furtividade; 1x/combate após acertar ataque, move 1,5 m sem ação ou AOP.",
+    "attributes": {
+      "FOR": 53,
+      "DES": 61,
+      "CON": 41,
+      "INT": 41,
+      "EDU": 10,
+      "CAR": 15,
+      "FE": 0,
+      "TAM": 15
+    },
+    "hpCurrent": 6,
+    "hpBonus": 2,
+    "hideHpBarForPlayers": false,
+    "showHpBar": true,
+    "characterType": "PLAYER",
+    "defBonus": 0,
+    "armorDef": 7,
+    "shieldDef": 0,
+    "armorRD": 2,
+    "rdDamageType": "",
+    "armorPenalties": "",
+    "initBonus": 0,
+    "armorInitPenalty": 0,
+    "moveBonus": 3,
+    "armorMovePenalty": 0,
+    "dmgBonusOverride": "",
+    "attacksPerTurn": 1,
+    "gracePoints": 10,
+    "graceMax": 10,
+    "sigilsCurrent": 6,
+    "sigilsMax": 6,
+    "formulasMaxBonus": 0,
+    "pactTitle": "",
+    "pactPayments": "",
+    "pactAffinity": 0,
+    "pactPatrons": [],
+    "usurpationAffinities": {
+      "natural": 0,
+      "fragment": 0,
+      "chain": 0
+    },
+    "elementalEnergyCurrent": 0,
+    "elementalEnergyMax": 22,
+    "elementalStyle": "",
+    "incarnateAxis": "",
+    "incarnateCorruption": 0,
+    "incarnateAttacks": [],
+    "combatActions": [
+      {
+        "id": "act_1797558751054_auto_item_it_1797557914817_ojz",
+        "name": "Machado de Mão ",
+        "kind": "Ataque",
+        "skillValue": 75,
+        "bonus": 0,
+        "attacks": 1,
+        "rollMode": "normal",
+        "damageFormula": "1d4",
+        "rangeMeters": 1.5,
+        "damageType": "",
+        "description": "Cortante • Corpo a corpo • Leve • Cortante",
+        "automatic": false,
+        "advantageCount": 0,
+        "disadvantageCount": 0,
+        "damageBonus": -2,
+        "sourceCraftId": "auto_item_it_1797557914817_ojz"
+      },
+      {
+        "id": "act_1797559079852",
+        "name": "Machado segundo ataque",
+        "kind": "Ataque",
+        "skillValue": 81,
+        "bonus": -15,
+        "attacks": 1,
+        "rollMode": "normal",
+        "damageFormula": "1d4",
+        "rangeMeters": 1.5,
+        "damageType": "",
+        "description": "",
+        "automatic": false,
+        "advantageCount": 0,
+        "disadvantageCount": 1,
+        "damageBonus": -2
+      },
+      {
+        "id": "act_1797559104449",
+        "name": "Machado correndo + dano",
+        "kind": "Ataque",
+        "skillValue": 81,
+        "bonus": 0,
+        "attacks": 1,
+        "rollMode": "normal",
+        "damageFormula": "1d4 ",
+        "rangeMeters": 1.5,
+        "damageType": "",
+        "description": "",
+        "automatic": false,
+        "advantageCount": 0,
+        "disadvantageCount": 0,
+        "damageBonus": 0
+      },
+      {
+        "id": "act_1797559154607",
+        "name": "Machado correndo mais acerto",
+        "kind": "Ataque",
+        "skillValue": 86,
+        "bonus": 0,
+        "attacks": 1,
+        "rollMode": "normal",
+        "damageFormula": "1d4",
+        "rangeMeters": 1.5,
+        "damageType": "",
+        "description": "",
+        "automatic": false,
+        "advantageCount": 0,
+        "disadvantageCount": 0,
+        "damageBonus": -2
+      }
+    ],
+    "skills": [
+      {
+        "id": "sk_1",
+        "name": "Visão",
+        "attr": "INT",
+        "base": 25,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_2",
+        "name": "Ouvir",
+        "attr": "INT",
+        "base": 20,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_3",
+        "name": "Furtividade",
+        "attr": "DES",
+        "base": 20,
+        "points": 10,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_4",
+        "name": "Atletismo",
+        "attr": "FOR",
+        "base": 20,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Física"
+      },
+      {
+        "id": "sk_5",
+        "name": "Acrobacia",
+        "attr": "DES",
+        "base": 15,
+        "points": 70,
+        "tempBonus": 0,
+        "category": "Física"
+      },
+      {
+        "id": "sk_6",
+        "name": "Sobrevivência",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_7",
+        "name": "Navegação",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_8",
+        "name": "Rastreamento",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_9",
+        "name": "Esquiva",
+        "attr": "DES",
+        "base": 10,
+        "points": 50,
+        "tempBonus": 0,
+        "category": "Combate"
+      },
+      {
+        "id": "sk_10",
+        "name": "Vigor",
+        "attr": "CON",
+        "base": 10,
+        "points": 20,
+        "tempBonus": 0,
+        "category": "Física"
+      },
+      {
+        "id": "sk_11",
+        "name": "Persuasão",
+        "attr": "CAR",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_12",
+        "name": "Enganação",
+        "attr": "CAR",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_13",
+        "name": "Intimidação",
+        "attr": "CAR",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_14",
+        "name": "Intuição",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_15",
+        "name": "Etiqueta",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_16",
+        "name": "Liderança",
+        "attr": "CAR",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_17",
+        "name": "Religião",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_18",
+        "name": "Ocultismo",
+        "attr": "INT",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_19",
+        "name": "Arcano",
+        "attr": "INT",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_20",
+        "name": "História",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_21",
+        "name": "Natureza",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_22",
+        "name": "Investigação",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_23",
+        "name": "Idiomas",
+        "attr": "EDU",
+        "base": 1,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_24",
+        "name": "Primeiros Socorros",
+        "attr": "EDU",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_25",
+        "name": "Medicina",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_26",
+        "name": "Arrombamento",
+        "attr": "DES",
+        "base": 1,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_27",
+        "name": "Arremesso",
+        "attr": "DES",
+        "base": 15,
+        "points": 30,
+        "tempBonus": 0,
+        "category": "Combate"
+      }
+    ],
+    "crafts": [
+      {
+        "id": "auto_feat_ft_1797547899570",
+        "name": "Camponês (Riqueza Inicial)",
+        "type": "Ofício",
+        "attr": "",
+        "points": 0,
+        "bonus": 0,
+        "notes": "Começa com 1d6 + 2 PO [Resultado: 5+2=7] e +5 em uma perícia que utilize FOR ou DES. Sem benefícios de educação formal ou acesso social.",
+        "attackSourceKey": "feat:ft_1797547899570",
+        "attackDamage": "1d6 + 2",
+        "attackMode": "normal",
+        "includeBD": false
+      },
+      {
+        "id": "cr_1797552553682",
+        "name": "Arm. Couro",
+        "type": "Escudo",
+        "attr": "FOR",
+        "points": 10,
+        "bonus": 0,
+        "notes": ""
+      },
+      {
+        "id": "auto_item_it_1797557914817_ojz",
+        "name": "Machado de Mão",
+        "type": "Arma",
+        "attr": "DES",
+        "points": 80,
+        "bonus": 8,
+        "notes": "Cortante • Corpo a corpo • Leve • Cortante",
+        "attackSourceKey": "item:it_1797557914817_ojz",
+        "attackDamage": "1d4",
+        "attackMode": "normal",
+        "includeBD": false
+      }
+    ],
+    "sessionMarks": {
+      "skills": [],
+      "crafts": [],
+      "craftNotes": ""
+    },
+    "scars": [],
+    "conditions": "",
+    "marcosTemp": 0,
+    "marcos": {
+      "Combatente": 0,
+      "Batedor": 0,
+      "Social": 0,
+      "Geral": 0,
+      "Sagrado": 0,
+      "Encarnado": 0,
+      "Erudito": 0,
+      "Arcano": 0,
+      "Livre": 0,
+      "DadosMelhoria": 0
+    },
+    "feats": [
+      {
+        "id": "ft_1797546874323",
+        "name": "Olhos do Ermo (Batedor)",
+        "category": "Arquétipo",
+        "prereq": "Arquétipo Batedor (Inicial)",
+        "effect": "Você recebe +10 em testes para perceber rastros, emboscadas, trilhas, passagens discretas ou movimento suspeito."
+      },
+      {
+        "id": "ft_1797547899570",
+        "name": "Camponês (Riqueza Inicial)",
+        "category": "Iniciais",
+        "prereq": "Criação • Origem de lavoura, aldeia pobre ou subsistência",
+        "effect": "Começa com 1d6 + 2 PO [Resultado: 5+2=7] e +5 em uma perícia que utilize FOR ou DES. Sem benefícios de educação formal ou acesso social."
+      },
+      {
+        "id": "ft_1797549235946",
+        "name": "Mobilidade Superior",
+        "category": "Batedor",
+        "prereq": "3 Marcos de Batedor, Escaramuçador",
+        "effect": "Seu Movimento aumenta em 1,5 m. Além disso, você pode ignorar a uma penalidade leve causada por terreno difícil, entulho, lama rasa, ruína quebrada, escada ruim ou passagem estreita que atravesse."
+      },
+      {
+        "id": "ft_1797549341554",
+        "name": "Olhos de Caçador",
+        "category": "Batedor",
+        "prereq": "1 Marco de Batedor",
+        "effect": "Você recebe +10 em testes para perceber rastros, emboscadas, criaturas escondidas e armadilhas."
+      },
+      {
+        "id": "ft_1797549393058",
+        "name": "Passo do Caçador",
+        "category": "Batedor",
+        "prereq": "2 Marcos de Batedor",
+        "effect": "Uma vez por turno, imediatamente após realizar um ataque de arremesso com uma arma apropriada, você pode se mover até 1,5 m sem gastar ação adicional ou provocar Ataques de Oportunidade. Esse movimento não exige que o ataque acerte e só pode ser realizado a pé."
+      },
+      {
+        "id": "ft_1797550141170",
+        "name": "Nascido sob Mau Presságio",
+        "category": "Iniciais",
+        "prereq": "Criação • Nascido durante eclipse, peste, massacre ou fenda de Eixo",
+        "effect": "Recebe +20 em testes para perceber presenças estranhas, locais corrompidos, sinais sutis de mau agouro e alterações anormais no ambiente."
+      },
+      {
+        "id": "ft_1797550418906",
+        "name": "Mestre dos Arquétipos",
+        "category": "Iniciais",
+        "prereq": "Criação • Marcado ou treinado por vivência decisiva",
+        "effect": "Você recebe 1 Feito Inicial extra de arquétipo.\nGuerreiro: [Abertura de Ferro: Uma vez por rodada, quando acertar um inimigo em corpo a corpo, você pode impor -5 na Defesa dele até o fim da rodada.]"
+      },
+      {
+        "id": "ft_1797553858850",
+        "name": "Avanço Brutal",
+        "category": "Combatente",
+        "prereq": "2 Marcos de Combatente",
+        "effect": "Ao se mover ao menos 3m em linha reta antes de atacar corpo a corpo, recebe +5 no Acerto ou +2 no dano."
+      },
+      {
+        "id": "ft_1797553879673",
+        "name": "Passo Selvagem",
+        "category": "Combatente",
+        "prereq": "3 Marcos de Combatente, Avanço Brutal ou Fúria de Batalha",
+        "effect": "Enquanto não estiver usando armadura pesada, seu Movimento aumenta em +1,5m."
+      },
+      {
+        "id": "ft_1797553899777",
+        "name": "Passos Silenciosos",
+        "category": "Batedor",
+        "prereq": "1 Marco de Batedor",
+        "effect": "Você recebe +10 em testes de Furtividade em sombras, ruínas, matas ou ambientes semelhantes."
+      },
+      {
+        "id": "ft_1797553942587",
+        "name": "Escaramuçador",
+        "category": "Batedor",
+        "prereq": "4 Marcos de Batedor, Passos Silenciosos",
+        "effect": "1 vez por rodada, quando um inimigo terminar o turno dele adjacente a você, você pode usar sua Reação para se mover até metade do seu Movimento. Esse deslocamento não provoca Ataque de Oportunidade desse inimigo."
+      },
+      {
+        "id": "ft_1797554101713",
+        "name": "Sobrevivente Obstinado",
+        "category": "Geral",
+        "prereq": "1 Marco Geral",
+        "effect": "Sua Vida máxima aumenta em +2 permanentemente."
+      }
+    ],
+    "magics": [],
+    "coins": {
+      "po": 7,
+      "pl": 0,
+      "pp": 0,
+      "pc": 0
+    },
+    "items": [
+      {
+        "id": "it_1797547640851_p6f",
+        "name": "Couro",
+        "itemType": "Armadura",
+        "qty": 1,
+        "weight": "—",
+        "charges": "—",
+        "notes": "FOR mínima: 0. HP da armadura: 6. RD afeta: Impacto; Perfuração. Penalidades: —.",
+        "equipped": false,
+        "traits": [],
+        "armorDefBonus": 7,
+        "armorRD": 2,
+        "armorInitPenalty": 0,
+        "armorMovePenalty": 0,
+        "armorStealthPenalty": 0
+      },
+      {
+        "id": "it_1797557914817_ojz",
+        "name": "Machado de Mão",
+        "itemType": "Arma",
+        "qty": 1,
+        "weight": "1,0 kg",
+        "charges": "—",
+        "notes": "HP da arma: 6. Família — Habilidade de Família — Corte de Voo: quando arremessa um Machado Menor, você recebe +5 no Acerto nesse ataque. Habilidades individuais: Talho Curto. +5 no Acerto contra quem você já feriu na rodada. Corte no Pulso. Em acerto, o alvo sofre -5 no próximo ataque.",
+        "equipped": false,
+        "traits": [
+          "Leve",
+          "Cortante"
+        ],
+        "damage": "1d4",
+        "damageType": "Cortante",
+        "range": "Corpo a corpo",
+        "weaponAttr": "DES",
+        "weaponConfigId": "manual_weapon_machado_de_mao",
+        "weaponFamilyAbility": ""
+      }
+    ],
+    "mount": {
+      "name": "",
+      "type": "",
+      "hpCurrent": 0,
+      "hpMax": 0,
+      "rd": 0,
+      "move": "15 m",
+      "saddleReserve": 0
+    },
+    "notes": {
+      "concept": "",
+      "vowsAndTaboos": "",
+      "contacts": "",
+      "backstory": "",
+      "creatureDescription": "",
+      "creatureNature": "",
+      "creatureBehavior": "",
+      "creatureOrigin": "",
+      "creatureTactics": "",
+      "imagePrompt": ""
+    },
+    "combatActionsCollapsed": false
+  },
+  "savedAt": "2026-12-29T01:12:01.118Z"
+}
