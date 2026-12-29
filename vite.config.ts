@@ -9,7 +9,8 @@ export default defineConfig({
       input: {
         main: "index.html",
         travel: "travel.html",
-        chest: "chest.html"
+        chest: "chest.html",
+        merchant: "merchant.html"
       }
     }
   }
