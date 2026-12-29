@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cicatrizes — Baú</title>
+  <link rel="stylesheet" href="./chest.css">
+</head>
+<body>
+  <main class="chest-shell">
+    <header class="chest-header">
+      <div><p class="eyebrow">CICATRIZES · TESOURO DE CENA</p><h1 id="chest-title">BAÚ</h1><p id="chest-subtitle">Conteúdo compartilhado da sala</p></div>
+      <button id="chest-close" class="close" type="button" aria-label="Fechar">×</button>
+    </header>
+    <section id="chest-editor" class="panel" hidden>
+      <h2>Configurar conteúdo</h2>
+      <label>Nome do baú<input id="chest-name" maxlength="80" placeholder="Ex.: Baú dos mercadores"></label>
+      <label>Descrição<textarea id="chest-description" rows="2" placeholder="Detalhes, fechadura, origem…"></textarea></label>
+      <div class="add-grid">
+        <label>Item<input id="item-name" maxlength="100" placeholder="Nome do item"></label>
+        <label>Quantidade<input id="item-qty" type="number" min="1" max="999" value="1"></label>
+        <label>Observação<input id="item-notes" maxlength="240" placeholder="Descrição breve (opcional)"></label>
+        <button id="item-add" class="primary" type="button">Adicionar item</button>
+      </div>
+      <div id="chest-edit-list" class="item-list"></div>
+      <button id="chest-save" class="primary" type="button">Salvar baú</button>
+    </section>
+    <section class="panel">
+      <div class="panel-heading"><div><h2>Conteúdo disponível</h2><p>Os itens retirados deixam de estar disponíveis para os demais jogadores.</p></div><span class="stamp">SALA</span></div>
+      <div id="chest-items" class="item-list">Carregando…</div>
+    </section>
+    <p id="chest-status" role="status" class="status">Sincronizando com a sala…</p>
+    <p class="footer-note">A coleta adiciona o item ao inventário de uma ficha de personagem sua na cena. Se não houver ficha sua disponível, o item permanece no baú.</p>
+  </main>
+  <script type="module" src="./chest.ts"></script>
+</body>
+</html>
