@@ -5,6 +5,8 @@ const ROOM_TRAVEL_KEY = `${EXT_ID}/travel-state`;
 const ROOM_CALENDAR_KEY = `${EXT_ID}/calendar-state`;
 const MENU_ID = `${EXT_ID}/mount-travel-menu`;
 const WINDOW_ID = `${EXT_ID}/travel-calendar-window`;
+const CHEST_WINDOW_ID = `${EXT_ID}/chest-window`;
+const CHEST_META_KEY = `${EXT_ID}/chest`;
 
 type CalendarConfig = {
   months: string[];
@@ -125,7 +127,7 @@ async function openCalendarWindow() {
   const url = new URL("./travel.html?calendar=1", window.location.href).toString();
   await OBR.modal.open({ id: WINDOW_ID, url, width: 900, height: 760 });
 }
-async function openTripWindow(tokenId: string, tokenName: string) {
+async function openChestWindow(itemId: string, itemName: string, create: boolean) {\n  const url = new URL("./chest.html", window.location.href);\n  url.searchParams.set("itemId", itemId);\n  url.searchParams.set("itemName", itemName);\n  if (create) url.searchParams.set("create", "1");\n  await OBR.modal.open({ id: CHEST_WINDOW_ID, url: url.toString(), width: 620, height: 720 });\n}\nasync function openTripWindow(tokenId: string, tokenName: string) {
   const url = new URL("./travel.html", window.location.href);
   url.searchParams.set("tokenId", tokenId);
   url.searchParams.set("tokenName", tokenName);
@@ -141,14 +143,54 @@ export function initTravelCalendar() {
       const icon = new URL("./icon.svg", window.location.href).href;
       await OBR.contextMenu.create({
         id: MENU_ID,
-        icons: [{
-          icon, label: "Planejar viagem com esta montaria",
-          filter: { roles: ["GM"], every: [{ key: "layer", value: "PROP" }] }
-        }],
+        icons: [
+          {
+            icon, label: "Planejar viagem com esta montaria",
+            filter: { roles: ["GM"], every: [{ key: "layer", value: "PROP" }] }
+          },
+          {
+            icon, label: "Planejar viagem com esta montaria",
+            filter: { roles: ["GM"], every: [
+              { key: "layer", value: "CHARACTER" },
+              { key: ["metadata", `${EXT_ID}/sheet`, "mount", "name"], value: undefined }
+            ] }
+          }
+        ],
         onClick: async context => {
           const item = context.items[0];
           if (!item) return;
           await openTripWindow(item.id, item.name || "Montaria");
+        }
+      });
+      await OBR.contextMenu.create({
+        id: `${EXT_ID}/chest-context-menu`,
+        icons: [
+          {
+            icon, label: "Criar baú",
+            filter: { roles: ["GM"], every: [
+              { key: "layer", value: "PROP" },
+              { key: ["metadata", CHEST_META_KEY], value: undefined }
+            ] }
+          },
+          {
+            icon, label: "Abrir baú",
+            filter: { every: [
+              { key: "layer", value: "PROP" },
+              { key: ["metadata", CHEST_META_KEY], value: true }
+            ] }
+          }
+        ],
+        onClick: async context => {
+          const item = context.items[0];
+          if (!item || item.layer !== "PROP") return;
+          const isChest = Boolean(item.metadata[CHEST_META_KEY]);
+          if (!isChest && currentRole !== "GM") return;
+          if (!isChest) {
+            await OBR.scene.items.updateItems([item.id], items => {
+              for (const selected of items) selected.metadata[CHEST_META_KEY] = true;
+            });
+          }
+          await openChestWindow(item.id, item.name || "Baú", !isChest);
         }
       });
       OBR.room.onMetadataChange(() => { void readRoom().then(renderCalendarStrip).catch(() => {}); });
