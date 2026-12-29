@@ -57,6 +57,8 @@ const ROOM_COMBAT_TURN_KEY = `${EXT_ID}/combat-turn-state`;
 const TOKEN_CONDITIONS_KEY = `${EXT_ID}/conditions`;
 const TOKEN_GROUP_KEY = `${EXT_ID}/in-group`;
 const ROOM_SAVED_GROUPS_KEY = `${EXT_ID}/saved-groups`;
+const ROOM_MEDIA_LIBRARY_KEY = `${EXT_ID}/media-library`;
+const ROOM_MEDIA_PRESENTATION_KEY = `${EXT_ID}/media-presentation`;
 const ROOM_BACKEND_URL_KEY = `${EXT_ID}/backup-backend-url`;
 const GROUP_MEMBER_ID_KEY = `${EXT_ID}/saved-group-member-id`;
 const EDIT_ACCESS_KEY = `${EXT_ID}/edit-access-player-ids`;
@@ -99,6 +101,10 @@ type CombatCondition = { id: string; name: string; emoji: string; remainingTurns
 type CombatTurnState = { active: boolean; round: number; groupIndex: number; groups: string[][]; updatedAt: number };
 type SavedGroupRoster = { id: string; name: string; createdAt: number; updatedAt: number; members: Item[] };
 let savedGroupRosters: SavedGroupRoster[] = [];
+type MediaEntry = { id: string; name: string; url: string; kind: "image" | "video" | "embed"; createdAt: number };
+type MediaPresentation = { id: string; name: string; url: string; kind: "image" | "video" | "embed"; action: "open" | "close"; updatedAt: number };
+let roomMediaLibrary: MediaEntry[] = [];
+let roomMediaPresentation: MediaPresentation | null = null;
 let roomPlayers: Array<{ id: string; name: string }> = [];
 let selectedSavedGroupId = "";
 type EditingSavedGroupMember = { groupId: string; memberId: string; displayName: string; returnTab: "grupo" | "meus-personagens" };
@@ -1112,10 +1118,21 @@ function initOwlbearSDK() {
     }
     // Recupera os modelos do GitHub ao entrar em qualquer sala; não depende da metadata local.
     void restoreSavedGroupsFromGithub(false);
+    roomMediaLibrary = Array.isArray(meta[ROOM_MEDIA_LIBRARY_KEY]) ? meta[ROOM_MEDIA_LIBRARY_KEY] as MediaEntry[] : [];
+    const initialPresentation = meta[ROOM_MEDIA_PRESENTATION_KEY] as MediaPresentation | undefined;
+    if (initialPresentation?.action === "open") { roomMediaPresentation = initialPresentation; showRoomMediaPresentation(initialPresentation); }
     const hpBarSettings = meta[ROOM_HP_BAR_SETTINGS_KEY] as { hideForPlayers?: boolean } | undefined;
     hideHpBarsForPlayers = hpBarSettings?.hideForPlayers === true;
 
     OBR.room.onMetadataChange((newMeta) => {
+      const incomingMedia = newMeta[ROOM_MEDIA_LIBRARY_KEY];
+      if (Array.isArray(incomingMedia)) { roomMediaLibrary = incomingMedia as MediaEntry[]; if (currentTab === "mestre") renderTabContent(); }
+      const incomingPresentation = newMeta[ROOM_MEDIA_PRESENTATION_KEY] as MediaPresentation | undefined;
+      if (incomingPresentation && incomingPresentation.updatedAt !== roomMediaPresentation?.updatedAt) {
+        roomMediaPresentation = incomingPresentation;
+        if (incomingPresentation.action === "open") showRoomMediaPresentation(incomingPresentation);
+        else closeRoomMediaPresentation();
+      }
       const incomingTurns = newMeta[ROOM_COMBAT_TURN_KEY] as CombatTurnState | undefined;
       if (incomingTurns && typeof incomingTurns.active === "boolean" && Array.isArray(incomingTurns.groups)) {
         combatTurnState = incomingTurns;
@@ -7657,7 +7674,20 @@ function renderTabMestre(): string {
     <div class="derived-list">${tokenRows||'<p class="section-sub">Nenhuma ficha vinculada à cena.</p>'}</div>
     <label class="hp-bar-setting" style="margin-top:10px"><input id="setting-hide-hp-bars" type="checkbox" ${hideHpBarsForPlayers?"checked":""}/><span><strong>Ocultar todas as barras dos jogadores</strong><small>O Mestre continua vendo as barras locais.</small></span></label></section>
     <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">REGISTRO DE ALTERAÇÕES — MESTRE</h2><p class="section-sub">Histórico de modificações nas fichas.</p></div><button id="btn-clear-audit" type="button" class="btn btn-dark">Limpar histórico</button></div>
-    <div class="derived-list" style="max-height:360px;overflow-y:auto">${auditRows||'<p class="section-sub">Nenhuma alteração registrada.</p>'}</div></section>`;
+    <div class="derived-list" style="max-height:360px;overflow-y:auto">${auditRows||'<p class="section-sub">Nenhuma alteração registrada.</p>'}</div></section>
+    <section class="panel-card media-master-panel" style="border-color:var(--border-gold)">
+      <div class="panel-header"><div><h2 class="section-title">MÍDIA DA MESA</h2><p class="section-sub">Cadastre imagens, vídeos e cinemáticas por link público. Ao apresentar, a mídia será aberta para todos na sala.</p></div></div>
+      <div class="media-add-grid">
+        <label class="field-group"><span>NOME DA MÍDIA</span><input id="media-name" type="text" maxlength="100" placeholder="Ex.: A chegada à Grande Fenda"/></label>
+        <label class="field-group"><span>TIPO</span><select id="media-kind"><option value="image">Imagem</option><option value="video">Vídeo MP4/WebM</option><option value="embed">Cinemática / link incorporável</option></select></label>
+        <label class="field-group media-url-field"><span>LINK PÚBLICO</span><input id="media-url" type="url" placeholder="https://..."/></label>
+        <button id="btn-media-add" type="button" class="btn btn-amber">＋ Adicionar mídia</button>
+      </div>
+      <div id="media-library-list" class="media-library-list">
+        ${roomMediaLibrary.map(media => `<div class="media-library-item"><div><strong>${escapeHtml(media.name)}</strong><small>${media.kind === "image" ? "Imagem" : media.kind === "video" ? "Vídeo" : "Cinemática"} · ${escapeHtml(media.url)}</small></div><div class="media-item-actions"><button type="button" class="btn btn-amber" data-media-present="${escapeHtml(media.id)}">▶ Apresentar</button><button type="button" class="btn btn-dark" data-media-remove="${escapeHtml(media.id)}">Remover</button></div></div>`).join("") || '<p class="section-sub">Nenhuma mídia cadastrada ainda.</p>'}
+      </div>
+      <p class="section-sub media-help">Use links públicos diretos. Para vídeos, prefira arquivos MP4 ou WebM hospedados em um serviço que permita reprodução externa. Links de páginas comuns podem não ser incorporáveis.</p>
+    </section>`;
 }
 
 async function saveGmSheetSetting(tokenId:string, patch:Partial<CicatrizesCharacter>, description:string) {
@@ -7675,6 +7705,9 @@ async function saveGmSheetSetting(tokenId:string, patch:Partial<CicatrizesCharac
 
 function bindTabMestreEvents() {
   if(playerRole!=="GM")return;
+  document.getElementById("btn-media-add")?.addEventListener("click",()=>void addRoomMedia());
+  document.querySelectorAll<HTMLButtonElement>("[data-media-present]").forEach(button=>button.addEventListener("click",()=>void presentRoomMedia(button.dataset.mediaPresent!)));
+  document.querySelectorAll<HTMLButtonElement>("[data-media-remove]").forEach(button=>button.addEventListener("click",()=>void removeRoomMedia(button.dataset.mediaRemove!)));
   document.getElementById("btn-refresh-gm")?.addEventListener("click",()=>void refreshSceneTokens());
   const globalHide=document.getElementById("setting-hide-hp-bars") as HTMLInputElement|null;
   globalHide?.addEventListener("change",async()=>{
@@ -7739,6 +7772,59 @@ function bindTabMesaEvents() {
     document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",(b as HTMLElement).dataset.tab==="base"));renderAll();
   }));
   document.getElementById("btn-clear-log")?.addEventListener("click",async()=>{if(playerRole!=="GM")return;rollLog=[];updateLogBadge();renderTabContent();if(obrReady)await OBR.room.setMetadata({[ROOM_LOG_KEY]:[]}).catch(()=>{});});
+}
+
+
+async function addRoomMedia() {
+  if (playerRole !== "GM" || !obrReady) return;
+  const nameInput = document.getElementById("media-name") as HTMLInputElement | null;
+  const urlInput = document.getElementById("media-url") as HTMLInputElement | null;
+  const kindInput = document.getElementById("media-kind") as HTMLSelectElement | null;
+  const name = (nameInput?.value || "").trim();
+  const url = (urlInput?.value || "").trim();
+  const kind = (kindInput?.value || "image") as MediaEntry["kind"];
+  if (!name || !url) { showSimpleToast("Dados incompletos", "Informe o nome e o link público da mídia."); return; }
+  try { const parsed = new URL(url); if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("protocol"); }
+  catch { showSimpleToast("Link inválido", "Informe uma URL HTTP ou HTTPS válida."); return; }
+  const entry: MediaEntry = { id: `media_${Date.now()}_${Math.random().toString(36).slice(2,8)}`, name: name.slice(0,100), url, kind, createdAt: Date.now() };
+  const next = [...roomMediaLibrary, entry];
+  try { await OBR.room.setMetadata({ [ROOM_MEDIA_LIBRARY_KEY]: next }); roomMediaLibrary = next; renderTabContent(); showSimpleToast("Mídia adicionada", name); }
+  catch { showSimpleToast("Falha ao salvar", "Não foi possível sincronizar a biblioteca com a sala."); }
+}
+async function removeRoomMedia(id: string) {
+  if (playerRole !== "GM" || !obrReady) return;
+  const next = roomMediaLibrary.filter(item => item.id !== id);
+  try { await OBR.room.setMetadata({ [ROOM_MEDIA_LIBRARY_KEY]: next }); roomMediaLibrary = next; renderTabContent(); }
+  catch { showSimpleToast("Falha ao remover", "Não foi possível atualizar a biblioteca compartilhada."); }
+}
+async function presentRoomMedia(id: string) {
+  if (playerRole !== "GM" || !obrReady) return;
+  const media = roomMediaLibrary.find(item => item.id === id);
+  if (!media) return;
+  const presentation: MediaPresentation = { ...media, action: "open", updatedAt: Date.now() };
+  try { await OBR.room.setMetadata({ [ROOM_MEDIA_PRESENTATION_KEY]: presentation }); roomMediaPresentation = presentation; showRoomMediaPresentation(presentation); }
+  catch { showSimpleToast("Falha ao apresentar", "Não foi possível compartilhar a mídia com a sala."); }
+}
+async function closeRoomMediaPresentation() {
+  if (playerRole === "GM" && obrReady) {
+    const closed: MediaPresentation = { id: "closed", name: "", url: "", kind: "image", action: "close", updatedAt: Date.now() };
+    await OBR.room.setMetadata({ [ROOM_MEDIA_PRESENTATION_KEY]: closed }).catch(() => {});
+    roomMediaPresentation = closed;
+  }
+  document.getElementById("cicatrizes-media-overlay")?.remove();
+}
+function showRoomMediaPresentation(media: MediaPresentation) {
+  if (media.action !== "open") { document.getElementById("cicatrizes-media-overlay")?.remove(); return; }
+  let overlay = document.getElementById("cicatrizes-media-overlay");
+  if (!overlay) { overlay = document.createElement("div"); overlay.id = "cicatrizes-media-overlay"; document.body.appendChild(overlay); }
+  const safeUrl = escapeHtml(media.url);
+  const closeButton = playerRole === "GM" ? '<button type="button" id="btn-media-close-presentation" aria-label="Fechar apresentação">✕</button>' : "";
+  let content = "";
+  if (media.kind === "image") content = `<img src="${safeUrl}" alt="${escapeHtml(media.name)}">`;
+  else if (media.kind === "video") content = `<video src="${safeUrl}" controls autoplay playsinline></video>`;
+  else content = `<iframe src="${safeUrl}" title="${escapeHtml(media.name)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
+  overlay.innerHTML = `<div class="media-presentation-backdrop"><section class="media-presentation-window"><header><strong>${escapeHtml(media.name)}</strong>${closeButton}</header><div class="media-presentation-content">${content}</div></section></div>`;
+  overlay.querySelector<HTMLButtonElement>("#btn-media-close-presentation")?.addEventListener("click",()=>void closeRoomMediaPresentation());
 }
 
 function escapeHtml(str: string): string {
