@@ -148,13 +148,6 @@ export function initTravelCalendar() {
             icon, label: "Planejar viagem com esta montaria",
             filter: { roles: ["GM"], every: [{ key: "layer", value: "PROP" }] }
           },
-          {
-            icon, label: "Planejar viagem com esta montaria",
-            filter: { roles: ["GM"], every: [
-              { key: "layer", value: "CHARACTER" },
-              { key: ["metadata", `${EXT_ID}/sheet`, "mount", "name"], value: undefined }
-            ] }
-          }
         ],
         onClick: async context => {
           const item = context.items[0];
