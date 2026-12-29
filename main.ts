@@ -7747,7 +7747,25 @@ function bindTabMestreEvents() {
   document.querySelectorAll<HTMLButtonElement>("[data-media-present]").forEach(button=>button.addEventListener("click",()=>void presentRoomMedia(button.dataset.mediaPresent!)));
   document.querySelectorAll<HTMLButtonElement>("[data-media-remove]").forEach(button=>button.addEventListener("click",()=>void removeRoomMedia(button.dataset.mediaRemove!)));
   document.getElementById("btn-refresh-gm")?.addEventListener("click",()=>void refreshSceneTokens());
-  document.querySelectorAll<HTMLSelectElement>("[data-primary-player]").forEach(select => select.addEventListener("change", async () => { const id = select.dataset.primaryPlayer || ""; const next = { ...primarySheetAssignments }; if (select.value) next[id] = select.value; else delete next[id]; try { await OBR.room.setMetadata({ [ROOM_PRIMARY_SHEETS_KEY]: next }); primarySheetAssignments = next; showSimpleToast("Ficha principal salva", "Compras usarão a ficha selecionada."); } catch { showSimpleToast("Erro ao salvar", "Não foi possível definir a ficha principal."); } }));
+  document.querySelectorAll<HTMLSelectElement>("[data-primary-player]").forEach(select => select.addEventListener("change", async () => {
+    const id = (select.dataset.primaryPlayer || "").trim();
+    const tokenId = select.value.trim();
+    if (!id) { showSimpleToast("Erro ao salvar", "Identificador do jogador inválido."); return; }
+    const next = { ...primarySheetAssignments };
+    if (tokenId) next[id] = tokenId; else delete next[id];
+    try {
+      // Grava no metadata compartilhado da sala e confirma a leitura antes de informar sucesso.
+      await OBR.room.setMetadata({ [ROOM_PRIMARY_SHEETS_KEY]: next });
+      const savedRoom = await OBR.room.getMetadata();
+      const saved = (savedRoom[ROOM_PRIMARY_SHEETS_KEY] || {}) as Record<string, string>;
+      if ((saved[id] || "") !== tokenId) throw new Error("A sala não confirmou a ficha principal.");
+      primarySheetAssignments = saved;
+      showSimpleToast("Ficha principal salva", "Vínculo confirmado e sincronizado com a sala.");
+    } catch (error) {
+      select.value = primarySheetAssignments[id] || "";
+      showSimpleToast("Erro ao salvar", error instanceof Error ? error.message : "Não foi possível definir a ficha principal.");
+    }
+  }));
   
   const globalHide=document.getElementById("setting-hide-hp-bars") as HTMLInputElement|null;
   globalHide?.addEventListener("change",async()=>{
