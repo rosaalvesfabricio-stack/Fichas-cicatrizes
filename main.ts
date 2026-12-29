@@ -7913,16 +7913,21 @@ async function addRoomMedia() {
       // compartilha a referência do asset com a extensão, que é sincronizada na sala.
       const data = await file.arrayBuffer();
       const uploadFile = new File([data], file.name, { type: file.type });
-      const upload = buildImageUpload(uploadFile).name(name.slice(0, 100)).description("Mídia da mesa Cicatrizes").build();
+      // O nome do asset no Owlbear deve ser o nome REAL do arquivo escolhido.
+      // O campo "Nome da mídia" é apenas o rótulo da biblioteca da extensão.
+      const assetName = file.name.trim();
+      const upload = buildImageUpload(uploadFile).name(assetName).description("Mídia da mesa Cicatrizes").build();
       await OBR.assets.uploadImages([upload], "PROP");
-      // O SDK não retorna a URL do asset recém-enviado. O segundo passo
-      // compartilha a imagem com a extensão; já abrimos o seletor filtrado
-      // pelo nome cadastrado para evitar escolher outro asset por engano.
-      const selected = await OBR.assets.downloadImages(false, name, "PROP");
+
+      // uploadImages grava na biblioteca do Owlbear, mas não devolve a URL.
+      // downloadImages é necessário para o usuário selecionar/compartilhar o asset
+      // com a extensão. A busca precisa usar o nome do arquivo, não o rótulo
+      // digitado em "Nome da mídia" (que pode ser completamente diferente).
+      const selected = await OBR.assets.downloadImages(false, assetName, "PROP");
       const chosenAsset = selected[0];
       if (!chosenAsset?.image?.url) throw new Error("Nenhuma imagem foi selecionada. O cadastro foi cancelado.");
-      if (chosenAsset.name.trim().toLocaleLowerCase() !== name.trim().toLocaleLowerCase()) {
-        throw new Error(`A imagem selecionada foi "${chosenAsset.name}", mas o cadastro espera "${name}". Selecione a imagem recém-enviada.`);
+      if (chosenAsset.name.trim().toLocaleLowerCase() !== assetName.toLocaleLowerCase()) {
+        throw new Error(`Você selecionou "${chosenAsset.name}", mas o arquivo enviado foi "${assetName}". Selecione o arquivo recém-enviado.`);
       }
       mediaUrl = chosenAsset.image.url;
       kind = "image";
