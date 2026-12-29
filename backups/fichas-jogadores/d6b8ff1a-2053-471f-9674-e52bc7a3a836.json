@@ -416,7 +416,12 @@
       }
     ],
     "sessionMarks": {
-      "skills": [],
+      "skills": [
+        "sk_5",
+        "sk_1",
+        "sk_27",
+        "sk_9"
+      ],
       "crafts": [],
       "craftNotes": ""
     },
@@ -589,5 +594,5 @@
     },
     "combatActionsCollapsed": false
   },
-  "savedAt": "2026-12-29T01:12:01.118Z"
+  "savedAt": "2026-12-29T03:07:30.608Z"
 }
