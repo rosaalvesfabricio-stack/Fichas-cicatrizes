@@ -1006,7 +1006,7 @@ function initOwlbearSDK() {
         {
           icon: iconUrl,
           label: "Mostrar barra de vida",
-          filter: { every: [
+          filter: { roles: ["GM"], every: [
             { key: "layer", value: "CHARACTER" },
             { key: ["metadata", TOKEN_META_KEY, "showHpBar"], value: undefined }
           ] }
@@ -1029,7 +1029,7 @@ function initOwlbearSDK() {
         }
       ],
       async onClick(context) {
-        if (context.items.length === 0) return;
+        if (playerRole !== "GM" || context.items.length === 0) return;
         const allVisible = context.items.every(item => {
           const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
           return sheet?.showHpBar === true;
