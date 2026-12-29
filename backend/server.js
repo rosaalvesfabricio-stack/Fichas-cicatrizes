@@ -73,8 +73,24 @@ app.post("/api/media", express.raw({ type: "application/octet-stream", limit: "2
     return res.status(500).json({ error: "Não foi possível armazenar a mídia." });
   }
 });
+function mediaSignature(id, expires) {
+  return crypto.createHmac("sha256", BESTIARY_UPLOAD_KEY).update(id + "." + expires).digest("hex");
+}
+app.post("/api/media/:id/present", (req, res) => {
+  if (!hasValidUploadKey(req)) return res.status(401).json({ error: "Chave de upload inválida." });
+  if (!MEDIA_STORAGE_DIR || !/^[a-f0-9]{48}$/.test(req.params.id)) return res.sendStatus(404);
+  const expires = Math.floor(Date.now() / 1000) + 60 * 60 * 12;
+  const sig = mediaSignature(req.params.id, expires);
+  return res.json({ url: "/api/media/" + req.params.id + "?expires=" + expires + "&sig=" + sig });
+});
 app.get("/api/media/:id", async (req, res) => {
   if (!MEDIA_STORAGE_DIR || !/^[a-f0-9]{48}$/.test(req.params.id)) return res.sendStatus(404);
+  const expires = Number(req.query.expires);
+  const signature = String(req.query.sig || "");
+  const expected = mediaSignature(req.params.id, expires);
+  const suppliedBuffer = Buffer.from(signature);
+  const expectedBuffer = Buffer.from(expected);
+  if (!Number.isFinite(expires) || expires < Math.floor(Date.now() / 1000) || suppliedBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(suppliedBuffer, expectedBuffer)) return res.sendStatus(403);
   try {
     const entries = await fs.readdir(MEDIA_STORAGE_DIR);
     const filename = entries.find(name => name.startsWith(req.params.id + "."));
