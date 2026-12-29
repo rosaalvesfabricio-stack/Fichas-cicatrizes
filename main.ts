@@ -1154,6 +1154,11 @@ function initOwlbearSDK() {
     hideHpBarsForPlayers = hpBarSettings?.hideForPlayers === true;
 
     OBR.room.onMetadataChange((newMeta) => {
+      const incomingPrimary = newMeta[ROOM_PRIMARY_SHEETS_KEY];
+      if (incomingPrimary && typeof incomingPrimary === "object" && !Array.isArray(incomingPrimary)) {
+        primarySheetAssignments = incomingPrimary as Record<string, string>;
+        if (playerRole === "GM" && currentTab === "mestre") renderTabContent();
+      }
       const incomingMedia = newMeta[ROOM_MEDIA_LIBRARY_KEY];
       if (Array.isArray(incomingMedia)) { roomMediaLibrary = incomingMedia as MediaEntry[]; if (currentTab === "mestre") renderTabContent(); }
       const incomingPresentation = newMeta[ROOM_MEDIA_PRESENTATION_KEY] as MediaPresentation | undefined;
