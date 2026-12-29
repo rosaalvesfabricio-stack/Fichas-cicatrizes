@@ -1047,7 +1047,9 @@ function initOwlbearSDK() {
         if (!token || playerRole !== "GM") return;
         const url = new URL("./merchant.html", window.location.href);
         url.searchParams.set("tokenId", token.id);
-        await OBR.modal.open({ id: `${EXT_ID}/merchant-modal`, url: url.toString(), width: 720, height: 700 });
+        const windowId = `${EXT_ID}/merchant-modal/${crypto.randomUUID()}`;
+        url.searchParams.set("windowId", windowId);
+        await OBR.modal.open({ id: windowId, url: url.toString(), width: 720, height: 700 });
       }
     });
 
@@ -7455,7 +7457,10 @@ async function importBestiaryImageToOwlbear(file: File): Promise<void> {
 
 function bindBestiaryWindowEvents() {
   if(playerRole!=="GM"&&obrReady)return;
-  document.getElementById("btn-close-bestiary")?.addEventListener("click",()=>void OBR.modal.close(`${EXT_ID}/bestiary-modal`));
+  document.getElementById("btn-close-bestiary")?.addEventListener("click",()=>{
+    const windowId = new URLSearchParams(window.location.search).get("windowId");
+    if (windowId) void OBR.modal.close(windowId);
+  });
   document.getElementById("btn-bestiary-settings")?.addEventListener("click",()=>{
     const url=document.getElementById("discord-backend-url") as HTMLInputElement|null;
     const key=document.getElementById("bestiary-upload-key") as HTMLInputElement|null;
