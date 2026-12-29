@@ -1639,6 +1639,7 @@ async function upsertHpBarParts(
         points: Array<{ x: number; y: number }>;
         style: { fillColor: string };
         visible: boolean;
+        zIndex: number;
       };
       const nearlyEqual = (a: number, b: number) => Math.abs(a - b) < 0.1;
       const samePoints = Array.isArray(current.points) &&
