@@ -455,26 +455,33 @@ app.post("/api/roll", async (req, res) => {
     if (!response.ok) {
       const discordBody = await response.text().catch(() => "");
       let discordDetail = "";
+      let retryAfter = Number(response.headers.get("retry-after") || 0);
       try {
         const parsed = JSON.parse(discordBody);
-        discordDetail = cleanText(parsed.message || parsed.code || "", "", 220);
         if (response.status === 429 && Number.isFinite(Number(parsed.retry_after))) {
-          discordDetail = "Tente novamente em " + Math.ceil(Number(parsed.retry_after)) + " segundo(s).";
+          retryAfter = Number(parsed.retry_after);
+        } else {
+          discordDetail = cleanText(parsed.message || parsed.code || "", "", 180);
         }
       } catch {
-        discordDetail = cleanText(discordBody, "", 220);
+        // Alguns intermediários devolvem HTML em vez do JSON da API.
+        // Não encaminha a página inteira para a interface.
+        discordDetail = "";
       }
       const explanations = {
         400: "O Discord considerou o conteúdo da mensagem inválido.",
-        401: "O token do webhook é inválido ou foi revogado.",
+        401: "O webhook é inválido ou foi revogado.",
         403: "O Discord proibiu o uso deste webhook.",
         404: "O webhook não existe mais. Confira se a URL foi copiada por inteiro.",
-        429: "O webhook atingiu o limite temporário de envio."
+        429: "O Discord ou a camada de proteção limitou temporariamente o envio."
       };
       const explanation = explanations[response.status] || "O Discord recusou a solicitação.";
+      const waitMessage = response.status === 429 && retryAfter > 0
+        ? " Aguarde aproximadamente " + Math.ceil(retryAfter) + " segundo(s) antes de tentar novamente."
+        : "";
       console.error("[Cicatrizes] Discord webhook HTTP " + response.status + (discordDetail ? ": " + discordDetail : ""));
-      return res.status(502).json({
-        error: explanation + " (HTTP " + response.status + ")" + (discordDetail ? " — " + discordDetail : "")
+      return res.status(response.status === 429 ? 429 : 502).json({
+        error: explanation + " (HTTP " + response.status + ")." + waitMessage
       });
     }
     return res.json({ ok: true });
