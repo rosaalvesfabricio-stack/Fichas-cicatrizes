@@ -795,9 +795,6 @@ function initOwlbearSDK() {
           // Ignora popovers que já foram fechados pelo próprio Owlbear.
         });
       }
-      void OBR.modal.close(`${EXT_ID}/bestiary-modal`).catch(() => {
-        // Ignora a janela do bestiário quando ela já estiver fechada.
-      });
     });
 
     // manifest.json define limites máximos; a Action API ajusta o tamanho
@@ -883,14 +880,16 @@ function initOwlbearSDK() {
         id: `${EXT_ID}/bestiary-shortcut`,
         icons: [{ icon: iconUrl, label: "Mestre & Bestiário" }],
         onClick(_context, elementId) {
+          const windowId = `${EXT_ID}/bestiary-modal/${crypto.randomUUID()}`;
           const url = new URL("./index.html", window.location.href);
           url.searchParams.set("tab", "bestiary");
+          url.searchParams.set("windowId", windowId);
           void OBR.modal.open({
-            id: `${EXT_ID}/bestiary-modal`,
+            id: windowId,
             url: url.toString(),
             width: 1420,
             height: 900
-          });
+          }).catch(error => console.error("[Cicatrizes] Não foi possível abrir outra janela do Mestre:", error));
           return false;
         }
       });
@@ -2332,7 +2331,10 @@ function bindTopbarEvents() {
     if (!obrReady || playerRole !== "GM") return;
     const url = new URL("./index.html", window.location.href);
     url.searchParams.set("tab", "bestiary");
-    void OBR.modal.open({ id: `${EXT_ID}/bestiary-modal`, url: url.toString(), width: 1420, height: 900 });
+    const windowId = `${EXT_ID}/bestiary-modal/${crypto.randomUUID()}`;
+    url.searchParams.set("windowId", windowId);
+    void OBR.modal.open({ id: windowId, url: url.toString(), width: 1420, height: 900 })
+      .catch(error => console.error("[Cicatrizes] Não foi possível abrir outra janela do Mestre:", error));
   });
 
   document.getElementById("btn-log-toggle")?.addEventListener("click", () => {
