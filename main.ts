@@ -1131,7 +1131,7 @@ function initOwlbearSDK() {
       if (incomingPresentation && incomingPresentation.updatedAt !== roomMediaPresentation?.updatedAt) {
         roomMediaPresentation = incomingPresentation;
         if (incomingPresentation.action === "open") showRoomMediaPresentation(incomingPresentation);
-        else closeRoomMediaPresentation();
+        else document.getElementById("cicatrizes-media-overlay")?.remove();
       }
       const incomingTurns = newMeta[ROOM_COMBAT_TURN_KEY] as CombatTurnState | undefined;
       if (incomingTurns && typeof incomingTurns.active === "boolean" && Array.isArray(incomingTurns.groups)) {
