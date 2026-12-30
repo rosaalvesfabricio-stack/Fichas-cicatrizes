@@ -2318,7 +2318,8 @@ async function notifyScarTrigger(targetName: string, targetPlayer: string, appli
     void sendRollToDiscord(entry);
   }
 }
-\nfunction updateLogBadge() {
+
+function updateLogBadge() {
   const badge = document.getElementById("log-badge");
   if (badge) badge.textContent = String(rollLog.length);
 }
@@ -7924,7 +7925,8 @@ async function checkAutomaticMechanisms(items: Item[]) {
     const inside = tokens.filter(token => Math.hypot(token.position.x - prop.position.x, token.position.y - prop.position.y) <= config.triggerRadius).map(token => token.id);
     const entered = inside.find(id => !config.insideTokenIds.includes(id));
     if (entered) await activateMechanism(prop.id);
-    const freshProps = await OBR.scene.items.getItems(item => item.id === prop.id);\n    const latest = normalizeMechanism(freshProps[0]?.metadata[PROP_MECHANISM_KEY]) || config;
+    const freshProps = await OBR.scene.items.getItems(item => item.id === prop.id);
+    const latest = normalizeMechanism(freshProps[0]?.metadata[PROP_MECHANISM_KEY]) || config;
     if (JSON.stringify(latest.insideTokenIds) !== JSON.stringify(inside)) {
       const next = { ...latest, insideTokenIds: inside, updatedAt: Date.now() };
       await OBR.scene.items.updateItems([prop.id], drafts => { for (const draft of drafts) draft.metadata[PROP_MECHANISM_KEY] = next; });
