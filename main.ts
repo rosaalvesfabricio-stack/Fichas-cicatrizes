@@ -2632,7 +2632,6 @@ function bindTopbarEvents() {
   audioToggleButton?.addEventListener("click", () => {
     setAudioEnabled(!isAudioEnabled());
     refreshAudioToggle();
-    if (isAudioEnabled() && obrReady) void OBR.scene.items.getItems().then(refreshSpatialAudio);
     showSimpleToast(isAudioEnabled() ? "Áudio ativado" : "Áudio desativado", isAudioEnabled() ? "Você ouvirá novamente os sons da mesa." : "Todos os sons foram silenciados somente neste navegador.");
   });
 
@@ -8181,7 +8180,6 @@ function bindTabMestreEvents() {
     else if (button.dataset.traumaSuccess) void updateTraumaTreatment(tokenId, treatmentId, { successes: treatment.successes + 1 });
     else void updateTraumaTreatment(tokenId, treatmentId, { active: false });
   }));
-  onAudioStatus((_unlocked, message) => { const status = document.getElementById("audio-status"); if (status) status.textContent = message; });
   document.getElementById("btn-audio-stop")?.addEventListener("click", () => stopLocalAudio());
   document.getElementById("btn-audio-add")?.addEventListener("click", () => void addCicatrizesAudio());
   document.getElementById("btn-bbc-audio-search")?.addEventListener("click", () => void searchBbcAudio());
