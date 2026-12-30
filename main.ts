@@ -2625,6 +2625,7 @@ function bindTopbarEvents() {
   audioToggleButton?.addEventListener("click", () => {
     setAudioEnabled(!isAudioEnabled());
     refreshAudioToggle();
+    if (isAudioEnabled() && obrReady) void OBR.scene.items.getItems().then(refreshSpatialAudio);
     showSimpleToast(isAudioEnabled() ? "Áudio ativado" : "Áudio desativado", isAudioEnabled() ? "Você ouvirá novamente os sons da mesa." : "Todos os sons foram silenciados somente neste navegador.");
   });
 
