@@ -1240,12 +1240,12 @@ function initOwlbearSDK() {
     // Fontes sonoras são notas especiais; o Mestre abre o painel ancorado no marcador.
     await OBR.contextMenu.create({
       id: `${EXT_ID}/audio-emitter-context-menu`,
-      icons: [{ icon: iconUrl, label: "Configurar fonte sonora", filter: { roles: ["GM"], max: 1, every: [{ key: "layer", value: "NOTE" }] } }],
+      icons: [{ icon: iconUrl, label: "Configurar fonte sonora", filter: { roles: ["GM"], max: 1, every: [{ key: "layer", value: "CHARACTER" }] } }, { icon: iconUrl, label: "Configurar fonte sonora", filter: { roles: ["GM"], max: 1, every: [{ key: "layer", value: "NOTE" }] } }],
       async onClick(context) {
-        const note = context.items.find(item => item.layer === "NOTE"); if (!note || playerRole !== "GM") return;
+        const source = context.items.find(item => item.layer === "CHARACTER" || item.layer === "NOTE"); if (!source || playerRole !== "GM") return;
         const audioUrl = new URL("./audio.html", window.location.href);
-        audioUrl.searchParams.set("tokenId", note.id);
-        const windowId = `${EXT_ID}/audio-window/${note.id}/${crypto.randomUUID()}`;
+        audioUrl.searchParams.set("tokenId", source.id);
+        const windowId = `${EXT_ID}/audio-window/${source.id}/${crypto.randomUUID()}`;
         audioUrl.searchParams.set("windowId", windowId);
         await OBR.modal.open({ id: windowId, url: audioUrl.toString(), width: 900, height: 980 });
       }
