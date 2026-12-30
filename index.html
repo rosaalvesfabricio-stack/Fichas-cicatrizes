@@ -232,10 +232,15 @@
             <button id="btn-close-settings" class="btn-icon" type="button">✕</button>
           </div>
           <p class="muted-desc">
-            Configure a URL do backend hospedado no Render. Ele encaminhará automaticamente as rolagens d100 e dados livres ao Discord; a URL secreta do webhook ficará protegida nas variáveis de ambiente do servidor.
+            As rolagens são enviadas diretamente do navegador do Mestre ao Discord. O webhook fica salvo somente neste navegador e não é compartilhado com os jogadores. Atenção: quem tiver acesso a este navegador ou às ferramentas de desenvolvedor poderá visualizar o webhook.
           </p>
           <div class="field-group">
-            <label for="discord-backend-url">URL DO BACKEND (RENDER)</label>
+            <label for="discord-webhook-url">WEBHOOK DO DISCORD (ENVIO DIRETO)</label>
+            <input id="discord-webhook-url" type="password" autocomplete="off" placeholder="https://discord.com/api/webhooks/..." />
+            <small>Use um webhook criado no canal desejado. Não compartilhe este endereço.</small>
+          </div>
+          <div class="field-group">
+            <label for="discord-backend-url">URL DO BACKEND (BACKUPS / BESTIÁRIO)</label>
             <input
               id="discord-backend-url"
               type="url"
@@ -248,7 +253,7 @@
             <small>Esta chave fica salva somente neste navegador. Não use seu token pessoal do GitHub aqui.</small>
           </div>
           <div class="modal-actions">
-            <button id="btn-test-backend" class="btn btn-dark" type="button">Testar Conexão</button>
+            <button id="btn-test-backend" class="btn btn-dark" type="button">Testar Discord diretamente</button>
             <button id="btn-save-backend" class="btn btn-amber" type="button">Salvar Endereço</button>
           </div>
           <p id="backend-test-result" class="muted-desc" style="margin-top: 8px;"></p>
