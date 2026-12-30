@@ -876,6 +876,15 @@ function initOwlbearSDK() {
 
   OBR.onReady(async () => {
     obrReady = true;
+    // Abre o mecanismo de áudio antes de carregar a interface da ficha.
+    // Ele permanece ativo quando o popover da ficha é fechado.
+    const audioRuntimeUrl = new URL("./audio-runtime.html", window.location.href);
+    void OBR.modal.open({
+      id: `${EXT_ID}/audio-runtime`,
+      url: audioRuntimeUrl.toString(),
+      width: 1,
+      height: 1
+    }).catch(error => console.warn("[Cicatrizes Audio] Não foi possível iniciar o reprodutor persistente:", error));
     playerRole = await OBR.player.getRole();
     const myCharactersTab = document.querySelector<HTMLButtonElement>('[data-tab="meus-personagens"]');
     if (myCharactersTab) myCharactersTab.hidden = playerRole === "GM";
@@ -1349,15 +1358,6 @@ function initOwlbearSDK() {
     const hpBarSettings = meta[ROOM_HP_BAR_SETTINGS_KEY] as { hideForPlayers?: boolean } | undefined;
     hideHpBarsForPlayers = hpBarSettings?.hideForPlayers === true;
 
-    // O mecanismo de áudio roda em uma janela própria do Owlbear, independente
-    // do popover da ficha. Assim, fechar a ficha não interrompe os sons posicionais.
-    const audioRuntimeUrl = new URL("./audio-runtime.html", window.location.href);
-    void OBR.modal.open({
-      id: `${EXT_ID}/audio-runtime`,
-      url: audioRuntimeUrl.toString(),
-      width: 1,
-      height: 1
-    }).catch(error => console.warn("[Cicatrizes Audio] Não foi possível iniciar o reprodutor persistente:", error));
     void loadAudioLibrary().then(items => { audioLibrary = items; if (currentTab === "mestre") renderTabContent(); }).catch(error => console.warn("[Cicatrizes Audio]", error));
 
     OBR.room.onMetadataChange((newMeta) => {
