@@ -12,7 +12,7 @@ let sequence = 0;
 
 async function refresh(items: Item[]): Promise<void> {
   const current = ++sequence;
-  const emitters = items.filter(item => item.layer === "NOTE" && item.metadata[AUDIO_EMITTER_META_KEY] !== undefined);
+  const emitters = items.filter(item => (item.layer === "NOTE" || item.layer === "CHARACTER") && item.metadata[AUDIO_EMITTER_META_KEY] !== undefined);
   const characters = items.filter(item => item.layer === "CHARACTER" && item.metadata[SHEET_KEY]);
   if (!emitters.length || !characters.length) {
     updateSpatialAudio([]);
