@@ -66,8 +66,6 @@ const CHEST_DATA_KEY = `${EXT_ID}/chest-data`;
 const TOKEN_TRAUMA_TREATMENTS_KEY = `${EXT_ID}/trauma-treatments`;
 const TOKEN_GROUP_KEY = `${EXT_ID}/in-group`;
 const ROOM_SAVED_GROUPS_KEY = `${EXT_ID}/saved-groups`;
-const ROOM_MEDIA_LIBRARY_KEY = `${EXT_ID}/media-library`;
-const ROOM_MEDIA_PRESENTATION_KEY = `${EXT_ID}/media-presentation`;
 const ROOM_PRIMARY_SHEETS_KEY = `${EXT_ID}/primary-player-sheets`;
 const ROOM_BACKEND_URL_KEY = `${EXT_ID}/backup-backend-url`;
 const GROUP_MEMBER_ID_KEY = `${EXT_ID}/saved-group-member-id`;
@@ -116,11 +114,6 @@ type CombatCondition = AppliedCondition;
 type CombatTurnState = { active: boolean; round: number; groupIndex: number; groups: string[][]; updatedAt: number };
 type SavedGroupRoster = { id: string; name: string; createdAt: number; updatedAt: number; members: Item[] };
 let savedGroupRosters: SavedGroupRoster[] = [];
-type MediaEntry = { id: string; name: string; url: string; kind: "image" | "audio" | "video" | "embed"; createdAt: number; uploaded?: boolean; storageId?: string };
-type MediaPresentation = { id: string; name: string; url: string; kind: "image" | "audio" | "video" | "embed"; action: "open" | "close"; updatedAt: number };
-let roomMediaLibrary: MediaEntry[] = [];
-let selectedRoomMediaId = "";
-let roomMediaPresentation: MediaPresentation | null = null;
 let roomPlayers: Array<{ id: string; name: string }> = [];
 let primarySheetAssignments: Record<string,string> = {};
 let selectedSavedGroupId = "";
@@ -1304,19 +1297,15 @@ function initOwlbearSDK() {
     const hpBarSettings = meta[ROOM_HP_BAR_SETTINGS_KEY] as { hideForPlayers?: boolean } | undefined;
     hideHpBarsForPlayers = hpBarSettings?.hideForPlayers === true;
 
+    initializeAudioPlayback();
+    void loadAudioLibrary().then(items => { audioLibrary = items; if (currentTab === "mestre") renderTabContent(); }).catch(error => console.warn("[Cicatrizes Audio]", error));
+    onAudioStatus((_unlocked, message) => { const status = document.getElementById("audio-status"); if (status) status.textContent = message; });
+
     OBR.room.onMetadataChange((newMeta) => {
       const incomingPrimary = newMeta[ROOM_PRIMARY_SHEETS_KEY];
       if (incomingPrimary && typeof incomingPrimary === "object" && !Array.isArray(incomingPrimary)) {
         primarySheetAssignments = incomingPrimary as Record<string, string>;
         if (playerRole === "GM" && currentTab === "mestre") renderTabContent();
-      }
-      const incomingMedia = newMeta[ROOM_MEDIA_LIBRARY_KEY];
-      if (Array.isArray(incomingMedia)) { roomMediaLibrary = incomingMedia as MediaEntry[]; if (currentTab === "mestre") renderTabContent(); }
-      const incomingPresentation = newMeta[ROOM_MEDIA_PRESENTATION_KEY] as MediaPresentation | undefined;
-      if (incomingPresentation && incomingPresentation.updatedAt !== roomMediaPresentation?.updatedAt) {
-        roomMediaPresentation = incomingPresentation;
-        if (incomingPresentation.action === "open") showRoomMediaPresentation(incomingPresentation);
-        else document.getElementById("cicatrizes-media-overlay")?.remove();
       }
       const incomingTurns = newMeta[ROOM_COMBAT_TURN_KEY] as CombatTurnState | undefined;
       if (incomingTurns && typeof incomingTurns.active === "boolean" && Array.isArray(incomingTurns.groups)) {
@@ -8096,30 +8085,42 @@ function renderTabMestre(): string {
       <div class="derived-list">${sceneTokens.flatMap(t=>(t.treatments||[]).map(tr=>'<div class="derived-row"><div style="flex:1"><strong>'+escapeHtml(t.name)+' — '+escapeHtml(tr.name)+'</strong><small class="derived-formula">'+tr.daysElapsed+'/'+tr.daysRequired+' dias · '+tr.successes+' sucesso(s) em Medicina · '+(tr.active?'Em tratamento':'Encerrado')+'</small></div><button type="button" class="btn btn-dark" data-trauma-day="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">+1 dia</button><button type="button" class="btn btn-dark" data-trauma-success="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">Registrar sucesso</button><button type="button" class="btn btn-dark" data-trauma-finish="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">Encerrar</button></div>')).join("") || '<p class="section-sub">Nenhum tratamento registrado.</p>'}</div>
       <p class="section-sub">A CD e a quantidade de sucessos necessários não estão claramente definidas no manual. O painel registra dias e sucessos confirmados pelo Mestre; não remove automaticamente efeitos permanentes nem altera atributos-base.</p>
     </section>
-    <section class="panel-card media-master-panel" style="border-color:var(--border-gold)">
-      <div class="panel-header"><div><h2 class="section-title">APRESENTAÇÕES DA MESA</h2><p class="section-sub">Cadastre links públicos de imagens, áudios, vídeos ou conteúdos incorporáveis. A apresentação será sincronizada com todos na sala.</p></div></div>
+    <section class="panel-card cic-audio-master" style="border-color:var(--border-gold)">
+      <div class="panel-header"><div><h2 class="section-title">CICATRIZES AUDIO</h2><p class="section-sub">O Mestre cadastra sons; cada navegador participante realiza a reprodução local. Eventos são sincronizados pela sala.</p></div></div>
       <div class="media-add-grid">
-        <label class="field-group"><span>NOME</span><input id="media-name" type="text" maxlength="100" placeholder="Ex.: A chegada à Grande Fenda"/></label>
-        <label class="field-group"><span>TIPO</span><select id="media-kind"><option value="image">Imagem</option><option value="audio">Áudio</option><option value="video">Vídeo</option><option value="embed">Conteúdo incorporável</option></select></label>
-        <label class="field-group media-url-field"><span>LINK PÚBLICO</span><input id="media-url" type="url" placeholder="https://..."/></label>
-        <button id="btn-media-add" type="button" class="btn btn-amber">＋ Adicionar link</button>
+        <label class="field-group"><span>NOME</span><input id="audio-name" maxlength="100" placeholder="Ex.: Golpe de espada"/></label>
+        <label class="field-group"><span>CATEGORIA</span><input id="audio-category" maxlength="50" value="Combate"/></label>
+        <label class="field-group media-url-field"><span>URL HTTPS DIRETA DO ARQUIVO</span><input id="audio-url" type="url" placeholder="https://servidor/efeito.mp3"/></label>
+        <label class="field-group"><span>EVENTO</span><select id="audio-event"><option value="manual">Manual</option><option value="attack">Ataque realizado</option><option value="enemy-attack">Ataque de inimigo</option><option value="death">Morte</option><option value="ambient">Ambiente</option></select></label>
+        <label class="field-group"><span>VOLUME (%)</span><input id="audio-volume" type="number" min="0" max="100" value="80"/></label>
+        <label class="hp-bar-setting"><input id="audio-loop" type="checkbox"/><span><strong>Repetir</strong></span></label>
+        <button id="btn-audio-add" type="button" class="btn btn-amber">＋ Cadastrar áudio</button>
       </div>
-      <div id="media-library-list" class="media-library-list">
-        ${roomMediaLibrary.map(media => `<div class="media-library-item ${selectedRoomMediaId===media.id?"is-selected":""}"><div><strong>${escapeHtml(media.name)}</strong><small>${media.kind === "image" ? "Imagem" : media.kind === "audio" ? "Áudio" : media.kind === "video" ? "Vídeo" : "Cinemática"} · ${escapeHtml(media.url)}</small></div><div class="media-item-actions"><button type="button" class="btn btn-dark" data-media-preview="${escapeHtml(media.id)}">◉ Pré-visualizar</button><button type="button" class="btn btn-dark" data-media-remove="${escapeHtml(media.id)}">Remover</button></div></div>`).join("") || '<p class="section-sub">Nenhuma mídia cadastrada ainda.</p>'}
-      </div>
-      ${(() => {
-        const selected=roomMediaLibrary.find(item=>item.id===selectedRoomMediaId);
-        if(!selected) return '<section class="media-preview-panel"><p class="section-sub">Selecione “Pré-visualizar” em uma mídia para conferir antes de apresentar.</p></section>';
-        const url=escapeHtml(selected.url);
-        let preview="";
-        if(selected.kind==="image") preview='<img src="'+url+'" alt="'+escapeHtml(selected.name)+'">';
-        else if(selected.kind==="audio") preview='<audio src="'+url+'" controls preload="metadata"></audio>';
-        else if(selected.kind==="video") preview='<video src="'+url+'" controls preload="metadata" playsinline></video>';
-        else preview='<iframe src="'+url+'" title="'+escapeHtml(selected.name)+'" allow="fullscreen; picture-in-picture" allowfullscreen></iframe>';
-        return '<section class="media-preview-panel"><div class="media-preview-heading"><div><strong>PRÉ-VISUALIZAÇÃO</strong><span>'+escapeHtml(selected.name)+'</span></div><button type="button" class="btn btn-amber" data-media-present="'+escapeHtml(selected.id)+'">▶ Apresentar aos jogadores</button></div><div class="media-preview-stage">'+preview+'</div></section>';
-      })()}
-      <p class="section-sub media-help">Esta área não importa nem armazena arquivos. Cadastre somente URLs acessíveis aos participantes; o arquivo deve estar hospedado e compartilhado pela ferramenta de mídia que você utiliza.</p>
+      <p id="audio-status" class="section-sub">O navegador pode exigir uma interação inicial para liberar a reprodução.</p>
+      <div class="media-item-actions"><button id="btn-audio-unlock" type="button" class="btn btn-amber">🔊 Habilitar áudio neste navegador</button><button id="btn-audio-stop" type="button" class="btn btn-dark">■ Interromper sons</button></div>
+      <div class="media-library-list">${audioLibrary.map(clip => `<div class="media-library-item"><div><strong>${escapeHtml(clip.name)}</strong><small>${escapeHtml(clip.category)} · Evento: ${escapeHtml(clip.eventKey)} · ${Math.round(clip.volume * 100)}% · ${clip.loop ? "Repetição" : "Único"}<br/>${escapeHtml(clip.url)}</small></div><div class="media-item-actions"><button type="button" class="btn btn-dark" data-audio-test="${escapeHtml(clip.id)}">▶ Testar</button><button type="button" class="btn btn-dark" data-audio-toggle="${escapeHtml(clip.id)}">${clip.enabled ? "Desativar" : "Ativar"}</button><button type="button" class="btn btn-dark" data-audio-remove="${escapeHtml(clip.id)}">Remover</button></div></div>`).join("") || '<p class="section-sub">Nenhum áudio cadastrado.</p>'}</div>
+      <p class="section-sub">Links devem apontar diretamente para arquivos de áudio públicos. URLs de páginas de catálogo não são reproduzíveis por si só. O evento Ataque é emitido após a rolagem de ataque.</p>
     </section>`;
+}
+
+async function addCicatrizesAudio(): Promise<void> {
+  if (playerRole !== "GM" || !obrReady) return;
+  const value = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null)?.value.trim() || "";
+  const name = value("audio-name"), url = value("audio-url");
+  if (!name || !/^https:\/\//i.test(url)) { showSimpleToast("Dados inválidos", "Informe nome e URL HTTPS direta para um arquivo de áudio."); return; }
+  const clip: CicatrizesAudioClip = { id: crypto.randomUUID(), name, url, category: value("audio-category") || "Geral", volume: Math.max(0, Math.min(100, Number(value("audio-volume")) || 0)) / 100, loop: Boolean((document.getElementById("audio-loop") as HTMLInputElement | null)?.checked), eventKey: value("audio-event") || "manual", enabled: true, updatedAt: Date.now() };
+  try { await saveAudioLibrary([...audioLibrary, clip]); audioLibrary = await loadAudioLibrary(); renderTabContent(); showSimpleToast("Áudio cadastrado", "Configuração sincronizada com a sala."); }
+  catch (error) { showSimpleToast("Falha ao salvar áudio", error instanceof Error ? error.message : "Não foi possível salvar."); }
+}
+async function removeCicatrizesAudio(id: string): Promise<void> {
+  if (playerRole !== "GM") return;
+  await saveAudioLibrary(audioLibrary.filter(clip => clip.id !== id));
+  audioLibrary = await loadAudioLibrary(); renderTabContent();
+}
+async function toggleCicatrizesAudio(id: string): Promise<void> {
+  if (playerRole !== "GM") return;
+  await saveAudioLibrary(audioLibrary.map(clip => clip.id === id ? { ...clip, enabled: !clip.enabled, updatedAt: Date.now() } : clip));
+  audioLibrary = await loadAudioLibrary(); renderTabContent();
 }
 
 async function saveGmSheetSetting(tokenId:string, patch:Partial<CicatrizesCharacter>, description:string) {
@@ -8159,10 +8160,13 @@ function bindTabMestreEvents() {
     else if (button.dataset.traumaSuccess) void updateTraumaTreatment(tokenId, treatmentId, { successes: treatment.successes + 1 });
     else void updateTraumaTreatment(tokenId, treatmentId, { active: false });
   }));
-  document.getElementById("btn-media-add")?.addEventListener("click",()=>void addRoomMedia());
-  document.querySelectorAll<HTMLButtonElement>("[data-media-preview]").forEach(button=>button.addEventListener("click",()=>{selectedRoomMediaId=button.dataset.mediaPreview||"";renderTabContent();}));
-  document.querySelectorAll<HTMLButtonElement>("[data-media-present]").forEach(button=>button.addEventListener("click",()=>void presentRoomMedia(button.dataset.mediaPresent!)));
-  document.querySelectorAll<HTMLButtonElement>("[data-media-remove]").forEach(button=>button.addEventListener("click",()=>void removeRoomMedia(button.dataset.mediaRemove!)));
+  onAudioStatus((_unlocked, message) => { const status = document.getElementById("audio-status"); if (status) status.textContent = message; });
+  document.getElementById("btn-audio-unlock")?.addEventListener("click", () => unlockLocalAudio());
+  document.getElementById("btn-audio-stop")?.addEventListener("click", () => stopLocalAudio());
+  document.getElementById("btn-audio-add")?.addEventListener("click", () => void addCicatrizesAudio());
+  document.querySelectorAll<HTMLButtonElement>("[data-audio-test]").forEach(button => button.addEventListener("click", () => void broadcastAudioEvent("manual", button.dataset.audioTest)));
+  document.querySelectorAll<HTMLButtonElement>("[data-audio-toggle]").forEach(button => button.addEventListener("click", () => void toggleCicatrizesAudio(button.dataset.audioToggle!)));
+  document.querySelectorAll<HTMLButtonElement>("[data-audio-remove]").forEach(button => button.addEventListener("click", () => void removeCicatrizesAudio(button.dataset.audioRemove!)));
   document.getElementById("btn-refresh-gm")?.addEventListener("click",()=>void refreshSceneTokens());
   document.querySelectorAll<HTMLSelectElement>("[data-primary-player]").forEach(select => select.addEventListener("change", async () => {
     const id = (select.dataset.primaryPlayer || "").trim();
