@@ -3,6 +3,7 @@ import OBR from "@owlbear-rodeo/sdk";
 const EXT_ID = "com.rosaalvesfabricio.cicatrizes";
 export const AUDIO_LIBRARY_KEY = `${EXT_ID}/audio-library-v1`;
 export const AUDIO_EVENT_CHANNEL = `${EXT_ID}/audio-event-v1`;
+export const AUDIO_EMITTER_META_KEY = `${EXT_ID}/audio-emitter-v1`;
 
 export type CicatrizesAudioClip = {
   id: string;
@@ -25,8 +26,18 @@ export type CicatrizesAudioEvent = {
   createdAt: number;
 };
 
+export type SpatialAudioEmitter = {
+  id: string;
+  clipId: string;
+  distance: number;
+  range: number;
+  fadeStart: number;
+  volume: number;
+};
+
 const playedEvents = new Map<string, number>();
 const activeAudio = new Map<string, HTMLAudioElement>();
+const spatialInside = new Set<string>();
 let library: CicatrizesAudioClip[] = [];
 let unlocked = false;
 let initialized = false;
@@ -87,7 +98,8 @@ export function unlockLocalAudio(): void {
       oscillator.stop(context.currentTime + 0.01);
       unlocked = true;
       statusListener?.(true, "Áudio liberado neste navegador.");
-      const button = document.querySelector<HTMLButtonElement>("#cic-audio-unlock-widget button"); if (button) button.textContent = "✓ Áudio habilitado";
+      const button = document.querySelector<HTMLButtonElement>("#cic-audio-unlock-widget button");
+      if (button) button.textContent = "✓ Áudio habilitado";
       window.setTimeout(() => void context.close(), 1000);
     }).catch(() => statusListener?.(false, "O navegador ainda bloqueou o áudio. Tente novamente."));
     return;
@@ -98,40 +110,81 @@ export function unlockLocalAudio(): void {
     .catch(() => statusListener?.(false, "O navegador ainda bloqueou o áudio. Tente novamente."));
 }
 
-export function testAudioClip(clipId: string): void {
-  const clip = library.find(item => item.id === clipId);
-  if (clip) playLocal(clip);
-}
-
-function playLocal(clip: CicatrizesAudioClip): void {
+function playLocal(clip: CicatrizesAudioClip, playbackKey = clip.id, volume = clip.volume, loop = clip.loop): HTMLAudioElement | null {
   if (!unlocked) {
     statusListener?.(false, "Interaja com Habilitar áudio antes de reproduzir sons.");
-    return;
+    return null;
   }
-  const previous = activeAudio.get(clip.id);
+  const previous = activeAudio.get(playbackKey);
   if (previous) {
     previous.pause();
     previous.currentTime = 0;
   }
   const audio = new Audio(clip.url);
   audio.preload = "auto";
-  audio.volume = Math.max(0, Math.min(1, clip.volume));
-  audio.loop = clip.loop;
-  audio.addEventListener("error", () => statusListener?.(unlocked, `Falha ao carregar “${clip.name}”. Verifique se a URL aponta para um arquivo de áudio público.`), { once: true });
-  activeAudio.set(clip.id, audio);
+  audio.volume = Math.max(0, Math.min(1, volume));
+  audio.loop = loop;
+  audio.addEventListener("error", () => {
+    activeAudio.delete(playbackKey);
+    statusListener?.(unlocked, `Falha ao carregar “${clip.name}”. Verifique URL direta, CORS e disponibilidade do servidor.`);
+  }, { once: true });
+  audio.addEventListener("ended", () => activeAudio.delete(playbackKey), { once: true });
+  activeAudio.set(playbackKey, audio);
   void audio.play().catch(error => {
+    activeAudio.delete(playbackKey);
     statusListener?.(false, error instanceof Error ? error.message : "O navegador bloqueou a reprodução.");
   });
+  return audio;
+}
+
+export function testAudioClip(clipId: string): void {
+  const clip = library.find(item => item.id === clipId);
+  if (clip) playLocal(clip);
+}
+
+export function updateSpatialAudio(emitters: SpatialAudioEmitter[]): void {
+  const currentInside = new Set<string>();
+  for (const emitter of emitters) {
+    const clip = library.find(item => item.id === emitter.clipId && item.enabled);
+    if (!clip || emitter.range <= 0 || emitter.distance > emitter.range) continue;
+    const key = `emitter:${emitter.id}`;
+    currentInside.add(key);
+    const fadeStart = Math.max(0, Math.min(emitter.range, emitter.fadeStart));
+    const attenuation = emitter.distance <= fadeStart
+      ? 1
+      : Math.max(0, 1 - (emitter.distance - fadeStart) / Math.max(0.001, emitter.range - fadeStart));
+    const targetVolume = Math.max(0, Math.min(1, clip.volume * emitter.volume * attenuation));
+    const currentAudio = activeAudio.get(key);
+    if (currentAudio) {
+      currentAudio.volume = targetVolume;
+    } else if (clip.loop || !spatialInside.has(key)) {
+      playLocal(clip, key, targetVolume, clip.loop);
+    }
+  }
+  for (const key of spatialInside) {
+    if (currentInside.has(key)) continue;
+    const audio = activeAudio.get(key);
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+      activeAudio.delete(key);
+    }
+  }
+  spatialInside.clear();
+  currentInside.forEach(key => spatialInside.add(key));
 }
 
 export function stopLocalAudio(clipId?: string): void {
-  const entries = clipId ? [[clipId, activeAudio.get(clipId)] as const] : [...activeAudio.entries()];
+  const entries = clipId
+    ? [[clipId, activeAudio.get(clipId)] as const]
+    : [...activeAudio.entries()];
   for (const [id, audio] of entries) {
     if (!audio) continue;
     audio.pause();
     audio.currentTime = 0;
     activeAudio.delete(id);
   }
+  if (!clipId) spatialInside.clear();
 }
 
 export async function broadcastAudioEvent(eventKey: string, tokenId?: string): Promise<void> {
