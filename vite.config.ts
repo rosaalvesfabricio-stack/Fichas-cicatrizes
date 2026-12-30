@@ -11,7 +11,8 @@ export default defineConfig({
         travel: "travel.html",
         chest: "chest.html",
         merchant: "merchant.html",
-        audio: "audio.html"
+        audio: "audio.html",
+        audioRuntime: "audio-runtime.html"
       }
     }
   }
