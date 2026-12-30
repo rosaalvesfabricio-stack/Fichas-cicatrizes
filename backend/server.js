@@ -408,7 +408,7 @@ let discordQueueWrite = Promise.resolve();
 
 async function persistDiscordQueue() {
   const snapshot = JSON.stringify({ version: 1, savedAt: new Date().toISOString(), items: discordRollQueue });
-  discordQueueWrite = discordQueueWrite.then(async () => {
+  discordQueueWrite = discordQueueWrite.catch(() => {}).then(async () => {
     await fs.mkdir(path.dirname(DISCORD_QUEUE_FILE), { recursive: true });
     const temporaryFile = DISCORD_QUEUE_FILE + ".tmp";
     await fs.writeFile(temporaryFile, snapshot, { encoding: "utf8", mode: 0o600 });
