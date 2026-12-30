@@ -97,6 +97,7 @@ export function onAudioStatus(listener: (unlocked: boolean, message: string) => 
 }
 
 export function unlockLocalAudio(): void {
+  if (unlocked) return;
   const AudioContextConstructor = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (AudioContextConstructor) {
     const context = new AudioContextConstructor();
@@ -109,17 +110,15 @@ export function unlockLocalAudio(): void {
       oscillator.start();
       oscillator.stop(context.currentTime + 0.01);
       unlocked = true;
-      statusListener?.(true, "Áudio liberado neste navegador.");
-      const button = document.querySelector<HTMLButtonElement>("#cic-audio-unlock-widget button");
-      if (button) button.textContent = "✓ Áudio habilitado";
+      statusListener?.(true, "Áudio liberado automaticamente neste navegador.");
       window.setTimeout(() => void context.close(), 1000);
-    }).catch(() => statusListener?.(false, "O navegador ainda bloqueou o áudio. Tente novamente."));
+    }).catch(() => statusListener?.(false, "O navegador bloqueou a reprodução automática; interaja com a mesa para liberar."));
     return;
   }
-  const probe = new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAIARKwAABCxAgAEABAAZGF0YQAAAAA=");
+  const probe = new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAABCxAgAEABAAZGF0YQAAAAA=");
   probe.muted = true;
-  void probe.play().then(() => { probe.pause(); unlocked = true; statusListener?.(true, "Áudio liberado neste navegador."); })
-    .catch(() => statusListener?.(false, "O navegador ainda bloqueou o áudio. Tente novamente."));
+  void probe.play().then(() => { probe.pause(); unlocked = true; statusListener?.(true, "Áudio liberado automaticamente neste navegador."); })
+    .catch(() => statusListener?.(false, "O navegador bloqueou a reprodução automática; interaja com a mesa para liberar."));
 }
 
 function playLocal(clip: CicatrizesAudioClip, playbackKey = clip.id, volume = clip.volume, loop = clip.loop): HTMLAudioElement | null {
@@ -220,21 +219,20 @@ export async function broadcastAudioEvent(eventKey: string, tokenId?: string): P
 export function initializeAudioPlayback(): void {
   if (initialized) return;
   initialized = true;
-  if (typeof document !== "undefined" && !document.getElementById("cic-audio-unlock-widget")) {
-    const widget = document.createElement("div");
-    widget.id = "cic-audio-unlock-widget";
-    widget.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:2147482000;display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #8d6a3d;border-radius:8px;background:rgba(20,16,13,.96);color:#ead8bc;font:12px Inter,sans-serif;box-shadow:0 5px 20px #0008";
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = "🔊 Habilitar áudio";
-    button.style.cssText = "border:1px solid #b88745;border-radius:5px;padding:7px 10px;background:#3a2919;color:#f2d29a;font-weight:700;cursor:pointer";
-    button.addEventListener("click", unlockLocalAudio);
-    const status = document.createElement("span");
-    status.id = "cic-audio-unlock-status";
-    status.textContent = "Interação inicial necessária";
-    status.style.cssText = "max-width:220px;color:#b9a98f;font-size:11px";
-    widget.append(button, status);
-    document.body.appendChild(widget);
+  // A liberação é tentada automaticamente; não há botão de confirmação.
+  // A primeira interação normal com a janela do reprodutor satisfaz a política
+  // de autoplay dos navegadores que exigem gesto do usuário.
+  if (typeof document !== "undefined") {
+    const unlockFromInteraction = () => {
+      unlockLocalAudio();
+      if (unlocked) {
+        document.removeEventListener("pointerdown", unlockFromInteraction);
+        document.removeEventListener("keydown", unlockFromInteraction);
+      }
+    };
+    document.addEventListener("pointerdown", unlockFromInteraction, { passive: true });
+    document.addEventListener("keydown", unlockFromInteraction);
+    window.addEventListener("focus", () => { if (!unlocked) unlockLocalAudio(); });
   }
   OBR.broadcast.onMessage(AUDIO_EVENT_CHANNEL, event => {
     const incoming = event.data as CicatrizesAudioEvent;
