@@ -1,5 +1,5 @@
 import OBR, { Item, buildCurve, buildImage, buildImageUpload, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
-import { AUDIO_EMITTER_META_KEY, broadcastAudioEvent, initializeAudioPlayback, loadAudioLibrary, onAudioStatus, saveAudioLibrary, stopLocalAudio, testAudioClip, updateSpatialAudio, type CicatrizesAudioClip } from "./audio-system";
+import { AUDIO_EMITTER_META_KEY, broadcastAudioEvent, initializeAudioPlayback, isAudioEnabled, loadAudioLibrary, onAudioStatus, saveAudioLibrary, setAudioEnabled, stopLocalAudio, testAudioClip, updateSpatialAudio, type CicatrizesAudioClip } from "./audio-system";
 import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, getConditionEffects, normalizeAppliedConditions, TRAUMA_TREATMENT_DAYS, type AppliedCondition, type TraumaTreatment } from "./rules-engine";
 import { normalizeMechanism, rollMechanismTest, type MechanismConfig, type MechanismAction } from "./mechanisms";
 import { initTravelCalendar } from "./travel-calendar";
@@ -2611,6 +2611,21 @@ function bindTopbarEvents() {
     url.searchParams.set("windowId", windowId);
     void OBR.modal.open({ id: windowId, url: url.toString(), width: 1420, height: 900 })
       .catch(error => console.error("[Cicatrizes] Não foi possível abrir outra janela do Mestre:", error));
+  });
+
+  const audioToggleButton = document.getElementById("btn-audio-toggle") as HTMLButtonElement | null;
+  const refreshAudioToggle = () => {
+    const enabled = isAudioEnabled();
+    if (!audioToggleButton) return;
+    audioToggleButton.textContent = enabled ? "🔊" : "🔇";
+    audioToggleButton.setAttribute("aria-pressed", String(enabled));
+    audioToggleButton.title = enabled ? "Áudio ligado — clique para silenciar neste navegador" : "Áudio desligado — clique para ouvir os sons";
+  };
+  refreshAudioToggle();
+  audioToggleButton?.addEventListener("click", () => {
+    setAudioEnabled(!isAudioEnabled());
+    refreshAudioToggle();
+    showSimpleToast(isAudioEnabled() ? "Áudio ativado" : "Áudio desativado", isAudioEnabled() ? "Você ouvirá novamente os sons da mesa." : "Todos os sons foram silenciados somente neste navegador.");
   });
 
   document.getElementById("btn-log-toggle")?.addEventListener("click", () => {
