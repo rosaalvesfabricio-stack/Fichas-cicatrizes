@@ -8056,6 +8056,13 @@ async function saveGmSheetSetting(tokenId:string, patch:Partial<CicatrizesCharac
 }
 
 function bindTabMestreEvents() {
+  const mechanismConfig = getSelectedMechanism();
+  if (mechanismConfig) {
+    const kind = document.getElementById("mechanism-kind") as HTMLSelectElement | null; if (kind) kind.value = mechanismConfig.kind;
+    const activation = document.getElementById("mechanism-activation") as HTMLSelectElement | null; if (activation) activation.value = mechanismConfig.activation;
+    const success = document.getElementById("mechanism-success-action") as HTMLSelectElement | null; if (success) success.value = mechanismConfig.successAction;
+    const failure = document.getElementById("mechanism-failure-action") as HTMLSelectElement | null; if (failure) failure.value = mechanismConfig.failureAction;
+  }
   if (playerRole !== "GM") return;
   const mechanismConfig = getSelectedMechanism();
   if (mechanismConfig) {
