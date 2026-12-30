@@ -157,12 +157,12 @@ async function loadBbcSoundCatalog(): Promise<BbcSoundRecord[]> {
   if (bbcSoundCatalog) return bbcSoundCatalog;
   const response = await fetch(BBC_SOUND_CATALOG_URL, { cache: "force-cache" });
   if (!response.ok) throw new Error("Catálogo BBC indisponível (" + response.status + ").");
-  const lines = (await response.text()).split(/\\r?\\n/);
+  const lines = (await response.text()).split(/\r?\n/);
   const records: BbcSoundRecord[] = [];
   for (const line of lines.slice(1)) {
     if (!line.trim()) continue;
     const [location, description, secs, category] = parseCsvRow(line);
-    const id = (location || "").replace(/\\.(wav|mp3|ogg)$/i, "");
+    const id = (location || "").replace(/\.(wav|mp3|ogg)$/i, "");
     if (id && description) records.push({ id, description, duration: Math.max(0, Number(secs) || 0), category: category || "BBC Sound Effects" });
   }
   bbcSoundCatalog = records; return records;
@@ -7227,7 +7227,7 @@ function updateGmButtonVisibility() {
 }
 
 function parseHpAdjustment(expression: string): { delta: number; formula: string; rolls: number[] } | null {
-  const clean = expression.replace(/\\s+/g, "").toLowerCase();
+  const clean = expression.replace(/\s+/g, "").toLowerCase();
   if (!clean) return null;
   const sign = clean.startsWith("-") ? -1 : 1;
   const unsigned = clean.startsWith("+") || clean.startsWith("-") ? clean.slice(1) : clean;
