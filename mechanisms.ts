@@ -16,7 +16,7 @@ export type MechanismConfig = {
   failureText: string;
   successAction: MechanismAction;
   failureAction: MechanismAction;
-  targetPropIds: string[];
+  targetPropIds: string[];\n  insideTokenIds: string[];
   secret: boolean;
   reusable: boolean;
   active: boolean;
@@ -46,7 +46,7 @@ export function normalizeMechanism(value: unknown): MechanismConfig | null {
     failureText: String(raw.failureText || "").slice(0,500),
     successAction: actions.includes(raw.successAction as MechanismAction) ? raw.successAction as MechanismAction : "none",
     failureAction: actions.includes(raw.failureAction as MechanismAction) ? raw.failureAction as MechanismAction : "none",
-    targetPropIds: Array.isArray(raw.targetPropIds) ? [...new Set(raw.targetPropIds.filter((id): id is string => typeof id === "string"))].slice(0,50) : [],
+    targetPropIds: Array.isArray(raw.targetPropIds) ? [...new Set(raw.targetPropIds.filter((id): id is string => typeof id === "string"))].slice(0,50) : [],\n    insideTokenIds: Array.isArray(raw.insideTokenIds) ? [...new Set(raw.insideTokenIds.filter((id): id is string => typeof id === "string"))].slice(0,200) : [],
     secret: Boolean(raw.secret),
     reusable: raw.reusable !== false,
     active: raw.active !== false,
