@@ -63,11 +63,14 @@ export async function saveAudioLibrary(next: CicatrizesAudioClip[]): Promise<voi
 }
 
 export function onAudioStatus(listener: (unlocked: boolean, message: string) => void): void {
-  statusListener = listener;
-  const message = unlocked ? "Áudio liberado neste navegador." : "Clique em Habilitar áudio para liberar a reprodução.";
-  listener(unlocked, message);
-  const status = document.getElementById("cic-audio-unlock-status");
-  if (status) status.textContent = message;
+  statusListener = (ready, message) => {
+    listener(ready, message);
+    const status = document.getElementById("cic-audio-unlock-status");
+    if (status) status.textContent = message;
+    const button = document.querySelector<HTMLButtonElement>("#cic-audio-unlock-widget button");
+    if (button) button.textContent = ready ? "✓ Áudio habilitado" : "🔊 Habilitar áudio";
+  };
+  statusListener(unlocked, unlocked ? "Áudio liberado neste navegador." : "Clique em Habilitar áudio para liberar a reprodução.");
 }
 
 export function unlockLocalAudio(): void {
