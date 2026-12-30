@@ -1190,16 +1190,13 @@ function initOwlbearSDK() {
         const url = new URL("./index.html", window.location.href);
         url.searchParams.set("tab", "mechanismos");
         url.searchParams.set("propId", prop.id);
-        await OBR.popover.open({ id: `${EXT_ID}/mechanism-popover/${prop.id}`, url: url.toString(), width: 1050, height: 1000, anchorElementId: prop.id, anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" }, transformOrigin: { horizontal: "CENTER", vertical: "TOP" } });
+        await OBR.popover.open({ id: `${EXT_ID}/mechanism-popover/${prop.id}/${crypto.randomUUID()}`, url: url.toString(), width: 1050, height: 1000, anchorElementId: prop.id, anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" }, transformOrigin: { horizontal: "CENTER", vertical: "TOP" } });
       }
     });
 
     await OBR.contextMenu.create({
       id: `${EXT_ID}/prop-chest-context-menu`,
-      icons: [
-        { icon: iconUrl, label: "Criar baú", filter: { roles: ["GM"], max: 1, every: [{ key: "layer", value: "PROP" }, { key: ["metadata", CHEST_META_KEY], value: undefined }] } },
-        { icon: iconUrl, label: "Abrir baú", filter: { max: 1, every: [{ key: "layer", value: "PROP" }, { key: ["metadata", CHEST_META_KEY], value: true }] } }
-      ],
+      icons: [{ icon: iconUrl, label: "Abrir / configurar baú", filter: { max: 1, every: [{ key: "layer", value: "PROP" }] } }],
       async onClick(context) {
         const prop = context.items.find(item => item.layer === "PROP");
         if (!prop) return;
@@ -1208,7 +1205,7 @@ function initOwlbearSDK() {
         if (!isChest) await OBR.scene.items.updateItems([prop.id], drafts => { for (const draft of drafts) { draft.metadata[CHEST_META_KEY] = true; draft.metadata[CHEST_DATA_KEY] = { itemId: prop.id, name: prop.name || "Baú", description: "", items: [], updatedAt: Date.now() }; } });
         const url = new URL("./chest.html", window.location.href);
         url.searchParams.set("itemId", prop.id);
-        await OBR.modal.open({ id: `${EXT_ID}/chest-window/${prop.id}`, url: url.toString(), width: 760, height: 820 });
+        await OBR.modal.open({ id: `${EXT_ID}/chest-window/${prop.id}/${crypto.randomUUID()}`, url: url.toString(), width: 760, height: 820 });
       }
     });
     await OBR.contextMenu.create({
