@@ -120,6 +120,7 @@ let sceneAudioEmitters: Item[] = [];
 let bbcSearchResults: BbcSoundRecord[] = [];
 let bbcSoundCatalog: BbcSoundRecord[] | null = null;
 let spatialAudioUpdateSequence = 0;
+let lastAudioEmitterSignature = "";
 type BbcSoundRecord = { id: string; description: string; duration: number; category: string };
 type EditingSavedGroupMember = { groupId: string; memberId: string; displayName: string; returnTab: "grupo" | "meus-personagens" };
 let editingSavedGroupMember: EditingSavedGroupMember | null = null;
@@ -1287,6 +1288,11 @@ function initOwlbearSDK() {
       void checkAutomaticMechanisms(items);
       void syncConditionLabels(items);
       sceneAudioEmitters = items.filter(item => item.layer === "NOTE" && item.metadata[AUDIO_EMITTER_META_KEY] !== undefined);
+      const emitterSignature = JSON.stringify(sceneAudioEmitters.map(item => [item.id, item.name, item.metadata[AUDIO_EMITTER_META_KEY]]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+      if (emitterSignature !== lastAudioEmitterSignature) {
+        lastAudioEmitterSignature = emitterSignature;
+        if (currentTab === "mestre") renderTabContent();
+      }
       void refreshSpatialAudio(items);
       const characterItems = items.filter((item) => item.layer === "CHARACTER");
       // Inclui permissões na assinatura: todos os clientes reavaliam o acesso quando o Mestre concede ou revoga um jogador.
@@ -1306,6 +1312,8 @@ function initOwlbearSDK() {
     // Também cobre tokens que já estavam na sala antes de abrir a extensão.
     const initialSceneItems = await OBR.scene.items.getItems();
     sceneAudioEmitters = initialSceneItems.filter(item => item.layer === "NOTE" && item.metadata[AUDIO_EMITTER_META_KEY] !== undefined);
+    lastAudioEmitterSignature = JSON.stringify(sceneAudioEmitters.map(item => [item.id, item.name, item.metadata[AUDIO_EMITTER_META_KEY]]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+    if (currentTab === "mestre") renderTabContent();
     void refreshSpatialAudio(initialSceneItems);
     const initialTokens = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
     await ensureCharacterSheets(initialTokens);
