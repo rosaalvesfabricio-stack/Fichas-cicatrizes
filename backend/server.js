@@ -47,88 +47,8 @@ function cleanText(value, fallback, maxLength = 180) {
 }
 
 
-// Imported session media is stored only on a configured persistent volume.
-const MEDIA_MAX_BYTES = 200 * 1024 * 1024;
-const MEDIA_MIME_TYPES = new Set([
-  "image/jpeg", "image/png", "image/gif", "image/webp", "image/avif",
-  "audio/mpeg", "audio/mp4", "audio/ogg", "audio/wav", "audio/webm",
-  "video/mp4", "video/webm", "video/ogg", "video/quicktime"
-]);
-const mediaUploadBuckets = new Map();
-app.post("/api/media", express.raw({ type: "application/octet-stream", limit: "200mb" }), async (req, res) => {
-  // Acesso sem chave: a biblioteca da sala precisa permitir upload pelo Mestre
-  // sem expor um segredo no navegador. Limitação por IP reduz abuso básico.
-  const now = Date.now();
-  const ip = req.ip || req.socket.remoteAddress || "unknown";
-  const bucket = mediaUploadBuckets.get(ip) || { count: 0, resetAt: now + 60 * 60 * 1000 };
-  if (now > bucket.resetAt) { bucket.count = 0; bucket.resetAt = now + 60 * 60 * 1000; }
-  bucket.count += 1;
-  mediaUploadBuckets.set(ip, bucket);
-  if (bucket.count > 20) return res.status(429).json({ error: "Limite de 20 arquivos por hora atingido para este endereço." });
-  if (!MEDIA_STORAGE_DIR) return res.status(503).json({ error: "Armazenamento persistente não configurado no backend (MEDIA_STORAGE_DIR)." });
-  if (!Buffer.isBuffer(req.body) || req.body.length === 0) return res.status(400).json({ error: "Arquivo vazio." });
-  if (req.body.length > MEDIA_MAX_BYTES) return res.status(413).json({ error: "Arquivo acima de 200 MB." });
-  const mime = String(req.headers["x-media-type"] || "").toLowerCase().split(";")[0].trim();
-  if (!MEDIA_MIME_TYPES.has(mime)) return res.status(415).json({ error: "Formato de mídia não permitido." });
-  try {
-    await fs.mkdir(MEDIA_STORAGE_DIR, { recursive: true });
-    const id = crypto.randomBytes(24).toString("hex");
-    const extByMime = { "image/jpeg":".jpg", "image/png":".png", "image/gif":".gif", "image/webp":".webp", "image/avif":".avif", "audio/mpeg":".mp3", "audio/mp4":".m4a", "audio/ogg":".ogg", "audio/wav":".wav", "audio/webm":".weba", "video/mp4":".mp4", "video/webm":".webm", "video/ogg":".ogv", "video/quicktime":".mov" };
-    const filename = id + (extByMime[mime] || "");
-    await fs.writeFile(path.join(MEDIA_STORAGE_DIR, filename), req.body, { flag: "wx" });
-    return res.status(201).json({ id, url: "/api/media/" + id, mime, size: req.body.length });
-  } catch (error) {
-    console.error("[media] upload failed", error);
-    return res.status(500).json({ error: "Não foi possível armazenar a mídia." });
-  }
-});
-function mediaSignature(id, expires) {
-  return crypto.createHmac("sha256", BESTIARY_UPLOAD_KEY).update(id + "." + expires).digest("hex");
-}
-app.post("/api/media/:id/present", (req, res) => {
-  if (!MEDIA_STORAGE_DIR || !/^[a-f0-9]{48}$/.test(req.params.id)) return res.sendStatus(404);
-  // O ID aleatório de 192 bits funciona como referência não enumerável.
-  return res.json({ url: "/api/media/" + req.params.id });
-});
-app.get("/api/media/:id", async (req, res) => {
-  if (!MEDIA_STORAGE_DIR || !/^[a-f0-9]{48}$/.test(req.params.id)) return res.sendStatus(404);
-  const hasSignedAccess = req.query.expires !== undefined || req.query.sig !== undefined;
-  if (hasSignedAccess) {
-    const expires = Number(req.query.expires);
-    const signature = String(req.query.sig || "");
-    const expected = mediaSignature(req.params.id, expires);
-    const suppliedBuffer = Buffer.from(signature);
-    const expectedBuffer = Buffer.from(expected);
-    if (!Number.isFinite(expires) || expires < Math.floor(Date.now() / 1000) || suppliedBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(suppliedBuffer, expectedBuffer)) return res.sendStatus(403);
-  }
-  try {
-    const entries = await fs.readdir(MEDIA_STORAGE_DIR);
-    const filename = entries.find(name => name.startsWith(req.params.id + "."));
-    if (!filename) return res.sendStatus(404);
-    const fullPath = path.join(MEDIA_STORAGE_DIR, filename);
-    const stat = await fs.stat(fullPath);
-    const range = req.headers.range;
-    const mime = filename.endsWith(".jpg") ? "image/jpeg" : filename.endsWith(".png") ? "image/png" : filename.endsWith(".gif") ? "image/gif" : filename.endsWith(".webp") ? "image/webp" : filename.endsWith(".avif") ? "image/avif" : filename.endsWith(".mp3") ? "audio/mpeg" : filename.endsWith(".m4a") ? "audio/mp4" : filename.endsWith(".ogg") ? "application/ogg" : filename.endsWith(".wav") ? "audio/wav" : filename.endsWith(".weba") ? "audio/webm" : filename.endsWith(".mp4") ? "video/mp4" : filename.endsWith(".webm") ? "video/webm" : filename.endsWith(".ogv") ? "video/ogg" : "video/quicktime";
-    res.setHeader("Content-Type", mime);
-    res.setHeader("Accept-Ranges", "bytes");
-    res.setHeader("Cache-Control", "private, max-age=3600");
-    if (range) {
-      const match = /^bytes=(\d*)-(\d*)$/.exec(range);
-      if (!match) return res.status(416).end();
-      const start = match[1] ? Number(match[1]) : 0;
-      const end = match[2] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1;
-      if (start > end || start >= stat.size) return res.status(416).end();
-      res.status(206).setHeader("Content-Range", `bytes ${start}-${end}/${stat.size}`);
-      res.setHeader("Content-Length", end - start + 1);
-      return res.send(await fs.readFile(fullPath).then(buffer => buffer.subarray(start, end + 1)));
-    }
-    res.setHeader("Content-Length", stat.size);
-    return res.sendFile(fullPath);
-  } catch { return res.sendStatus(404); }
-});
-
 app.get("/health", (_req, res) => {
-  res.json({ status: "ok", discordConfigured: Boolean(DISCORD_WEBHOOK_URL), bestiaryConfigured: Boolean(GITHUB_TOKEN && BESTIARY_UPLOAD_KEY), mediaConfigured: Boolean(MEDIA_STORAGE_DIR && BESTIARY_UPLOAD_KEY) });
+  res.json({ status: "ok", discordConfigured: Boolean(DISCORD_WEBHOOK_URL), bestiaryConfigured: Boolean(GITHUB_TOKEN && BESTIARY_UPLOAD_KEY), mediaConfigured: false });
 });
 
 function githubHeaders() {
