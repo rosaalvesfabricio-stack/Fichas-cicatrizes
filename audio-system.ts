@@ -148,7 +148,6 @@ export function updateSpatialAudio(emitters: SpatialAudioEmitter[]): void {
     const clip = library.find(item => item.id === emitter.clipId && item.enabled);
     if (!clip || emitter.range <= 0 || emitter.distance > emitter.range) continue;
     const key = `emitter:${emitter.id}`;
-    currentInside.add(key);
     const fadeStart = Math.max(0, Math.min(emitter.range, emitter.fadeStart));
     const attenuation = emitter.distance <= fadeStart
       ? 1
@@ -156,9 +155,11 @@ export function updateSpatialAudio(emitters: SpatialAudioEmitter[]): void {
     const targetVolume = Math.max(0, Math.min(1, clip.volume * emitter.volume * attenuation));
     const currentAudio = activeAudio.get(key);
     if (currentAudio) {
+      currentInside.add(key);
       currentAudio.volume = targetVolume;
     } else if (clip.loop || !spatialInside.has(key)) {
-      playLocal(clip, key, targetVolume, clip.loop);
+      const started = playLocal(clip, key, targetVolume, clip.loop);
+      if (started) currentInside.add(key);
     }
   }
   for (const key of spatialInside) {
