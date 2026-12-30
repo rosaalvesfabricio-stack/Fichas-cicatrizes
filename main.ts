@@ -2418,6 +2418,7 @@ function bindTopbarEvents() {
 
   const modal = document.getElementById("settings-modal");
   const urlInput = document.getElementById("discord-backend-url") as HTMLInputElement | null;
+  const webhookInput = document.getElementById("discord-webhook-url") as HTMLInputElement | null;
   const bestiaryKeyInput = document.getElementById("bestiary-upload-key") as HTMLInputElement | null;
   document.getElementById("btn-close-sheet")?.addEventListener("click", () => {
     if (!obrReady) return;
@@ -2431,6 +2432,7 @@ function bindTopbarEvents() {
 
   document.getElementById("btn-settings")?.addEventListener("click", () => {
     if (urlInput) urlInput.value = localStorage.getItem(STORAGE_BACKEND_URL) || "";
+    if (webhookInput) webhookInput.value = localStorage.getItem(STORAGE_DISCORD_WEBHOOK) || "";
     if (bestiaryKeyInput) bestiaryKeyInput.value = localStorage.getItem(STORAGE_BESTIARY_UPLOAD_KEY) || "";
     modal?.classList.remove("hidden");
   });
@@ -2441,9 +2443,10 @@ function bindTopbarEvents() {
     if (urlInput) {
       const backendUrl = urlInput.value.trim().replace(/\/$/, "");
       localStorage.setItem(STORAGE_BACKEND_URL, backendUrl);
+      if (webhookInput) localStorage.setItem(STORAGE_DISCORD_WEBHOOK, webhookInput.value.trim());
       if (bestiaryKeyInput) localStorage.setItem(STORAGE_BESTIARY_UPLOAD_KEY, bestiaryKeyInput.value.trim());
       if (obrReady && playerRole === "GM" && backendUrl) void OBR.room.setMetadata({ [ROOM_BACKEND_URL_KEY]: backendUrl }).catch(error => console.warn("[Cicatrizes] Falha ao compartilhar backend:", error));
-      showSimpleToast("Integração Salva", "Endereço do backend e chave do bestiário atualizados neste navegador.");
+      showSimpleToast("Integração Salva", "Webhook do Discord, backend de backups e chave do bestiário atualizados neste navegador.");
       githubStatusCheckKey = "";
       void refreshGithubSaveStatus();
       if (currentTab === "bestiary") void loadDynamicBestiaryOptions();
@@ -2452,46 +2455,16 @@ function bindTopbarEvents() {
   });
   document.getElementById("btn-test-backend")?.addEventListener("click", async () => {
     const resEl = document.getElementById("backend-test-result");
-    const targetUrl = (urlInput?.value || "").trim().replace(/\/$/, "");
-    if (!targetUrl) {
-      if (resEl) resEl.textContent = "Informe a URL do serviço no Render primeiro.";
-      return;
-    }
-    if (resEl) resEl.textContent = "Verificando backend e enviando uma mensagem real de teste ao Discord...";
+    const webhook = (webhookInput?.value || "").trim();
+    if (!/^https:\/\/discord\.com\/api\/webhooks\/\d+\/[A-Za-z0-9._-]+(?:\?.*)?$/.test(webhook)) { if (resEl) resEl.textContent = "Informe um webhook válido do Discord."; return; }
+    if (resEl) resEl.textContent = "Enviando mensagem de teste diretamente ao Discord...";
     try {
-      // Salva o endereço testado no navegador do Mestre e compartilha com a sala.
-      localStorage.setItem(STORAGE_BACKEND_URL, targetUrl);
-      if (obrReady && playerRole === "GM") {
-        void OBR.room.setMetadata({ [ROOM_BACKEND_URL_KEY]: targetUrl }).catch(error => console.warn("[Cicatrizes] Falha ao compartilhar backend:", error));
-      }
-      const healthResponse = await fetch(`${targetUrl}/health`);
-      const health = await healthResponse.json();
-      if (!healthResponse.ok || health.status !== "ok") throw new Error("O backend não respondeu corretamente ao teste de saúde.");
-      if (!health.discordConfigured) throw new Error("O Render não possui DISCORD_WEBHOOK_URL configurado.");
-
-      const testEntry: RollLogEntry = {
-        id: `discord_test_${Date.now()}`,
-        timestamp: new Date().toLocaleTimeString("pt-BR"),
-        characterName: "Integração Cicatrizes",
-        playerName: playerName || "Mestre",
-        label: "Teste de conexão com Discord",
-        formula: "1d100",
-        total: 42,
-        rolls: [42]
-      };
-      const discordResponse = await fetch(`${targetUrl}/api/roll`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(testEntry)
-      });
-      const discordResult = await discordResponse.json().catch(() => ({})) as { ok?: boolean; error?: string };
-      if (!discordResponse.ok || !discordResult.ok) throw new Error(discordResult.error || `Falha no envio ao Discord (HTTP ${discordResponse.status}).`);
-      if (resEl) resEl.textContent = "Sucesso! Uma mensagem de teste foi enviada ao canal do Discord. O endereço também foi salvo neste navegador.";
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Falha inesperada no teste.";
-      console.error("[Cicatrizes] Teste da integração Discord falhou:", error);
-      if (resEl) resEl.textContent = "Falha: " + message;
-    }
+      localStorage.setItem(STORAGE_DISCORD_WEBHOOK, webhook);
+      const testEntry = { id: "discord_test_" + Date.now(), timestamp: new Date().toLocaleTimeString("pt-BR"), characterName: "Integração Cicatrizes", playerName: playerName || "Mestre", label: "Teste de conexão com Discord", formula: "1d100", total: 42, rolls: [42] } as RollLogEntry;
+      const response = await fetch(webhook + (webhook.includes("?") ? "&" : "?") + "wait=true", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(buildDiscordPayload(testEntry)) });
+      if (!response.ok) throw new Error("Discord respondeu HTTP " + response.status + ". Verifique o webhook e os limites do canal.");
+      if (resEl) resEl.textContent = "Sucesso! Mensagem de teste enviada diretamente ao Discord. O webhook foi salvo apenas neste navegador.";
+    } catch (error) { const message = error instanceof Error ? error.message : "Falha inesperada no teste."; console.error("[Cicatrizes] Teste direto do Discord falhou:", error); if (resEl) resEl.textContent = "Falha: " + message; }
   });
 }
 
