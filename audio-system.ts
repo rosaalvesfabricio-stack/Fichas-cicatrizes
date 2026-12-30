@@ -38,6 +38,18 @@ export type SpatialAudioEmitter = {
 const playedEvents = new Map<string, number>();
 const activeAudio = new Map<string, HTMLAudioElement>();
 const spatialInside = new Set<string>();
+const AUDIO_ENABLED_STORAGE_KEY = "cicatrizes_audio_enabled_v1";
+let audioEnabled = (() => {
+  try { return localStorage.getItem(AUDIO_ENABLED_STORAGE_KEY) !== "false"; }
+  catch { return true; }
+})();
+export function isAudioEnabled(): boolean { return audioEnabled; }
+export function setAudioEnabled(enabled: boolean): void {
+  audioEnabled = enabled;
+  try { localStorage.setItem(AUDIO_ENABLED_STORAGE_KEY, enabled ? "true" : "false"); } catch { /* armazenamento indisponível */ }
+  if (!enabled) stopLocalAudio();
+}
+
 let library: CicatrizesAudioClip[] = [];
 let unlocked = false;
 let initialized = false;
@@ -111,6 +123,7 @@ export function unlockLocalAudio(): void {
 }
 
 function playLocal(clip: CicatrizesAudioClip, playbackKey = clip.id, volume = clip.volume, loop = clip.loop): HTMLAudioElement | null {
+  if (!audioEnabled) return null;
   if (!unlocked) {
     statusListener?.(false, "Interaja com Habilitar áudio antes de reproduzir sons.");
     return null;
@@ -143,6 +156,7 @@ export function testAudioClip(clipId: string): void {
 }
 
 export function updateSpatialAudio(emitters: SpatialAudioEmitter[]): void {
+  if (!audioEnabled) { stopLocalAudio(); return; }
   const currentInside = new Set<string>();
   for (const emitter of emitters) {
     const clip = library.find(item => item.id === emitter.clipId && item.enabled);
@@ -225,6 +239,7 @@ export function initializeAudioPlayback(): void {
   OBR.broadcast.onMessage(AUDIO_EVENT_CHANNEL, event => {
     const incoming = event.data as CicatrizesAudioEvent;
     if (!incoming || typeof incoming.id !== "string" || playedEvents.has(incoming.id)) return;
+    if (!audioEnabled) return;
     playedEvents.set(incoming.id, Date.now());
     if (playedEvents.size > 300) {
       const oldest = [...playedEvents.entries()].sort((a, b) => a[1] - b[1]).slice(0, 100);
