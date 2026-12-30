@@ -2298,12 +2298,11 @@ async function notifyScarTrigger(targetName: string, targetPlayer: string, appli
     id: `scar_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     timestamp: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
     characterName: targetName || "Personagem",
-    playerName: "Mestre",
+    playerName: targetPlayer || "Jogador",
     label: "GATILHO DE CICATRIZ",
     formula: `${reason === "failed-test" ? "Falha em teste que causa Cicatriz" : "Dano após todas as reduções"} • limiar ${Math.ceil(hpMax * 2 / 3)} PV`,
     total: appliedDamage,
-    rolls: [],
-    outcome: "FALHA"
+    rolls: []
   };
   showSimpleToast("Gatilho de Cicatriz", `${targetName}: o Mestre deve determinar Ferimento ou Desmembramento.`);
   if (obrReady) {
@@ -7917,6 +7916,7 @@ async function activateMechanism(propId: string) {
 
 async function checkAutomaticMechanisms(items: Item[]) {
   if (playerRole !== "GM" || !obrReady) return;
+  sceneProps = items.filter(item => item.layer === "PROP");
   const tokens = items.filter(item => item.layer === "CHARACTER");
   for (const prop of items.filter(item => item.layer === "PROP")) {
     const config = normalizeMechanism(prop.metadata[PROP_MECHANISM_KEY]);
