@@ -1,5 +1,5 @@
 import OBR, { Item, buildCurve, buildImage, buildImageUpload, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
-import { OFFICIAL_CONDITIONS, consolidateConditions, normalizeAppliedConditions, type AppliedCondition } from "./rules-engine";
+import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, normalizeAppliedConditions, type AppliedCondition } from "./rules-engine";
 import { initTravelCalendar } from "./travel-calendar";
 import {
   CatalogItem,
@@ -57,6 +57,7 @@ const DEATH_MARKER_META_KEY = `${EXT_ID}/death-marker`;
 const COMBAT_META_KEY = `${EXT_ID}/combat`;
 const ROOM_COMBAT_TURN_KEY = `${EXT_ID}/combat-turn-state`;
 const TOKEN_CONDITIONS_KEY = `${EXT_ID}/conditions`;
+const TOKEN_SCAR_STATE_KEY = `${EXT_ID}/scar-trigger-state`;
 const TOKEN_GROUP_KEY = `${EXT_ID}/in-group`;
 const ROOM_SAVED_GROUPS_KEY = `${EXT_ID}/saved-groups`;
 const ROOM_MEDIA_LIBRARY_KEY = `${EXT_ID}/media-library`;
@@ -2238,7 +2239,47 @@ function showSimpleToast(title: string, msg: string) {
   window.setTimeout(() => toast.classList.add("hidden"), 3200);
 }
 
-function updateLogBadge() {
+
+function evaluateAndMarkScarTrigger(item: Item, sheet: CicatrizesCharacter, appliedDamage: number) {
+  const hpMax = calculateDerivedStats(sheet).hpMax;
+  const inCombat = combatTurnState.active && item.metadata[COMBAT_META_KEY] !== undefined;
+  const previous = (item.metadata[TOKEN_SCAR_STATE_KEY] || {}) as { sceneTriggered?: boolean; combatTriggered?: boolean };
+  const blocked = inCombat ? Boolean(previous.combatTriggered) : Boolean(previous.sceneTriggered);
+  const result = evaluateScarTrigger({ damageAfterReduction: appliedDamage, maxHp: hpMax, alreadyTriggeredThisSceneOrCombat: blocked });
+  if (!result.triggered) return null;
+  item.metadata[TOKEN_SCAR_STATE_KEY] = inCombat
+    ? { ...previous, combatTriggered: true, lastTriggeredAt: Date.now() }
+    : { ...previous, sceneTriggered: true, lastTriggeredAt: Date.now() };
+  return { hpMax, threshold: result.threshold, reason: result.reason };
+}
+
+async function notifyScarTrigger(targetName: string, appliedDamage: number, hpMax: number, reason: string) {
+  const entry: RollLogEntry = {
+    id: `scar_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    timestamp: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+    characterName: targetName || "Personagem",
+    playerName: "Mestre",
+    label: "GATILHO DE CICATRIZ",
+    formula: `${reason === "failed-test" ? "Falha em teste que causa Cicatriz" : "Dano após todas as reduções"} • limiar ${Math.ceil(hpMax * 2 / 3)} PV`,
+    total: appliedDamage,
+    rolls: [],
+    outcome: "FALHA"
+  };
+  showSimpleToast("Gatilho de Cicatriz", `${targetName}: o Mestre deve determinar Ferimento ou Desmembramento.`);
+  if (obrReady) {
+    try {
+      await OBR.broadcast.sendMessage(BROADCAST_CHANNEL, entry);
+      const latest = await OBR.room.getMetadata();
+      const current = Array.isArray(latest[ROOM_LOG_KEY]) ? latest[ROOM_LOG_KEY] as RollLogEntry[] : [];
+      await OBR.room.setMetadata({ [ROOM_LOG_KEY]: [entry, ...current].slice(0, 25) });
+    } catch (error) { console.warn("[Cicatrizes] Falha ao sincronizar gatilho:", error); }
+  }
+  if (playerRole === "GM" && acquireDiscordRelay()) {
+    rememberDiscordForwardedRoll(entry.id);
+    void sendRollToDiscord(entry);
+  }
+}
+\nfunction updateLogBadge() {
   const badge = document.getElementById("log-badge");
   if (badge) badge.textContent = String(rollLog.length);
 }
