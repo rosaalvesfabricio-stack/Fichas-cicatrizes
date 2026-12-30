@@ -1,4 +1,5 @@
 import OBR, { Item, buildCurve, buildImage, buildImageUpload, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
+import { broadcastAudioEvent, initializeAudioPlayback, loadAudioLibrary, onAudioStatus, saveAudioLibrary, stopLocalAudio, unlockLocalAudio, type CicatrizesAudioClip } from "./audio-system";
 import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, getConditionEffects, normalizeAppliedConditions, TRAUMA_TREATMENT_DAYS, type AppliedCondition, type TraumaTreatment } from "./rules-engine";
 import { normalizeMechanism, rollMechanismTest, type MechanismConfig, type MechanismAction } from "./mechanisms";
 import { initTravelCalendar } from "./travel-calendar";
@@ -123,6 +124,7 @@ let roomMediaPresentation: MediaPresentation | null = null;
 let roomPlayers: Array<{ id: string; name: string }> = [];
 let primarySheetAssignments: Record<string,string> = {};
 let selectedSavedGroupId = "";
+let audioLibrary: CicatrizesAudioClip[] = [];
 type EditingSavedGroupMember = { groupId: string; memberId: string; displayName: string; returnTab: "grupo" | "meus-personagens" };
 let editingSavedGroupMember: EditingSavedGroupMember | null = null;
 let savedGroupBackupTimer: number | null = null;
@@ -1428,12 +1430,12 @@ async function stopCombatTurns() {
 }
 
 async function addCombatCondition(tokenId: string) {
-  if (playerRole !== "GM") return;
   const token = sceneTokens.find(t => t.id === tokenId);
-  if (!token) return;
-  const select = document.querySelector<HTMLSelectElement>('[data-condition-name="' + tokenId + '"]');
-  const durationInput = document.querySelector<HTMLInputElement>('[data-condition-duration="' + tokenId + '"]');
-  const levelInput = document.querySelector<HTMLInputElement>('[data-condition-level="' + tokenId + '"]');
+  if (!token || (playerRole !== "GM" && !canAccessCharacterSheet(token.sheet, token.ownerId, token.editAccessIds))) return;
+  const fromSheet = tokenId === activeTokenId;
+  const select = document.querySelector<HTMLSelectElement>(fromSheet ? "#sheet-condition-name" : '[data-condition-name="' + tokenId + '"]');
+  const durationInput = document.querySelector<HTMLInputElement>(fromSheet ? "#sheet-condition-duration" : '[data-condition-duration="' + tokenId + '"]');
+  const levelInput = document.querySelector<HTMLInputElement>(fromSheet ? "#sheet-condition-level" : '[data-condition-level="' + tokenId + '"]');
   let name = "";
   let emoji = "✦";
   const preset = CONDITION_PRESETS.find(c => c.name === select?.value);
@@ -1443,8 +1445,9 @@ async function addCombatCondition(tokenId: string) {
   const duration = Math.max(1, Math.min(99, Number(durationInput?.value) || 1));
   const definition = OFFICIAL_CONDITIONS.find(condition => condition.name === name);
   const level = Math.max(1, Math.min(definition?.maxLevel || 1, Number(levelInput?.value) || 1));
-  const customEffects = definition ? undefined : (window.prompt("Efeitos da condição personalizada (sem alterar atributos-base):") || "").split("\n").map(value => value.trim()).filter(Boolean).slice(0,12);
-  const conditions = consolidateConditions([...(token.conditions || []), { id: "cond_" + Date.now() + "_" + Math.random().toString(36).slice(2,7), definitionId: definition?.id || "custom", name, emoji, level, remainingTurns: duration, createdAt: Date.now(), ...(customEffects?.length ? { customEffects } : {}) }]);
+  const effectsInput = fromSheet ? document.getElementById("sheet-condition-effects") as HTMLTextAreaElement | null : null;
+  const customEffects = definition ? undefined : (effectsInput?.value || "").split("\n").map(value => value.trim()).filter(Boolean).slice(0,12);
+  const conditions = consolidateConditions([...(token.conditions || []), { id: "cond_" + Date.now() + "_" + Math.random().toString(36).slice(2,7), definitionId: definition?.id || "custom", name, emoji, level, remainingTurns: duration === 0 ? null : duration, createdAt: Date.now(), ...(customEffects?.length ? { customEffects } : {}) }]);
   await OBR.scene.items.updateItems([tokenId], items => {
     for (const item of items) item.metadata[TOKEN_CONDITIONS_KEY] = conditions;
   });
@@ -1454,7 +1457,8 @@ async function addCombatCondition(tokenId: string) {
 }
 
 async function removeCombatCondition(tokenId: string, conditionId: string) {
-  if (playerRole !== "GM") return;
+  const token = sceneTokens.find(item => item.id === tokenId);
+  if (!token || (playerRole !== "GM" && !canAccessCharacterSheet(token.sheet, token.ownerId, token.editAccessIds))) return;
   await OBR.scene.items.updateItems([tokenId], items => {
     for (const item of items) {
       const current = Array.isArray(item.metadata[TOKEN_CONDITIONS_KEY]) ? item.metadata[TOKEN_CONDITIONS_KEY] as CombatCondition[] : [];
@@ -3799,6 +3803,20 @@ function renderCombatActionCatalogBox(): string {
   const combatCatalogBox = renderCombatActionCatalogBox();
 
 
+function renderSheetConditionsPanel(): string {
+  const token = sceneTokens.find(item => item.id === activeTokenId);
+  const canEdit = Boolean(token && (playerRole === "GM" || canAccessCharacterSheet(token.sheet, token.ownerId, token.editAccessIds)));
+  const active = token?.conditions || [];
+  const options = OFFICIAL_CONDITIONS.map(item => `<option value="${escapeHtml(item.name)}">${escapeHtml(item.emoji)} ${escapeHtml(item.name)} (até nível ${item.maxLevel})</option>`).join("");
+  const rows = active.map(condition => {
+    const effects = getConditionEffects(condition)?.effects || condition.customEffects || [];
+    return `<article class="list-card"><div class="panel-header"><strong>${escapeHtml(condition.emoji)} ${escapeHtml(condition.name)} · Nível ${condition.level}</strong><button type="button" class="btn-danger-mini" data-remove-condition="${escapeHtml(token?.id || "")}:${escapeHtml(condition.id)}" ${canEdit ? "" : "disabled"}>Remover</button></div><p class="section-sub">${condition.remainingTurns === null ? "Duração manual" : condition.remainingTurns + " turno(s) restante(s)"}</p><ul>${effects.map(effect => `<li>${escapeHtml(effect)}</li>`).join("") || "<li>Condição personalizada: sem efeito mecânico automático.</li>"}</ul></article>`;
+  }).join("");
+  return `<section class="panel-card condition-manager"><div class="panel-header"><div><h3 class="section-title">CONDIÇÕES ATIVAS</h3><p class="section-sub">${token ? "Token: " + escapeHtml(token.name) : "Nenhum token ativo."} · Catálogo oficial do sistema.</p></div></div>
+  ${canEdit ? `<div class="grid-3"><label class="field-group"><span>CONDIÇÃO</span><select id="sheet-condition-name"><option value="">Selecione…</option>${options}<option value="Sangrando">🩸 Sangrando (personalizada)</option><option value="Caído">⬇ Caído (personalizada)</option><option value="custom">Outra personalizada…</option></select></label><label class="field-group"><span>NÍVEL</span><input id="sheet-condition-level" type="number" min="1" max="6" value="1"/></label><label class="field-group"><span>DURAÇÃO (TURNOS; 0 = MANUAL)</span><input id="sheet-condition-duration" type="number" min="0" max="99" value="1"/></label></div><label class="field-group"><span>EFEITOS PERSONALIZADOS (OPCIONAL)</span><textarea id="sheet-condition-effects" rows="2" placeholder="Descrição definida pelo Mestre; não altera regras automaticamente."></textarea></label><button id="btn-sheet-add-condition" type="button" class="btn btn-amber">＋ Aplicar condição</button>` : '<p class="section-sub">Sem permissão de edição para este token.</p>'}
+  <div class="derived-list">${rows || '<p class="section-sub">Nenhuma condição ativa.</p>'}</div></section>`;
+}
+
 function renderTabCombate(): string {
   const stats = calculateDerivedStats(character);
 
@@ -4000,10 +4018,7 @@ function renderTabCombate(): string {
         </div>
       </div>
 
-      <div class="field-group" style="margin-bottom: 12px;">
-        <label>CONDIÇÕES ATIVAS EM COMBATE (Amedrontado, Sangrando, Queimado, Exaustão, Morrendo...)</label>
-        <input id="c-conditions" type="text" value="${escapeHtml(character.conditions)}" placeholder="Ex: Sangrando 1, Amedrontado 1" />
-      </div>
+      ${renderSheetConditionsPanel()}
 
       <div class="item-list">
         ${scarsHtml || `<p class="section-sub">Nenhuma cicatriz permanente registrada neste mercenário.</p>`}
@@ -4045,6 +4060,8 @@ function rollWeaponDamage(expression: string, source: CicatrizesCharacter): { to
 }
 
 function bindTabCombateEvents() {
+  document.getElementById("btn-sheet-add-condition")?.addEventListener("click", () => { if (activeTokenId) void addCombatCondition(activeTokenId); });
+  document.querySelectorAll<HTMLButtonElement>("[data-remove-condition]").forEach(button => button.addEventListener("click", () => { const [tokenId, conditionId] = (button.dataset.removeCondition || "").split(":"); if (tokenId && conditionId) void removeCombatCondition(tokenId, conditionId); }));
   const wSelect = document.getElementById("atk-weapon-select") as HTMLSelectElement | null;
   const skillInp = document.getElementById("atk-skill-val") as HTMLInputElement | null;
   const targetSelect = document.getElementById("atk-target-token") as HTMLSelectElement | null;
@@ -4120,6 +4137,7 @@ function bindTabCombateEvents() {
     lastAttackOutcome = outcome;
     lastAttackTargetId = targetSelect?.value || "";
     if (damageButton) damageButton.disabled = !["CRÍTICO", "ÓTIMO", "SUCESSO"].includes(outcome);
+    void broadcastAudioEvent("attack", activeTokenId || undefined);
     triggerRoll({
       label: automaticHit ? "Ataque em área (acerto automático 100%)" : `Ataque (Chance ${chanceFinal}%)`,
       formula: automaticHit
