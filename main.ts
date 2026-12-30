@@ -2172,6 +2172,10 @@ async function sendRollToDiscord(entry: RollLogEntry): Promise<boolean> {
   try { writeDiscordQueue(queue); } catch (error) { console.error("[Cicatrizes] Não foi possível guardar a rolagem pendente:", error); showSimpleToast("Fila indisponível", "A rolagem ocorreu na mesa, mas não foi possível salvar o envio pendente."); return false; }
   void processDirectDiscordQueue(); return true;
 }
+
+// Retoma envios que ficaram pendentes no armazenamento local após recarregar a extensão.
+if (localStorage.getItem(STORAGE_DISCORD_WEBHOOK)) void processDirectDiscordQueue();
+
 function rollD100Check(
   label: string,
   targetValue: number,
