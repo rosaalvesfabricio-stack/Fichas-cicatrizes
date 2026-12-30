@@ -1,5 +1,6 @@
 import OBR, { Item, buildCurve, buildImage, buildImageUpload, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
 import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, normalizeAppliedConditions, type AppliedCondition } from "./rules-engine";
+import { normalizeMechanism, rollMechanismTest, type MechanismConfig, type MechanismAction } from "./mechanisms";
 import { initTravelCalendar } from "./travel-calendar";
 import {
   CatalogItem,
@@ -58,6 +59,7 @@ const COMBAT_META_KEY = `${EXT_ID}/combat`;
 const ROOM_COMBAT_TURN_KEY = `${EXT_ID}/combat-turn-state`;
 const TOKEN_CONDITIONS_KEY = `${EXT_ID}/conditions`;
 const TOKEN_SCAR_STATE_KEY = `${EXT_ID}/scar-trigger-state`;
+const PROP_MECHANISM_KEY = `${EXT_ID}/mechanism`;
 const TOKEN_GROUP_KEY = `${EXT_ID}/in-group`;
 const ROOM_SAVED_GROUPS_KEY = `${EXT_ID}/saved-groups`;
 const ROOM_MEDIA_LIBRARY_KEY = `${EXT_ID}/media-library`;
@@ -101,6 +103,8 @@ let currentTab: TabId = "base";
 let character: CicatrizesCharacter = loadLocalSheet();
 let activeTokenId: string | null = null;
 let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; inBattle: boolean; inGroup: boolean; ownerId?: string; editAccessIds?: string[]; sheet?: CicatrizesCharacter; conditions?: CombatCondition[] }> = [];
+let sceneProps: Item[] = [];
+let selectedMechanismPropId = "";
 type CombatCondition = AppliedCondition;
 type CombatTurnState = { active: boolean; round: number; groupIndex: number; groups: string[][]; updatedAt: number };
 type SavedGroupRoster = { id: string; name: string; createdAt: number; updatedAt: number; members: Item[] };
@@ -1147,6 +1151,7 @@ function initOwlbearSDK() {
       });
 
       void enforceTurnMovement(items);
+      void checkAutomaticMechanisms(items);
       void syncConditionLabels(items);
       const characterItems = items.filter((item) => item.layer === "CHARACTER");
       // Inclui permissões na assinatura: todos os clientes reavaliam o acesso quando o Mestre concede ou revoga um jogador.
@@ -1789,6 +1794,8 @@ async function refreshSceneTokens() {
   if (!obrReady) return;
   try {
     const items = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
+    sceneProps = await OBR.scene.items.getItems((item: Item) => item.layer === "PROP");
+    if (!selectedMechanismPropId || !sceneProps.some(item => item.id === selectedMechanismPropId)) selectedMechanismPropId = sceneProps[0]?.id || "";
     sceneTokens = items.map((item) => {
       const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
       return {
@@ -7788,6 +7795,105 @@ async function importBestiaryEnemy() {
   }
 }
 
+
+function renderMechanismEditor(): string {
+  const prop = sceneProps.find(item => item.id === selectedMechanismPropId);
+  const config = prop ? normalizeMechanism(prop.metadata[PROP_MECHANISM_KEY]) : null;
+  const props = sceneProps.map(item => '<option value="' + escapeHtml(item.id) + '"' + (item.id === selectedMechanismPropId ? ' selected' : '') + '>' + escapeHtml(item.name || item.id) + '</option>').join('');
+  const targets = sceneProps.filter(item => item.id !== selectedMechanismPropId).map(item => '<label class="hp-bar-setting"><input type="checkbox" data-mechanism-target="' + escapeHtml(item.id) + '"' + (config?.targetPropIds.includes(item.id) ? ' checked' : '') + '/><span><strong>' + escapeHtml(item.name || item.id) + '</strong></span></label>').join('');
+  if (!prop) return '<section class="panel-card"><h2 class="section-title">MECANISMOS & ARMADILHAS</h2><p class="section-sub">Nenhum PROP encontrado na cena. Adicione um PROP e atualize a Mesa.</p><button id="btn-refresh-mechanisms" class="btn btn-dark" type="button">Atualizar PROPs</button></section>';
+  const val = (key: keyof MechanismConfig, fallback = '') => escapeHtml(String(config?.[key] ?? fallback));
+  return '<section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">MECANISMOS & ARMADILHAS</h2><p class="section-sub">Vincule portas, baús, alavancas, placas, interruptores e armadilhas aos PROPs da cena.</p></div><button id="btn-refresh-mechanisms" class="btn btn-dark" type="button">↻ PROPs</button></div>' +
+    '<label class="field-group"><span>PROP PRINCIPAL</span><select id="mechanism-prop">' + props + '</select></label>' +
+    '<div class="media-add-grid"><label class="field-group"><span>NOME</span><input id="mechanism-name" value="' + val('name', prop.name || 'Mecanismo') + '"/></label>' +
+    '<label class="field-group"><span>TIPO</span><select id="mechanism-kind"><option value="door">Porta</option><option value="chest">Baú</option><option value="lever">Alavanca</option><option value="pressure-plate">Placa de pressão</option><option value="trap">Armadilha</option><option value="switch">Interruptor</option><option value="other">Outro</option></select></label>' +
+    '<label class="field-group"><span>ATIVAÇÃO</span><select id="mechanism-activation"><option value="manual">Manual</option><option value="automatic">Automática por proximidade</option></select></label>' +
+    '<label class="field-group"><span>RAIO (PX)</span><input id="mechanism-radius" type="number" min="0" max="1000" value="' + val('triggerRadius','120') + '"/></label>' +
+    '<label class="field-group"><span>PERÍCIA (OPCIONAL)</span><input id="mechanism-skill" value="' + val('testSkill') + '"/></label>' +
+    '<label class="field-group"><span>CHANCE (1–100; 0 = sem teste)</span><input id="mechanism-target" type="number" min="0" max="100" value="' + val('testTarget','0') + '"/></label></div>' +
+    '<label class="field-group"><span>DESCRIÇÃO</span><textarea id="mechanism-description">' + val('description') + '</textarea></label>' +
+    '<div class="media-add-grid"><label class="field-group"><span>SUCESSO</span><textarea id="mechanism-success">' + val('successText') + '</textarea></label><label class="field-group"><span>FALHA</span><textarea id="mechanism-failure">' + val('failureText') + '</textarea></label>' +
+    '<label class="field-group"><span>AÇÃO EM PROPs — SUCESSO</span><select id="mechanism-success-action"><option value="none">Nenhuma</option><option value="show">Mostrar</option><option value="hide">Ocultar</option><option value="toggle">Alternar</option></select></label>' +
+    '<label class="field-group"><span>AÇÃO EM PROPs — FALHA</span><select id="mechanism-failure-action"><option value="none">Nenhuma</option><option value="show">Mostrar</option><option value="hide">Ocultar</option><option value="toggle">Alternar</option></select></label></div>' +
+    '<div class="field-group"><span>PROPs CONTROLADOS</span><div class="derived-list">' + (targets || '<p class="section-sub">Sem outros PROPs; ação aplicada ao próprio PROP.</p>') + '</div></div>' +
+    '<div class="media-add-grid"><label class="hp-bar-setting"><input id="mechanism-secret" type="checkbox"' + (config?.secret ? ' checked' : '') + '/><span><strong>Segredo do Mestre</strong></span></label><label class="hp-bar-setting"><input id="mechanism-reusable" type="checkbox"' + (config?.reusable !== false ? ' checked' : '') + '/><span><strong>Reutilizável</strong></span></label><label class="hp-bar-setting"><input id="mechanism-active" type="checkbox"' + (config?.active !== false ? ' checked' : '') + '/><span><strong>Ativo</strong></span></label></div>' +
+    '<div class="panel-actions"><button id="btn-save-mechanism" class="btn btn-amber" type="button">Salvar mecanismo no PROP</button><button id="btn-activate-mechanism" class="btn btn-dark" type="button">Ativar agora</button></div>' +
+    '<p class="section-sub">A ativação automática ocorre quando um token CHARACTER entra no raio em pixels. As ações controlam a visibilidade de PROPs; dano, condições e testes complexos ainda precisam de resolução pelo Mestre.</p></section>';
+}
+
+async function saveMechanismFromEditor() {
+  if (playerRole !== "GM" || !obrReady) return;
+  const prop = sceneProps.find(item => item.id === selectedMechanismPropId);
+  if (!prop) { showSimpleToast("PROP não encontrado", "Atualize a lista de PROPs."); return; }
+  const read = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null)?.value || "";
+  const checked = (id: string) => Boolean((document.getElementById(id) as HTMLInputElement | null)?.checked);
+  const previous = normalizeMechanism(prop.metadata[PROP_MECHANISM_KEY]);
+  const config: MechanismConfig = {
+    schemaVersion: 1, id: previous?.id || "mechanism_" + Date.now(), name: read("mechanism-name") || "Mecanismo",
+    description: read("mechanism-description"), kind: read("mechanism-kind") as MechanismConfig["kind"], imageUrl: "",
+    activation: read("mechanism-activation") === "automatic" ? "automatic" : "manual",
+    triggerRadius: Number(read("mechanism-radius")) || 120, testSkill: read("mechanism-skill"), testTarget: Number(read("mechanism-target")) || 0,
+    successText: read("mechanism-success"), failureText: read("mechanism-failure"),
+    successAction: read("mechanism-success-action") as MechanismAction, failureAction: read("mechanism-failure-action") as MechanismAction,
+    targetPropIds: Array.from(document.querySelectorAll<HTMLInputElement>("[data-mechanism-target]:checked")).map(el => el.dataset.mechanismTarget || "").filter(Boolean),
+    insideTokenIds: previous?.insideTokenIds || [], secret: checked("mechanism-secret"), reusable: checked("mechanism-reusable"),
+    active: checked("mechanism-active"), uses: previous?.uses || 0, createdAt: previous?.createdAt || Date.now(), updatedAt: Date.now()
+  };
+  await OBR.scene.items.updateItems([prop.id], drafts => { for (const draft of drafts) draft.metadata[PROP_MECHANISM_KEY] = config; });
+  await refreshSceneTokens();
+  showSimpleToast("Mecanismo salvo", "Configuração vinculada ao PROP selecionado.");
+}
+
+async function applyMechanismAction(config: MechanismConfig, action: MechanismAction, sourcePropId: string) {
+  if (action === "none") return;
+  const ids = config.targetPropIds.length ? config.targetPropIds : [sourcePropId];
+  await OBR.scene.items.updateItems(ids, drafts => {
+    for (const draft of drafts) {
+      const item = draft as Item & { visible?: boolean };
+      if (action === "show") item.visible = true;
+      else if (action === "hide") item.visible = false;
+      else item.visible = item.visible === false;
+    }
+  });
+}
+
+async function activateMechanism(propId: string) {
+  if (playerRole !== "GM" || !obrReady) return;
+  const prop = sceneProps.find(item => item.id === propId);
+  const config = prop ? normalizeMechanism(prop.metadata[PROP_MECHANISM_KEY]) : null;
+  if (!prop || !config || !config.active) { showSimpleToast("Mecanismo indisponível", "Configure e ative o mecanismo primeiro."); return; }
+  const roll = config.testTarget > 0 ? Math.floor(Math.random() * 100) + 1 : 0;
+  const result = config.testTarget > 0 ? rollMechanismTest(config.testTarget, roll) : { success: true, target: 100, roll: 0 };
+  await applyMechanismAction(config, result.success ? config.successAction : config.failureAction, prop.id);
+  const next = { ...config, uses: config.uses + 1, active: config.reusable ? config.active : false, updatedAt: Date.now() };
+  await OBR.scene.items.updateItems([prop.id], drafts => { for (const draft of drafts) draft.metadata[PROP_MECHANISM_KEY] = next; });
+  const detail = result.roll ? 'Teste ' + (config.testSkill || 'd100') + ': ' + result.roll + ' ≤ ' + result.target + ' — ' + (result.success ? 'SUCESSO. ' : 'FALHA. ') : '';
+  const message = detail + (result.success ? config.successText : config.failureText);
+  if (config.secret) showSimpleToast(config.name, message || "Mecanismo acionado.");
+  else {
+    const entry: RollLogEntry = { id: "mechanism_" + Date.now(), timestamp: new Date().toLocaleTimeString("pt-BR", {hour:"2-digit",minute:"2-digit"}), characterName: config.name, playerName: "Mestre", label: "MECANISMO ATIVADO", formula: message || "Mecanismo acionado.", total: result.roll, rolls: result.roll ? [result.roll] : [], outcome: result.success ? "SUCESSO" : "FALHA" };
+    await OBR.broadcast.sendMessage(BROADCAST_CHANNEL, entry);
+  }
+  await refreshSceneTokens();
+}
+
+async function checkAutomaticMechanisms(items: Item[]) {
+  if (playerRole !== "GM" || !obrReady) return;
+  const tokens = items.filter(item => item.layer === "CHARACTER");
+  for (const prop of items.filter(item => item.layer === "PROP")) {
+    const config = normalizeMechanism(prop.metadata[PROP_MECHANISM_KEY]);
+    if (!config || !config.active || config.activation !== "automatic" || config.triggerRadius <= 0) continue;
+    const inside = tokens.filter(token => Math.hypot(token.position.x - prop.position.x, token.position.y - prop.position.y) <= config.triggerRadius).map(token => token.id);
+    const entered = inside.find(id => !config.insideTokenIds.includes(id));
+    if (entered) await activateMechanism(prop.id);
+    const latest = normalizeMechanism(prop.metadata[PROP_MECHANISM_KEY]) || config;
+    if (JSON.stringify(latest.insideTokenIds) !== JSON.stringify(inside)) {
+      const next = { ...latest, insideTokenIds: inside, updatedAt: Date.now() };
+      await OBR.scene.items.updateItems([prop.id], drafts => { for (const draft of drafts) draft.metadata[PROP_MECHANISM_KEY] = next; });
+    }
+  }
+}
+
 function renderTabMestre(): string {
   if (obrReady && playerRole!=="GM") return '<section class="panel-card"><p class="section-sub">Acesso exclusivo do Mestre.</p></section>';
   const auditRows=auditLog.map(a=>{
@@ -7813,6 +7919,7 @@ function renderTabMestre(): string {
     <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">FICHAS PRINCIPAIS</h2><p class="section-sub">Defina uma ficha central por jogador; as outras fichas autorizadas continuam acessíveis.</p></div></div><div class="derived-list">${primaryRows || '<p class="section-sub">Nenhum jogador com ficha identificada.</p>'}</div></section>
     <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">REGISTRO DE ALTERAÇÕES — MESTRE</h2><p class="section-sub">Histórico de modificações nas fichas.</p></div><button id="btn-clear-audit" type="button" class="btn btn-dark">Limpar histórico</button></div>
     <div class="derived-list" style="max-height:360px;overflow-y:auto">${auditRows||'<p class="section-sub">Nenhuma alteração registrada.</p>'}</div></section>
+    ${renderMechanismEditor()}
     <section class="panel-card media-master-panel" style="border-color:var(--border-gold)">
       <div class="panel-header"><div><h2 class="section-title">APRESENTAÇÕES DA MESA</h2><p class="section-sub">Cadastre links públicos de imagens, áudios, vídeos ou conteúdos incorporáveis. A apresentação será sincronizada com todos na sala.</p></div></div>
       <div class="media-add-grid">
