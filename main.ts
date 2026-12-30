@@ -8077,14 +8077,6 @@ async function saveGmSheetSetting(tokenId:string, patch:Partial<CicatrizesCharac
 
 function bindTabMestreEvents() {
   if (playerRole !== "GM") return;
-  const mechanismConfig = getSelectedMechanism();
-  if (mechanismConfig) {
-    const kind = document.getElementById("mechanism-kind") as HTMLSelectElement | null; if (kind) kind.value = mechanismConfig.kind;
-    const activation = document.getElementById("mechanism-activation") as HTMLSelectElement | null; if (activation) activation.value = mechanismConfig.activation;
-    const success = document.getElementById("mechanism-success-action") as HTMLSelectElement | null; if (success) success.value = mechanismConfig.successAction;
-    const failure = document.getElementById("mechanism-failure-action") as HTMLSelectElement | null; if (failure) failure.value = mechanismConfig.failureAction;
-  }
-  // O identificador do PROP vem da URL desta janela e permanece fixo durante a edição.
   document.getElementById("btn-scar-failed-test")?.addEventListener("click", () => void recordFailedScarTest());
   document.getElementById("btn-trauma-start")?.addEventListener("click", () => void startTraumaTreatment());
   document.querySelectorAll<HTMLButtonElement>("[data-trauma-day],[data-trauma-success],[data-trauma-finish]").forEach(button => button.addEventListener("click", () => {
