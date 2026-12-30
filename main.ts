@@ -1,4 +1,6 @@
 import OBR, { Item, buildCurve, buildImage, buildImageUpload, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
+import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, getConditionEffects, normalizeAppliedConditions, TRAUMA_TREATMENT_DAYS, type AppliedCondition, type TraumaTreatment } from "./rules-engine";
+import { normalizeMechanism, rollMechanismTest, type MechanismConfig, type MechanismAction } from "./mechanisms";
 import { initTravelCalendar } from "./travel-calendar";
 import {
   CatalogItem,
@@ -56,6 +58,9 @@ const DEATH_MARKER_META_KEY = `${EXT_ID}/death-marker`;
 const COMBAT_META_KEY = `${EXT_ID}/combat`;
 const ROOM_COMBAT_TURN_KEY = `${EXT_ID}/combat-turn-state`;
 const TOKEN_CONDITIONS_KEY = `${EXT_ID}/conditions`;
+const TOKEN_SCAR_STATE_KEY = `${EXT_ID}/scar-trigger-state`;
+const PROP_MECHANISM_KEY = `${EXT_ID}/mechanism`;
+const TOKEN_TRAUMA_TREATMENTS_KEY = `${EXT_ID}/trauma-treatments`;
 const TOKEN_GROUP_KEY = `${EXT_ID}/in-group`;
 const ROOM_SAVED_GROUPS_KEY = `${EXT_ID}/saved-groups`;
 const ROOM_MEDIA_LIBRARY_KEY = `${EXT_ID}/media-library`;
@@ -98,8 +103,10 @@ type TabId =
 let currentTab: TabId = "base";
 let character: CicatrizesCharacter = loadLocalSheet();
 let activeTokenId: string | null = null;
-let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; inBattle: boolean; inGroup: boolean; ownerId?: string; editAccessIds?: string[]; sheet?: CicatrizesCharacter; conditions?: CombatCondition[] }> = [];
-type CombatCondition = { id: string; name: string; emoji: string; remainingTurns: number | null; createdAt: number };
+let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; inBattle: boolean; inGroup: boolean; ownerId?: string; editAccessIds?: string[]; sheet?: CicatrizesCharacter; conditions?: CombatCondition[]; treatments?: TraumaTreatment[] }> = [];
+let sceneProps: Item[] = [];
+let selectedMechanismPropId = "";
+type CombatCondition = AppliedCondition;
 type CombatTurnState = { active: boolean; round: number; groupIndex: number; groups: string[][]; updatedAt: number };
 type SavedGroupRoster = { id: string; name: string; createdAt: number; updatedAt: number; members: Item[] };
 let savedGroupRosters: SavedGroupRoster[] = [];
@@ -118,7 +125,7 @@ let pendingSavedGroupBackup: { sheet: CicatrizesCharacter; editing: EditingSaved
 let combatTurnState: CombatTurnState = { active: false, round: 1, groupIndex: 0, groups: [], updatedAt: 0 };
 const lastKnownTokenPositions = new Map<string, { x: number; y: number }>();
 const movementRollbackIds = new Set<string>();
-const CONDITION_PRESETS = [{name:"Sangrando",emoji:"🩸"},{name:"Atordoado",emoji:"😵‍💫"},{name:"Amedrontado",emoji:"😱"},{name:"Agarrado",emoji:"🤜"},{name:"Caído",emoji:"🦦"},{name:"Imobilizado",emoji:"⛓️"},{name:"Lento",emoji:"🐌"},{name:"Provocado",emoji:"🫵"},{name:"Enfraquecido",emoji:"😫"},{name:"Cego",emoji:"🙈"},{name:"Surdo",emoji:"🙉"},{name:"Envenenado",emoji:"🐍"},{name:"Paralisado",emoji:"⚡"},{name:"Petrificado",emoji:"🪨"},{name:"Inconsciente",emoji:"😴"},{name:"Exausto",emoji:"🥀"}] as const;
+const CONDITION_PRESETS = OFFICIAL_CONDITIONS.map(condition => ({ name: condition.name, emoji: condition.emoji, id: condition.id }));
 let rollLog: RollLogEntry[] = [];
 let auditLog: SheetAuditEntry[] = loadLocalAudit();
 let obrReady = false;
@@ -387,6 +394,22 @@ function initHpEditor(tokenId: string | null) {
   });
 }
 
+
+function getActiveConditionModifiers() {
+  const token = sceneTokens.find(item => item.id === activeTokenId);
+  let disadvantage = 0;
+  let blocksStandardAction = false;
+  let blocksMultipleAttacks = false;
+  for (const condition of token?.conditions || []) {
+    const stage = getConditionEffects(condition);
+    if (!stage) continue;
+    if (stage.disadvantage?.some(value => value.toLowerCase().includes("ataques"))) disadvantage += 1;
+    if (stage.actionRestrictions?.includes("no-actions") || stage.actionRestrictions?.includes("no-standard-action")) blocksStandardAction = true;
+    if (stage.actionRestrictions?.includes("no-multiattack")) blocksMultipleAttacks = true;
+  }
+  return { disadvantage, blocksStandardAction, blocksMultipleAttacks };
+}
+
 function initAttackEditor(tokenId: string | null) {
   const app = document.getElementById("app");
   if (!app || !tokenId || !OBR.isAvailable) { if (app) app.innerHTML = '<div class="hp-editor-error">Token não identificado.</div>'; return; }
@@ -525,14 +548,18 @@ function initAttackEditor(tokenId: string | null) {
           const defense = calculateDerivedStats(targetSheet).defesaTotal;
           const advantageCount = Math.max(0, Math.min(20, Number((document.getElementById("attack-advantage-count") as HTMLInputElement).value) || 0));
           const disadvantageCount = Math.max(0, Math.min(20, Number((document.getElementById("attack-disadvantage-count") as HTMLInputElement).value) || 0));
-          const netRolls = Math.max(-20, Math.min(20, advantageCount - disadvantageCount));
+          const conditionModifiers = getActiveConditionModifiers();
+          const netRolls = Math.max(-20, Math.min(20, advantageCount - disadvantageCount - conditionModifiers.disadvantage));
           const damageBonus = Number((document.getElementById("attack-damage-bonus") as HTMLInputElement).value) || 0;
           const chance = action.automatic ? 100 : Math.max(1, Math.min(100, action.skillValue + action.bonus - defense));
+          if (conditionModifiers.blocksStandardAction) { if (status) status.textContent = "Condição ativa impede Ação Padrão; ataque cancelado."; return; }
+          const effectiveAttacks = conditionModifiers.blocksMultipleAttacks ? Math.min(1, action.attacks) : action.attacks;
           const damageFormula = action.damageFormula.trim() + (damageBonus ? `${damageBonus > 0 ? "+" : ""}${damageBonus}` : "");
           const logs: string[] = []; const allRolls: number[] = []; let totalDamage = 0;
+          const scarNotifications: Array<{name:string;player:string;damage:number;hpMax:number;reason:string}> = [];
           const rank: Record<string, number> = { "ERRO CRÍTICO":0, FALHA:1, SUCESSO:2, ÓTIMO:3, CRÍTICO:4 };
           let best: NonNullable<RollLogEntry["outcome"]> = "FALHA";
-          for (let n=0;n<action.attacks;n++) {
+          for (let n=0;n<effectiveAttacks;n++) {
             const dice = action.automatic ? [] : Array.from({length: Math.max(1, Math.abs(netRolls) + 1)}, () => Math.floor(Math.random()*100)+1);
             const roll = action.automatic ? 0 : netRolls > 0 ? Math.min(...dice) : netRolls < 0 ? Math.max(...dice) : dice[0];
             const outcome = action.automatic ? "SUCESSO" : (evaluateD100(roll,chance) ?? "FALHA") as NonNullable<RollLogEntry["outcome"]>; allRolls.push(...dice);
@@ -545,6 +572,8 @@ function initAttackEditor(tokenId: string | null) {
               const rd = outcome === "ÓTIMO" ? 0 : Math.max(0,targetSheet.armorRD||0);
               const applied = Math.max(0,damage.total-rd);
               allRolls.push(...damage.rolls);
+              const scar = evaluateAndMarkScarTrigger(targetItem, targetSheet, applied);
+              if (scar) scarNotifications.push({ name: targetSheet.name || targetItem.name || "Personagem", player: targetSheet.player || "Jogador", damage: applied, hpMax: scar.hpMax, reason: scar.reason });
               targetSheet.hpCurrent -= applied; totalDamage += applied;
               logs.push(`Golpe ${n+1}: ${resultLabel}${rollLabel}• dano ${applied} (RD ${rd})`);
             } else logs.push(`Golpe ${n+1}: ${resultLabel}${rollLabel}${action.damageFormula ? "" : "• sem dano configurado"}`);
@@ -553,11 +582,13 @@ function initAttackEditor(tokenId: string | null) {
             await OBR.scene.items.updateItems([targetId], drafts => { for (const draft of drafts) {
               const latest = hydrateCharacter(draft.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
               latest.hpCurrent = targetSheet.hpCurrent; draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latest));
+              if (targetItem.metadata[TOKEN_SCAR_STATE_KEY]) draft.metadata[TOKEN_SCAR_STATE_KEY] = targetItem.metadata[TOKEN_SCAR_STATE_KEY];
             }});
             await syncAllHpBars(); await refreshSceneTokens();
+            for (const scar of scarNotifications) void notifyScarTrigger(scar.name, scar.player, scar.damage, scar.hpMax, scar.reason);
           }
           triggerRoll({ label: `${action.kind}: ${action.name} → ${targetSheet.name || targetItem.name}`,
-            formula: `Chance ${chance}% • Defesa ${defense} • Distância ${distance.toFixed(1)} m • Vantagens ${advantageCount} / Desvantagens ${disadvantageCount} • ${logs.join(" | ")}`,
+            formula: `Chance ${chance}% • Defesa ${defense} • Distância ${distance.toFixed(1)} m • Vantagens ${advantageCount} / Desvantagens ${disadvantageCount + conditionModifiers.disadvantage} • ${logs.join(" | ")}`,
             rolls: allRolls, total: totalDamage, target: chance, outcome: best });
           if (status) status.textContent = `${logs.join(" | ")}. Dano total: ${totalDamage} PV.`;
         } catch (error) { if (status) status.textContent = error instanceof Error ? error.message : "Falha ao executar ataque."; }
@@ -1145,6 +1176,7 @@ function initOwlbearSDK() {
       });
 
       void enforceTurnMovement(items);
+      void checkAutomaticMechanisms(items);
       void syncConditionLabels(items);
       const characterItems = items.filter((item) => item.layer === "CHARACTER");
       // Inclui permissões na assinatura: todos os clientes reavaliam o acesso quando o Mestre concede ou revoga um jogador.
@@ -1297,6 +1329,8 @@ async function startCombatTurns() {
   await refreshSceneTokens();
   const groups = buildTurnGroups();
   if (!groups.length) { showSimpleToast("Sem combatentes", "Adicione tokens à iniciativa antes de iniciar."); return; }
+  const combatants = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER" && item.metadata[COMBAT_META_KEY] !== undefined);
+  if (combatants.length) await OBR.scene.items.updateItems(combatants, drafts => { for (const draft of drafts) { const state = (draft.metadata[TOKEN_SCAR_STATE_KEY] || {}) as Record<string, unknown>; draft.metadata[TOKEN_SCAR_STATE_KEY] = { ...state, combatTriggered: false }; } });
   await persistCombatTurnState({ active: true, round: 1, groupIndex: 0, groups, updatedAt: Date.now() });
   const items = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
   for (const item of items) lastKnownTokenPositions.set(item.id, { ...item.position });
@@ -1325,6 +1359,7 @@ async function addCombatCondition(tokenId: string) {
   if (!token) return;
   const select = document.querySelector<HTMLSelectElement>('[data-condition-name="' + tokenId + '"]');
   const durationInput = document.querySelector<HTMLInputElement>('[data-condition-duration="' + tokenId + '"]');
+  const levelInput = document.querySelector<HTMLInputElement>('[data-condition-level="' + tokenId + '"]');
   let name = "";
   let emoji = "✦";
   const preset = CONDITION_PRESETS.find(c => c.name === select?.value);
@@ -1332,7 +1367,10 @@ async function addCombatCondition(tokenId: string) {
   else if (select?.value === "custom") name = (window.prompt("Nome da condição:") || "").trim().slice(0,40);
   if (!name) return;
   const duration = Math.max(1, Math.min(99, Number(durationInput?.value) || 1));
-  const conditions = [...(token.conditions || []), { id: "cond_" + Date.now() + "_" + Math.random().toString(36).slice(2,7), name, emoji, remainingTurns: duration, createdAt: Date.now() }];
+  const definition = OFFICIAL_CONDITIONS.find(condition => condition.name === name);
+  const level = Math.max(1, Math.min(definition?.maxLevel || 1, Number(levelInput?.value) || 1));
+  const customEffects = definition ? undefined : (window.prompt("Efeitos da condição personalizada (sem alterar atributos-base):") || "").split("\n").map(value => value.trim()).filter(Boolean).slice(0,12);
+  const conditions = consolidateConditions([...(token.conditions || []), { id: "cond_" + Date.now() + "_" + Math.random().toString(36).slice(2,7), definitionId: definition?.id || "custom", name, emoji, level, remainingTurns: duration, createdAt: Date.now(), ...(customEffects?.length ? { customEffects } : {}) }]);
   await OBR.scene.items.updateItems([tokenId], items => {
     for (const item of items) item.metadata[TOKEN_CONDITIONS_KEY] = conditions;
   });
@@ -1417,7 +1455,8 @@ async function enforceTurnMovement(items: Item[]) {
     const moved = Math.abs(previous.x-current.x) > 0.01 || Math.abs(previous.y-current.y) > 0.01;
     if (!moved) continue;
     const token = sceneTokens.find(t => t.id === item.id);
-    const allowed = Boolean(token && token.sheet?.characterType !== "NPC" && token.ownerId === playerId &&
+    const immobilized = Boolean(token?.conditions?.some(condition => (getConditionEffects(condition)?.effects || []).some(effect => effect.includes("TM 0"))));
+    const allowed = Boolean(token && !immobilized && token.sheet?.characterType !== "NPC" && token.ownerId === playerId &&
       (combatTurnState.groups[combatTurnState.groupIndex] || []).includes(item.id));
     if (playerRole !== "GM" && !allowed && !movementRollbackIds.has(item.id)) {
       corrections.push({ id: item.id, position: previous });
@@ -1787,6 +1826,8 @@ async function refreshSceneTokens() {
   if (!obrReady) return;
   try {
     const items = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
+    sceneProps = await OBR.scene.items.getItems((item: Item) => item.layer === "PROP");
+    if (!selectedMechanismPropId || !sceneProps.some(item => item.id === selectedMechanismPropId)) selectedMechanismPropId = sceneProps[0]?.id || "";
     sceneTokens = items.map((item) => {
       const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
       return {
@@ -1798,7 +1839,8 @@ async function refreshSceneTokens() {
         ownerId: item.createdUserId,
         editAccessIds: Array.isArray(item.metadata[EDIT_ACCESS_KEY]) ? item.metadata[EDIT_ACCESS_KEY] as string[] : [],
         sheet,
-        conditions: Array.isArray(item.metadata[TOKEN_CONDITIONS_KEY]) ? item.metadata[TOKEN_CONDITIONS_KEY] as CombatCondition[] : []
+        conditions: normalizeAppliedConditions(item.metadata[TOKEN_CONDITIONS_KEY]),
+        treatments: Array.isArray(item.metadata[TOKEN_TRAUMA_TREATMENTS_KEY]) ? item.metadata[TOKEN_TRAUMA_TREATMENTS_KEY] as TraumaTreatment[] : []
       };
     });
 
@@ -2235,6 +2277,46 @@ function showSimpleToast(title: string, msg: string) {
   `;
   toast.classList.remove("hidden");
   window.setTimeout(() => toast.classList.add("hidden"), 3200);
+}
+
+
+function evaluateAndMarkScarTrigger(item: Item, sheet: CicatrizesCharacter, appliedDamage: number, failedTriggerTest = false) {
+  const hpMax = calculateDerivedStats(sheet).hpMax;
+  const inCombat = combatTurnState.active && item.metadata[COMBAT_META_KEY] !== undefined;
+  const previous = (item.metadata[TOKEN_SCAR_STATE_KEY] || {}) as { sceneTriggered?: boolean; combatTriggered?: boolean };
+  const blocked = inCombat ? Boolean(previous.combatTriggered) : Boolean(previous.sceneTriggered);
+  const result = evaluateScarTrigger({ damageAfterReduction: appliedDamage, maxHp: hpMax, failedTriggerTest, alreadyTriggeredThisSceneOrCombat: blocked });
+  if (!result.triggered) return null;
+  item.metadata[TOKEN_SCAR_STATE_KEY] = inCombat
+    ? { ...previous, combatTriggered: true, lastTriggeredAt: Date.now() }
+    : { ...previous, sceneTriggered: true, lastTriggeredAt: Date.now() };
+  return { hpMax, threshold: result.threshold, reason: result.reason };
+}
+
+async function notifyScarTrigger(targetName: string, targetPlayer: string, appliedDamage: number, hpMax: number, reason: string) {
+  const entry: RollLogEntry = {
+    id: `scar_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    timestamp: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+    characterName: targetName || "Personagem",
+    playerName: targetPlayer || "Jogador",
+    label: "GATILHO DE CICATRIZ",
+    formula: `${reason === "failed-test" ? "Falha em teste que causa Cicatriz" : "Dano após todas as reduções"} • limiar ${Math.ceil(hpMax * 2 / 3)} PV`,
+    total: appliedDamage,
+    rolls: []
+  };
+  showSimpleToast("Gatilho de Cicatriz", `${targetName}: o Mestre deve determinar Ferimento ou Desmembramento.`);
+  if (obrReady) {
+    try {
+      await OBR.broadcast.sendMessage(BROADCAST_CHANNEL, entry);
+      const latest = await OBR.room.getMetadata();
+      const current = Array.isArray(latest[ROOM_LOG_KEY]) ? latest[ROOM_LOG_KEY] as RollLogEntry[] : [];
+      await OBR.room.setMetadata({ [ROOM_LOG_KEY]: [entry, ...current].slice(0, 25) });
+    } catch (error) { console.warn("[Cicatrizes] Falha ao sincronizar gatilho:", error); }
+  }
+  if (playerRole === "GM" && acquireDiscordRelay()) {
+    rememberDiscordForwardedRoll(entry.id);
+    void sendRollToDiscord(entry);
+  }
 }
 
 function updateLogBadge() {
@@ -4001,6 +4083,7 @@ function bindTabCombateEvents() {
       : [];
     const targetIds = [...new Set(selectedIds.length ? selectedIds : (lastAttackTargetId ? [lastAttackTargetId] : []))];
     const results: string[] = [];
+    const scarNotifications: Array<{name:string;damage:number;hpMax:number;reason:string}> = [];
 
     if (targetIds.length && obrReady) {
       const targetItems = await OBR.scene.items.getItems(targetIds);
@@ -4014,6 +4097,8 @@ function bindTabCombateEvents() {
         const targetSheet = hydrateCharacter(raw);
         const rd = lastAttackOutcome === "ÓTIMO" ? 0 : Math.max(0, targetSheet.armorRD || 0);
         const appliedDamage = Math.max(0, rolledDamage.total - rd);
+        const scar = evaluateAndMarkScarTrigger(targetItem, targetSheet, appliedDamage);
+        if (scar) scarNotifications.push({ name: targetSheet.name || targetItem.name || "Personagem", player: targetSheet.player || "Jogador", damage: appliedDamage, hpMax: scar.hpMax, reason: scar.reason });
         targetSheet.hpCurrent -= appliedDamage;
         updates.set(targetItem.id, targetSheet);
         results.push(`${targetSheet.name || targetItem.name || "Alvo"}: ${appliedDamage} dano (RD ${rd})`);
@@ -4022,11 +4107,12 @@ function bindTabCombateEvents() {
         await OBR.scene.items.updateItems([...updates.keys()], (drafts) => {
           for (const draft of drafts) {
             const updated = updates.get(draft.id);
-            if (updated) draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(updated));
+            if (updated) { draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(updated)); const source = targetItems.find(item => item.id === draft.id); if (source?.metadata[TOKEN_SCAR_STATE_KEY]) draft.metadata[TOKEN_SCAR_STATE_KEY] = source.metadata[TOKEN_SCAR_STATE_KEY]; }
           }
         });
         await syncAllHpBars();
         await refreshSceneTokens();
+        for (const scar of scarNotifications) void notifyScarTrigger(scar.name, scar.damage, scar.hpMax, scar.reason);
       }
     }
 
@@ -7060,8 +7146,8 @@ function renderTabMesa(): string {
       ? `<label class="initiative-hp-edit">PV <input type="number" step="1" data-initiative-hp="${escapeHtml(t.id)}" value="${s.hpCurrent}" aria-label="HP atual de ${escapeHtml(s.name || t.name)}"/> / ${st.hpMax}</label>
          <span class="initiative-hp-adjust"><input type="text" data-hp-adjustment="${escapeHtml(t.id)}" placeholder="+5 ou -1d8" aria-label="Fórmula de ajuste de HP"/><button type="button" class="mini-d100" data-apply-hp-adjustment="${escapeHtml(t.id)}">Aplicar</button></span>`
       : `Vida: ${s.hpCurrent}/${st.hpMax}`;
-    const conditionHtml = (t.conditions || []).map(c => `<span class="condition-chip">${escapeHtml(c.emoji)} ${escapeHtml(c.name)}${c.remainingTurns === null ? " • permanente" : ` • ${c.remainingTurns} turno(s)`}${playerRole === "GM" ? ` <button type="button" data-remove-condition="${escapeHtml(t.id)}:${escapeHtml(c.id)}">×</button>` : ""}</span>`).join("");
-    const conditionControl = playerRole === "GM" ? `<div class="condition-controls"><select data-condition-name="${escapeHtml(t.id)}">${CONDITION_PRESETS.map(c => `<option value="${escapeHtml(c.name)}">${c.emoji} ${escapeHtml(c.name)}</option>`).join("")}<option value="custom">Personalizada…</option></select><input type="number" min="1" max="99" value="1" data-condition-duration="${escapeHtml(t.id)}" aria-label="Duração em turnos"/><button type="button" class="mini-d100" data-add-condition="${escapeHtml(t.id)}">Aplicar</button></div>` : "";
+    const conditionHtml = (t.conditions || []).map(c => { const stage = getConditionEffects(c); const effects = [...(stage?.effects || []), ...(c.customEffects || [])].join(" • "); return `<span class="condition-chip" title="${escapeHtml(effects)}">${escapeHtml(c.emoji)} ${escapeHtml(c.name)}${(c.level || 1) > 1 ? ` ${c.level}` : ""}${c.remainingTurns === null ? " • permanente" : ` • ${c.remainingTurns} turno(s)`}${playerRole === "GM" ? ` <button type="button" data-remove-condition="${escapeHtml(t.id)}:${escapeHtml(c.id)}">×</button>` : ""}</span>`; }).join("");
+    const conditionControl = playerRole === "GM" ? `<div class="condition-controls"><select data-condition-name="${escapeHtml(t.id)}">${CONDITION_PRESETS.map(c => `<option value="${escapeHtml(c.name)}">${c.emoji} ${escapeHtml(c.name)}</option>`).join("")}<option value="custom">Personalizada…</option></select><input type="number" min="1" max="99" value="1" data-condition-duration="${escapeHtml(t.id)}" aria-label="Duração em turnos"/><input type="number" min="1" max="6" value="1" data-condition-level="${escapeHtml(t.id)}" aria-label="Nível da condição"/><button type="button" class="mini-d100" data-add-condition="${escapeHtml(t.id)}">Aplicar</button></div>` : "";
     const active = activeGroup.includes(t.id);
     return { initiative:st.iniciativa, html:`
       <div class="derived-row initiative-row ${combatTurnState.active && active ? "initiative-active-turn" : ""}">
@@ -7746,6 +7832,143 @@ async function importBestiaryEnemy() {
   }
 }
 
+
+function renderMechanismEditor(): string {
+  const prop = sceneProps.find(item => item.id === selectedMechanismPropId);
+  const config = prop ? normalizeMechanism(prop.metadata[PROP_MECHANISM_KEY]) : null;
+  const props = sceneProps.map(item => '<option value="' + escapeHtml(item.id) + '"' + (item.id === selectedMechanismPropId ? ' selected' : '') + '>' + escapeHtml(item.name || item.id) + '</option>').join('');
+  const targets = sceneProps.filter(item => item.id !== selectedMechanismPropId).map(item => '<label class="hp-bar-setting"><input type="checkbox" data-mechanism-target="' + escapeHtml(item.id) + '"' + (config?.targetPropIds.includes(item.id) ? ' checked' : '') + '/><span><strong>' + escapeHtml(item.name || item.id) + '</strong></span></label>').join('');
+  if (!prop) return '<section class="panel-card"><h2 class="section-title">MECANISMOS & ARMADILHAS</h2><p class="section-sub">Nenhum PROP encontrado na cena. Adicione um PROP e atualize a Mesa.</p><button id="btn-refresh-mechanisms" class="btn btn-dark" type="button">Atualizar PROPs</button></section>';
+  const val = (key: keyof MechanismConfig, fallback = '') => escapeHtml(String(config?.[key] ?? fallback));
+  return '<section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">MECANISMOS & ARMADILHAS</h2><p class="section-sub">Vincule portas, baús, alavancas, placas, interruptores e armadilhas aos PROPs da cena.</p></div><button id="btn-refresh-mechanisms" class="btn btn-dark" type="button">↻ PROPs</button></div>' +
+    '<label class="field-group"><span>PROP PRINCIPAL</span><select id="mechanism-prop">' + props + '</select></label>' +
+    '<div class="media-add-grid"><label class="field-group"><span>NOME</span><input id="mechanism-name" value="' + val('name', prop.name || 'Mecanismo') + '"/></label>' +
+    '<label class="field-group"><span>TIPO</span><select id="mechanism-kind"><option value="door">Porta</option><option value="chest">Baú</option><option value="lever">Alavanca</option><option value="pressure-plate">Placa de pressão</option><option value="trap">Armadilha</option><option value="switch">Interruptor</option><option value="other">Outro</option></select></label>' +
+    '<label class="field-group"><span>ATIVAÇÃO</span><select id="mechanism-activation"><option value="manual">Manual</option><option value="automatic">Automática por proximidade</option></select></label>' +
+    '<label class="field-group"><span>RAIO (PX)</span><input id="mechanism-radius" type="number" min="0" max="1000" value="' + val('triggerRadius','120') + '"/></label>' +
+    '<label class="field-group"><span>PERÍCIA (OPCIONAL)</span><input id="mechanism-skill" value="' + val('testSkill') + '"/></label>' +
+    '<label class="field-group"><span>IMAGEM / LINK</span><input id="mechanism-image" type="url" value="' + val('imageUrl') + '"/></label>' +
+    '<label class="field-group"><span>CHANCE (1–100; 0 = sem teste)</span><input id="mechanism-target" type="number" min="0" max="100" value="' + val('testTarget','0') + '"/></label></div>' +
+    '<label class="field-group"><span>DESCRIÇÃO</span><textarea id="mechanism-description">' + val('description') + '</textarea></label>' +
+    '<div class="media-add-grid"><label class="field-group"><span>SUCESSO</span><textarea id="mechanism-success">' + val('successText') + '</textarea></label><label class="field-group"><span>FALHA</span><textarea id="mechanism-failure">' + val('failureText') + '</textarea></label>' +
+    '<label class="field-group"><span>AÇÃO EM PROPs — SUCESSO</span><select id="mechanism-success-action"><option value="none">Nenhuma</option><option value="show">Mostrar</option><option value="hide">Ocultar</option><option value="toggle">Alternar</option></select></label>' +
+    '<label class="field-group"><span>AÇÃO EM PROPs — FALHA</span><select id="mechanism-failure-action"><option value="none">Nenhuma</option><option value="show">Mostrar</option><option value="hide">Ocultar</option><option value="toggle">Alternar</option></select></label></div>' +
+    '<div class="field-group"><span>PROPs CONTROLADOS</span><div class="derived-list">' + (targets || '<p class="section-sub">Sem outros PROPs; ação aplicada ao próprio PROP.</p>') + '</div></div>' +
+    '<div class="media-add-grid"><label class="hp-bar-setting"><input id="mechanism-secret" type="checkbox"' + (config?.secret ? ' checked' : '') + '/><span><strong>Segredo do Mestre</strong></span></label><label class="hp-bar-setting"><input id="mechanism-reusable" type="checkbox"' + (config?.reusable !== false ? ' checked' : '') + '/><span><strong>Reutilizável</strong></span></label><label class="hp-bar-setting"><input id="mechanism-active" type="checkbox"' + (config?.active !== false ? ' checked' : '') + '/><span><strong>Ativo</strong></span></label></div>' +
+    '<div class="panel-actions"><button id="btn-save-mechanism" class="btn btn-amber" type="button">Salvar mecanismo no PROP</button><button id="btn-activate-mechanism" class="btn btn-dark" type="button">Ativar agora</button></div>' +
+    '<p class="section-sub">A ativação automática ocorre quando um token CHARACTER entra no raio em pixels. As ações controlam a visibilidade de PROPs; dano, condições e testes complexos ainda precisam de resolução pelo Mestre.</p></section>';
+}
+
+async function saveMechanismFromEditor() {
+  if (playerRole !== "GM" || !obrReady) return;
+  const prop = sceneProps.find(item => item.id === selectedMechanismPropId);
+  if (!prop) { showSimpleToast("PROP não encontrado", "Atualize a lista de PROPs."); return; }
+  const read = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null)?.value || "";
+  const checked = (id: string) => Boolean((document.getElementById(id) as HTMLInputElement | null)?.checked);
+  const previous = normalizeMechanism(prop.metadata[PROP_MECHANISM_KEY]);
+  const config: MechanismConfig = {
+    schemaVersion: 1, id: previous?.id || "mechanism_" + Date.now(), name: read("mechanism-name") || "Mecanismo",
+    description: read("mechanism-description"), kind: read("mechanism-kind") as MechanismConfig["kind"], imageUrl: read("mechanism-image"),
+    activation: read("mechanism-activation") === "automatic" ? "automatic" : "manual",
+    triggerRadius: Number(read("mechanism-radius")) || 120, testSkill: read("mechanism-skill"), testTarget: Number(read("mechanism-target")) || 0,
+    successText: read("mechanism-success"), failureText: read("mechanism-failure"),
+    successAction: read("mechanism-success-action") as MechanismAction, failureAction: read("mechanism-failure-action") as MechanismAction,
+    targetPropIds: Array.from(document.querySelectorAll<HTMLInputElement>("[data-mechanism-target]:checked")).map(el => el.dataset.mechanismTarget || "").filter(Boolean),
+    insideTokenIds: previous?.insideTokenIds || [], secret: checked("mechanism-secret"), reusable: checked("mechanism-reusable"),
+    active: checked("mechanism-active"), uses: previous?.uses || 0, createdAt: previous?.createdAt || Date.now(), updatedAt: Date.now()
+  };
+  await OBR.scene.items.updateItems([prop.id], drafts => { for (const draft of drafts) draft.metadata[PROP_MECHANISM_KEY] = config; });
+  await refreshSceneTokens();
+  showSimpleToast("Mecanismo salvo", "Configuração vinculada ao PROP selecionado.");
+}
+
+async function applyMechanismAction(config: MechanismConfig, action: MechanismAction, sourcePropId: string) {
+  if (action === "none") return;
+  const ids = config.targetPropIds.length ? config.targetPropIds : [sourcePropId];
+  await OBR.scene.items.updateItems(ids, drafts => {
+    for (const draft of drafts) {
+      const item = draft as Item & { visible?: boolean };
+      if (action === "show") item.visible = true;
+      else if (action === "hide") item.visible = false;
+      else item.visible = item.visible === false;
+    }
+  });
+}
+
+async function activateMechanism(propId: string) {
+  if (playerRole !== "GM" || !obrReady) return;
+  const prop = sceneProps.find(item => item.id === propId);
+  const config = prop ? normalizeMechanism(prop.metadata[PROP_MECHANISM_KEY]) : null;
+  if (!prop || !config || !config.active) { showSimpleToast("Mecanismo indisponível", "Configure e ative o mecanismo primeiro."); return; }
+  const roll = config.testTarget > 0 ? Math.floor(Math.random() * 100) + 1 : 0;
+  const result = config.testTarget > 0 ? rollMechanismTest(config.testTarget, roll) : { success: true, target: 100, roll: 0 };
+  await applyMechanismAction(config, result.success ? config.successAction : config.failureAction, prop.id);
+  const next = { ...config, uses: config.uses + 1, active: config.reusable ? config.active : false, updatedAt: Date.now() };
+  await OBR.scene.items.updateItems([prop.id], drafts => { for (const draft of drafts) draft.metadata[PROP_MECHANISM_KEY] = next; });
+  const detail = result.roll ? 'Teste ' + (config.testSkill || 'd100') + ': ' + result.roll + ' ≤ ' + result.target + ' — ' + (result.success ? 'SUCESSO. ' : 'FALHA. ') : '';
+  const message = detail + (result.success ? config.successText : config.failureText);
+  if (config.secret) showSimpleToast(config.name, message || "Mecanismo acionado.");
+  else {
+    const entry: RollLogEntry = { id: "mechanism_" + Date.now(), timestamp: new Date().toLocaleTimeString("pt-BR", {hour:"2-digit",minute:"2-digit"}), characterName: config.name, playerName: "Mestre", label: "MECANISMO ATIVADO", formula: message || "Mecanismo acionado.", total: result.roll, rolls: result.roll ? [result.roll] : [], outcome: result.success ? "SUCESSO" : "FALHA" };
+    await OBR.broadcast.sendMessage(BROADCAST_CHANNEL, entry);
+  }
+  await refreshSceneTokens();
+}
+
+async function checkAutomaticMechanisms(items: Item[]) {
+  if (playerRole !== "GM" || !obrReady) return;
+  sceneProps = items.filter(item => item.layer === "PROP");
+  const tokens = items.filter(item => item.layer === "CHARACTER");
+  for (const prop of items.filter(item => item.layer === "PROP")) {
+    const config = normalizeMechanism(prop.metadata[PROP_MECHANISM_KEY]);
+    if (!config || !config.active || config.activation !== "automatic" || config.triggerRadius <= 0) continue;
+    const inside = tokens.filter(token => Math.hypot(token.position.x - prop.position.x, token.position.y - prop.position.y) <= config.triggerRadius).map(token => token.id);
+    const entered = inside.find(id => !config.insideTokenIds.includes(id));
+    if (entered) await activateMechanism(prop.id);
+    const freshProps = await OBR.scene.items.getItems(item => item.id === prop.id);
+    const latest = normalizeMechanism(freshProps[0]?.metadata[PROP_MECHANISM_KEY]) || config;
+    if (JSON.stringify(latest.insideTokenIds) !== JSON.stringify(inside)) {
+      const next = { ...latest, insideTokenIds: inside, updatedAt: Date.now() };
+      await OBR.scene.items.updateItems([prop.id], drafts => { for (const draft of drafts) draft.metadata[PROP_MECHANISM_KEY] = next; });
+    }
+  }
+}
+
+
+
+async function recordFailedScarTest() {
+  if (playerRole !== "GM" || !obrReady) return;
+  const tokenId = (document.getElementById("scar-failed-token") as HTMLSelectElement | null)?.value || "";
+  const items = await OBR.scene.items.getItems(item => item.id === tokenId);
+  const item = items[0];
+  const raw = item?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+  if (!item || !raw) { showSimpleToast("Token sem ficha", "Selecione um personagem válido."); return; }
+  const sheet = hydrateCharacter(raw);
+  const result = evaluateAndMarkScarTrigger(item, sheet, 0, true);
+  if (!result) { showSimpleToast("Gatilho já utilizado", "Este personagem já sofreu um gatilho nesta cena ou combate."); return; }
+  await OBR.scene.items.updateItems([tokenId], drafts => { for (const draft of drafts) draft.metadata[TOKEN_SCAR_STATE_KEY] = item.metadata[TOKEN_SCAR_STATE_KEY]; });
+  await notifyScarTrigger(sheet.name || item.name || "Personagem", sheet.player || "Jogador", 0, result.hpMax, result.reason);
+}
+
+async function startTraumaTreatment() {
+  if (playerRole !== "GM" || !obrReady) return;
+  const tokenId = (document.getElementById("trauma-token") as HTMLSelectElement | null)?.value || "";
+  const category = (document.getElementById("trauma-category") as HTMLSelectElement | null)?.value as TraumaTreatment["category"] | undefined;
+  const name = ((document.getElementById("trauma-name") as HTMLInputElement | null)?.value || "").trim();
+  const token = sceneTokens.find(item => item.id === tokenId);
+  if (!token || !category || !name) { showSimpleToast("Tratamento incompleto", "Selecione um personagem, o tipo de trauma e informe o nome da lesão."); return; }
+  if ((token.treatments || []).some(item => item.active)) { showSimpleToast("Tratamento já ativo", "O manual permite tratar apenas uma ferida por vez."); return; }
+  const daysRequired = category === "hp" ? TRAUMA_TREATMENT_DAYS.hp : category === "skill" ? TRAUMA_TREATMENT_DAYS.skill : category === "movement" ? TRAUMA_TREATMENT_DAYS.movement : TRAUMA_TREATMENT_DAYS.impossibility;
+  const treatment: TraumaTreatment = { id: "trauma_" + Date.now(), name, category, daysRequired, daysElapsed: 0, successes: 0, active: true, notes: category === "impossibility" ? "Após os 10 dias tratando, o manual indica cura em 2d4 dias com testes; duração final ainda precisa ser registrada pelo Mestre." : "A dificuldade do teste de Medicina não é especificada no trecho do Manual v0.9." };
+  await OBR.scene.items.updateItems([tokenId], drafts => { for (const draft of drafts) { const current = Array.isArray(draft.metadata[TOKEN_TRAUMA_TREATMENTS_KEY]) ? draft.metadata[TOKEN_TRAUMA_TREATMENTS_KEY] as TraumaTreatment[] : []; draft.metadata[TOKEN_TRAUMA_TREATMENTS_KEY] = [...current, treatment]; } });
+  await refreshSceneTokens(); showSimpleToast("Tratamento iniciado", "O contador de dias foi iniciado. Registre os testes de Medicina manualmente.");
+}
+async function updateTraumaTreatment(tokenId: string, treatmentId: string, update: Partial<TraumaTreatment>) {
+  if (playerRole !== "GM" || !obrReady) return;
+  await OBR.scene.items.updateItems([tokenId], drafts => { for (const draft of drafts) { const current = Array.isArray(draft.metadata[TOKEN_TRAUMA_TREATMENTS_KEY]) ? draft.metadata[TOKEN_TRAUMA_TREATMENTS_KEY] as TraumaTreatment[] : []; draft.metadata[TOKEN_TRAUMA_TREATMENTS_KEY] = current.map(item => item.id === treatmentId ? { ...item, ...update } : item); } });
+  await refreshSceneTokens();
+}
+
 function renderTabMestre(): string {
   if (obrReady && playerRole!=="GM") return '<section class="panel-card"><p class="section-sub">Acesso exclusivo do Mestre.</p></section>';
   const auditRows=auditLog.map(a=>{
@@ -7771,6 +7994,25 @@ function renderTabMestre(): string {
     <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">FICHAS PRINCIPAIS</h2><p class="section-sub">Defina uma ficha central por jogador; as outras fichas autorizadas continuam acessíveis.</p></div></div><div class="derived-list">${primaryRows || '<p class="section-sub">Nenhum jogador com ficha identificada.</p>'}</div></section>
     <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">REGISTRO DE ALTERAÇÕES — MESTRE</h2><p class="section-sub">Histórico de modificações nas fichas.</p></div><button id="btn-clear-audit" type="button" class="btn btn-dark">Limpar histórico</button></div>
     <div class="derived-list" style="max-height:360px;overflow-y:auto">${auditRows||'<p class="section-sub">Nenhuma alteração registrada.</p>'}</div></section>
+    ${renderMechanismEditor()}
+
+
+    <section class="panel-card" style="border-color:var(--border-gold)">
+      <div class="panel-header"><div><h2 class="section-title">GATILHOS DE CICATRIZ</h2><p class="section-sub">O Mestre pode registrar uma falha em teste que, pela regra, provoque um gatilho.</p></div></div>
+      <div class="media-add-grid"><label class="field-group"><span>PERSONAGEM</span><select id="scar-failed-token">${sceneTokens.filter(t=>t.sheet).map(t=>'<option value="'+escapeHtml(t.id)+'">'+escapeHtml(t.name)+'</option>').join("")}</select></label><button id="btn-scar-failed-test" class="btn btn-amber" type="button">Registrar falha que gera Cicatriz</button></div>
+      <p class="section-sub">O gatilho por dano é calculado automaticamente após RD nos ataques. A escolha entre Ferimento e Desmembramento continua sob decisão do Mestre conforme a fonte e a narrativa.</p>
+    </section>
+    <section class="panel-card" style="border-color:var(--border-gold)">
+      <div class="panel-header"><div><h2 class="section-title">RECUPERAÇÃO DE TRAUMAS</h2><p class="section-sub">Controle repouso e testes de Medicina sem inventar CD ou cura automática.</p></div></div>
+      <div class="media-add-grid">
+        <label class="field-group"><span>PERSONAGEM</span><select id="trauma-token">${sceneTokens.filter(t=>t.sheet).map(t=>'<option value="'+escapeHtml(t.id)+'">'+escapeHtml(t.name)+'</option>').join("")}</select></label>
+        <label class="field-group"><span>TIPO</span><select id="trauma-category"><option value="hp">Redução de PV máximos (4 dias)</option><option value="skill">Redução de perícia (4 dias)</option><option value="movement">Redução de movimento (7 dias)</option><option value="impossibility">Impossibilidade (10 dias + 2d4 dias indicados)</option></select></label>
+        <label class="field-group"><span>FERIMENTO / EFEITO</span><input id="trauma-name" placeholder="Descreva o trauma a tratar"/></label>
+        <button id="btn-trauma-start" type="button" class="btn btn-amber">Iniciar tratamento</button>
+      </div>
+      <div class="derived-list">${sceneTokens.flatMap(t=>(t.treatments||[]).map(tr=>'<div class="derived-row"><div style="flex:1"><strong>'+escapeHtml(t.name)+' — '+escapeHtml(tr.name)+'</strong><small class="derived-formula">'+tr.daysElapsed+'/'+tr.daysRequired+' dias · '+tr.successes+' sucesso(s) em Medicina · '+(tr.active?'Em tratamento':'Encerrado')+'</small></div><button type="button" class="btn btn-dark" data-trauma-day="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">+1 dia</button><button type="button" class="btn btn-dark" data-trauma-success="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">Registrar sucesso</button><button type="button" class="btn btn-dark" data-trauma-finish="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">Encerrar</button></div>')).join("") || '<p class="section-sub">Nenhum tratamento registrado.</p>'}</div>
+      <p class="section-sub">A CD e a quantidade de sucessos necessários não estão claramente definidas no manual. O painel registra dias e sucessos confirmados pelo Mestre; não remove automaticamente efeitos permanentes nem altera atributos-base.</p>
+    </section>
     <section class="panel-card media-master-panel" style="border-color:var(--border-gold)">
       <div class="panel-header"><div><h2 class="section-title">APRESENTAÇÕES DA MESA</h2><p class="section-sub">Cadastre links públicos de imagens, áudios, vídeos ou conteúdos incorporáveis. A apresentação será sincronizada com todos na sala.</p></div></div>
       <div class="media-add-grid">
