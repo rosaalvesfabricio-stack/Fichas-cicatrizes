@@ -551,6 +551,8 @@ function initAttackEditor(tokenId: string | null) {
               const rd = outcome === "ÓTIMO" ? 0 : Math.max(0,targetSheet.armorRD||0);
               const applied = Math.max(0,damage.total-rd);
               allRolls.push(...damage.rolls);
+              const scar = evaluateAndMarkScarTrigger(targetItem, targetSheet, applied);
+              if (scar) scarNotifications.push({ name: targetSheet.name || targetItem.name || "Personagem", damage: applied, hpMax: scar.hpMax, reason: scar.reason });
               targetSheet.hpCurrent -= applied; totalDamage += applied;
               logs.push(`Golpe ${n+1}: ${resultLabel}${rollLabel}• dano ${applied} (RD ${rd})`);
             } else logs.push(`Golpe ${n+1}: ${resultLabel}${rollLabel}${action.damageFormula ? "" : "• sem dano configurado"}`);
@@ -561,6 +563,7 @@ function initAttackEditor(tokenId: string | null) {
               latest.hpCurrent = targetSheet.hpCurrent; draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latest));\n              if (targetItem.metadata[TOKEN_SCAR_STATE_KEY]) draft.metadata[TOKEN_SCAR_STATE_KEY] = targetItem.metadata[TOKEN_SCAR_STATE_KEY];
             }});
             await syncAllHpBars(); await refreshSceneTokens();
+            for (const scar of scarNotifications) void notifyScarTrigger(scar.name, scar.damage, scar.hpMax, scar.reason);
           }
           triggerRoll({ label: `${action.kind}: ${action.name} → ${targetSheet.name || targetItem.name}`,
             formula: `Chance ${chance}% • Defesa ${defense} • Distância ${distance.toFixed(1)} m • Vantagens ${advantageCount} / Desvantagens ${disadvantageCount} • ${logs.join(" | ")}`,
@@ -4050,6 +4053,7 @@ function bindTabCombateEvents() {
       : [];
     const targetIds = [...new Set(selectedIds.length ? selectedIds : (lastAttackTargetId ? [lastAttackTargetId] : []))];
     const results: string[] = [];
+    const scarNotifications: Array<{name:string;damage:number;hpMax:number;reason:string}> = [];
 
     if (targetIds.length && obrReady) {
       const targetItems = await OBR.scene.items.getItems(targetIds);
@@ -4063,6 +4067,8 @@ function bindTabCombateEvents() {
         const targetSheet = hydrateCharacter(raw);
         const rd = lastAttackOutcome === "ÓTIMO" ? 0 : Math.max(0, targetSheet.armorRD || 0);
         const appliedDamage = Math.max(0, rolledDamage.total - rd);
+        const scar = evaluateAndMarkScarTrigger(targetItem, targetSheet, appliedDamage);
+        if (scar) scarNotifications.push({ name: targetSheet.name || targetItem.name || "Personagem", damage: appliedDamage, hpMax: scar.hpMax, reason: scar.reason });
         targetSheet.hpCurrent -= appliedDamage;
         updates.set(targetItem.id, targetSheet);
         results.push(`${targetSheet.name || targetItem.name || "Alvo"}: ${appliedDamage} dano (RD ${rd})`);
@@ -4076,6 +4082,7 @@ function bindTabCombateEvents() {
         });
         await syncAllHpBars();
         await refreshSceneTokens();
+        for (const scar of scarNotifications) void notifyScarTrigger(scar.name, scar.damage, scar.hpMax, scar.reason);
       }
     }
 
