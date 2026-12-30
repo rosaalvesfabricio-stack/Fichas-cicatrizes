@@ -4007,6 +4007,12 @@ function renderTabCombate(): string {
       <div class="item-list">
         ${scarsHtml || `<p class="section-sub">Nenhuma cicatriz permanente registrada neste mercenário.</p>`}
       </div>
+
+      <div class="section-sub" style="margin:8px 0 12px">
+        <strong>GATILHO DE CICATRIZ:</strong> dano único após RD igual ou superior a ${stats.scarTrigger} PV.
+        O sistema registra o gatilho automaticamente; a definição de Ferimento ou Desmembramento continua sob decisão do Mestre conforme o Manual v0.9.
+      </div>
+      ${playerRole === "GM" ? `<div class="media-add-grid"><label class="field-group"><span>PERSONAGEM</span><select id="scar-failed-token">${sceneTokens.filter(t=>t.sheet).map(t=>'<option value="'+escapeHtml(t.id)+'"'+(t.id===activeTokenId?' selected':'')+'>'+escapeHtml(t.name)+'</option>').join("")}</select></label><button id="btn-scar-failed-test" class="btn btn-amber" type="button">Registrar falha que gera Cicatriz</button></div>` : ""}
     </section>
   `;
 }
@@ -5687,12 +5693,6 @@ function renderItemSpecificFields(it: ItemEntry): string {
                 .join("")}</div>`
             : `<p class="section-sub">Marque os traços acima para ver aqui a explicação de cada um.</p>`
         }
-
-        <div class="section-sub" style="margin:8px 0 12px">
-          <strong>GATILHO DE CICATRIZ:</strong> dano único após RD igual ou superior a ${stats.scarTrigger} PV.
-          O sistema registra o gatilho automaticamente; a definição de Ferimento ou Desmembramento continua sob decisão do Mestre conforme o Manual v0.9.
-        </div>
-        ${playerRole === "GM" ? `<div class="media-add-grid"><label class="field-group"><span>PERSONAGEM</span><select id="scar-failed-token">${sceneTokens.filter(t=>t.sheet).map(t=>'<option value="'+escapeHtml(t.id)+'"'+(t.id===activeTokenId?' selected':'')+'>'+escapeHtml(t.name)+'</option>').join("")}</select></label><button id="btn-scar-failed-test" class="btn btn-amber" type="button">Registrar falha que gera Cicatriz</button></div>` : ""}
       </section>
     `;
   }
