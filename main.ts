@@ -292,8 +292,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const requestedTab = new URLSearchParams(window.location.search).get("tab");
   if (requestedTab === "bestiary") document.body.classList.add("bestiary-window-mode");
-  if (requestedTab === "mesa" || requestedTab === "grupo" || requestedTab === "meus-personagens" || requestedTab === "bestiary" || requestedTab === "mechanismos") {
-    selectedMechanismPropId = new URLSearchParams(window.location.search).get("propId") || "";
+  if (requestedTab === "mesa" || requestedTab === "grupo" || requestedTab === "meus-personagens" || requestedTab === "bestiary") {
     currentTab = requestedTab;
     document.body.classList.toggle("group-window-mode", requestedTab === "grupo");
     document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((button) => {
