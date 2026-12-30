@@ -531,7 +531,7 @@ function initAttackEditor(tokenId: string | null) {
           const damageBonus = Number((document.getElementById("attack-damage-bonus") as HTMLInputElement).value) || 0;
           const chance = action.automatic ? 100 : Math.max(1, Math.min(100, action.skillValue + action.bonus - defense));
           const damageFormula = action.damageFormula.trim() + (damageBonus ? `${damageBonus > 0 ? "+" : ""}${damageBonus}` : "");
-          const logs: string[] = []; const allRolls: number[] = []; let totalDamage = 0;
+          const logs: string[] = []; const allRolls: number[] = []; let totalDamage = 0;\n          const scarNotifications: Array<{name:string;damage:number;hpMax:number;reason:string}> = [];
           const rank: Record<string, number> = { "ERRO CRÍTICO":0, FALHA:1, SUCESSO:2, ÓTIMO:3, CRÍTICO:4 };
           let best: NonNullable<RollLogEntry["outcome"]> = "FALHA";
           for (let n=0;n<action.attacks;n++) {
@@ -554,7 +554,7 @@ function initAttackEditor(tokenId: string | null) {
           if (totalDamage > 0) {
             await OBR.scene.items.updateItems([targetId], drafts => { for (const draft of drafts) {
               const latest = hydrateCharacter(draft.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
-              latest.hpCurrent = targetSheet.hpCurrent; draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latest));
+              latest.hpCurrent = targetSheet.hpCurrent; draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latest));\n              if (targetItem.metadata[TOKEN_SCAR_STATE_KEY]) draft.metadata[TOKEN_SCAR_STATE_KEY] = targetItem.metadata[TOKEN_SCAR_STATE_KEY];
             }});
             await syncAllHpBars(); await refreshSceneTokens();
           }
@@ -4064,7 +4064,7 @@ function bindTabCombateEvents() {
         await OBR.scene.items.updateItems([...updates.keys()], (drafts) => {
           for (const draft of drafts) {
             const updated = updates.get(draft.id);
-            if (updated) draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(updated));
+            if (updated) { draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(updated)); const source = targetItems.find(item => item.id === draft.id); if (source?.metadata[TOKEN_SCAR_STATE_KEY]) draft.metadata[TOKEN_SCAR_STATE_KEY] = source.metadata[TOKEN_SCAR_STATE_KEY]; }
           }
         });
         await syncAllHpBars();
