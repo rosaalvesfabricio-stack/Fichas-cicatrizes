@@ -1,5 +1,5 @@
 import OBR, { Item, buildCurve, buildImage, buildImageUpload, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
-import { broadcastAudioEvent, initializeAudioPlayback, loadAudioLibrary, onAudioStatus, saveAudioLibrary, stopLocalAudio, testAudioClip, type CicatrizesAudioClip } from "./audio-system";
+import { AUDIO_EMITTER_META_KEY, broadcastAudioEvent, initializeAudioPlayback, loadAudioLibrary, onAudioStatus, saveAudioLibrary, stopLocalAudio, testAudioClip, updateSpatialAudio, type CicatrizesAudioClip } from "./audio-system";
 import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, getConditionEffects, normalizeAppliedConditions, TRAUMA_TREATMENT_DAYS, type AppliedCondition, type TraumaTreatment } from "./rules-engine";
 import { normalizeMechanism, rollMechanismTest, type MechanismConfig, type MechanismAction } from "./mechanisms";
 import { initTravelCalendar } from "./travel-calendar";
@@ -116,6 +116,11 @@ let roomPlayers: Array<{ id: string; name: string }> = [];
 let primarySheetAssignments: Record<string,string> = {};
 let selectedSavedGroupId = "";
 let audioLibrary: CicatrizesAudioClip[] = [];
+let sceneAudioEmitters: Item[] = [];
+let bbcSearchResults: BbcSoundRecord[] = [];
+let bbcSoundCatalog: BbcSoundRecord[] | null = null;
+let spatialAudioUpdateSequence = 0;
+type BbcSoundRecord = { id: string; description: string; duration: number; category: string };
 type EditingSavedGroupMember = { groupId: string; memberId: string; displayName: string; returnTab: "grupo" | "meus-personagens" };
 let editingSavedGroupMember: EditingSavedGroupMember | null = null;
 let savedGroupBackupTimer: number | null = null;
@@ -135,6 +140,34 @@ let lastSceneCharacterSignature = "";
 const pendingSheetTokenIds = new Set<string>();
 // IDs recentes evitam que a rolagem do próprio Mestre seja enviada duas vezes ao Discord.
 const discordForwardedRollIds = new Set<string>();
+const BBC_SOUND_CATALOG_URL = "https://raw.githubusercontent.com/FThompson/BBCSoundDownloader/master/BBCSoundEffects.csv";
+const BBC_SOUND_MEDIA_URL = "https://sound-effects-media.bbcrewind.co.uk/mp3/";
+function parseCsvRow(line: string): string[] {
+  const cells: string[] = []; let value = "", quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+    if (char === '"' && quoted && line[i + 1] === '"') { value += '"'; i++; }
+    else if (char === '"') quoted = !quoted;
+    else if (char === ',' && !quoted) { cells.push(value); value = ""; }
+    else value += char;
+  }
+  cells.push(value); return cells;
+}
+async function loadBbcSoundCatalog(): Promise<BbcSoundRecord[]> {
+  if (bbcSoundCatalog) return bbcSoundCatalog;
+  const response = await fetch(BBC_SOUND_CATALOG_URL, { cache: "force-cache" });
+  if (!response.ok) throw new Error("Catálogo BBC indisponível (" + response.status + ").");
+  const lines = (await response.text()).split(/\\r?\\n/);
+  const records: BbcSoundRecord[] = [];
+  for (const line of lines.slice(1)) {
+    if (!line.trim()) continue;
+    const [location, description, secs, category] = parseCsvRow(line);
+    const id = (location || "").replace(/\\.(wav|mp3|ogg)$/i, "");
+    if (id && description) records.push({ id, description, duration: Math.max(0, Number(secs) || 0), category: category || "BBC Sound Effects" });
+  }
+  bbcSoundCatalog = records; return records;
+}
+
 
 // Filtros e estados de listas abertas
 let skillSearchQuery = "";
@@ -1203,6 +1236,16 @@ function initOwlbearSDK() {
         await OBR.modal.open({ id: windowId, url: url.toString(), width: 760, height: 820 });
       }
     });
+    // Fontes sonoras são notas especiais; o Mestre abre o painel ancorado no marcador.
+    await OBR.contextMenu.create({
+      id: `${EXT_ID}/audio-emitter-context-menu`,
+      icons: [{ icon: iconUrl, label: "Configurar fonte sonora", filter: { roles: ["GM"], max: 1, every: [{ key: "layer", value: "NOTE" }] } }],
+      async onClick(context) {
+        const note = context.items.find(item => item.layer === "NOTE"); if (!note || playerRole !== "GM") return;
+        const managerUrl = new URL("./index.html", window.location.href); managerUrl.searchParams.set("tab", "mestre");
+        await OBR.popover.open({ id: `${EXT_ID}/audio-emitter-manager`, url: managerUrl.toString(), width: 1500, height: 1350, anchorElementId: note.id, anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" }, transformOrigin: { horizontal: "CENTER", vertical: "TOP" } });
+      }
+    });
     await OBR.contextMenu.create({
       id: `${EXT_ID}/attack-context-menu`,
       icons: [{ icon: iconUrl, label: "ATACAR", filter: { max: 1, every: [{ key: "layer", value: "CHARACTER" }] } }],
@@ -1243,6 +1286,8 @@ function initOwlbearSDK() {
       void enforceTurnMovement(items);
       void checkAutomaticMechanisms(items);
       void syncConditionLabels(items);
+      sceneAudioEmitters = items.filter(item => item.layer === "NOTE" && item.metadata[AUDIO_EMITTER_META_KEY] !== undefined);
+      void refreshSpatialAudio(items);
       const characterItems = items.filter((item) => item.layer === "CHARACTER");
       // Inclui permissões na assinatura: todos os clientes reavaliam o acesso quando o Mestre concede ou revoga um jogador.
       const signature = JSON.stringify(characterItems.map((item) => {
@@ -1259,6 +1304,9 @@ function initOwlbearSDK() {
     });
 
     // Também cobre tokens que já estavam na sala antes de abrir a extensão.
+    const initialSceneItems = await OBR.scene.items.getItems();
+    sceneAudioEmitters = initialSceneItems.filter(item => item.layer === "NOTE" && item.metadata[AUDIO_EMITTER_META_KEY] !== undefined);
+    void refreshSpatialAudio(initialSceneItems);
     const initialTokens = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
     await ensureCharacterSheets(initialTokens);
     for (const token of initialTokens) lastKnownTokenPositions.set(token.id, { ...token.position });
@@ -8021,6 +8069,13 @@ function renderTabMestre(): string {
     </section>
     <section class="panel-card cic-audio-master" style="border-color:var(--border-gold)">
       <div class="panel-header"><div><h2 class="section-title">CICATRIZES AUDIO</h2><p class="section-sub">O Mestre cadastra sons; cada navegador participante realiza a reprodução local. Eventos são sincronizados pela sala.</p></div></div>
+      <div class="panel-card" style="margin-bottom:12px;background:#17110e">
+        <div class="panel-header"><div><h3 class="section-title">BIBLIOTECA ONLINE — BBC SOUND EFFECTS</h3><p class="section-sub">Pesquise milhares de gravações e adicione o link oficial à biblioteca da sala.</p></div></div>
+        <div class="media-add-grid"><label class="field-group" style="grid-column:1/-1"><span>BUSCAR SONS</span><input id="bbc-audio-query" type="search" placeholder="Ex.: chuva, passos em pedra, mercado medieval"/></label><button id="btn-bbc-audio-search" type="button" class="btn btn-amber">⌕ Pesquisar catálogo</button></div>
+        <div id="bbc-audio-results" class="media-library-list">${bbcSearchResults.map(sound => '<div class="media-library-item"><div><strong>'+escapeHtml(sound.description)+'</strong><small>'+escapeHtml(sound.category)+' · '+Math.floor(sound.duration/60)+'m '+(sound.duration%60)+'s · BBC Sound Effects</small></div><button type="button" class="btn btn-dark" data-bbc-audio-add="'+escapeHtml(sound.id)+'">＋ Adicionar</button></div>').join("") || '<p class="section-sub">Pesquise para explorar o catálogo online.</p>'}</div>
+        <p class="section-sub">O catálogo e o áudio são acessados diretamente dos servidores de terceiros. BBC Sound Effects é destinado a uso pessoal, educacional ou de pesquisa; confira a licença antes de qualquer uso público/comercial. A extensão armazena apenas o link, não copia o áudio.</p>
+      </div>
+      <div class="panel-header"><div><h3 class="section-title">ADICIONAR ÁUDIO EXTERNO</h3><p class="section-sub">Aceita links HTTPS diretos para MP3, OGG ou WAV com CORS liberado.</p></div></div>
       <div class="media-add-grid">
         <label class="field-group"><span>NOME</span><input id="audio-name" maxlength="100" placeholder="Ex.: Golpe de espada"/></label>
         <label class="field-group"><span>CATEGORIA</span><input id="audio-category" maxlength="50" value="Combate"/></label>
@@ -8030,13 +8085,69 @@ function renderTabMestre(): string {
         <label class="hp-bar-setting"><input id="audio-loop" type="checkbox"/><span><strong>Repetir</strong></span></label>
         <button id="btn-audio-add" type="button" class="btn btn-amber">＋ Cadastrar áudio</button>
       </div>
+      <div class="panel-card" style="margin-top:12px;background:#17110e">
+        <div class="panel-header"><div><h3 class="section-title">FONTES SONORAS NO MAPA</h3><p class="section-sub">Cada fonte é um token na camada NOTAS. Arraste o token no mapa para mudar a origem do som.</p></div></div>
+        <div class="media-add-grid">
+          <label class="field-group"><span>SOM DA FONTE</span><select id="audio-emitter-clip">${audioLibrary.filter(clip=>clip.enabled).map(clip=>'<option value="'+escapeHtml(clip.id)+'">'+escapeHtml(clip.name)+'</option>').join("")}</select></label>
+          <label class="field-group"><span>ALCANCE (QUADRADOS)</span><input id="audio-emitter-range" type="number" min="1" max="100" value="10"/></label>
+          <label class="field-group"><span>VOLUME (%)</span><input id="audio-emitter-volume" type="number" min="0" max="100" value="100"/></label>
+          <label class="field-group"><span>RAIO EM VOLUME MÁXIMO</span><input id="audio-emitter-fade" type="number" min="0" max="100" value="0"/></label>
+          <button id="btn-audio-place-emitter" type="button" class="btn btn-amber">＋ Criar fonte / aplicar à nota selecionada</button>
+        </div>
+        <p class="section-sub">O som é calculado localmente em cada navegador: tokens de personagem ouvem conforme a distância da fonte. Jogadores não veem os marcadores; o Mestre pode selecioná-los e movê-los.</p>
+        <div class="media-library-list">${sceneAudioEmitters.map(item=>{const cfg=item.metadata[AUDIO_EMITTER_META_KEY] as {clipId?:string;range?:number}|undefined;const clip=audioLibrary.find(c=>c.id===cfg?.clipId);return '<div class="media-library-item"><div><strong>'+escapeHtml(item.name||"Fonte sonora")+'</strong><small>'+escapeHtml(clip?.name||"Áudio removido")+' · '+(Number(cfg?.range)||10)+' quadrados · camada NOTAS</small></div><button type="button" class="btn btn-dark" data-audio-emitter-remove="'+escapeHtml(item.id)+'">Remover som</button></div>';}).join("") || '<p class="section-sub">Nenhuma fonte sonora posicionada nesta cena.</p>'}</div>
+      </div>
       <p id="audio-status" class="section-sub">O navegador pode exigir uma interação inicial para liberar a reprodução.</p>
       <div class="media-item-actions"><button id="btn-audio-stop" type="button" class="btn btn-dark">■ Interromper sons</button></div>
-      <div class="media-library-list">${audioLibrary.map(clip => `<div class="media-library-item"><div><strong>${escapeHtml(clip.name)}</strong><small>${escapeHtml(clip.category)} · Evento: ${escapeHtml(clip.eventKey)} · ${Math.round(clip.volume * 100)}% · ${clip.loop ? "Repetição" : "Único"}<br/>${escapeHtml(clip.url)}</small></div><div class="media-item-actions"><button type="button" class="btn btn-dark" data-audio-test="${escapeHtml(clip.id)}">▶ Testar</button><button type="button" class="btn btn-dark" data-audio-toggle="${escapeHtml(clip.id)}">${clip.enabled ? "Desativar" : "Ativar"}</button><button type="button" class="btn btn-dark" data-audio-remove="${escapeHtml(clip.id)}">Remover</button></div></div>`).join("") || '<p class="section-sub">Nenhum áudio cadastrado.</p>'}</div>
-      <p class="section-sub">Links devem apontar diretamente para arquivos de áudio públicos. URLs de páginas de catálogo não são reproduzíveis por si só. O evento Ataque é emitido após a rolagem de ataque.</p>
+      <div class="media-library-list">${audioLibrary.map(clip => '<div class="media-library-item"><div><strong>'+escapeHtml(clip.name)+'</strong><small>'+escapeHtml(clip.category)+' · Evento: '+escapeHtml(clip.eventKey)+' · '+Math.round(clip.volume*100)+'% · '+(clip.loop?"Repetição":"Único")+'<br/>'+escapeHtml(clip.url)+'</small></div><div class="media-item-actions"><button type="button" class="btn btn-dark" data-audio-test="'+escapeHtml(clip.id)+'">▶ Testar</button><button type="button" class="btn btn-dark" data-audio-toggle="'+escapeHtml(clip.id)+'">'+(clip.enabled?"Desativar":"Ativar")+'</button><button type="button" class="btn btn-dark" data-audio-remove="'+escapeHtml(clip.id)+'">Remover</button></div></div>').join("") || '<p class="section-sub">Nenhum áudio cadastrado.</p>'}</div>
+      <p class="section-sub">O evento Ataque é emitido após a rolagem. Áudios de ambiente são posicionados como tokens da camada NOTAS.</p>
     </section>`;
 }
 
+async function searchBbcAudio(): Promise<void> {
+  const query = ((document.getElementById("bbc-audio-query") as HTMLInputElement | null)?.value || "").trim().toLocaleLowerCase("pt-BR");
+  if (!query) { showSimpleToast("Pesquisa vazia", "Digite um termo para pesquisar o catálogo BBC."); return; }
+  const results = document.getElementById("bbc-audio-results"); if (results) results.innerHTML = '<p class="section-sub">Carregando catálogo BBC…</p>';
+  try {
+    const catalog = await loadBbcSoundCatalog(); const terms = query.split(/\\s+/).filter(Boolean);
+    bbcSearchResults = catalog.filter(item => terms.every(term => (item.description+" "+item.category).toLocaleLowerCase("pt-BR").includes(term))).slice(0,12);
+    renderTabContent();
+    if (!bbcSearchResults.length) showSimpleToast("Nenhum resultado", "Tente termos mais curtos ou em inglês; as descrições do catálogo são originais.");
+  } catch (error) { if (results) results.innerHTML = '<p class="section-sub">Não foi possível acessar o catálogo BBC. Você ainda pode cadastrar URLs diretas.</p>'; showSimpleToast("Catálogo indisponível", error instanceof Error ? error.message : "Falha ao consultar BBC Sound Effects."); }
+}
+async function addBbcAudio(id: string): Promise<void> {
+  if (playerRole !== "GM") return; const sound = bbcSearchResults.find(item => item.id === id); if (!sound) return;
+  const clip: CicatrizesAudioClip = { id: crypto.randomUUID(), name: sound.description.slice(0,100), url: BBC_SOUND_MEDIA_URL + encodeURIComponent(sound.id) + ".mp3", category: "BBC · " + sound.category, description: "BBC Sound Effects — (c) copyright BBC. Uso pessoal/educacional/pesquisa conforme RemArc.", volume: 0.8, loop: false, eventKey: "ambient", enabled: true, updatedAt: Date.now() };
+  try { await saveAudioLibrary([...audioLibrary,clip]); audioLibrary = await loadAudioLibrary(); renderTabContent(); showSimpleToast("Som adicionado", "O link oficial da BBC foi salvo na biblioteca compartilhada da sala."); } catch (error) { showSimpleToast("Falha ao adicionar", error instanceof Error ? error.message : "Não foi possível salvar o som."); }
+}
+async function createOrUpdateAudioEmitter(): Promise<void> {
+  if (playerRole !== "GM" || !obrReady) return;
+  const clipId = (document.getElementById("audio-emitter-clip") as HTMLSelectElement | null)?.value || ""; const clip = audioLibrary.find(item => item.id === clipId && item.enabled);
+  if (!clip) { showSimpleToast("Escolha um áudio", "Cadastre ou habilite um som antes de criar a fonte."); return; }
+  const number = (id:string,fallback:number) => { const value=Number((document.getElementById(id) as HTMLInputElement | null)?.value); return Number.isFinite(value)?value:fallback; };
+  const config = { clipId, range:Math.max(1,Math.min(100,number("audio-emitter-range",10))), volume:Math.max(0,Math.min(100,number("audio-emitter-volume",100)))/100, fadeStart:Math.max(0,Math.min(100,number("audio-emitter-fade",0))), updatedAt:Date.now() };
+  try {
+    const selection=await OBR.player.getSelection(); const selected=selection?.length?await OBR.scene.items.getItems(selection):[]; const notes=selected.filter(item=>item.layer==="NOTE");
+    if(notes.length){ await OBR.scene.items.updateItems(notes,drafts=>{for(const draft of drafts){draft.metadata[AUDIO_EMITTER_META_KEY]={...config};draft.visible=false;if(!draft.name||draft.name==="Nota")draft.name=clip.name;}}); sceneAudioEmitters=await OBR.scene.items.getItems(item=>item.layer==="NOTE"&&item.metadata[AUDIO_EMITTER_META_KEY]!==undefined); renderTabContent(); showSimpleToast("Fonte sonora vinculada",notes.length+" nota(s) agora reproduzem “"+clip.name+"”."); return; }
+    const [width,height]=await Promise.all([OBR.viewport.getWidth(),OBR.viewport.getHeight()]); const position=await OBR.viewport.inverseTransformPoint({x:width/2,y:height/2}); const iconUrl=new URL("./audio-emitter.svg",window.location.href).href;
+    const emitter=buildImage({url:iconUrl,mime:"image/svg+xml",width:128,height:128},{dpi:128,offset:{x:64,y:64}}).name("Som: "+clip.name).plainText("♪ "+clip.name).textItemType("LABEL").position(position).layer("NOTE").visible(false).metadata({[AUDIO_EMITTER_META_KEY]:{...config}}).build();
+    await OBR.scene.items.addItems([emitter]); await OBR.player.select([emitter.id],true); sceneAudioEmitters=await OBR.scene.items.getItems(item=>item.layer==="NOTE"&&item.metadata[AUDIO_EMITTER_META_KEY]!==undefined); renderTabContent(); showSimpleToast("Fonte criada no mapa","Token de som adicionado à camada NOTAS. Arraste-o para posicionar a origem.");
+  } catch(error) { showSimpleToast("Falha ao criar fonte",error instanceof Error?error.message:"O Owlbear não permitiu criar a fonte sonora."); }
+}
+async function removeAudioEmitter(tokenId:string):Promise<void>{ if(playerRole!=="GM")return; await OBR.scene.items.updateItems([tokenId],drafts=>{for(const draft of drafts)delete draft.metadata[AUDIO_EMITTER_META_KEY];}); sceneAudioEmitters=sceneAudioEmitters.filter(item=>item.id!==tokenId); renderTabContent(); }
+async function refreshSpatialAudio(items:Item[]):Promise<void>{
+  const sequence=++spatialAudioUpdateSequence; const emitters=items.filter(item=>item.layer==="NOTE"&&item.metadata[AUDIO_EMITTER_META_KEY]!==undefined); const characters=items.filter(item=>item.layer==="CHARACTER"&&item.metadata[TOKEN_META_KEY]);
+  if(!characters.length||!emitters.length){updateSpatialAudio([]);return;}
+  try{const selectedIds=await OBR.player.getSelection(); let listener:Item|undefined;
+    if(playerRole==="GM")listener=characters.find(item=>selectedIds?.includes(item.id));
+    else listener=characters.find(item=>item.id===primarySheetAssignments[playerId])||characters.find(item=>item.createdUserId===playerId);
+    if(!listener&&playerRole==="GM")listener=characters[0];
+    if(!listener&&playerRole!=="GM")listener=characters.find(item=>{const sheet=item.metadata[TOKEN_META_KEY] as CicatrizesCharacter|undefined;const grants=Array.isArray(item.metadata[EDIT_ACCESS_KEY])?item.metadata[EDIT_ACCESS_KEY] as string[]:[];return Boolean(sheet&&canAccessCharacterSheet(sheet,item.createdUserId,grants));});
+    if(!listener){updateSpatialAudio([]);return;}
+    const spatial=await Promise.all(emitters.map(async item=>{const config=item.metadata[AUDIO_EMITTER_META_KEY] as {clipId?:string;range?:number;fadeStart?:number;volume?:number}|undefined;if(!config?.clipId)return null;const distance=Number(await OBR.scene.grid.getDistance(listener!.position,item.position));return{id:item.id,clipId:config.clipId,distance,range:Number(config.range)||10,fadeStart:Number(config.fadeStart)||0,volume:Number.isFinite(Number(config.volume))?Number(config.volume):1};}));
+    if(sequence===spatialAudioUpdateSequence)updateSpatialAudio(spatial.filter((item):item is NonNullable<typeof item>=>Boolean(item)));
+  }catch(error){console.warn("[Cicatrizes Audio] Falha ao atualizar distância das fontes:",error);}
+}
 async function addCicatrizesAudio(): Promise<void> {
   if (playerRole !== "GM" || !obrReady) return;
   const value = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null)?.value.trim() || "";
@@ -8086,6 +8197,10 @@ function bindTabMestreEvents() {
   onAudioStatus((_unlocked, message) => { const status = document.getElementById("audio-status"); if (status) status.textContent = message; });
   document.getElementById("btn-audio-stop")?.addEventListener("click", () => stopLocalAudio());
   document.getElementById("btn-audio-add")?.addEventListener("click", () => void addCicatrizesAudio());
+  document.getElementById("btn-bbc-audio-search")?.addEventListener("click", () => void searchBbcAudio());
+  document.querySelectorAll<HTMLButtonElement>("[data-bbc-audio-add]").forEach(button => button.addEventListener("click", () => void addBbcAudio(button.dataset.bbcAudioAdd!)));
+  document.getElementById("btn-audio-place-emitter")?.addEventListener("click", () => void createOrUpdateAudioEmitter());
+  document.querySelectorAll<HTMLButtonElement>("[data-audio-emitter-remove]").forEach(button => button.addEventListener("click", () => void removeAudioEmitter(button.dataset.audioEmitterRemove!)));
   document.querySelectorAll<HTMLButtonElement>("[data-audio-test]").forEach(button => button.addEventListener("click", () => testAudioClip(button.dataset.audioTest!)));
   document.querySelectorAll<HTMLButtonElement>("[data-audio-toggle]").forEach(button => button.addEventListener("click", () => void toggleCicatrizesAudio(button.dataset.audioToggle!)));
   document.querySelectorAll<HTMLButtonElement>("[data-audio-remove]").forEach(button => button.addEventListener("click", () => void removeCicatrizesAudio(button.dataset.audioRemove!)));
