@@ -25,8 +25,8 @@ function numberValue(id: string, fallback: number, min: number, max: number) {
 }
 async function getEmitterToken() {
   if (!tokenId) throw new Error("O identificador do token não foi informado.");
-  const items = await OBR.scene.items.getItems(item => item.id === tokenId && item.layer === "NOTE");
-  if (!items[0]) throw new Error("Este token/nota não está mais na camada NOTAS.");
+  const items = await OBR.scene.items.getItems(item => item.id === tokenId && (item.layer === "CHARACTER" || item.layer === "NOTE"));
+  if (!items[0]) throw new Error("Este token/fonte sonora não está mais na cena.");
   return items[0];
 }
 function normalizeConfig(raw: unknown): EmitterConfig | null {
@@ -98,7 +98,7 @@ async function removeEmitter() {
     await OBR.scene.items.updateItems([token.id], drafts => { for (const draft of drafts) delete draft.metadata[AUDIO_EMITTER_META_KEY]; });
     currentConfig = null;
     el<HTMLInputElement>("emitter-enabled")!.checked = false;
-    status("Áudio desvinculado deste token. O token permanece na camada NOTAS.");
+    status("Áudio desvinculado deste token. O token permanece na cena.");
   } catch (error) { status(error instanceof Error ? error.message : "Falha ao desvincular áudio."); }
 }
 async function toggleClip(id: string) {
