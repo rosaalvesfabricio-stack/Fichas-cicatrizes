@@ -1,4 +1,5 @@
 import OBR, { Item, buildCurve, buildImage, buildImageUpload, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
+import { OFFICIAL_CONDITIONS, consolidateConditions, normalizeAppliedConditions, type AppliedCondition } from "./rules-engine";
 import { initTravelCalendar } from "./travel-calendar";
 import {
   CatalogItem,
@@ -99,7 +100,7 @@ let currentTab: TabId = "base";
 let character: CicatrizesCharacter = loadLocalSheet();
 let activeTokenId: string | null = null;
 let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; inBattle: boolean; inGroup: boolean; ownerId?: string; editAccessIds?: string[]; sheet?: CicatrizesCharacter; conditions?: CombatCondition[] }> = [];
-type CombatCondition = { id: string; name: string; emoji: string; remainingTurns: number | null; createdAt: number };
+type CombatCondition = AppliedCondition;
 type CombatTurnState = { active: boolean; round: number; groupIndex: number; groups: string[][]; updatedAt: number };
 type SavedGroupRoster = { id: string; name: string; createdAt: number; updatedAt: number; members: Item[] };
 let savedGroupRosters: SavedGroupRoster[] = [];
@@ -118,7 +119,7 @@ let pendingSavedGroupBackup: { sheet: CicatrizesCharacter; editing: EditingSaved
 let combatTurnState: CombatTurnState = { active: false, round: 1, groupIndex: 0, groups: [], updatedAt: 0 };
 const lastKnownTokenPositions = new Map<string, { x: number; y: number }>();
 const movementRollbackIds = new Set<string>();
-const CONDITION_PRESETS = [{name:"Sangrando",emoji:"🩸"},{name:"Atordoado",emoji:"😵‍💫"},{name:"Amedrontado",emoji:"😱"},{name:"Agarrado",emoji:"🤜"},{name:"Caído",emoji:"🦦"},{name:"Imobilizado",emoji:"⛓️"},{name:"Lento",emoji:"🐌"},{name:"Provocado",emoji:"🫵"},{name:"Enfraquecido",emoji:"😫"},{name:"Cego",emoji:"🙈"},{name:"Surdo",emoji:"🙉"},{name:"Envenenado",emoji:"🐍"},{name:"Paralisado",emoji:"⚡"},{name:"Petrificado",emoji:"🪨"},{name:"Inconsciente",emoji:"😴"},{name:"Exausto",emoji:"🥀"}] as const;
+const CONDITION_PRESETS = OFFICIAL_CONDITIONS.map(condition => ({ name: condition.name, emoji: condition.emoji, id: condition.id }));
 let rollLog: RollLogEntry[] = [];
 let auditLog: SheetAuditEntry[] = loadLocalAudit();
 let obrReady = false;
@@ -1332,7 +1333,7 @@ async function addCombatCondition(tokenId: string) {
   else if (select?.value === "custom") name = (window.prompt("Nome da condição:") || "").trim().slice(0,40);
   if (!name) return;
   const duration = Math.max(1, Math.min(99, Number(durationInput?.value) || 1));
-  const conditions = [...(token.conditions || []), { id: "cond_" + Date.now() + "_" + Math.random().toString(36).slice(2,7), name, emoji, remainingTurns: duration, createdAt: Date.now() }];
+  const definition = OFFICIAL_CONDITIONS.find(condition => condition.name === name);\n  const conditions = consolidateConditions([...(token.conditions || []), { id: "cond_" + Date.now() + "_" + Math.random().toString(36).slice(2,7), definitionId: definition?.id || "custom", name, emoji, level: 1, remainingTurns: duration, createdAt: Date.now() }]);
   await OBR.scene.items.updateItems([tokenId], items => {
     for (const item of items) item.metadata[TOKEN_CONDITIONS_KEY] = conditions;
   });
@@ -1798,7 +1799,7 @@ async function refreshSceneTokens() {
         ownerId: item.createdUserId,
         editAccessIds: Array.isArray(item.metadata[EDIT_ACCESS_KEY]) ? item.metadata[EDIT_ACCESS_KEY] as string[] : [],
         sheet,
-        conditions: Array.isArray(item.metadata[TOKEN_CONDITIONS_KEY]) ? item.metadata[TOKEN_CONDITIONS_KEY] as CombatCondition[] : []
+        conditions: normalizeAppliedConditions(item.metadata[TOKEN_CONDITIONS_KEY])
       };
     });
 
@@ -7060,7 +7061,7 @@ function renderTabMesa(): string {
       ? `<label class="initiative-hp-edit">PV <input type="number" step="1" data-initiative-hp="${escapeHtml(t.id)}" value="${s.hpCurrent}" aria-label="HP atual de ${escapeHtml(s.name || t.name)}"/> / ${st.hpMax}</label>
          <span class="initiative-hp-adjust"><input type="text" data-hp-adjustment="${escapeHtml(t.id)}" placeholder="+5 ou -1d8" aria-label="Fórmula de ajuste de HP"/><button type="button" class="mini-d100" data-apply-hp-adjustment="${escapeHtml(t.id)}">Aplicar</button></span>`
       : `Vida: ${s.hpCurrent}/${st.hpMax}`;
-    const conditionHtml = (t.conditions || []).map(c => `<span class="condition-chip">${escapeHtml(c.emoji)} ${escapeHtml(c.name)}${c.remainingTurns === null ? " • permanente" : ` • ${c.remainingTurns} turno(s)`}${playerRole === "GM" ? ` <button type="button" data-remove-condition="${escapeHtml(t.id)}:${escapeHtml(c.id)}">×</button>` : ""}</span>`).join("");
+    const conditionHtml = (t.conditions || []).map(c => `<span class="condition-chip">${escapeHtml(c.emoji)} ${escapeHtml(c.name)}${(c.level || 1) > 1 ? ` ${c.level}` : ""}${c.remainingTurns === null ? " • permanente" : ` • ${c.remainingTurns} turno(s)`}${playerRole === "GM" ? ` <button type="button" data-remove-condition="${escapeHtml(t.id)}:${escapeHtml(c.id)}">×</button>` : ""}</span>`).join("");
     const conditionControl = playerRole === "GM" ? `<div class="condition-controls"><select data-condition-name="${escapeHtml(t.id)}">${CONDITION_PRESETS.map(c => `<option value="${escapeHtml(c.name)}">${c.emoji} ${escapeHtml(c.name)}</option>`).join("")}<option value="custom">Personalizada…</option></select><input type="number" min="1" max="99" value="1" data-condition-duration="${escapeHtml(t.id)}" aria-label="Duração em turnos"/><button type="button" class="mini-d100" data-add-condition="${escapeHtml(t.id)}">Aplicar</button></div>` : "";
     const active = activeGroup.includes(t.id);
     return { initiative:st.iniciativa, html:`
