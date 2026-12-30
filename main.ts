@@ -1,5 +1,5 @@
 import OBR, { Item, buildCurve, buildImage, buildImageUpload, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
-import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, normalizeAppliedConditions, type AppliedCondition } from "./rules-engine";
+import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, getConditionEffects, normalizeAppliedConditions, type AppliedCondition } from "./rules-engine";
 import { normalizeMechanism, rollMechanismTest, type MechanismConfig, type MechanismAction } from "./mechanisms";
 import { initTravelCalendar } from "./travel-calendar";
 import {
@@ -1335,6 +1335,7 @@ async function addCombatCondition(tokenId: string) {
   if (!token) return;
   const select = document.querySelector<HTMLSelectElement>('[data-condition-name="' + tokenId + '"]');
   const durationInput = document.querySelector<HTMLInputElement>('[data-condition-duration="' + tokenId + '"]');
+  const levelInput = document.querySelector<HTMLInputElement>('[data-condition-level="' + tokenId + '"]');
   let name = "";
   let emoji = "✦";
   const preset = CONDITION_PRESETS.find(c => c.name === select?.value);
@@ -1342,7 +1343,9 @@ async function addCombatCondition(tokenId: string) {
   else if (select?.value === "custom") name = (window.prompt("Nome da condição:") || "").trim().slice(0,40);
   if (!name) return;
   const duration = Math.max(1, Math.min(99, Number(durationInput?.value) || 1));
-  const definition = OFFICIAL_CONDITIONS.find(condition => condition.name === name);\n  const conditions = consolidateConditions([...(token.conditions || []), { id: "cond_" + Date.now() + "_" + Math.random().toString(36).slice(2,7), definitionId: definition?.id || "custom", name, emoji, level: 1, remainingTurns: duration, createdAt: Date.now() }]);
+  const definition = OFFICIAL_CONDITIONS.find(condition => condition.name === name);\n  const level = Math.max(1, Math.min(definition?.maxLevel || 1, Number(levelInput?.value) || 1));
+  const customEffects = definition ? undefined : (window.prompt("Efeitos da condição personalizada (sem alterar atributos-base):") || "").split("\n").map(value => value.trim()).filter(Boolean).slice(0,12);
+  const conditions = consolidateConditions([...(token.conditions || []), { id: "cond_" + Date.now() + "_" + Math.random().toString(36).slice(2,7), definitionId: definition?.id || "custom", name, emoji, level, remainingTurns: duration, createdAt: Date.now(), ...(customEffects?.length ? { customEffects } : {}) }]);
   await OBR.scene.items.updateItems([tokenId], items => {
     for (const item of items) item.metadata[TOKEN_CONDITIONS_KEY] = conditions;
   });
@@ -7116,8 +7119,8 @@ function renderTabMesa(): string {
       ? `<label class="initiative-hp-edit">PV <input type="number" step="1" data-initiative-hp="${escapeHtml(t.id)}" value="${s.hpCurrent}" aria-label="HP atual de ${escapeHtml(s.name || t.name)}"/> / ${st.hpMax}</label>
          <span class="initiative-hp-adjust"><input type="text" data-hp-adjustment="${escapeHtml(t.id)}" placeholder="+5 ou -1d8" aria-label="Fórmula de ajuste de HP"/><button type="button" class="mini-d100" data-apply-hp-adjustment="${escapeHtml(t.id)}">Aplicar</button></span>`
       : `Vida: ${s.hpCurrent}/${st.hpMax}`;
-    const conditionHtml = (t.conditions || []).map(c => `<span class="condition-chip">${escapeHtml(c.emoji)} ${escapeHtml(c.name)}${(c.level || 1) > 1 ? ` ${c.level}` : ""}${c.remainingTurns === null ? " • permanente" : ` • ${c.remainingTurns} turno(s)`}${playerRole === "GM" ? ` <button type="button" data-remove-condition="${escapeHtml(t.id)}:${escapeHtml(c.id)}">×</button>` : ""}</span>`).join("");
-    const conditionControl = playerRole === "GM" ? `<div class="condition-controls"><select data-condition-name="${escapeHtml(t.id)}">${CONDITION_PRESETS.map(c => `<option value="${escapeHtml(c.name)}">${c.emoji} ${escapeHtml(c.name)}</option>`).join("")}<option value="custom">Personalizada…</option></select><input type="number" min="1" max="99" value="1" data-condition-duration="${escapeHtml(t.id)}" aria-label="Duração em turnos"/><button type="button" class="mini-d100" data-add-condition="${escapeHtml(t.id)}">Aplicar</button></div>` : "";
+    const conditionHtml = (t.conditions || []).map(c => { const stage = getConditionEffects(c); const effects = [...(stage?.effects || []), ...(c.customEffects || [])].join(" • "); return `<span class="condition-chip" title="${escapeHtml(effects)}">${escapeHtml(c.emoji)} ${escapeHtml(c.name)}${(c.level || 1) > 1 ? ` ${c.level}` : ""}${c.remainingTurns === null ? " • permanente" : ` • ${c.remainingTurns} turno(s)`}${playerRole === "GM" ? ` <button type="button" data-remove-condition="${escapeHtml(t.id)}:${escapeHtml(c.id)}">×</button>` : ""}</span>`; }).join("");
+    const conditionControl = playerRole === "GM" ? `<div class="condition-controls"><select data-condition-name="${escapeHtml(t.id)}">${CONDITION_PRESETS.map(c => `<option value="${escapeHtml(c.name)}">${c.emoji} ${escapeHtml(c.name)}</option>`).join("")}<option value="custom">Personalizada…</option></select><input type="number" min="1" max="99" value="1" data-condition-duration="${escapeHtml(t.id)}" aria-label="Duração em turnos"/><input type="number" min="1" max="6" value="1" data-condition-level="${escapeHtml(t.id)}" aria-label="Nível da condição"/><button type="button" class="mini-d100" data-add-condition="${escapeHtml(t.id)}">Aplicar</button></div>` : "";
     const active = activeGroup.includes(t.id);
     return { initiative:st.iniciativa, html:`
       <div class="derived-row initiative-row ${combatTurnState.active && active ? "initiative-active-turn" : ""}">
