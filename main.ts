@@ -1,5 +1,5 @@
 import OBR, { Item, buildCurve, buildImage, buildImageUpload, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
-import { broadcastAudioEvent, initializeAudioPlayback, loadAudioLibrary, onAudioStatus, saveAudioLibrary, stopLocalAudio, testAudioClip, unlockLocalAudio, type CicatrizesAudioClip } from "./audio-system";
+import { broadcastAudioEvent, initializeAudioPlayback, loadAudioLibrary, onAudioStatus, saveAudioLibrary, stopLocalAudio, testAudioClip, type CicatrizesAudioClip } from "./audio-system";
 import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, getConditionEffects, normalizeAppliedConditions, TRAUMA_TREATMENT_DAYS, type AppliedCondition, type TraumaTreatment } from "./rules-engine";
 import { normalizeMechanism, rollMechanismTest, type MechanismConfig, type MechanismAction } from "./mechanisms";
 import { initTravelCalendar } from "./travel-calendar";
