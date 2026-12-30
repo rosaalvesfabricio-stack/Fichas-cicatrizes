@@ -8135,29 +8135,6 @@ async function createOrUpdateAudioEmitter(): Promise<void> {
   } catch(error) { showSimpleToast("Falha ao criar fonte",error instanceof Error?error.message:"O Owlbear não permitiu criar a fonte sonora."); }
 }
 async function removeAudioEmitter(tokenId:string):Promise<void>{ if(playerRole!=="GM")return; await OBR.scene.items.updateItems([tokenId],drafts=>{for(const draft of drafts)delete draft.metadata[AUDIO_EMITTER_META_KEY];}); sceneAudioEmitters=sceneAudioEmitters.filter(item=>item.id!==tokenId); renderTabContent(); }
-async function refreshSpatialAudio(items:Item[]):Promise<void>{
-  const sequence=++spatialAudioUpdateSequence; const emitters=items.filter(item=>item.layer==="NOTE"&&item.metadata[AUDIO_EMITTER_META_KEY]!==undefined); const characters=items.filter(item=>item.layer==="CHARACTER"&&item.metadata[TOKEN_META_KEY]);
-  if(!characters.length||!emitters.length){updateSpatialAudio([]);return;}
-  try{const selectedIds=await OBR.player.getSelection(); let listener:Item|undefined;
-    if(playerRole==="GM")listener=characters.find(item=>selectedIds?.includes(item.id));
-    else {
-      // O ouvinte do jogador é sempre sua ficha principal vinculada pelo Mestre.
-      // A seleção temporária de outro token não desloca a perspectiva sonora.
-      listener=characters.find(item=>item.id===primarySheetAssignments[playerId])
-        || characters.find(item=>{
-          if(!selectedIds?.includes(item.id))return false;
-          const sheet=item.metadata[TOKEN_META_KEY] as CicatrizesCharacter|undefined;
-          const grants=Array.isArray(item.metadata[EDIT_ACCESS_KEY])?item.metadata[EDIT_ACCESS_KEY] as string[]:[];
-          return Boolean(sheet&&canAccessCharacterSheet(sheet,item.createdUserId,grants));
-        }) || characters.find(item=>item.createdUserId===playerId);
-    }
-    if(!listener&&playerRole==="GM")listener=characters[0];
-    if(!listener&&playerRole!=="GM")listener=characters.find(item=>{const sheet=item.metadata[TOKEN_META_KEY] as CicatrizesCharacter|undefined;const grants=Array.isArray(item.metadata[EDIT_ACCESS_KEY])?item.metadata[EDIT_ACCESS_KEY] as string[]:[];return Boolean(sheet&&canAccessCharacterSheet(sheet,item.createdUserId,grants));});
-    if(!listener){updateSpatialAudio([]);return;}
-    const spatial=await Promise.all(emitters.map(async item=>{const config=item.metadata[AUDIO_EMITTER_META_KEY] as {clipId?:string;range?:number;fadeStart?:number;volume?:number;enabled?:boolean}|undefined;if(!config?.clipId||config.enabled===false)return null;const distance=Number(await OBR.scene.grid.getDistance(listener!.position,item.position));return{id:item.id,clipId:config.clipId,distance,range:Number(config.range)||10,fadeStart:Number(config.fadeStart)||0,volume:Number.isFinite(Number(config.volume))?Number(config.volume):1};}));
-    if(sequence===spatialAudioUpdateSequence)updateSpatialAudio(spatial.filter((item):item is NonNullable<typeof item>=>Boolean(item)));
-  }catch(error){console.warn("[Cicatrizes Audio] Falha ao atualizar distância das fontes:",error);}
-}
 async function addCicatrizesAudio(): Promise<void> {
   if (playerRole !== "GM" || !obrReady) return;
   const value = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null)?.value.trim() || "";
