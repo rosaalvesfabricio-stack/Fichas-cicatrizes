@@ -932,7 +932,9 @@ function initOwlbearSDK() {
 
     // Atalho da Mesa permanece separado da navegação da ficha.
     // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
-    const openedTab = new URLSearchParams(window.location.search).get("tab");
+    const openedParams = new URLSearchParams(window.location.search);
+    const openedTab = openedParams.get("tab");
+    if (openedTab === "mechanismos") selectedMechanismPropId = openedParams.get("propId") || "";
     if (openedTab !== "mesa" && openedTab !== "meus-personagens" && openedTab !== "bestiary") {
       await OBR.tool.create({
         id: `${EXT_ID}/mesa-shortcut`,
@@ -1434,7 +1436,7 @@ async function addCombatCondition(tokenId: string) {
   let emoji = "✦";
   const preset = CONDITION_PRESETS.find(c => c.name === select?.value);
   if (preset) { name = preset.name; emoji = preset.emoji; }
-  else if (select?.value === "custom") name = (window.prompt("Nome da condição:") || "").trim().slice(0,40);
+  else if (select?.value === "custom" || select?.value === "Sangrando" || select?.value === "Caído") name = select.value === "custom" ? (window.prompt("Nome da condição:") || "").trim().slice(0,40) : select.value;
   if (!name) return;
   const duration = Math.max(1, Math.min(99, Number(durationInput?.value) || 1));
   const definition = OFFICIAL_CONDITIONS.find(condition => condition.name === name);
@@ -7224,6 +7226,8 @@ function renderTabMesa(): string {
     <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">INICIATIVA DA MESA</h2><p class="section-sub">Jogadores consecutivos agem juntos; inimigos interrompem a sequência. Condições expiram no fim do turno do próprio alvo.</p></div><button id="btn-refresh-party" type="button" class="btn btn-dark">↻ Atualizar</button></div>
     ${playerRole === "GM" ? `<div class="turn-controls"><div><strong>${combatTurnState.active ? `Rodada ${combatTurnState.round} — turno ${combatTurnState.groupIndex + 1}/${combatTurnState.groups.length}` : "Combate não iniciado"}</strong><small>${combatTurnState.active ? `Em ação: ${activeGroup.map(id => sceneTokens.find(t => t.id === id)?.name || id).join(", ")}` : "Inicie o combate para ativar os turnos e restringir o movimento dos jogadores."}</small></div><div class="turn-buttons">${combatTurnState.active ? '<button id="btn-next-turn" type="button" class="btn btn-amber">Encerrar turno / Próximo</button><button id="btn-stop-combat" type="button" class="btn btn-dark">Encerrar combate</button>' : '<button id="btn-start-combat" type="button" class="btn btn-amber">Iniciar combate</button>'}</div></div>` : `<div class="turn-status">${combatTurnState.active ? `Rodada ${combatTurnState.round} — turno de ${activeGroup.map(id => sceneTokens.find(t => t.id === id)?.name || id).join(", ")}` : "Aguardando o Mestre iniciar o combate."}</div>`}
     <div class="derived-list">${rows || '<p class="section-sub">Nenhum token foi adicionado à batalha. O Mestre pode adicionar tokens pelo menu de contexto do mapa.</p>'}</div></section>
+    <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">APLICAR CONDIÇÕES</h2><p class="section-sub">O Mestre pode aplicar condições em qualquer token com ficha, mesmo fora da iniciativa. Sangrando e Caído são condições personalizadas; seus efeitos devem ser descritos conforme a regra usada pela mesa.</p></div></div>
+    <div class="derived-list">${sceneTokens.filter(t=>t.hasSheet).map(t=>'<div class="derived-row"><div style="flex:1;min-width:140px"><strong class="derived-title">'+escapeHtml(t.name)+'</strong><div class="condition-list">'+((t.conditions||[]).map(c=>'<span class="condition-chip">'+escapeHtml(c.emoji)+' '+escapeHtml(c.name)+'</span>').join(''))+'</div></div>'+(playerRole==="GM"?'<div class="condition-controls"><select data-condition-name="'+escapeHtml(t.id)+'">'+CONDITION_PRESETS.map(c=>'<option value="'+escapeHtml(c.name)+'">'+c.emoji+' '+escapeHtml(c.name)+'</option>').join('')+'<option value="Sangrando">🩸 Sangrando</option><option value="Caído">⬇️ Caído</option><option value="custom">Outra condição…</option></select><input type="number" min="1" max="99" value="1" data-condition-duration="'+escapeHtml(t.id)+'" aria-label="Duração em turnos"/><input type="number" min="1" max="6" value="1" data-condition-level="'+escapeHtml(t.id)+'" aria-label="Nível da condição"/><button type="button" class="mini-d100" data-add-condition="'+escapeHtml(t.id)+'">Aplicar</button></div>':'')+'</div>').join('')||'<p class="section-sub">Nenhum token com ficha na cena.</p>'}</div></section>
     <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">ROLADOR DE DADOS LIVRE</h2><p class="section-sub">As rolagens são compartilhadas com a sala.</p></div></div>
     <div style="display:flex;gap:8px;margin-bottom:10px"><input id="free-dice-expr" type="text" value="1d8+2" placeholder="Ex: 2d6+3, 1d10, 1d100"/><input id="free-dice-label" type="text" value="Rolagem Livre" placeholder="Descrição"/><button id="btn-roll-free" type="button" class="btn btn-amber">Rolar</button></div>
     <div style="display:flex;flex-wrap:wrap;gap:6px">${["1d4","1d6","1d8","1d10","1d12","2d6","1d100"].map(d=>`<button type="button" class="mini-d100" data-quick-dice="${d}">${d}</button>`).join("")}</div></section>
@@ -7900,12 +7904,12 @@ function getSelectedMechanism(): MechanismConfig | null {
 function renderMechanismEditor(): string {
   const prop = sceneProps.find(item => item.id === selectedMechanismPropId);
   const config = prop ? normalizeMechanism(prop.metadata[PROP_MECHANISM_KEY]) : null;
-  const props = sceneProps.map(item => '<option value="' + escapeHtml(item.id) + '"' + (item.id === selectedMechanismPropId ? ' selected' : '') + '>' + escapeHtml(item.name || item.id) + '</option>').join('');
+  // O PROP é definido pelo item que abriu esta janela; não há seletor global.
   const targets = sceneProps.filter(item => item.id !== selectedMechanismPropId).map(item => '<label class="hp-bar-setting"><input type="checkbox" data-mechanism-target="' + escapeHtml(item.id) + '"' + (config?.targetPropIds.includes(item.id) ? ' checked' : '') + '/><span><strong>' + escapeHtml(item.name || item.id) + '</strong></span></label>').join('');
   if (!prop) return '<section class="panel-card"><h2 class="section-title">MECANISMOS & ARMADILHAS</h2><p class="section-sub">Nenhum PROP encontrado na cena. Adicione um PROP e atualize a Mesa.</p><button id="btn-refresh-mechanisms" class="btn btn-dark" type="button">Atualizar PROPs</button></section>';
   const val = (key: keyof MechanismConfig, fallback = '') => escapeHtml(String(config?.[key] ?? fallback));
   return '<section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">MECANISMOS & ARMADILHAS</h2><p class="section-sub">Vincule portas, baús, alavancas, placas, interruptores e armadilhas aos PROPs da cena.</p></div><button id="btn-refresh-mechanisms" class="btn btn-dark" type="button">↻ PROPs</button></div>' +
-    '<label class="field-group"><span>PROP PRINCIPAL</span><select id="mechanism-prop">' + props + '</select></label>' +
+    '<p class="section-sub">Editando diretamente: <strong>' + escapeHtml(prop.name || prop.id) + '</strong></p>' +
     '<div class="media-add-grid"><label class="field-group"><span>NOME</span><input id="mechanism-name" value="' + val('name', prop.name || 'Mecanismo') + '"/></label>' +
     '<label class="field-group"><span>TIPO</span><select id="mechanism-kind"><option value="door">Porta</option><option value="chest">Baú</option><option value="lever">Alavanca</option><option value="pressure-plate">Placa de pressão</option><option value="trap">Armadilha</option><option value="switch">Interruptor</option><option value="other">Outro</option></select></label>' +
     '<label class="field-group"><span>ATIVAÇÃO</span><select id="mechanism-activation"><option value="manual">Manual</option><option value="automatic">Automática por proximidade</option></select></label>' +
@@ -8120,7 +8124,7 @@ function bindTabMestreEvents() {
     const success = document.getElementById("mechanism-success-action") as HTMLSelectElement | null; if (success) success.value = mechanismConfig.successAction;
     const failure = document.getElementById("mechanism-failure-action") as HTMLSelectElement | null; if (failure) failure.value = mechanismConfig.failureAction;
   }
-  document.getElementById("mechanism-prop")?.addEventListener("change", event => { selectedMechanismPropId = (event.currentTarget as HTMLSelectElement).value; renderTabContent(); });
+  // O identificador do PROP vem da URL desta janela e permanece fixo durante a edição.
   document.getElementById("btn-refresh-mechanisms")?.addEventListener("click", () => void refreshSceneTokens());
   document.getElementById("btn-save-mechanism")?.addEventListener("click", () => void saveMechanismFromEditor());
   document.getElementById("btn-activate-mechanism")?.addEventListener("click", () => void activateMechanism(selectedMechanismPropId));
