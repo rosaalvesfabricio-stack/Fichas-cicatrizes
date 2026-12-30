@@ -124,21 +124,27 @@ function renderCalendarStrip() {
   byId<HTMLButtonElement>("cic-calendar-open")?.addEventListener("click", openCalendarWindow);
 }
 async function openCalendarWindow() {
-  const url = new URL("./travel.html?calendar=1", window.location.href).toString();
-  await OBR.modal.open({ id: WINDOW_ID, url, width: 900, height: 760 });
+  const windowId = `${WINDOW_ID}/${crypto.randomUUID()}`;
+  const url = new URL("./travel.html?calendar=1", window.location.href);
+  url.searchParams.set("windowId", windowId);
+  await OBR.modal.open({ id: windowId, url: url.toString(), width: 900, height: 760 });
 }
 async function openChestWindow(itemId: string, itemName: string, create: boolean) {
+  const windowId = `${CHEST_WINDOW_ID}/${crypto.randomUUID()}`;
   const url = new URL("./chest.html", window.location.href);
   url.searchParams.set("itemId", itemId);
   url.searchParams.set("itemName", itemName);
+  url.searchParams.set("windowId", windowId);
   if (create) url.searchParams.set("create", "1");
-  await OBR.modal.open({ id: CHEST_WINDOW_ID, url: url.toString(), width: 620, height: 720 });
+  await OBR.modal.open({ id: windowId, url: url.toString(), width: 620, height: 720 });
 }
 async function openTripWindow(tokenId: string, tokenName: string) {
+  const windowId = `${WINDOW_ID}/${crypto.randomUUID()}`;
   const url = new URL("./travel.html", window.location.href);
   url.searchParams.set("tokenId", tokenId);
   url.searchParams.set("tokenName", tokenName);
-  await OBR.modal.open({ id: WINDOW_ID, url: url.toString(), width: 960, height: 820 });
+  url.searchParams.set("windowId", windowId);
+  await OBR.modal.open({ id: windowId, url: url.toString(), width: 960, height: 820 });
 }
 export function initTravelCalendar() {
   if (!OBR.isAvailable) return;
@@ -265,7 +271,8 @@ function showCalendarEditor() {
   (byId<HTMLInputElement>("cal-minute")!).value=String(date.minute);
 }
 function bindWindowEvents(tokenId: string | null, tokenName: string) {
-  byId<HTMLButtonElement>("travel-close")?.addEventListener("click",()=>void OBR.modal.close(WINDOW_ID));
+  const windowId = new URLSearchParams(window.location.search).get("windowId") || WINDOW_ID;
+  byId<HTMLButtonElement>("travel-close")?.addEventListener("click",()=>void OBR.modal.close(windowId));
   byId<HTMLButtonElement>("calendar-edit-open")?.addEventListener("click",()=>{ if(currentRole==="GM")showCalendarEditor(); });
   byId<HTMLButtonElement>("calendar-save")?.addEventListener("click",async()=>{
     if(currentRole!=="GM"||!cachedCalendar)return;

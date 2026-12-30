@@ -1207,7 +1207,9 @@ function initOwlbearSDK() {
         if (!isChest) await OBR.scene.items.updateItems([prop.id], drafts => { for (const draft of drafts) { draft.metadata[CHEST_META_KEY] = true; draft.metadata[CHEST_DATA_KEY] = { itemId: prop.id, name: prop.name || "Baú", description: "", items: [], updatedAt: Date.now() }; } });
         const url = new URL("./chest.html", window.location.href);
         url.searchParams.set("itemId", prop.id);
-        await OBR.modal.open({ id: `${EXT_ID}/chest-window/${prop.id}/${crypto.randomUUID()}`, url: url.toString(), width: 760, height: 820 });
+        const windowId = `${EXT_ID}/chest-window/${prop.id}/${crypto.randomUUID()}`;
+        url.searchParams.set("windowId", windowId);
+        await OBR.modal.open({ id: windowId, url: url.toString(), width: 760, height: 820 });
       }
     });
     await OBR.contextMenu.create({
