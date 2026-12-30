@@ -1,5 +1,5 @@
 import OBR, { Item, buildCurve, buildImage, buildImageUpload, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
-import { broadcastAudioEvent, initializeAudioPlayback, loadAudioLibrary, onAudioStatus, saveAudioLibrary, stopLocalAudio, unlockLocalAudio, type CicatrizesAudioClip } from "./audio-system";
+import { broadcastAudioEvent, initializeAudioPlayback, loadAudioLibrary, onAudioStatus, saveAudioLibrary, stopLocalAudio, testAudioClip, unlockLocalAudio, type CicatrizesAudioClip } from "./audio-system";
 import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, getConditionEffects, normalizeAppliedConditions, TRAUMA_TREATMENT_DAYS, type AppliedCondition, type TraumaTreatment } from "./rules-engine";
 import { normalizeMechanism, rollMechanismTest, type MechanismConfig, type MechanismAction } from "./mechanisms";
 import { initTravelCalendar } from "./travel-calendar";
@@ -8100,7 +8100,7 @@ function bindTabMestreEvents() {
   document.getElementById("btn-audio-unlock")?.addEventListener("click", () => unlockLocalAudio());
   document.getElementById("btn-audio-stop")?.addEventListener("click", () => stopLocalAudio());
   document.getElementById("btn-audio-add")?.addEventListener("click", () => void addCicatrizesAudio());
-  document.querySelectorAll<HTMLButtonElement>("[data-audio-test]").forEach(button => button.addEventListener("click", () => void broadcastAudioEvent("manual", button.dataset.audioTest)));
+  document.querySelectorAll<HTMLButtonElement>("[data-audio-test]").forEach(button => button.addEventListener("click", () => testAudioClip(button.dataset.audioTest!)));
   document.querySelectorAll<HTMLButtonElement>("[data-audio-toggle]").forEach(button => button.addEventListener("click", () => void toggleCicatrizesAudio(button.dataset.audioToggle!)));
   document.querySelectorAll<HTMLButtonElement>("[data-audio-remove]").forEach(button => button.addEventListener("click", () => void removeCicatrizesAudio(button.dataset.audioRemove!)));
   document.getElementById("btn-refresh-gm")?.addEventListener("click",()=>void refreshSceneTokens());
