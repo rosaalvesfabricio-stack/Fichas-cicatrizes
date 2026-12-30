@@ -101,7 +101,6 @@ type TabId =
   | "meus-personagens"
   | "mesa"
   | "mestre"
-  | "mechanismos"
   | "bestiary";
 
 let currentTab: TabId = "base";
@@ -109,7 +108,6 @@ let character: CicatrizesCharacter = loadLocalSheet();
 let activeTokenId: string | null = null;
 let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; inBattle: boolean; inGroup: boolean; ownerId?: string; editAccessIds?: string[]; sheet?: CicatrizesCharacter; conditions?: CombatCondition[]; treatments?: TraumaTreatment[] }> = [];
 let sceneProps: Item[] = [];
-let selectedMechanismPropId = "";
 type CombatCondition = AppliedCondition;
 type CombatTurnState = { active: boolean; round: number; groupIndex: number; groups: string[][]; updatedAt: number };
 type SavedGroupRoster = { id: string; name: string; createdAt: number; updatedAt: number; members: Item[] };
@@ -929,7 +927,6 @@ function initOwlbearSDK() {
     // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
     const openedParams = new URLSearchParams(window.location.search);
     const openedTab = openedParams.get("tab");
-    if (openedTab === "mechanismos") selectedMechanismPropId = openedParams.get("propId") || "";
     if (openedTab !== "mesa" && openedTab !== "meus-personagens" && openedTab !== "bestiary") {
       await OBR.tool.create({
         id: `${EXT_ID}/mesa-shortcut`,
@@ -1891,7 +1888,6 @@ async function refreshSceneTokens() {
   try {
     const items = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
     sceneProps = await OBR.scene.items.getItems((item: Item) => item.layer === "PROP");
-    if (!selectedMechanismPropId || !sceneProps.some(item => item.id === selectedMechanismPropId)) selectedMechanismPropId = sceneProps[0]?.id || "";
     sceneTokens = items.map((item) => {
       const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
       return {
@@ -4119,7 +4115,7 @@ function bindTabCombateEvents() {
     lastAttackOutcome = outcome;
     lastAttackTargetId = targetSelect?.value || "";
     if (damageButton) damageButton.disabled = !["CRÍTICO", "ÓTIMO", "SUCESSO"].includes(outcome);
-    void broadcastAudioEvent("attack", activeTokenId || undefined);
+    void broadcastAudioEvent(character.characterType === "NPC" ? "enemy-attack" : "attack", activeTokenId || undefined);
     triggerRoll({
       label: automaticHit ? "Ataque em área (acerto automático 100%)" : `Ataque (Chance ${chanceFinal}%)`,
       formula: automaticHit
@@ -7940,7 +7936,7 @@ async function checkAutomaticMechanisms(items: Item[]) {
   const tokens = items.filter(item => item.layer === "CHARACTER");
   for (const prop of items.filter(item => item.layer === "PROP")) {
     const config = normalizeMechanism(prop.metadata[PROP_MECHANISM_KEY]);
-    if (!config || !config.active || config.activation !== "automatic" || config.triggerRadius <= 0) continue;
+    if (!config || config.kind !== "trap" || !config.active || config.activation !== "automatic" || config.triggerRadius <= 0) continue;
     const inside = tokens.filter(token => Math.hypot(token.position.x - prop.position.x, token.position.y - prop.position.y) <= config.triggerRadius).map(token => token.id);
     const entered = inside.find(id => !config.insideTokenIds.includes(id));
     if (entered) await activateMechanism(prop.id, entered);
