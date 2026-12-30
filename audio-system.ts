@@ -38,7 +38,7 @@ export type SpatialAudioEmitter = {
 const playedEvents = new Map<string, number>();
 const activeAudio = new Map<string, HTMLAudioElement>();
 const spatialInside = new Set<string>();
-const AUDIO_ENABLED_STORAGE_KEY = "cicatrizes_audio_enabled_v1";
+export const AUDIO_ENABLED_STORAGE_KEY = "cicatrizes_audio_enabled_v1";
 let audioEnabled = (() => {
   try { return localStorage.getItem(AUDIO_ENABLED_STORAGE_KEY) !== "false"; }
   catch { return true; }
