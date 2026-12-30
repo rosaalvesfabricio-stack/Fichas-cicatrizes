@@ -68,21 +68,32 @@ export function onAudioStatus(listener: (unlocked: boolean, message: string) => 
 }
 
 export function unlockLocalAudio(): void {
-  const probe = new Audio();
-  probe.muted = true;
-  const result = probe.play();
-  if (result && typeof result.then === "function") {
-    void result.then(() => {
-      probe.pause();
+  const AudioContextConstructor = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (AudioContextConstructor) {
+    const context = new AudioContextConstructor();
+    void context.resume().then(() => {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      gain.gain.value = 0;
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.01);
       unlocked = true;
       statusListener?.(true, "Áudio liberado neste navegador.");
-    }).catch(() => {
-      statusListener?.(false, "O navegador ainda bloqueou o áudio. Tente novamente.");
-    });
-  } else {
-    unlocked = true;
-    statusListener?.(true, "Áudio liberado neste navegador.");
+      window.setTimeout(() => void context.close(), 1000);
+    }).catch(() => statusListener?.(false, "O navegador ainda bloqueou o áudio. Tente novamente."));
+    return;
   }
+  const probe = new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAIARKwAABCxAgAEABAAZGF0YQAAAAA=");
+  probe.muted = true;
+  void probe.play().then(() => { probe.pause(); unlocked = true; statusListener?.(true, "Áudio liberado neste navegador."); })
+    .catch(() => statusListener?.(false, "O navegador ainda bloqueou o áudio. Tente novamente."));
+}
+
+export function testAudioClip(clipId: string): void {
+  const clip = library.find(item => item.id === clipId);
+  if (clip) playLocal(clip);
 }
 
 function playLocal(clip: CicatrizesAudioClip): void {
