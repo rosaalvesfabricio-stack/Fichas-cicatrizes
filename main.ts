@@ -394,6 +394,22 @@ function initHpEditor(tokenId: string | null) {
   });
 }
 
+
+function getActiveConditionModifiers() {
+  const token = sceneTokens.find(item => item.id === activeTokenId);
+  let disadvantage = 0;
+  let blocksStandardAction = false;
+  let blocksMultipleAttacks = false;
+  for (const condition of token?.conditions || []) {
+    const stage = getConditionEffects(condition);
+    if (!stage) continue;
+    if (stage.disadvantage?.some(value => value.toLowerCase().includes("ataques"))) disadvantage += 1;
+    if (stage.actionRestrictions?.includes("no-actions") || stage.actionRestrictions?.includes("no-standard-action")) blocksStandardAction = true;
+    if (stage.actionRestrictions?.includes("no-multiattack")) blocksMultipleAttacks = true;
+  }
+  return { disadvantage, blocksStandardAction, blocksMultipleAttacks };
+}
+
 function initAttackEditor(tokenId: string | null) {
   const app = document.getElementById("app");
   if (!app || !tokenId || !OBR.isAvailable) { if (app) app.innerHTML = '<div class="hp-editor-error">Token não identificado.</div>'; return; }
@@ -532,15 +548,18 @@ function initAttackEditor(tokenId: string | null) {
           const defense = calculateDerivedStats(targetSheet).defesaTotal;
           const advantageCount = Math.max(0, Math.min(20, Number((document.getElementById("attack-advantage-count") as HTMLInputElement).value) || 0));
           const disadvantageCount = Math.max(0, Math.min(20, Number((document.getElementById("attack-disadvantage-count") as HTMLInputElement).value) || 0));
-          const netRolls = Math.max(-20, Math.min(20, advantageCount - disadvantageCount));
+          const conditionModifiers = getActiveConditionModifiers();
+          const netRolls = Math.max(-20, Math.min(20, advantageCount - disadvantageCount - conditionModifiers.disadvantage));
           const damageBonus = Number((document.getElementById("attack-damage-bonus") as HTMLInputElement).value) || 0;
           const chance = action.automatic ? 100 : Math.max(1, Math.min(100, action.skillValue + action.bonus - defense));
+          if (conditionModifiers.blocksStandardAction) { if (status) status.textContent = "Condição ativa impede Ação Padrão; ataque cancelado."; return; }
+          const effectiveAttacks = conditionModifiers.blocksMultipleAttacks ? Math.min(1, action.attacks) : action.attacks;
           const damageFormula = action.damageFormula.trim() + (damageBonus ? `${damageBonus > 0 ? "+" : ""}${damageBonus}` : "");
           const logs: string[] = []; const allRolls: number[] = []; let totalDamage = 0;
           const scarNotifications: Array<{name:string;damage:number;hpMax:number;reason:string}> = [];
           const rank: Record<string, number> = { "ERRO CRÍTICO":0, FALHA:1, SUCESSO:2, ÓTIMO:3, CRÍTICO:4 };
           let best: NonNullable<RollLogEntry["outcome"]> = "FALHA";
-          for (let n=0;n<action.attacks;n++) {
+          for (let n=0;n<effectiveAttacks;n++) {
             const dice = action.automatic ? [] : Array.from({length: Math.max(1, Math.abs(netRolls) + 1)}, () => Math.floor(Math.random()*100)+1);
             const roll = action.automatic ? 0 : netRolls > 0 ? Math.min(...dice) : netRolls < 0 ? Math.max(...dice) : dice[0];
             const outcome = action.automatic ? "SUCESSO" : (evaluateD100(roll,chance) ?? "FALHA") as NonNullable<RollLogEntry["outcome"]>; allRolls.push(...dice);
@@ -569,7 +588,7 @@ function initAttackEditor(tokenId: string | null) {
             for (const scar of scarNotifications) void notifyScarTrigger(scar.name, scar.damage, scar.hpMax, scar.reason);
           }
           triggerRoll({ label: `${action.kind}: ${action.name} → ${targetSheet.name || targetItem.name}`,
-            formula: `Chance ${chance}% • Defesa ${defense} • Distância ${distance.toFixed(1)} m • Vantagens ${advantageCount} / Desvantagens ${disadvantageCount} • ${logs.join(" | ")}`,
+            formula: `Chance ${chance}% • Defesa ${defense} • Distância ${distance.toFixed(1)} m • Vantagens ${advantageCount} / Desvantagens ${disadvantageCount + conditionModifiers.disadvantage} • ${logs.join(" | ")}`,
             rolls: allRolls, total: totalDamage, target: chance, outcome: best });
           if (status) status.textContent = `${logs.join(" | ")}. Dano total: ${totalDamage} PV.`;
         } catch (error) { if (status) status.textContent = error instanceof Error ? error.message : "Falha ao executar ataque."; }
@@ -1434,7 +1453,8 @@ async function enforceTurnMovement(items: Item[]) {
     const moved = Math.abs(previous.x-current.x) > 0.01 || Math.abs(previous.y-current.y) > 0.01;
     if (!moved) continue;
     const token = sceneTokens.find(t => t.id === item.id);
-    const allowed = Boolean(token && token.sheet?.characterType !== "NPC" && token.ownerId === playerId &&
+    const immobilized = Boolean(token?.conditions?.some(condition => (getConditionEffects(condition)?.effects || []).some(effect => effect.includes("TM 0"))));
+    const allowed = Boolean(token && !immobilized && token.sheet?.characterType !== "NPC" && token.ownerId === playerId &&
       (combatTurnState.groups[combatTurnState.groupIndex] || []).includes(item.id));
     if (playerRole !== "GM" && !allowed && !movementRollbackIds.has(item.id)) {
       corrections.push({ id: item.id, position: previous });
