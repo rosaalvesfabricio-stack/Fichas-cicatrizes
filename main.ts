@@ -7895,13 +7895,16 @@ async function applyMechanismAction(config: MechanismConfig, action: MechanismAc
   });
 }
 
-async function activateMechanism(propId: string) {
+async function activateMechanism(propId: string, actorTokenId?: string) {
   if (playerRole !== "GM" || !obrReady) return;
   const prop = sceneProps.find(item => item.id === propId);
   const config = prop ? normalizeMechanism(prop.metadata[PROP_MECHANISM_KEY]) : null;
   if (!prop || !config || !config.active) { showSimpleToast("Mecanismo indisponível", "Configure e ative o mecanismo primeiro."); return; }
-  const roll = config.testTarget > 0 ? Math.floor(Math.random() * 100) + 1 : 0;
-  const result = config.testTarget > 0 ? rollMechanismTest(config.testTarget, roll) : { success: true, target: 100, roll: 0 };
+  const actor = sceneTokens.find(item => item.id === (actorTokenId || activeTokenId));
+  const skill = actor?.sheet?.skills.find(item => item.name.trim().toLowerCase() === config.testSkill.trim().toLowerCase());
+  const testTarget = config.testTarget > 0 ? config.testTarget : (skill && actor?.sheet ? getSkillTotal(skill, actor.sheet) : 0);
+  const roll = testTarget > 0 ? Math.floor(Math.random() * 100) + 1 : 0;
+  const result = testTarget > 0 ? rollMechanismTest(testTarget, roll) : { success: true, target: 100, roll: 0 };
   await applyMechanismAction(config, result.success ? config.successAction : config.failureAction, prop.id);
   const next = { ...config, uses: config.uses + 1, active: config.reusable ? config.active : false, updatedAt: Date.now() };
   await OBR.scene.items.updateItems([prop.id], drafts => { for (const draft of drafts) draft.metadata[PROP_MECHANISM_KEY] = next; });
@@ -7924,7 +7927,7 @@ async function checkAutomaticMechanisms(items: Item[]) {
     if (!config || !config.active || config.activation !== "automatic" || config.triggerRadius <= 0) continue;
     const inside = tokens.filter(token => Math.hypot(token.position.x - prop.position.x, token.position.y - prop.position.y) <= config.triggerRadius).map(token => token.id);
     const entered = inside.find(id => !config.insideTokenIds.includes(id));
-    if (entered) await activateMechanism(prop.id);
+    if (entered) await activateMechanism(prop.id, entered);
     const freshProps = await OBR.scene.items.getItems(item => item.id === prop.id);
     const latest = normalizeMechanism(freshProps[0]?.metadata[PROP_MECHANISM_KEY]) || config;
     if (JSON.stringify(latest.insideTokenIds) !== JSON.stringify(inside)) {
@@ -8053,6 +8056,14 @@ async function saveGmSheetSetting(tokenId:string, patch:Partial<CicatrizesCharac
 }
 
 function bindTabMestreEvents() {
+  if (playerRole !== "GM") return;
+  const mechanismConfig = getSelectedMechanism();
+  if (mechanismConfig) {
+    const kind = document.getElementById("mechanism-kind") as HTMLSelectElement | null; if (kind) kind.value = mechanismConfig.kind;
+    const activation = document.getElementById("mechanism-activation") as HTMLSelectElement | null; if (activation) activation.value = mechanismConfig.activation;
+    const success = document.getElementById("mechanism-success-action") as HTMLSelectElement | null; if (success) success.value = mechanismConfig.successAction;
+    const failure = document.getElementById("mechanism-failure-action") as HTMLSelectElement | null; if (failure) failure.value = mechanismConfig.failureAction;
+  }
   if(playerRole!=="GM")return;
   document.getElementById("btn-media-add")?.addEventListener("click",()=>void addRoomMedia());
   document.querySelectorAll<HTMLButtonElement>("[data-media-preview]").forEach(button=>button.addEventListener("click",()=>{selectedRoomMediaId=button.dataset.mediaPreview||"";renderTabContent();}));
