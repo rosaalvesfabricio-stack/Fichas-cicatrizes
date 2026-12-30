@@ -2149,12 +2149,19 @@ function buildDiscordPayload(entry: RollLogEntry) {
 async function processDirectDiscordQueue() {
   if (discordQueueWorkerRunning) return; discordQueueWorkerRunning = true;
   try { while (true) { const queue = readDiscordQueue(); if (!queue.length) break; const webhook = (localStorage.getItem(STORAGE_DISCORD_WEBHOOK) || "").trim(); if (!webhook) break; const item = queue[0];
-    try { const response = await fetch(webhook + (webhook.includes("?") ? "&" : "?") + "wait=true", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item.payload) });
-      if (response.ok) { queue.shift(); writeDiscordQueue(queue); continue; }
-      const raw = await response.text().catch(() => ""); let detail: { retry_after?: number; message?: string } = {}; try { detail = JSON.parse(raw); } catch { /* resposta intermediária */ }
-      if (response.status === 429 || response.status >= 500 || response.status === 408) { item.attempts += 1; writeDiscordQueue(queue); const retryMs = response.status === 429 ? Math.max(1000, Math.ceil(Number(detail.retry_after || response.headers.get("retry-after") || 5) * 1000)) : Math.min(60000, 2000 * (2 ** Math.min(item.attempts, 5))); await discordQueueSleep(retryMs); continue; }
-      console.error("[Cicatrizes] Discord recusou uma rolagem (HTTP " + response.status + "):", detail.message || raw.slice(0, 250)); queue.shift(); writeDiscordQueue(queue);
-    } catch (error) { item.attempts += 1; writeDiscordQueue(queue); console.warn("[Cicatrizes] Falha de rede no Discord; rolagem mantida na fila.", error); await discordQueueSleep(Math.min(60000, 2000 * (2 ** Math.min(item.attempts, 5)))); }
+    try {
+      // FormData + no-cors evita preflight CORS. O navegador não expõe a resposta
+      // do Discord neste modo; por isso enviamos com intervalo conservador.
+      const form = new FormData();
+      form.append("payload_json", JSON.stringify(item.payload));
+      await fetch(webhook, { method: "POST", mode: "no-cors", body: form });
+      queue.shift(); writeDiscordQueue(queue);
+      await discordQueueSleep(1200);
+    } catch (error) {
+      item.attempts += 1; writeDiscordQueue(queue);
+      console.warn("[Cicatrizes] Falha de rede no Discord; rolagem mantida na fila.", error);
+      await discordQueueSleep(Math.min(60000, 2000 * (2 ** Math.min(item.attempts, 5))));
+    }
   } } finally { discordQueueWorkerRunning = false; if (readDiscordQueue().length && (localStorage.getItem(STORAGE_DISCORD_WEBHOOK) || "").trim()) void processDirectDiscordQueue(); }
 }
 async function sendRollToDiscord(entry: RollLogEntry): Promise<boolean> {
@@ -2457,9 +2464,10 @@ function bindTopbarEvents() {
     try {
       localStorage.setItem(STORAGE_DISCORD_WEBHOOK, webhook);
       const testEntry = { id: "discord_test_" + Date.now(), timestamp: new Date().toLocaleTimeString("pt-BR"), characterName: "Integração Cicatrizes", playerName: playerName || "Mestre", label: "Teste de conexão com Discord", formula: "1d100", total: 42, rolls: [42] } as RollLogEntry;
-      const response = await fetch(webhook + (webhook.includes("?") ? "&" : "?") + "wait=true", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(buildDiscordPayload(testEntry)) });
-      if (!response.ok) throw new Error("Discord respondeu HTTP " + response.status + ". Verifique o webhook e os limites do canal.");
-      if (resEl) resEl.textContent = "Sucesso! Mensagem de teste enviada diretamente ao Discord. O webhook foi salvo apenas neste navegador.";
+      const testForm = new FormData();
+      testForm.append("payload_json", JSON.stringify(buildDiscordPayload(testEntry)));
+      await fetch(webhook, { method: "POST", mode: "no-cors", body: testForm });
+      if (resEl) resEl.textContent = "Solicitação enviada diretamente. Como o navegador não permite ler a resposta do Discord neste modo, confirme se a mensagem apareceu no canal.";
     } catch (error) { const message = error instanceof Error ? error.message : "Falha inesperada no teste."; console.error("[Cicatrizes] Teste direto do Discord falhou:", error); if (resEl) resEl.textContent = "Falha: " + message; }
   });
 }
