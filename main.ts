@@ -1299,7 +1299,7 @@ function initOwlbearSDK() {
       void enforceTurnMovement(items);
       void checkAutomaticMechanisms(items);
       void syncConditionLabels(items);
-      sceneAudioEmitters = items.filter(item => item.layer === "NOTE" && item.metadata[AUDIO_EMITTER_META_KEY] !== undefined);
+      sceneAudioEmitters = items.filter(item => (item.layer === "NOTE" || item.layer === "CHARACTER") && item.metadata[AUDIO_EMITTER_META_KEY] !== undefined);
       const emitterSignature = JSON.stringify(sceneAudioEmitters.map(item => [item.id, item.name, item.metadata[AUDIO_EMITTER_META_KEY]]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
       if (emitterSignature !== lastAudioEmitterSignature) {
         lastAudioEmitterSignature = emitterSignature;
