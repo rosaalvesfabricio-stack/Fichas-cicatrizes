@@ -562,7 +562,8 @@ function initAttackEditor(tokenId: string | null) {
           if (totalDamage > 0) {
             await OBR.scene.items.updateItems([targetId], drafts => { for (const draft of drafts) {
               const latest = hydrateCharacter(draft.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
-              latest.hpCurrent = targetSheet.hpCurrent; draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latest));\n              if (targetItem.metadata[TOKEN_SCAR_STATE_KEY]) draft.metadata[TOKEN_SCAR_STATE_KEY] = targetItem.metadata[TOKEN_SCAR_STATE_KEY];
+              latest.hpCurrent = targetSheet.hpCurrent; draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latest));
+              if (targetItem.metadata[TOKEN_SCAR_STATE_KEY]) draft.metadata[TOKEN_SCAR_STATE_KEY] = targetItem.metadata[TOKEN_SCAR_STATE_KEY];
             }});
             await syncAllHpBars(); await refreshSceneTokens();
             for (const scar of scarNotifications) void notifyScarTrigger(scar.name, scar.damage, scar.hpMax, scar.reason);
