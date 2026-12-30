@@ -1,5 +1,5 @@
 import OBR, { Item } from "@owlbear-rodeo/sdk";
-import { AUDIO_EMITTER_META_KEY, AUDIO_ENABLED_STORAGE_KEY, initializeAudioPlayback, loadAudioLibrary, setAudioEnabled, updateSpatialAudio } from "./audio-system";
+import { AUDIO_EMITTER_META_KEY, AUDIO_ENABLED_STORAGE_KEY, initializeAudioPlayback, unlockLocalAudio, loadAudioLibrary, setAudioEnabled, updateSpatialAudio } from "./audio-system";
 
 const EXT_ID = "com.rosaalvesfabricio.cicatrizes";
 const SHEET_KEY = `${EXT_ID}/sheet`;
@@ -68,6 +68,7 @@ async function start(): Promise<void> {
     primaryAssignments = (meta[PRIMARY_KEY] || {}) as Record<string, string>;
 
     initializeAudioPlayback();
+    unlockLocalAudio();
     await loadAudioLibrary();
     window.addEventListener("storage", event => {
       if (event.key !== AUDIO_ENABLED_STORAGE_KEY) return;
