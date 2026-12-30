@@ -535,7 +535,8 @@ function initAttackEditor(tokenId: string | null) {
           const damageBonus = Number((document.getElementById("attack-damage-bonus") as HTMLInputElement).value) || 0;
           const chance = action.automatic ? 100 : Math.max(1, Math.min(100, action.skillValue + action.bonus - defense));
           const damageFormula = action.damageFormula.trim() + (damageBonus ? `${damageBonus > 0 ? "+" : ""}${damageBonus}` : "");
-          const logs: string[] = []; const allRolls: number[] = []; let totalDamage = 0;\n          const scarNotifications: Array<{name:string;damage:number;hpMax:number;reason:string}> = [];
+          const logs: string[] = []; const allRolls: number[] = []; let totalDamage = 0;
+          const scarNotifications: Array<{name:string;damage:number;hpMax:number;reason:string}> = [];
           const rank: Record<string, number> = { "ERRO CRÍTICO":0, FALHA:1, SUCESSO:2, ÓTIMO:3, CRÍTICO:4 };
           let best: NonNullable<RollLogEntry["outcome"]> = "FALHA";
           for (let n=0;n<action.attacks;n++) {
@@ -1343,7 +1344,8 @@ async function addCombatCondition(tokenId: string) {
   else if (select?.value === "custom") name = (window.prompt("Nome da condição:") || "").trim().slice(0,40);
   if (!name) return;
   const duration = Math.max(1, Math.min(99, Number(durationInput?.value) || 1));
-  const definition = OFFICIAL_CONDITIONS.find(condition => condition.name === name);\n  const level = Math.max(1, Math.min(definition?.maxLevel || 1, Number(levelInput?.value) || 1));
+  const definition = OFFICIAL_CONDITIONS.find(condition => condition.name === name);
+  const level = Math.max(1, Math.min(definition?.maxLevel || 1, Number(levelInput?.value) || 1));
   const customEffects = definition ? undefined : (window.prompt("Efeitos da condição personalizada (sem alterar atributos-base):") || "").split("\n").map(value => value.trim()).filter(Boolean).slice(0,12);
   const conditions = consolidateConditions([...(token.conditions || []), { id: "cond_" + Date.now() + "_" + Math.random().toString(36).slice(2,7), definitionId: definition?.id || "custom", name, emoji, level, remainingTurns: duration, createdAt: Date.now(), ...(customEffects?.length ? { customEffects } : {}) }]);
   await OBR.scene.items.updateItems([tokenId], items => {
@@ -7819,7 +7821,8 @@ function renderMechanismEditor(): string {
     '<label class="field-group"><span>TIPO</span><select id="mechanism-kind"><option value="door">Porta</option><option value="chest">Baú</option><option value="lever">Alavanca</option><option value="pressure-plate">Placa de pressão</option><option value="trap">Armadilha</option><option value="switch">Interruptor</option><option value="other">Outro</option></select></label>' +
     '<label class="field-group"><span>ATIVAÇÃO</span><select id="mechanism-activation"><option value="manual">Manual</option><option value="automatic">Automática por proximidade</option></select></label>' +
     '<label class="field-group"><span>RAIO (PX)</span><input id="mechanism-radius" type="number" min="0" max="1000" value="' + val('triggerRadius','120') + '"/></label>' +
-    '<label class="field-group"><span>PERÍCIA (OPCIONAL)</span><input id="mechanism-skill" value="' + val('testSkill') + '"/></label> + '<label class="field-group"><span>IMAGEM / LINK</span><input id="mechanism-image" type="url" value="' + val("imageUrl") + '" /></label>'' +
+    '<label class="field-group"><span>PERÍCIA (OPCIONAL)</span><input id="mechanism-skill" value="' + val('testSkill') + '"/></label>' +
+    '<label class="field-group"><span>IMAGEM / LINK</span><input id="mechanism-image" type="url" value="' + val('imageUrl') + '"/></label>' +
     '<label class="field-group"><span>CHANCE (1–100; 0 = sem teste)</span><input id="mechanism-target" type="number" min="0" max="100" value="' + val('testTarget','0') + '"/></label></div>' +
     '<label class="field-group"><span>DESCRIÇÃO</span><textarea id="mechanism-description">' + val('description') + '</textarea></label>' +
     '<div class="media-add-grid"><label class="field-group"><span>SUCESSO</span><textarea id="mechanism-success">' + val('successText') + '</textarea></label><label class="field-group"><span>FALHA</span><textarea id="mechanism-failure">' + val('failureText') + '</textarea></label>' +
