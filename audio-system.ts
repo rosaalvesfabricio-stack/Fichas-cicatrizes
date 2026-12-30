@@ -64,7 +64,10 @@ export async function saveAudioLibrary(next: CicatrizesAudioClip[]): Promise<voi
 
 export function onAudioStatus(listener: (unlocked: boolean, message: string) => void): void {
   statusListener = listener;
-  listener(unlocked, unlocked ? "Áudio liberado neste navegador." : "Clique em Habilitar áudio para liberar a reprodução.");
+  const message = unlocked ? "Áudio liberado neste navegador." : "Clique em Habilitar áudio para liberar a reprodução.";
+  listener(unlocked, message);
+  const status = document.getElementById("cic-audio-unlock-status");
+  if (status) status.textContent = message;
 }
 
 export function unlockLocalAudio(): void {
@@ -81,6 +84,7 @@ export function unlockLocalAudio(): void {
       oscillator.stop(context.currentTime + 0.01);
       unlocked = true;
       statusListener?.(true, "Áudio liberado neste navegador.");
+      const button = document.querySelector<HTMLButtonElement>("#cic-audio-unlock-widget button"); if (button) button.textContent = "✓ Áudio habilitado";
       window.setTimeout(() => void context.close(), 1000);
     }).catch(() => statusListener?.(false, "O navegador ainda bloqueou o áudio. Tente novamente."));
     return;
@@ -145,6 +149,22 @@ export async function broadcastAudioEvent(eventKey: string, tokenId?: string): P
 export function initializeAudioPlayback(): void {
   if (initialized) return;
   initialized = true;
+  if (typeof document !== "undefined" && !document.getElementById("cic-audio-unlock-widget")) {
+    const widget = document.createElement("div");
+    widget.id = "cic-audio-unlock-widget";
+    widget.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:2147482000;display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #8d6a3d;border-radius:8px;background:rgba(20,16,13,.96);color:#ead8bc;font:12px Inter,sans-serif;box-shadow:0 5px 20px #0008";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "🔊 Habilitar áudio";
+    button.style.cssText = "border:1px solid #b88745;border-radius:5px;padding:7px 10px;background:#3a2919;color:#f2d29a;font-weight:700;cursor:pointer";
+    button.addEventListener("click", unlockLocalAudio);
+    const status = document.createElement("span");
+    status.id = "cic-audio-unlock-status";
+    status.textContent = "Interação inicial necessária";
+    status.style.cssText = "max-width:220px;color:#b9a98f;font-size:11px";
+    widget.append(button, status);
+    document.body.appendChild(widget);
+  }
   OBR.broadcast.onMessage(AUDIO_EVENT_CHANNEL, event => {
     const incoming = event.data as CicatrizesAudioEvent;
     if (!incoming || typeof incoming.id !== "string" || playedEvents.has(incoming.id)) return;
