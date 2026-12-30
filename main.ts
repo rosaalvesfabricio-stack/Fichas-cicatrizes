@@ -1,5 +1,5 @@
 import OBR, { Item, buildCurve, buildImage, buildImageUpload, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
-import { AUDIO_EMITTER_META_KEY, broadcastAudioEvent, initializeAudioPlayback, isAudioEnabled, loadAudioLibrary, onAudioStatus, saveAudioLibrary, setAudioEnabled, stopLocalAudio, testAudioClip, updateSpatialAudio, type CicatrizesAudioClip } from "./audio-system";
+import { AUDIO_EMITTER_META_KEY, broadcastAudioEvent, isAudioEnabled, loadAudioLibrary, saveAudioLibrary, setAudioEnabled, stopLocalAudio, testAudioClip, type CicatrizesAudioClip } from "./audio-system";
 import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, getConditionEffects, normalizeAppliedConditions, TRAUMA_TREATMENT_DAYS, type AppliedCondition, type TraumaTreatment } from "./rules-engine";
 import { normalizeMechanism, rollMechanismTest, type MechanismConfig, type MechanismAction } from "./mechanisms";
 import { initTravelCalendar } from "./travel-calendar";
@@ -1296,7 +1296,7 @@ function initOwlbearSDK() {
         lastAudioEmitterSignature = emitterSignature;
         if (currentTab === "mestre") renderTabContent();
       }
-      void refreshSpatialAudio(items);
+      // O reprodutor persistente acompanha a cena mesmo com a ficha fechada.
       const characterItems = items.filter((item) => item.layer === "CHARACTER");
       // Inclui permissões na assinatura: todos os clientes reavaliam o acesso quando o Mestre concede ou revoga um jogador.
       const signature = JSON.stringify(characterItems.map((item) => {
@@ -1317,7 +1317,7 @@ function initOwlbearSDK() {
     sceneAudioEmitters = initialSceneItems.filter(item => item.layer === "NOTE" && item.metadata[AUDIO_EMITTER_META_KEY] !== undefined);
     lastAudioEmitterSignature = JSON.stringify(sceneAudioEmitters.map(item => [item.id, item.name, item.metadata[AUDIO_EMITTER_META_KEY]]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
     if (currentTab === "mestre") renderTabContent();
-    void refreshSpatialAudio(initialSceneItems);
+    // O reprodutor persistente faz a primeira leitura da cena.
     const initialTokens = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
     await ensureCharacterSheets(initialTokens);
     for (const token of initialTokens) lastKnownTokenPositions.set(token.id, { ...token.position });
@@ -1349,9 +1349,16 @@ function initOwlbearSDK() {
     const hpBarSettings = meta[ROOM_HP_BAR_SETTINGS_KEY] as { hideForPlayers?: boolean } | undefined;
     hideHpBarsForPlayers = hpBarSettings?.hideForPlayers === true;
 
-    initializeAudioPlayback();
-    void loadAudioLibrary().then(items => { audioLibrary = items; if (currentTab === "mestre") renderTabContent(); void OBR.scene.items.getItems().then(refreshSpatialAudio); }).catch(error => console.warn("[Cicatrizes Audio]", error));
-    onAudioStatus((_unlocked, message) => { const status = document.getElementById("audio-status"); if (status) status.textContent = message; });
+    // O mecanismo de áudio roda em uma janela própria do Owlbear, independente
+    // do popover da ficha. Assim, fechar a ficha não interrompe os sons posicionais.
+    const audioRuntimeUrl = new URL("./audio-runtime.html", window.location.href);
+    void OBR.modal.open({
+      id: `${EXT_ID}/audio-runtime`,
+      url: audioRuntimeUrl.toString(),
+      width: 1,
+      height: 1
+    }).catch(error => console.warn("[Cicatrizes Audio] Não foi possível iniciar o reprodutor persistente:", error));
+    void loadAudioLibrary().then(items => { audioLibrary = items; if (currentTab === "mestre") renderTabContent(); }).catch(error => console.warn("[Cicatrizes Audio]", error));
 
     OBR.room.onMetadataChange((newMeta) => {
       const incomingPrimary = newMeta[ROOM_PRIMARY_SHEETS_KEY];
