@@ -1032,6 +1032,42 @@ function initOwlbearSDK() {
       }
     });
 
+    // Abre a ficha do token diretamente pelo menu de contexto.
+    // A permissão é revalidada no momento do clique para impedir acesso a NPCs
+    // ou personagens de outros jogadores após alterações de propriedade.
+    await OBR.contextMenu.create({
+      id: `${EXT_ID}/open-sheet-context-menu`,
+      icons: [{
+        icon: iconUrl,
+        label: "Abrir ficha Cicatrizes",
+        filter: { max: 1, every: [{ key: "layer", value: "CHARACTER" }] }
+      }],
+      async onClick(context) {
+        const token = context.items.find(item => item.layer === "CHARACTER");
+        if (!token) return;
+        const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+        const grants = Array.isArray(token.metadata[EDIT_ACCESS_KEY])
+          ? token.metadata[EDIT_ACCESS_KEY] as string[]
+          : [];
+        if (!sheet || !canAccessCharacterSheet(sheet, token.createdUserId, grants)) {
+          showSimpleToast("Acesso negado", "Você não tem permissão para abrir a ficha deste token. Apenas o Mestre, o proprietário ou jogadores autorizados podem acessá-la.");
+          return;
+        }
+        const sheetUrl = new URL("./index.html", window.location.href);
+        sheetUrl.searchParams.set("tokenId", token.id);
+        sheetUrl.searchParams.set("tab", "base");
+        await OBR.popover.open({
+          id: `${EXT_ID}/token-sheet-popover`,
+          url: sheetUrl.toString(),
+          width: 1500,
+          height: 1350,
+          anchorElementId: token.id,
+          anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+          transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
+        });
+      }
+    });
+
     // Controles de HP vinculados diretamente ao token selecionado.
     await OBR.contextMenu.create({
       id: `${EXT_ID}/hp-bar-context-menu`,
