@@ -2366,7 +2366,7 @@ body.bestiary-window-mode .bestiary-window {
 .media-library-item small{color:var(--text-muted);overflow-wrap:anywhere}
 .media-item-actions{display:flex;gap:7px;flex-shrink:0}
 .media-help{margin-top:12px}
-@media(max-width:760px){.media-add-grid{grid-template-columns:1fr 1fr}.media-url-field{grid-column:1/-1}.media-add-grid>#btn-audio-add{grid-column:1/-1}.media-library-item{align-items:flex-start;flex-direction:column}.media-item-actions{width:100%;flex-wrap:wrap}.media-item-actions .btn{flex:1}}
+@media(max-width:760px){.media-add-grid{grid-template-columns:1fr 1fr}.media-url-field{grid-column:1/-1}.media-library-item{align-items:flex-start;flex-direction:column}.media-item-actions{width:100%;flex-wrap:wrap}.media-item-actions .btn{flex:1}}
 
 
 /* Calendário compartilhado da campanha */
@@ -2436,6 +2436,3 @@ body.bestiary-window-mode .bestiary-window {
 @media(max-width:760px){.merchant-admin-controls{align-items:flex-start;flex-direction:column;gap:10px}}
 
 
-/* Controle individual de áudio no cabeçalho da ficha */
-.audio-toggle-btn { min-width: 38px; font-size: 17px; line-height: 1; }
-.audio-toggle-btn[aria-pressed="false"] { opacity: .72; border-color: var(--crimson-accent); color: #f0a2a2; }
