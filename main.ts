@@ -1243,8 +1243,11 @@ function initOwlbearSDK() {
       icons: [{ icon: iconUrl, label: "Configurar fonte sonora", filter: { roles: ["GM"], max: 1, every: [{ key: "layer", value: "NOTE" }] } }],
       async onClick(context) {
         const note = context.items.find(item => item.layer === "NOTE"); if (!note || playerRole !== "GM") return;
-        const managerUrl = new URL("./index.html", window.location.href); managerUrl.searchParams.set("tab", "mestre");
-        await OBR.popover.open({ id: `${EXT_ID}/audio-emitter-manager`, url: managerUrl.toString(), width: 1500, height: 1350, anchorElementId: note.id, anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" }, transformOrigin: { horizontal: "CENTER", vertical: "TOP" } });
+        const audioUrl = new URL("./audio.html", window.location.href);
+        audioUrl.searchParams.set("tokenId", note.id);
+        const windowId = `${EXT_ID}/audio-window/${note.id}/${crypto.randomUUID()}`;
+        audioUrl.searchParams.set("windowId", windowId);
+        await OBR.modal.open({ id: windowId, url: audioUrl.toString(), width: 900, height: 980 });
       }
     });
     await OBR.contextMenu.create({
@@ -8075,41 +8078,7 @@ function renderTabMestre(): string {
       <div class="derived-list">${sceneTokens.flatMap(t=>(t.treatments||[]).map(tr=>'<div class="derived-row"><div style="flex:1"><strong>'+escapeHtml(t.name)+' — '+escapeHtml(tr.name)+'</strong><small class="derived-formula">'+tr.daysElapsed+'/'+tr.daysRequired+' dias · '+tr.successes+' sucesso(s) em Medicina · '+(tr.active?'Em tratamento':'Encerrado')+'</small></div><button type="button" class="btn btn-dark" data-trauma-day="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">+1 dia</button><button type="button" class="btn btn-dark" data-trauma-success="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">Registrar sucesso</button><button type="button" class="btn btn-dark" data-trauma-finish="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">Encerrar</button></div>')).join("") || '<p class="section-sub">Nenhum tratamento registrado.</p>'}</div>
       <p class="section-sub">A CD e a quantidade de sucessos necessários não estão claramente definidas no manual. O painel registra dias e sucessos confirmados pelo Mestre; não remove automaticamente efeitos permanentes nem altera atributos-base.</p>
     </section>
-    <section class="panel-card cic-audio-master" style="border-color:var(--border-gold)">
-      <div class="panel-header"><div><h2 class="section-title">CICATRIZES AUDIO</h2><p class="section-sub">O Mestre cadastra sons; cada navegador participante realiza a reprodução local. Eventos são sincronizados pela sala.</p></div></div>
-      <div class="panel-card" style="margin-bottom:12px;background:#17110e">
-        <div class="panel-header"><div><h3 class="section-title">BIBLIOTECA ONLINE — BBC SOUND EFFECTS</h3><p class="section-sub">Pesquise milhares de gravações e adicione o link oficial à biblioteca da sala.</p></div></div>
-        <div class="media-add-grid"><label class="field-group" style="grid-column:1/-1"><span>BUSCAR SONS</span><input id="bbc-audio-query" type="search" placeholder="Ex.: chuva, passos em pedra, mercado medieval"/></label><button id="btn-bbc-audio-search" type="button" class="btn btn-amber">⌕ Pesquisar catálogo</button></div>
-        <div id="bbc-audio-results" class="media-library-list">${bbcSearchResults.map(sound => '<div class="media-library-item"><div><strong>'+escapeHtml(sound.description)+'</strong><small>'+escapeHtml(sound.category)+' · '+Math.floor(sound.duration/60)+'m '+(sound.duration%60)+'s · BBC Sound Effects</small></div><button type="button" class="btn btn-dark" data-bbc-audio-add="'+escapeHtml(sound.id)+'">＋ Adicionar</button></div>').join("") || '<p class="section-sub">Pesquise para explorar o catálogo online.</p>'}</div>
-        <p class="section-sub">O catálogo e o áudio são acessados diretamente dos servidores de terceiros. BBC Sound Effects é destinado a uso pessoal, educacional ou de pesquisa; confira a licença antes de qualquer uso público/comercial. A extensão armazena apenas o link, não copia o áudio.</p>
-      </div>
-      <div class="panel-header"><div><h3 class="section-title">ADICIONAR ÁUDIO EXTERNO</h3><p class="section-sub">Aceita links HTTPS diretos para MP3, OGG ou WAV com CORS liberado.</p></div></div>
-      <div class="media-add-grid">
-        <label class="field-group"><span>NOME</span><input id="audio-name" maxlength="100" placeholder="Ex.: Golpe de espada"/></label>
-        <label class="field-group"><span>CATEGORIA</span><input id="audio-category" maxlength="50" value="Combate"/></label>
-        <label class="field-group media-url-field"><span>URL HTTPS DIRETA DO ARQUIVO</span><input id="audio-url" type="url" placeholder="https://servidor/efeito.mp3"/></label>
-        <label class="field-group"><span>EVENTO</span><select id="audio-event"><option value="manual">Manual</option><option value="attack">Ataque realizado</option><option value="enemy-attack">Ataque de inimigo</option><option value="death">Morte</option><option value="ambient">Ambiente</option></select></label>
-        <label class="field-group"><span>VOLUME (%)</span><input id="audio-volume" type="number" min="0" max="100" value="80"/></label>
-        <label class="hp-bar-setting"><input id="audio-loop" type="checkbox"/><span><strong>Repetir</strong></span></label>
-        <button id="btn-audio-add" type="button" class="btn btn-amber">＋ Cadastrar áudio</button>
-      </div>
-      <div class="panel-card" style="margin-top:12px;background:#17110e">
-        <div class="panel-header"><div><h3 class="section-title">FONTES SONORAS NO MAPA</h3><p class="section-sub">Cada fonte é um token na camada NOTAS. Arraste o token no mapa para mudar a origem do som.</p></div></div>
-        <div class="media-add-grid">
-          <label class="field-group"><span>SOM DA FONTE</span><select id="audio-emitter-clip">${audioLibrary.filter(clip=>clip.enabled).map(clip=>'<option value="'+escapeHtml(clip.id)+'">'+escapeHtml(clip.name)+'</option>').join("")}</select></label>
-          <label class="field-group"><span>ALCANCE (QUADRADOS)</span><input id="audio-emitter-range" type="number" min="1" max="100" value="10"/></label>
-          <label class="field-group"><span>VOLUME (%)</span><input id="audio-emitter-volume" type="number" min="0" max="100" value="100"/></label>
-          <label class="field-group"><span>RAIO EM VOLUME MÁXIMO</span><input id="audio-emitter-fade" type="number" min="0" max="100" value="0"/></label>
-          <button id="btn-audio-place-emitter" type="button" class="btn btn-amber">＋ Criar fonte / aplicar à nota selecionada</button>
-        </div>
-        <p class="section-sub">O som é calculado localmente em cada navegador: tokens de personagem ouvem conforme a distância da fonte. Jogadores não veem os marcadores; o Mestre pode selecioná-los e movê-los.</p>
-        <div class="media-library-list">${sceneAudioEmitters.map(item=>{const cfg=item.metadata[AUDIO_EMITTER_META_KEY] as {clipId?:string;range?:number}|undefined;const clip=audioLibrary.find(c=>c.id===cfg?.clipId);return '<div class="media-library-item"><div><strong>'+escapeHtml(item.name||"Fonte sonora")+'</strong><small>'+escapeHtml(clip?.name||"Áudio removido")+' · '+(Number(cfg?.range)||10)+' quadrados · camada NOTAS</small></div><button type="button" class="btn btn-dark" data-audio-emitter-remove="'+escapeHtml(item.id)+'">Remover som</button></div>';}).join("") || '<p class="section-sub">Nenhuma fonte sonora posicionada nesta cena.</p>'}</div>
-      </div>
-      <p id="audio-status" class="section-sub">O navegador pode exigir uma interação inicial para liberar a reprodução.</p>
-      <div class="media-item-actions"><button id="btn-audio-stop" type="button" class="btn btn-dark">■ Interromper sons</button></div>
-      <div class="media-library-list">${audioLibrary.map(clip => '<div class="media-library-item"><div><strong>'+escapeHtml(clip.name)+'</strong><small>'+escapeHtml(clip.category)+' · Evento: '+escapeHtml(clip.eventKey)+' · '+Math.round(clip.volume*100)+'% · '+(clip.loop?"Repetição":"Único")+'<br/>'+escapeHtml(clip.url)+'</small></div><div class="media-item-actions"><button type="button" class="btn btn-dark" data-audio-test="'+escapeHtml(clip.id)+'">▶ Testar</button><button type="button" class="btn btn-dark" data-audio-toggle="'+escapeHtml(clip.id)+'">'+(clip.enabled?"Desativar":"Ativar")+'</button><button type="button" class="btn btn-dark" data-audio-remove="'+escapeHtml(clip.id)+'">Remover</button></div></div>').join("") || '<p class="section-sub">Nenhum áudio cadastrado.</p>'}</div>
-      <p class="section-sub">O evento Ataque é emitido após a rolagem. Áudios de ambiente são posicionados como tokens da camada NOTAS.</p>
-    </section>`;
+    `;
 }
 
 async function searchBbcAudio(): Promise<void> {
