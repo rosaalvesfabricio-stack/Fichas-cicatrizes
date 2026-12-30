@@ -7144,7 +7144,7 @@ function renderTabMesa(): string {
     const canEditHp=playerRole==="GM" || canAccessCharacterSheet(s,t.ownerId,t.editAccessIds);
     const hpControl = canEditHp
       ? `<label class="initiative-hp-edit">PV <input type="number" step="1" data-initiative-hp="${escapeHtml(t.id)}" value="${s.hpCurrent}" aria-label="HP atual de ${escapeHtml(s.name || t.name)}"/> / ${st.hpMax}</label>
-         <span class="initiative-hp-adjust"><input type="text" data-hp-adjustment="${escapeHtml(t.id)}" placeholder="+5 ou -1d8" aria-label="Fórmula de ajuste de HP"/><button type="button" class="mini-d100" data-apply-hp-adjustment="${escapeHtml(t.id)}">Aplicar</button></span>`
+         <span class="initiative-hp-adjust"><input type="text" data-hp-adjustment="${escapeHtml(t.id)}" placeholder="+5 ou -1d8" aria-label="Fórmula de ajuste de HP"/><select data-hp-healing-source="${escapeHtml(t.id)}" aria-label="Origem da cura"><option value="mundana">Cura mundana</option><option value="natural">Natural</option><option value="magica">Magia/ritual/milagre</option></select><button type="button" class="mini-d100" data-apply-hp-adjustment="${escapeHtml(t.id)}">Aplicar</button></span>`
       : `Vida: ${s.hpCurrent}/${st.hpMax}`;
     const conditionHtml = (t.conditions || []).map(c => { const stage = getConditionEffects(c); const effects = [...(stage?.effects || []), ...(c.customEffects || [])].join(" • "); return `<span class="condition-chip" title="${escapeHtml(effects)}">${escapeHtml(c.emoji)} ${escapeHtml(c.name)}${(c.level || 1) > 1 ? ` ${c.level}` : ""}${c.remainingTurns === null ? " • permanente" : ` • ${c.remainingTurns} turno(s)`}${playerRole === "GM" ? ` <button type="button" data-remove-condition="${escapeHtml(t.id)}:${escapeHtml(c.id)}">×</button>` : ""}</span>`; }).join("");
     const conditionControl = playerRole === "GM" ? `<div class="condition-controls"><select data-condition-name="${escapeHtml(t.id)}">${CONDITION_PRESETS.map(c => `<option value="${escapeHtml(c.name)}">${c.emoji} ${escapeHtml(c.name)}</option>`).join("")}<option value="custom">Personalizada…</option></select><input type="number" min="1" max="99" value="1" data-condition-duration="${escapeHtml(t.id)}" aria-label="Duração em turnos"/><input type="number" min="1" max="6" value="1" data-condition-level="${escapeHtml(t.id)}" aria-label="Nível da condição"/><button type="button" class="mini-d100" data-add-condition="${escapeHtml(t.id)}">Aplicar</button></div>` : "";
@@ -8161,7 +8161,15 @@ function bindTabMesaEvents() {
     const field=document.querySelector<HTMLInputElement>(`[data-hp-adjustment="${tokenId}"]`);
     const adjustment=parseHpAdjustment(field?.value || "");
     if(!adjustment){showSimpleToast("Fórmula inválida","Use +5, -8, +1d8 ou -2d6+3.");return;}
-    const next=Math.max(0,Math.min(calculateDerivedStats(token.sheet).hpMax,token.sheet.hpCurrent+adjustment.delta));
+    let appliedDelta = adjustment.delta;
+    if (appliedDelta > 0) {
+      const drained = token.conditions?.find(condition => condition.definitionId === "drenado");
+      const source = document.querySelector<HTMLSelectElement>(`[data-hp-healing-source="${tokenId}"]`)?.value || "mundana";
+      if (drained?.level === 1 && source === "natural") { showSimpleToast("Cura impedida", "Drenado 1 impede recuperação natural de PV."); return; }
+      if (drained?.level === 2) appliedDelta = Math.ceil(appliedDelta / 2);
+      if (drained?.level >= 3 && source !== "magica") { showSimpleToast("Cura impedida", "Drenado 3 permite recuperação apenas por magia, ritual ou milagre."); return; }
+    }
+    const next=Math.max(0,Math.min(calculateDerivedStats(token.sheet).hpMax,token.sheet.hpCurrent+appliedDelta));
     try {
       await updateTokenHp(tokenId,next,calculateDerivedStats(token.sheet).hpMax);
       const rollText=adjustment.rolls.length ? ` (dados: ${adjustment.rolls.join(", ")})` : "";
