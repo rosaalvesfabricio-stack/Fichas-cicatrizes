@@ -8056,13 +8056,6 @@ async function saveGmSheetSetting(tokenId:string, patch:Partial<CicatrizesCharac
 }
 
 function bindTabMestreEvents() {
-  const mechanismConfig = getSelectedMechanism();
-  if (mechanismConfig) {
-    const kind = document.getElementById("mechanism-kind") as HTMLSelectElement | null; if (kind) kind.value = mechanismConfig.kind;
-    const activation = document.getElementById("mechanism-activation") as HTMLSelectElement | null; if (activation) activation.value = mechanismConfig.activation;
-    const success = document.getElementById("mechanism-success-action") as HTMLSelectElement | null; if (success) success.value = mechanismConfig.successAction;
-    const failure = document.getElementById("mechanism-failure-action") as HTMLSelectElement | null; if (failure) failure.value = mechanismConfig.failureAction;
-  }
   if (playerRole !== "GM") return;
   const mechanismConfig = getSelectedMechanism();
   if (mechanismConfig) {
@@ -8071,7 +8064,21 @@ function bindTabMestreEvents() {
     const success = document.getElementById("mechanism-success-action") as HTMLSelectElement | null; if (success) success.value = mechanismConfig.successAction;
     const failure = document.getElementById("mechanism-failure-action") as HTMLSelectElement | null; if (failure) failure.value = mechanismConfig.failureAction;
   }
-  if(playerRole!=="GM")return;
+  document.getElementById("mechanism-prop")?.addEventListener("change", event => { selectedMechanismPropId = (event.currentTarget as HTMLSelectElement).value; renderTabContent(); });
+  document.getElementById("btn-refresh-mechanisms")?.addEventListener("click", () => void refreshSceneTokens());
+  document.getElementById("btn-save-mechanism")?.addEventListener("click", () => void saveMechanismFromEditor());
+  document.getElementById("btn-activate-mechanism")?.addEventListener("click", () => void activateMechanism(selectedMechanismPropId));
+  document.getElementById("btn-scar-failed-test")?.addEventListener("click", () => void recordFailedScarTest());
+  document.getElementById("btn-trauma-start")?.addEventListener("click", () => void startTraumaTreatment());
+  document.querySelectorAll<HTMLButtonElement>("[data-trauma-day],[data-trauma-success],[data-trauma-finish]").forEach(button => button.addEventListener("click", () => {
+    const [tokenId, treatmentId] = (button.dataset.traumaDay || button.dataset.traumaSuccess || button.dataset.traumaFinish || "").split(":");
+    const token = sceneTokens.find(item => item.id === tokenId);
+    const treatment = token?.treatments?.find(item => item.id === treatmentId);
+    if (!token || !treatment) return;
+    if (button.dataset.traumaDay) void updateTraumaTreatment(tokenId, treatmentId, { daysElapsed: treatment.daysElapsed + 1 });
+    else if (button.dataset.traumaSuccess) void updateTraumaTreatment(tokenId, treatmentId, { successes: treatment.successes + 1 });
+    else void updateTraumaTreatment(tokenId, treatmentId, { active: false });
+  }));
   document.getElementById("btn-media-add")?.addEventListener("click",()=>void addRoomMedia());
   document.querySelectorAll<HTMLButtonElement>("[data-media-preview]").forEach(button=>button.addEventListener("click",()=>{selectedRoomMediaId=button.dataset.mediaPreview||"";renderTabContent();}));
   document.querySelectorAll<HTMLButtonElement>("[data-media-present]").forEach(button=>button.addEventListener("click",()=>void presentRoomMedia(button.dataset.mediaPresent!)));
