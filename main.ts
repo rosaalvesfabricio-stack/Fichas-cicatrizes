@@ -556,7 +556,7 @@ function initAttackEditor(tokenId: string | null) {
           const effectiveAttacks = conditionModifiers.blocksMultipleAttacks ? Math.min(1, action.attacks) : action.attacks;
           const damageFormula = action.damageFormula.trim() + (damageBonus ? `${damageBonus > 0 ? "+" : ""}${damageBonus}` : "");
           const logs: string[] = []; const allRolls: number[] = []; let totalDamage = 0;
-          const scarNotifications: Array<{name:string;damage:number;hpMax:number;reason:string}> = [];
+          const scarNotifications: Array<{name:string;player:string;damage:number;hpMax:number;reason:string}> = [];
           const rank: Record<string, number> = { "ERRO CRÍTICO":0, FALHA:1, SUCESSO:2, ÓTIMO:3, CRÍTICO:4 };
           let best: NonNullable<RollLogEntry["outcome"]> = "FALHA";
           for (let n=0;n<effectiveAttacks;n++) {
@@ -573,7 +573,7 @@ function initAttackEditor(tokenId: string | null) {
               const applied = Math.max(0,damage.total-rd);
               allRolls.push(...damage.rolls);
               const scar = evaluateAndMarkScarTrigger(targetItem, targetSheet, applied);
-              if (scar) scarNotifications.push({ name: targetSheet.name || targetItem.name || "Personagem", damage: applied, hpMax: scar.hpMax, reason: scar.reason });
+              if (scar) scarNotifications.push({ name: targetSheet.name || targetItem.name || "Personagem", player: targetSheet.player || "Jogador", damage: applied, hpMax: scar.hpMax, reason: scar.reason });
               targetSheet.hpCurrent -= applied; totalDamage += applied;
               logs.push(`Golpe ${n+1}: ${resultLabel}${rollLabel}• dano ${applied} (RD ${rd})`);
             } else logs.push(`Golpe ${n+1}: ${resultLabel}${rollLabel}${action.damageFormula ? "" : "• sem dano configurado"}`);
@@ -585,7 +585,7 @@ function initAttackEditor(tokenId: string | null) {
               if (targetItem.metadata[TOKEN_SCAR_STATE_KEY]) draft.metadata[TOKEN_SCAR_STATE_KEY] = targetItem.metadata[TOKEN_SCAR_STATE_KEY];
             }});
             await syncAllHpBars(); await refreshSceneTokens();
-            for (const scar of scarNotifications) void notifyScarTrigger(scar.name, scar.damage, scar.hpMax, scar.reason);
+            for (const scar of scarNotifications) void notifyScarTrigger(scar.name, scar.player, scar.damage, scar.hpMax, scar.reason);
           }
           triggerRoll({ label: `${action.kind}: ${action.name} → ${targetSheet.name || targetItem.name}`,
             formula: `Chance ${chance}% • Defesa ${defense} • Distância ${distance.toFixed(1)} m • Vantagens ${advantageCount} / Desvantagens ${disadvantageCount + conditionModifiers.disadvantage} • ${logs.join(" | ")}`,
@@ -1329,6 +1329,8 @@ async function startCombatTurns() {
   await refreshSceneTokens();
   const groups = buildTurnGroups();
   if (!groups.length) { showSimpleToast("Sem combatentes", "Adicione tokens à iniciativa antes de iniciar."); return; }
+  const combatants = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER" && item.metadata[COMBAT_META_KEY] !== undefined);
+  if (combatants.length) await OBR.scene.items.updateItems(combatants, drafts => { for (const draft of drafts) { const state = (draft.metadata[TOKEN_SCAR_STATE_KEY] || {}) as Record<string, unknown>; draft.metadata[TOKEN_SCAR_STATE_KEY] = { ...state, combatTriggered: false }; } });
   await persistCombatTurnState({ active: true, round: 1, groupIndex: 0, groups, updatedAt: Date.now() });
   const items = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
   for (const item of items) lastKnownTokenPositions.set(item.id, { ...item.position });
@@ -2291,7 +2293,7 @@ function evaluateAndMarkScarTrigger(item: Item, sheet: CicatrizesCharacter, appl
   return { hpMax, threshold: result.threshold, reason: result.reason };
 }
 
-async function notifyScarTrigger(targetName: string, appliedDamage: number, hpMax: number, reason: string) {
+async function notifyScarTrigger(targetName: string, targetPlayer: string, appliedDamage: number, hpMax: number, reason: string) {
   const entry: RollLogEntry = {
     id: `scar_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     timestamp: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
@@ -4096,7 +4098,7 @@ function bindTabCombateEvents() {
         const rd = lastAttackOutcome === "ÓTIMO" ? 0 : Math.max(0, targetSheet.armorRD || 0);
         const appliedDamage = Math.max(0, rolledDamage.total - rd);
         const scar = evaluateAndMarkScarTrigger(targetItem, targetSheet, appliedDamage);
-        if (scar) scarNotifications.push({ name: targetSheet.name || targetItem.name || "Personagem", damage: appliedDamage, hpMax: scar.hpMax, reason: scar.reason });
+        if (scar) scarNotifications.push({ name: targetSheet.name || targetItem.name || "Personagem", player: targetSheet.player || "Jogador", damage: appliedDamage, hpMax: scar.hpMax, reason: scar.reason });
         targetSheet.hpCurrent -= appliedDamage;
         updates.set(targetItem.id, targetSheet);
         results.push(`${targetSheet.name || targetItem.name || "Alvo"}: ${appliedDamage} dano (RD ${rd})`);
@@ -7939,7 +7941,7 @@ async function startTraumaTreatment() {
   const token = sceneTokens.find(item => item.id === tokenId);
   if (!token || !category || !name) { showSimpleToast("Tratamento incompleto", "Selecione um personagem, o tipo de trauma e informe o nome da lesão."); return; }
   if ((token.treatments || []).some(item => item.active)) { showSimpleToast("Tratamento já ativo", "O manual permite tratar apenas uma ferida por vez."); return; }
-  const daysRequired = category === "impossibility" ? TRAUMA_TREATMENT_DAYS.impossibility : TRAUMA_TREATMENT_DAYS[category];
+  const daysRequired = category === "hp" ? TRAUMA_TREATMENT_DAYS.hp : category === "skill" ? TRAUMA_TREATMENT_DAYS.skill : category === "movement" ? TRAUMA_TREATMENT_DAYS.movement : TRAUMA_TREATMENT_DAYS.impossibility;
   const treatment: TraumaTreatment = { id: "trauma_" + Date.now(), name, category, daysRequired, daysElapsed: 0, successes: 0, active: true, notes: category === "impossibility" ? "Após os 10 dias tratando, o manual indica cura em 2d4 dias com testes; duração final ainda precisa ser registrada pelo Mestre." : "A dificuldade do teste de Medicina não é especificada no trecho do Manual v0.9." };
   await OBR.scene.items.updateItems([tokenId], drafts => { for (const draft of drafts) { const current = Array.isArray(draft.metadata[TOKEN_TRAUMA_TREATMENTS_KEY]) ? draft.metadata[TOKEN_TRAUMA_TREATMENTS_KEY] as TraumaTreatment[] : []; draft.metadata[TOKEN_TRAUMA_TREATMENTS_KEY] = [...current, treatment]; } });
   await refreshSceneTokens(); showSimpleToast("Tratamento iniciado", "O contador de dias foi iniciado. Registre os testes de Medicina manualmente.");
