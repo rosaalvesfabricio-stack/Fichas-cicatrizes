@@ -2280,12 +2280,12 @@ function showSimpleToast(title: string, msg: string) {
 }
 
 
-function evaluateAndMarkScarTrigger(item: Item, sheet: CicatrizesCharacter, appliedDamage: number) {
+function evaluateAndMarkScarTrigger(item: Item, sheet: CicatrizesCharacter, appliedDamage: number, failedTriggerTest = false) {
   const hpMax = calculateDerivedStats(sheet).hpMax;
   const inCombat = combatTurnState.active && item.metadata[COMBAT_META_KEY] !== undefined;
   const previous = (item.metadata[TOKEN_SCAR_STATE_KEY] || {}) as { sceneTriggered?: boolean; combatTriggered?: boolean };
   const blocked = inCombat ? Boolean(previous.combatTriggered) : Boolean(previous.sceneTriggered);
-  const result = evaluateScarTrigger({ damageAfterReduction: appliedDamage, maxHp: hpMax, alreadyTriggeredThisSceneOrCombat: blocked });
+  const result = evaluateScarTrigger({ damageAfterReduction: appliedDamage, maxHp: hpMax, failedTriggerTest, alreadyTriggeredThisSceneOrCombat: blocked });
   if (!result.triggered) return null;
   item.metadata[TOKEN_SCAR_STATE_KEY] = inCombat
     ? { ...previous, combatTriggered: true, lastTriggeredAt: Date.now() }
@@ -7933,6 +7933,21 @@ async function checkAutomaticMechanisms(items: Item[]) {
 }
 
 
+
+async function recordFailedScarTest() {
+  if (playerRole !== "GM" || !obrReady) return;
+  const tokenId = (document.getElementById("scar-failed-token") as HTMLSelectElement | null)?.value || "";
+  const items = await OBR.scene.items.getItems(item => item.id === tokenId);
+  const item = items[0];
+  const raw = item?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+  if (!item || !raw) { showSimpleToast("Token sem ficha", "Selecione um personagem válido."); return; }
+  const sheet = hydrateCharacter(raw);
+  const result = evaluateAndMarkScarTrigger(item, sheet, 0, true);
+  if (!result) { showSimpleToast("Gatilho já utilizado", "Este personagem já sofreu um gatilho nesta cena ou combate."); return; }
+  await OBR.scene.items.updateItems([tokenId], drafts => { for (const draft of drafts) draft.metadata[TOKEN_SCAR_STATE_KEY] = item.metadata[TOKEN_SCAR_STATE_KEY]; });
+  await notifyScarTrigger(sheet.name || item.name || "Personagem", sheet.player || "Jogador", 0, result.hpMax, result.reason);
+}
+
 async function startTraumaTreatment() {
   if (playerRole !== "GM" || !obrReady) return;
   const tokenId = (document.getElementById("trauma-token") as HTMLSelectElement | null)?.value || "";
@@ -7979,6 +7994,12 @@ function renderTabMestre(): string {
     <div class="derived-list" style="max-height:360px;overflow-y:auto">${auditRows||'<p class="section-sub">Nenhuma alteração registrada.</p>'}</div></section>
     ${renderMechanismEditor()}
 
+
+    <section class="panel-card" style="border-color:var(--border-gold)">
+      <div class="panel-header"><div><h2 class="section-title">GATILHOS DE CICATRIZ</h2><p class="section-sub">O Mestre pode registrar uma falha em teste que, pela regra, provoque um gatilho.</p></div></div>
+      <div class="media-add-grid"><label class="field-group"><span>PERSONAGEM</span><select id="scar-failed-token">${sceneTokens.filter(t=>t.sheet).map(t=>'<option value="'+escapeHtml(t.id)+'">'+escapeHtml(t.name)+'</option>').join("")}</select></label><button id="btn-scar-failed-test" class="btn btn-amber" type="button">Registrar falha que gera Cicatriz</button></div>
+      <p class="section-sub">O gatilho por dano é calculado automaticamente após RD nos ataques. A escolha entre Ferimento e Desmembramento continua sob decisão do Mestre conforme a fonte e a narrativa.</p>
+    </section>
     <section class="panel-card" style="border-color:var(--border-gold)">
       <div class="panel-header"><div><h2 class="section-title">RECUPERAÇÃO DE TRAUMAS</h2><p class="section-sub">Controle repouso e testes de Medicina sem inventar CD ou cura automática.</p></div></div>
       <div class="media-add-grid">
