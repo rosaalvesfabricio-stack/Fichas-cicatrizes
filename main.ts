@@ -1,5 +1,5 @@
 import OBR, { Item, buildCurve, buildImage, buildImageUpload, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
-import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, getConditionEffects, normalizeAppliedConditions, type AppliedCondition } from "./rules-engine";
+import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, getConditionEffects, normalizeAppliedConditions, TRAUMA_TREATMENT_DAYS, type AppliedCondition, type TraumaTreatment } from "./rules-engine";
 import { normalizeMechanism, rollMechanismTest, type MechanismConfig, type MechanismAction } from "./mechanisms";
 import { initTravelCalendar } from "./travel-calendar";
 import {
@@ -60,6 +60,7 @@ const ROOM_COMBAT_TURN_KEY = `${EXT_ID}/combat-turn-state`;
 const TOKEN_CONDITIONS_KEY = `${EXT_ID}/conditions`;
 const TOKEN_SCAR_STATE_KEY = `${EXT_ID}/scar-trigger-state`;
 const PROP_MECHANISM_KEY = `${EXT_ID}/mechanism`;
+const TOKEN_TRAUMA_TREATMENTS_KEY = `${EXT_ID}/trauma-treatments`;
 const TOKEN_GROUP_KEY = `${EXT_ID}/in-group`;
 const ROOM_SAVED_GROUPS_KEY = `${EXT_ID}/saved-groups`;
 const ROOM_MEDIA_LIBRARY_KEY = `${EXT_ID}/media-library`;
@@ -102,7 +103,7 @@ type TabId =
 let currentTab: TabId = "base";
 let character: CicatrizesCharacter = loadLocalSheet();
 let activeTokenId: string | null = null;
-let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; inBattle: boolean; inGroup: boolean; ownerId?: string; editAccessIds?: string[]; sheet?: CicatrizesCharacter; conditions?: CombatCondition[] }> = [];
+let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; inBattle: boolean; inGroup: boolean; ownerId?: string; editAccessIds?: string[]; sheet?: CicatrizesCharacter; conditions?: CombatCondition[]; treatments?: TraumaTreatment[] }> = [];
 let sceneProps: Item[] = [];
 let selectedMechanismPropId = "";
 type CombatCondition = AppliedCondition;
@@ -1815,7 +1816,8 @@ async function refreshSceneTokens() {
         ownerId: item.createdUserId,
         editAccessIds: Array.isArray(item.metadata[EDIT_ACCESS_KEY]) ? item.metadata[EDIT_ACCESS_KEY] as string[] : [],
         sheet,
-        conditions: normalizeAppliedConditions(item.metadata[TOKEN_CONDITIONS_KEY])
+        conditions: normalizeAppliedConditions(item.metadata[TOKEN_CONDITIONS_KEY]),
+        treatments: Array.isArray(item.metadata[TOKEN_TRAUMA_TREATMENTS_KEY]) ? item.metadata[TOKEN_TRAUMA_TREATMENTS_KEY] as TraumaTreatment[] : []
       };
     });
 
@@ -7907,6 +7909,26 @@ async function checkAutomaticMechanisms(items: Item[]) {
   }
 }
 
+
+async function startTraumaTreatment() {
+  if (playerRole !== "GM" || !obrReady) return;
+  const tokenId = (document.getElementById("trauma-token") as HTMLSelectElement | null)?.value || "";
+  const category = (document.getElementById("trauma-category") as HTMLSelectElement | null)?.value as TraumaTreatment["category"] | undefined;
+  const name = ((document.getElementById("trauma-name") as HTMLInputElement | null)?.value || "").trim();
+  const token = sceneTokens.find(item => item.id === tokenId);
+  if (!token || !category || !name) { showSimpleToast("Tratamento incompleto", "Selecione um personagem, o tipo de trauma e informe o nome da lesão."); return; }
+  if ((token.treatments || []).some(item => item.active)) { showSimpleToast("Tratamento já ativo", "O manual permite tratar apenas uma ferida por vez."); return; }
+  const daysRequired = category === "impossibility" ? TRAUMA_TREATMENT_DAYS.impossibility : TRAUMA_TREATMENT_DAYS[category];
+  const treatment: TraumaTreatment = { id: "trauma_" + Date.now(), name, category, daysRequired, daysElapsed: 0, successes: 0, active: true, notes: category === "impossibility" ? "Após os 10 dias tratando, o manual indica cura em 2d4 dias com testes; duração final ainda precisa ser registrada pelo Mestre." : "A dificuldade do teste de Medicina não é especificada no trecho do Manual v0.9." };
+  await OBR.scene.items.updateItems([tokenId], drafts => { for (const draft of drafts) { const current = Array.isArray(draft.metadata[TOKEN_TRAUMA_TREATMENTS_KEY]) ? draft.metadata[TOKEN_TRAUMA_TREATMENTS_KEY] as TraumaTreatment[] : []; draft.metadata[TOKEN_TRAUMA_TREATMENTS_KEY] = [...current, treatment]; } });
+  await refreshSceneTokens(); showSimpleToast("Tratamento iniciado", "O contador de dias foi iniciado. Registre os testes de Medicina manualmente.");
+}
+async function updateTraumaTreatment(tokenId: string, treatmentId: string, update: Partial<TraumaTreatment>) {
+  if (playerRole !== "GM" || !obrReady) return;
+  await OBR.scene.items.updateItems([tokenId], drafts => { for (const draft of drafts) { const current = Array.isArray(draft.metadata[TOKEN_TRAUMA_TREATMENTS_KEY]) ? draft.metadata[TOKEN_TRAUMA_TREATMENTS_KEY] as TraumaTreatment[] : []; draft.metadata[TOKEN_TRAUMA_TREATMENTS_KEY] = current.map(item => item.id === treatmentId ? { ...item, ...update } : item); } });
+  await refreshSceneTokens();
+}
+
 function renderTabMestre(): string {
   if (obrReady && playerRole!=="GM") return '<section class="panel-card"><p class="section-sub">Acesso exclusivo do Mestre.</p></section>';
   const auditRows=auditLog.map(a=>{
@@ -7933,6 +7955,18 @@ function renderTabMestre(): string {
     <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">REGISTRO DE ALTERAÇÕES — MESTRE</h2><p class="section-sub">Histórico de modificações nas fichas.</p></div><button id="btn-clear-audit" type="button" class="btn btn-dark">Limpar histórico</button></div>
     <div class="derived-list" style="max-height:360px;overflow-y:auto">${auditRows||'<p class="section-sub">Nenhuma alteração registrada.</p>'}</div></section>
     ${renderMechanismEditor()}
+
+    <section class="panel-card" style="border-color:var(--border-gold)">
+      <div class="panel-header"><div><h2 class="section-title">RECUPERAÇÃO DE TRAUMAS</h2><p class="section-sub">Controle repouso e testes de Medicina sem inventar CD ou cura automática.</p></div></div>
+      <div class="media-add-grid">
+        <label class="field-group"><span>PERSONAGEM</span><select id="trauma-token">${sceneTokens.filter(t=>t.sheet).map(t=>'<option value="'+escapeHtml(t.id)+'">'+escapeHtml(t.name)+'</option>').join("")}</select></label>
+        <label class="field-group"><span>TIPO</span><select id="trauma-category"><option value="hp">Redução de PV máximos (4 dias)</option><option value="skill">Redução de perícia (4 dias)</option><option value="movement">Redução de movimento (7 dias)</option><option value="impossibility">Impossibilidade (10 dias + 2d4 dias indicados)</option></select></label>
+        <label class="field-group"><span>FERIMENTO / EFEITO</span><input id="trauma-name" placeholder="Descreva o trauma a tratar"/></label>
+        <button id="btn-trauma-start" type="button" class="btn btn-amber">Iniciar tratamento</button>
+      </div>
+      <div class="derived-list">${sceneTokens.flatMap(t=>(t.treatments||[]).map(tr=>'<div class="derived-row"><div style="flex:1"><strong>'+escapeHtml(t.name)+' — '+escapeHtml(tr.name)+'</strong><small class="derived-formula">'+tr.daysElapsed+'/'+tr.daysRequired+' dias · '+tr.successes+' sucesso(s) em Medicina · '+(tr.active?'Em tratamento':'Encerrado')+'</small></div><button type="button" class="btn btn-dark" data-trauma-day="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">+1 dia</button><button type="button" class="btn btn-dark" data-trauma-success="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">Registrar sucesso</button><button type="button" class="btn btn-dark" data-trauma-finish="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">Encerrar</button></div>')).join("") || '<p class="section-sub">Nenhum tratamento registrado.</p>'}</div>
+      <p class="section-sub">A CD e a quantidade de sucessos necessários não estão claramente definidas no manual. O painel registra dias e sucessos confirmados pelo Mestre; não remove automaticamente efeitos permanentes nem altera atributos-base.</p>
+    </section>
     <section class="panel-card media-master-panel" style="border-color:var(--border-gold)">
       <div class="panel-header"><div><h2 class="section-title">APRESENTAÇÕES DA MESA</h2><p class="section-sub">Cadastre links públicos de imagens, áudios, vídeos ou conteúdos incorporáveis. A apresentação será sincronizada com todos na sala.</p></div></div>
       <div class="media-add-grid">
