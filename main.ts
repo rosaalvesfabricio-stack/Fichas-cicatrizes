@@ -4083,7 +4083,7 @@ function bindTabCombateEvents() {
       : [];
     const targetIds = [...new Set(selectedIds.length ? selectedIds : (lastAttackTargetId ? [lastAttackTargetId] : []))];
     const results: string[] = [];
-    const scarNotifications: Array<{name:string;damage:number;hpMax:number;reason:string}> = [];
+    const scarNotifications: Array<{name:string;player:string;damage:number;hpMax:number;reason:string}> = [];
 
     if (targetIds.length && obrReady) {
       const targetItems = await OBR.scene.items.getItems(targetIds);
@@ -4112,7 +4112,7 @@ function bindTabCombateEvents() {
         });
         await syncAllHpBars();
         await refreshSceneTokens();
-        for (const scar of scarNotifications) void notifyScarTrigger(scar.name, scar.damage, scar.hpMax, scar.reason);
+        for (const scar of scarNotifications) void notifyScarTrigger(scar.name, scar.player, scar.damage, scar.hpMax, scar.reason);
       }
     }
 
@@ -7832,6 +7832,11 @@ async function importBestiaryEnemy() {
   }
 }
 
+
+function getSelectedMechanism(): MechanismConfig | null {
+  const prop = sceneProps.find(item => item.id === selectedMechanismPropId);
+  return prop ? normalizeMechanism(prop.metadata[PROP_MECHANISM_KEY]) : null;
+}
 
 function renderMechanismEditor(): string {
   const prop = sceneProps.find(item => item.id === selectedMechanismPropId);
