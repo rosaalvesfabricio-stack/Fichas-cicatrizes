@@ -145,7 +145,11 @@ export function consolidateConditions(conditions: AppliedCondition[]): AppliedCo
     const previous = byDefinition.get(key);
     if (!previous) byDefinition.set(key, { ...condition });
     else {
-      previous.level = Math.max(previous.level, condition.level);
+      const definition = OFFICIAL_CONDITIONS.find(item => item.id === previous.definitionId);
+      // Reaplicar uma condição oficial eleva seu estágio, sem duplicar efeitos paralelos.
+      previous.level = definition
+        ? Math.min(definition.maxLevel, previous.level + Math.max(1, condition.level))
+        : Math.max(previous.level, condition.level);
       if (previous.remainingTurns === null || condition.remainingTurns === null) previous.remainingTurns = null;
       else previous.remainingTurns = Math.max(previous.remainingTurns, condition.remainingTurns);
     }
