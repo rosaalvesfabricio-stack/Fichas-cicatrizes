@@ -1,6 +1,5 @@
 import express from "express";
 import crypto from "node:crypto";
-import fs from "node:fs/promises";
 import path from "node:path";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -14,7 +13,6 @@ const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || "";
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || "";
 const GITHUB_REPOSITORY = process.env.GITHUB_REPOSITORY || "rosaalvesfabricio-stack/Fichas-cicatrizes";
 const BESTIARY_UPLOAD_KEY = process.env.BESTIARY_UPLOAD_KEY || "";
-const MEDIA_STORAGE_DIR = process.env.MEDIA_STORAGE_DIR || "";
 const BESTIARY_PATH = "public/fichas/inimigos";
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "https://rosaalvesfabricio-stack.github.io")
   .split(",").map((value) => value.trim()).filter(Boolean);
@@ -48,7 +46,7 @@ function cleanText(value, fallback, maxLength = 180) {
 
 
 app.get("/health", (_req, res) => {
-  res.json({ status: "ok", discordConfigured: Boolean(DISCORD_WEBHOOK_URL), bestiaryConfigured: Boolean(GITHUB_TOKEN && BESTIARY_UPLOAD_KEY), mediaConfigured: false });
+  res.json({ status: "ok", discordConfigured: Boolean(DISCORD_WEBHOOK_URL), bestiaryConfigured: Boolean(GITHUB_TOKEN && BESTIARY_UPLOAD_KEY) });
 });
 
 function githubHeaders() {
