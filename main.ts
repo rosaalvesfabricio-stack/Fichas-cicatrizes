@@ -1291,9 +1291,6 @@ function initOwlbearSDK() {
     }
     // Recupera os modelos do GitHub ao entrar em qualquer sala; não depende da metadata local.
     void restoreSavedGroupsFromGithub(false);
-    roomMediaLibrary = Array.isArray(meta[ROOM_MEDIA_LIBRARY_KEY]) ? meta[ROOM_MEDIA_LIBRARY_KEY] as MediaEntry[] : [];
-    const initialPresentation = meta[ROOM_MEDIA_PRESENTATION_KEY] as MediaPresentation | undefined;
-    if (initialPresentation?.action === "open") { roomMediaPresentation = initialPresentation; showRoomMediaPresentation(initialPresentation); }
     const hpBarSettings = meta[ROOM_HP_BAR_SETTINGS_KEY] as { hideForPlayers?: boolean } | undefined;
     hideHpBarsForPlayers = hpBarSettings?.hideForPlayers === true;
 
@@ -1431,7 +1428,7 @@ async function addCombatCondition(tokenId: string) {
   if (preset) { name = preset.name; emoji = preset.emoji; }
   else if (select?.value === "custom" || select?.value === "Sangrando" || select?.value === "Caído") name = select.value === "custom" ? (window.prompt("Nome da condição:") || "").trim().slice(0,40) : select.value;
   if (!name) return;
-  const duration = Math.max(1, Math.min(99, Number(durationInput?.value) || 1));
+  const duration = Math.max(0, Math.min(99, Number(durationInput?.value ?? 1) || 0));
   const definition = OFFICIAL_CONDITIONS.find(condition => condition.name === name);
   const level = Math.max(1, Math.min(definition?.maxLevel || 1, Number(levelInput?.value) || 1));
   const effectsInput = fromSheet ? document.getElementById("sheet-condition-effects") as HTMLTextAreaElement | null : null;
@@ -2909,10 +2906,6 @@ function renderTabContent() {
       break;
     case "mestre":
       root.innerHTML = renderTabMestre();
-      bindTabMestreEvents();
-      break;
-    case "mechanismos":
-      root.innerHTML = renderMechanismEditor();
       bindTabMestreEvents();
       break;
     case "bestiary":
@@ -8092,9 +8085,6 @@ function bindTabMestreEvents() {
     const failure = document.getElementById("mechanism-failure-action") as HTMLSelectElement | null; if (failure) failure.value = mechanismConfig.failureAction;
   }
   // O identificador do PROP vem da URL desta janela e permanece fixo durante a edição.
-  document.getElementById("btn-refresh-mechanisms")?.addEventListener("click", () => void refreshSceneTokens());
-  document.getElementById("btn-save-mechanism")?.addEventListener("click", () => void saveMechanismFromEditor());
-  document.getElementById("btn-activate-mechanism")?.addEventListener("click", () => void activateMechanism(selectedMechanismPropId));
   document.getElementById("btn-scar-failed-test")?.addEventListener("click", () => void recordFailedScarTest());
   document.getElementById("btn-trauma-start")?.addEventListener("click", () => void startTraumaTreatment());
   document.querySelectorAll<HTMLButtonElement>("[data-trauma-day],[data-trauma-success],[data-trauma-finish]").forEach(button => button.addEventListener("click", () => {
