@@ -8148,7 +8148,7 @@ function bindTabMesaEvents() {
       const source = document.querySelector<HTMLSelectElement>(`[data-hp-healing-source="${tokenId}"]`)?.value || "mundana";
       if (drained?.level === 1 && source === "natural") { showSimpleToast("Cura impedida", "Drenado 1 impede recuperação natural de PV."); return; }
       if (drained?.level === 2) appliedDelta = Math.ceil(appliedDelta / 2);
-      if (drained?.level >= 3 && source !== "magica") { showSimpleToast("Cura impedida", "Drenado 3 permite recuperação apenas por magia, ritual ou milagre."); return; }
+      if (drained && drained.level >= 3 && source !== "magica") { showSimpleToast("Cura impedida", "Drenado 3 permite recuperação apenas por magia, ritual ou milagre."); return; }
     }
     const next=Math.max(0,Math.min(calculateDerivedStats(token.sheet).hpMax,token.sheet.hpCurrent+appliedDelta));
     try {
