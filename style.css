@@ -2434,3 +2434,8 @@ body.bestiary-window-mode .bestiary-window {
 .merchant-field textarea{width:100%;min-width:0;resize:vertical;box-sizing:border-box;padding:10px 11px;border:1px solid #493728;border-radius:6px;background:#100b08;color:#e8ddcf;font:12px/1.55 var(--font-sans);outline:none}
 .merchant-field textarea:focus{border-color:#bd843b;box-shadow:0 0 0 2px rgba(189,132,59,.12)}
 @media(max-width:760px){.merchant-admin-controls{align-items:flex-start;flex-direction:column;gap:10px}}
+
+
+/* Controle individual de áudio no cabeçalho da ficha */
+.audio-toggle-btn { min-width: 38px; font-size: 17px; line-height: 1; }
+.audio-toggle-btn[aria-pressed="false"] { opacity: .72; border-color: var(--crimson-accent); color: #f0a2a2; }
