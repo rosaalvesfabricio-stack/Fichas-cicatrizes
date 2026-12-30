@@ -8148,7 +8148,14 @@ async function refreshSpatialAudio(items:Item[]):Promise<void>{
   if(!characters.length||!emitters.length){updateSpatialAudio([]);return;}
   try{const selectedIds=await OBR.player.getSelection(); let listener:Item|undefined;
     if(playerRole==="GM")listener=characters.find(item=>selectedIds?.includes(item.id));
-    else listener=characters.find(item=>item.id===primarySheetAssignments[playerId])||characters.find(item=>item.createdUserId===playerId);
+    else {
+      listener=characters.find(item=>{
+        if(!selectedIds?.includes(item.id))return false;
+        const sheet=item.metadata[TOKEN_META_KEY] as CicatrizesCharacter|undefined;
+        const grants=Array.isArray(item.metadata[EDIT_ACCESS_KEY])?item.metadata[EDIT_ACCESS_KEY] as string[]:[];
+        return Boolean(sheet&&canAccessCharacterSheet(sheet,item.createdUserId,grants));
+      }) || characters.find(item=>item.id===primarySheetAssignments[playerId]) || characters.find(item=>item.createdUserId===playerId);
+    }
     if(!listener&&playerRole==="GM")listener=characters[0];
     if(!listener&&playerRole!=="GM")listener=characters.find(item=>{const sheet=item.metadata[TOKEN_META_KEY] as CicatrizesCharacter|undefined;const grants=Array.isArray(item.metadata[EDIT_ACCESS_KEY])?item.metadata[EDIT_ACCESS_KEY] as string[]:[];return Boolean(sheet&&canAccessCharacterSheet(sheet,item.createdUserId,grants));});
     if(!listener){updateSpatialAudio([]);return;}
