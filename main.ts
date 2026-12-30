@@ -60,6 +60,8 @@ const ROOM_COMBAT_TURN_KEY = `${EXT_ID}/combat-turn-state`;
 const TOKEN_CONDITIONS_KEY = `${EXT_ID}/conditions`;
 const TOKEN_SCAR_STATE_KEY = `${EXT_ID}/scar-trigger-state`;
 const PROP_MECHANISM_KEY = `${EXT_ID}/mechanism`;
+const CHEST_META_KEY = `${EXT_ID}/chest`;
+const CHEST_DATA_KEY = `${EXT_ID}/chest-data`;
 const TOKEN_TRAUMA_TREATMENTS_KEY = `${EXT_ID}/trauma-treatments`;
 const TOKEN_GROUP_KEY = `${EXT_ID}/in-group`;
 const ROOM_SAVED_GROUPS_KEY = `${EXT_ID}/saved-groups`;
@@ -100,6 +102,7 @@ type TabId =
   | "meus-personagens"
   | "mesa"
   | "mestre"
+  | "mechanismos"
   | "bestiary";
 
 let currentTab: TabId = "base";
@@ -296,7 +299,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const requestedTab = new URLSearchParams(window.location.search).get("tab");
   if (requestedTab === "bestiary") document.body.classList.add("bestiary-window-mode");
-  if (requestedTab === "mesa" || requestedTab === "grupo" || requestedTab === "meus-personagens" || requestedTab === "bestiary") {
+  if (requestedTab === "mesa" || requestedTab === "grupo" || requestedTab === "meus-personagens" || requestedTab === "bestiary" || requestedTab === "mechanismos") {
+    selectedMechanismPropId = new URLSearchParams(window.location.search).get("propId") || "";
     currentTab = requestedTab;
     document.body.classList.toggle("group-window-mode", requestedTab === "grupo");
     document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((button) => {
@@ -1176,6 +1180,37 @@ function initOwlbearSDK() {
       }
     });
 
+    // PROPs: o próprio token oferece acesso ao editor de mecanismos e ao conteúdo de baús.
+    await OBR.contextMenu.create({
+      id: `${EXT_ID}/prop-mechanism-context-menu`,
+      icons: [{ icon: iconUrl, label: "Abrir mecanismo / armadilha", filter: { roles: ["GM"], max: 1, every: [{ key: "layer", value: "PROP" }] } }],
+      async onClick(context) {
+        const prop = context.items.find(item => item.layer === "PROP");
+        if (!prop || playerRole !== "GM") return;
+        const url = new URL("./index.html", window.location.href);
+        url.searchParams.set("tab", "mechanismos");
+        url.searchParams.set("propId", prop.id);
+        await OBR.popover.open({ id: `${EXT_ID}/mechanism-popover/${prop.id}`, url: url.toString(), width: 1050, height: 1000, anchorElementId: prop.id, anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" }, transformOrigin: { horizontal: "CENTER", vertical: "TOP" } });
+      }
+    });
+
+    await OBR.contextMenu.create({
+      id: `${EXT_ID}/prop-chest-context-menu`,
+      icons: [
+        { icon: iconUrl, label: "Criar baú", filter: { roles: ["GM"], max: 1, every: [{ key: "layer", value: "PROP" }, { key: ["metadata", CHEST_META_KEY], value: undefined }] } },
+        { icon: iconUrl, label: "Abrir baú", filter: { max: 1, every: [{ key: "layer", value: "PROP" }, { key: ["metadata", CHEST_META_KEY], value: true }] } }
+      ],
+      async onClick(context) {
+        const prop = context.items.find(item => item.layer === "PROP");
+        if (!prop) return;
+        const isChest = prop.metadata[CHEST_META_KEY] === true;
+        if (!isChest && playerRole !== "GM") return;
+        if (!isChest) await OBR.scene.items.updateItems([prop.id], drafts => { for (const draft of drafts) { draft.metadata[CHEST_META_KEY] = true; draft.metadata[CHEST_DATA_KEY] = { itemId: prop.id, name: prop.name || "Baú", description: "", items: [], updatedAt: Date.now() }; } });
+        const url = new URL("./chest.html", window.location.href);
+        url.searchParams.set("itemId", prop.id);
+        await OBR.modal.open({ id: `${EXT_ID}/chest-window/${prop.id}`, url: url.toString(), width: 760, height: 820 });
+      }
+    });
     await OBR.contextMenu.create({
       id: `${EXT_ID}/attack-context-menu`,
       icons: [{ icon: iconUrl, label: "ATACAR", filter: { max: 1, every: [{ key: "layer", value: "CHARACTER" }] } }],
@@ -2880,6 +2915,10 @@ function renderTabContent() {
       break;
     case "mestre":
       root.innerHTML = renderTabMestre();
+      bindTabMestreEvents();
+      break;
+    case "mechanismos":
+      root.innerHTML = renderMechanismEditor();
       bindTabMestreEvents();
       break;
     case "bestiary":
@@ -5648,6 +5687,12 @@ function renderItemSpecificFields(it: ItemEntry): string {
                 .join("")}</div>`
             : `<p class="section-sub">Marque os traços acima para ver aqui a explicação de cada um.</p>`
         }
+
+        <div class="section-sub" style="margin:8px 0 12px">
+          <strong>GATILHO DE CICATRIZ:</strong> dano único após RD igual ou superior a ${stats.scarTrigger} PV.
+          O sistema registra o gatilho automaticamente; a definição de Ferimento ou Desmembramento continua sob decisão do Mestre conforme o Manual v0.9.
+        </div>
+        ${playerRole === "GM" ? `<div class="media-add-grid"><label class="field-group"><span>PERSONAGEM</span><select id="scar-failed-token">${sceneTokens.filter(t=>t.sheet).map(t=>'<option value="'+escapeHtml(t.id)+'"'+(t.id===activeTokenId?' selected':'')+'>'+escapeHtml(t.name)+'</option>').join("")}</select></label><button id="btn-scar-failed-test" class="btn btn-amber" type="button">Registrar falha que gera Cicatriz</button></div>` : ""}
       </section>
     `;
   }
@@ -8019,14 +8064,6 @@ function renderTabMestre(): string {
     <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">FICHAS PRINCIPAIS</h2><p class="section-sub">Defina uma ficha central por jogador; as outras fichas autorizadas continuam acessíveis.</p></div></div><div class="derived-list">${primaryRows || '<p class="section-sub">Nenhum jogador com ficha identificada.</p>'}</div></section>
     <section class="panel-card" style="border-color:var(--border-gold)"><div class="panel-header"><div><h2 class="section-title">REGISTRO DE ALTERAÇÕES — MESTRE</h2><p class="section-sub">Histórico de modificações nas fichas.</p></div><button id="btn-clear-audit" type="button" class="btn btn-dark">Limpar histórico</button></div>
     <div class="derived-list" style="max-height:360px;overflow-y:auto">${auditRows||'<p class="section-sub">Nenhuma alteração registrada.</p>'}</div></section>
-    ${renderMechanismEditor()}
-
-
-    <section class="panel-card" style="border-color:var(--border-gold)">
-      <div class="panel-header"><div><h2 class="section-title">GATILHOS DE CICATRIZ</h2><p class="section-sub">O Mestre pode registrar uma falha em teste que, pela regra, provoque um gatilho.</p></div></div>
-      <div class="media-add-grid"><label class="field-group"><span>PERSONAGEM</span><select id="scar-failed-token">${sceneTokens.filter(t=>t.sheet).map(t=>'<option value="'+escapeHtml(t.id)+'">'+escapeHtml(t.name)+'</option>').join("")}</select></label><button id="btn-scar-failed-test" class="btn btn-amber" type="button">Registrar falha que gera Cicatriz</button></div>
-      <p class="section-sub">O gatilho por dano é calculado automaticamente após RD nos ataques. A escolha entre Ferimento e Desmembramento continua sob decisão do Mestre conforme a fonte e a narrativa.</p>
-    </section>
     <section class="panel-card" style="border-color:var(--border-gold)">
       <div class="panel-header"><div><h2 class="section-title">RECUPERAÇÃO DE TRAUMAS</h2><p class="section-sub">Controle repouso e testes de Medicina sem inventar CD ou cura automática.</p></div></div>
       <div class="media-add-grid">
