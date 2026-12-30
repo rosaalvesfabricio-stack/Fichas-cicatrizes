@@ -10,7 +10,8 @@ export default defineConfig({
         main: "index.html",
         travel: "travel.html",
         chest: "chest.html",
-        merchant: "merchant.html"
+        merchant: "merchant.html",
+        audio: "audio.html"
       }
     }
   }
