@@ -25,20 +25,8 @@ app.use(cors({
 }));
 app.use(express.json({ limit: "8mb" }));
 
-const requestBuckets = new Map();
-app.use("/api/roll", (req, res, next) => {
-  const now = Date.now();
-  const ip = req.ip || req.socket.remoteAddress || "unknown";
-  const bucket = requestBuckets.get(ip) || { count: 0, resetAt: now + 60000 };
-  if (now > bucket.resetAt) { bucket.count = 0; bucket.resetAt = now + 60000; }
-  bucket.count += 1;
-  requestBuckets.set(ip, bucket);
-  if (bucket.count > 30) return res.status(429).json({ error: "Muitas rolagens em pouco tempo. Aguarde um minuto." });
-  if (requestBuckets.size > 2000) {
-    for (const [key, value] of requestBuckets) if (now > value.resetAt) requestBuckets.delete(key);
-  }
-  next();
-});
+// /api/roll não aplica limite por IP: cada rolagem já foi registrada e sincronizada
+// pela extensão. O Discord possui limites próprios, tratados pela fila abaixo.
 
 function cleanText(value, fallback, maxLength = 180) {
   return String(value ?? fallback).replace(/[\u0000-\u001f\u007f]/g, "").slice(0, maxLength);
@@ -410,43 +398,26 @@ app.post("/api/sheet-backup", async (req, res) => {
     const result = await response.json(); return res.json({ ok: true, path, url: result.content?.html_url || "", commit: result.commit?.sha || "" });
   } catch (error) { console.error("[Cicatrizes] Erro no backup de ficha:", error); return res.status(502).json({ error: "Falha ao gravar o backup da ficha no GitHub." }); }
 });
-// Bloqueio global temporário: evita continuar chamando o webhook enquanto o Discord
-// ou uma camada intermediária informa um rate limit.
-let discordBlockedUntil = 0;
+// Entrega assíncrona ao Discord: o endpoint confirma o recebimento pela fila,
+// sem deixar falhas/rate limits do Discord interromperem as rolagens na mesa.
+// A fila é mantida em memória; configure um armazenamento durável se precisar
+// sobreviver a reinicializações/hibernações do serviço no Render.
+const discordRollQueue = [];
+const DISCORD_QUEUE_LIMIT = 500;
+let discordWorkerRunning = false;
+let discordNextAttemptAt = 0;
 
-app.post("/api/roll", async (req, res) => {
-  const now = Date.now();
-  if (now < discordBlockedUntil) {
-    const retryAfter = Math.ceil((discordBlockedUntil - now) / 1000);
-    res.set("Retry-After", String(retryAfter));
-    return res.status(429).json({
-      error: "O envio ao Discord está em pausa por limite temporário. Aguarde aproximadamente " + retryAfter + " segundo(s)."
-    });
-  }
-  if (!DISCORD_WEBHOOK_URL) return res.status(503).json({ error: "Webhook do Discord não configurado no servidor." });
-  let webhook;
-  try { webhook = new URL(DISCORD_WEBHOOK_URL); }
-  catch { return res.status(500).json({ error: "URL do webhook inválida na configuração do servidor." }); }
-  if (webhook.protocol !== "https:" || webhook.hostname !== "discord.com" || !webhook.pathname.startsWith("/api/webhooks/")) {
-    return res.status(500).json({ error: "A configuração do webhook do Discord é inválida." });
-  }
+const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-  const body = req.body || {};
+function buildDiscordEmbed(body) {
   const total = Number(body.total);
-  if (!Number.isFinite(total) || !Array.isArray(body.rolls) || body.rolls.length > 30) {
-    return res.status(400).json({ error: "Dados da rolagem inválidos." });
-  }
   const rolls = body.rolls.map(Number);
-  if (rolls.some((value) => !Number.isFinite(value) || value < 0 || value > 1000000)) {
-    return res.status(400).json({ error: "Valores dos dados inválidos." });
-  }
-
   const outcome = cleanText(body.outcome, "", 40);
   let color = 0xd97724;
   if (outcome === "CRÍTICO") color = 0x22c55e;
   else if (outcome === "ÓTIMO") color = 0x3b82f6;
   else if (outcome === "FALHA" || outcome === "ERRO CRÍTICO") color = 0xef4444;
-  const embed = {
+  return {
     title: cleanText(body.characterName, "Mercenário", 180) + " — " + cleanText(body.label, "Rolagem", 120),
     color,
     fields: [
@@ -459,57 +430,100 @@ app.post("/api/roll", async (req, res) => {
     footer: { text: "Cicatrizes v0.9" },
     timestamp: new Date().toISOString()
   };
+}
 
+async function deliverDiscordRoll(item) {
+  const response = await fetch(DISCORD_WEBHOOK_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ embeds: [item.embed], allowed_mentions: { parse: [] } })
+  });
+  if (response.ok) return { delivered: true };
+
+  const raw = await response.text().catch(() => "");
+  let retryAfter = Number(response.headers.get("retry-after") || 0);
+  let detail = "";
   try {
-    const response = await fetch(webhook.toString(), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ embeds: [embed], allowed_mentions: { parse: [] } })
-    });
-    if (!response.ok) {
-      const discordBody = await response.text().catch(() => "");
-      let discordDetail = "";
-      let retryAfter = Number(response.headers.get("retry-after") || 0);
-      try {
-        const parsed = JSON.parse(discordBody);
-        if (response.status === 429 && Number.isFinite(Number(parsed.retry_after))) {
-          retryAfter = Number(parsed.retry_after);
-        } else {
-          discordDetail = cleanText(parsed.message || parsed.code || "", "", 180);
-        }
-      } catch {
-        // Alguns intermediários devolvem HTML em vez do JSON da API.
-        // Não encaminha a página inteira para a interface.
-        discordDetail = "";
-      }
-      const explanations = {
-        400: "O Discord considerou o conteúdo da mensagem inválido.",
-        401: "O webhook é inválido ou foi revogado.",
-        403: "O Discord proibiu o uso deste webhook.",
-        404: "O webhook não existe mais. Confira se a URL foi copiada por inteiro.",
-        429: "O Discord ou a camada de proteção limitou temporariamente o envio."
-      };
-      const explanation = explanations[response.status] || "O Discord recusou a solicitação.";
-      if (response.status === 429) {
-        // Discord costuma informar retry_after em segundos. Se a resposta vier
-        // de uma camada intermediária sem esse campo, aplica pausa conservadora.
-        const cooldownSeconds = Math.max(1, Math.ceil(retryAfter || 60));
-        discordBlockedUntil = Date.now() + cooldownSeconds * 1000;
-        res.set("Retry-After", String(cooldownSeconds));
-      }
-      const waitMessage = response.status === 429
-        ? " Aguarde aproximadamente " + Math.max(1, Math.ceil(retryAfter || 60)) + " segundo(s) antes de tentar novamente."
-        : "";
-      console.error("[Cicatrizes] Discord webhook HTTP " + response.status + (discordDetail ? ": " + discordDetail : ""));
-      return res.status(response.status === 429 ? 429 : 502).json({
-        error: explanation + " (HTTP " + response.status + ")." + waitMessage
-      });
-    }
-    return res.json({ ok: true });
-  } catch (error) {
-    console.error("[Cicatrizes] Falha ao encaminhar rolagem ao Discord:", error);
-    return res.status(502).json({ error: "Falha de rede ao encaminhar a rolagem ao Discord." });
-  }
-});
+    const parsed = JSON.parse(raw);
+    if (Number.isFinite(Number(parsed.retry_after))) retryAfter = Number(parsed.retry_after);
+    detail = cleanText(parsed.message || parsed.code || "", "", 180);
+  } catch { /* intermediários podem responder HTML */ }
 
+  if (response.status === 429) {
+    const delayMs = Math.max(1000, Math.ceil((retryAfter || 5) * 1000));
+    console.warn("[Cicatrizes] Discord limitou o webhook; próxima tentativa em " + delayMs + "ms.");
+    return { retry: true, delayMs };
+  }
+  if (response.status >= 500 || response.status === 408) {
+    return { retry: true, delayMs: 3000 };
+  }
+
+  // Erros permanentes (webhook revogado, payload inválido etc.) não devem
+  // bloquear indefinidamente as rolagens seguintes.
+  console.error("[Cicatrizes] Rolagem descartada pelo Discord HTTP " + response.status + (detail ? ": " + detail : ""));
+  return { delivered: false };
+}
+
+async function processDiscordRollQueue() {
+  if (discordWorkerRunning) return;
+  discordWorkerRunning = true;
+  try {
+    while (discordRollQueue.length) {
+      const wait = discordNextAttemptAt - Date.now();
+      if (wait > 0) await sleep(wait);
+      const item = discordRollQueue[0];
+      try {
+        const result = await deliverDiscordRoll(item);
+        if (result.retry) {
+          discordNextAttemptAt = Date.now() + result.delayMs;
+          continue;
+        }
+        discordRollQueue.shift();
+        discordNextAttemptAt = 0;
+      } catch (error) {
+        item.attempts += 1;
+        const backoff = Math.min(60000, 2000 * (2 ** Math.min(item.attempts, 5)));
+        discordNextAttemptAt = Date.now() + backoff;
+        console.error("[Cicatrizes] Falha temporária no envio ao Discord; mantendo na fila. Tentativa " + item.attempts + ".", error);
+      }
+    }
+  } finally {
+    discordWorkerRunning = false;
+    // Evita perder itens adicionados entre a última verificação e o encerramento.
+    if (discordRollQueue.length) void processDiscordRollQueue();
+  }
+}
+
+app.post("/api/roll", (req, res) => {
+  if (!DISCORD_WEBHOOK_URL) {
+    // A rolagem continua válida e sincronizada na mesa; apenas o espelho no Discord
+    // fica indisponível até a configuração do webhook.
+    return res.status(202).json({ ok: true, queued: false, discord: "not_configured" });
+  }
+  let webhook;
+  try { webhook = new URL(DISCORD_WEBHOOK_URL); }
+  catch { return res.status(202).json({ ok: true, queued: false, discord: "invalid_configuration" }); }
+  if (webhook.protocol !== "https:" || webhook.hostname !== "discord.com" || !webhook.pathname.startsWith("/api/webhooks/")) {
+    return res.status(202).json({ ok: true, queued: false, discord: "invalid_configuration" });
+  }
+
+  const body = req.body || {};
+  const total = Number(body.total);
+  if (!Number.isFinite(total) || !Array.isArray(body.rolls) || body.rolls.length > 30) {
+    return res.status(400).json({ error: "Dados da rolagem inválidos." });
+  }
+  const rolls = body.rolls.map(Number);
+  if (rolls.some(value => !Number.isFinite(value) || value < 0 || value > 1000000)) {
+    return res.status(400).json({ error: "Valores dos dados inválidos." });
+  }
+  if (discordRollQueue.length >= DISCORD_QUEUE_LIMIT) {
+    // Não repassar erro de Discord para a mecânica de jogo: a rolagem já ocorreu.
+    console.error("[Cicatrizes] Fila do Discord cheia; espelho desta rolagem não foi enfileirado.");
+    return res.status(202).json({ ok: true, queued: false, discord: "queue_full" });
+  }
+
+  discordRollQueue.push({ embed: buildDiscordEmbed({ ...body, total, rolls }), attempts: 0 });
+  res.status(202).json({ ok: true, queued: true, queueLength: discordRollQueue.length });
+  void processDiscordRollQueue();
+});
 app.listen(PORT, () => console.log("Servidor Cicatrizes rodando na porta " + PORT));
