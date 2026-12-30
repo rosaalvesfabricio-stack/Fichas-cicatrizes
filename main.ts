@@ -7819,7 +7819,7 @@ function renderMechanismEditor(): string {
     '<label class="field-group"><span>TIPO</span><select id="mechanism-kind"><option value="door">Porta</option><option value="chest">Baú</option><option value="lever">Alavanca</option><option value="pressure-plate">Placa de pressão</option><option value="trap">Armadilha</option><option value="switch">Interruptor</option><option value="other">Outro</option></select></label>' +
     '<label class="field-group"><span>ATIVAÇÃO</span><select id="mechanism-activation"><option value="manual">Manual</option><option value="automatic">Automática por proximidade</option></select></label>' +
     '<label class="field-group"><span>RAIO (PX)</span><input id="mechanism-radius" type="number" min="0" max="1000" value="' + val('triggerRadius','120') + '"/></label>' +
-    '<label class="field-group"><span>PERÍCIA (OPCIONAL)</span><input id="mechanism-skill" value="' + val('testSkill') + '"/></label>' +
+    '<label class="field-group"><span>PERÍCIA (OPCIONAL)</span><input id="mechanism-skill" value="' + val('testSkill') + '"/></label> + '<label class="field-group"><span>IMAGEM / LINK</span><input id="mechanism-image" type="url" value="' + val("imageUrl") + '" /></label>'' +
     '<label class="field-group"><span>CHANCE (1–100; 0 = sem teste)</span><input id="mechanism-target" type="number" min="0" max="100" value="' + val('testTarget','0') + '"/></label></div>' +
     '<label class="field-group"><span>DESCRIÇÃO</span><textarea id="mechanism-description">' + val('description') + '</textarea></label>' +
     '<div class="media-add-grid"><label class="field-group"><span>SUCESSO</span><textarea id="mechanism-success">' + val('successText') + '</textarea></label><label class="field-group"><span>FALHA</span><textarea id="mechanism-failure">' + val('failureText') + '</textarea></label>' +
@@ -7840,7 +7840,7 @@ async function saveMechanismFromEditor() {
   const previous = normalizeMechanism(prop.metadata[PROP_MECHANISM_KEY]);
   const config: MechanismConfig = {
     schemaVersion: 1, id: previous?.id || "mechanism_" + Date.now(), name: read("mechanism-name") || "Mecanismo",
-    description: read("mechanism-description"), kind: read("mechanism-kind") as MechanismConfig["kind"], imageUrl: "",
+    description: read("mechanism-description"), kind: read("mechanism-kind") as MechanismConfig["kind"], imageUrl: read("mechanism-image"),
     activation: read("mechanism-activation") === "automatic" ? "automatic" : "manual",
     triggerRadius: Number(read("mechanism-radius")) || 120, testSkill: read("mechanism-skill"), testTarget: Number(read("mechanism-target")) || 0,
     successText: read("mechanism-success"), failureText: read("mechanism-failure"),
@@ -7896,7 +7896,7 @@ async function checkAutomaticMechanisms(items: Item[]) {
     const inside = tokens.filter(token => Math.hypot(token.position.x - prop.position.x, token.position.y - prop.position.y) <= config.triggerRadius).map(token => token.id);
     const entered = inside.find(id => !config.insideTokenIds.includes(id));
     if (entered) await activateMechanism(prop.id);
-    const latest = normalizeMechanism(prop.metadata[PROP_MECHANISM_KEY]) || config;
+    const freshProps = await OBR.scene.items.getItems(item => item.id === prop.id);\n    const latest = normalizeMechanism(freshProps[0]?.metadata[PROP_MECHANISM_KEY]) || config;
     if (JSON.stringify(latest.insideTokenIds) !== JSON.stringify(inside)) {
       const next = { ...latest, insideTokenIds: inside, updatedAt: Date.now() };
       await OBR.scene.items.updateItems([prop.id], drafts => { for (const draft of drafts) draft.metadata[PROP_MECHANISM_KEY] = next; });
