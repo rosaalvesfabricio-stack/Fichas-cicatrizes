@@ -1,6 +1,7 @@
 import express from "express";
 import crypto from "node:crypto";
 import path from "node:path";
+import fs from "node:fs/promises";
 import cors from "cors";
 import dotenv from "dotenv";
 
@@ -398,11 +399,38 @@ app.post("/api/sheet-backup", async (req, res) => {
     const result = await response.json(); return res.json({ ok: true, path, url: result.content?.html_url || "", commit: result.commit?.sha || "" });
   } catch (error) { console.error("[Cicatrizes] Erro no backup de ficha:", error); return res.status(502).json({ error: "Falha ao gravar o backup da ficha no GitHub." }); }
 });
-// Entrega assíncrona ao Discord: o endpoint confirma o recebimento pela fila,
-// sem deixar falhas/rate limits do Discord interromperem as rolagens na mesa.
-// A fila é mantida em memória; configure um armazenamento durável se precisar
-// sobreviver a reinicializações/hibernações do serviço no Render.
+// Entrega assíncrona ao Discord. A fila é persistida em disco antes de confirmar
+// o recebimento, para sobreviver a reinicializações quando DISCORD_QUEUE_FILE
+// aponta para um disco persistente montado no Render.
+const DISCORD_QUEUE_FILE = process.env.DISCORD_QUEUE_FILE || path.join(process.cwd(), "data", "discord-roll-queue.json");
 const discordRollQueue = [];
+let discordQueueWrite = Promise.resolve();
+
+async function persistDiscordQueue() {
+  const snapshot = JSON.stringify({ version: 1, savedAt: new Date().toISOString(), items: discordRollQueue });
+  discordQueueWrite = discordQueueWrite.then(async () => {
+    await fs.mkdir(path.dirname(DISCORD_QUEUE_FILE), { recursive: true });
+    const temporaryFile = DISCORD_QUEUE_FILE + ".tmp";
+    await fs.writeFile(temporaryFile, snapshot, { encoding: "utf8", mode: 0o600 });
+    await fs.rename(temporaryFile, DISCORD_QUEUE_FILE);
+  });
+  return discordQueueWrite;
+}
+
+async function loadDiscordQueue() {
+  try {
+    const raw = await fs.readFile(DISCORD_QUEUE_FILE, "utf8");
+    const parsed = JSON.parse(raw);
+    if (parsed?.version !== 1 || !Array.isArray(parsed.items)) throw new Error("Formato de fila inválido");
+    const validItems = parsed.items.filter(item =>
+      item && item.embed && typeof item.embed === "object" && Number.isFinite(Number(item.attempts))
+    );
+    discordRollQueue.push(...validItems.slice(0, DISCORD_QUEUE_LIMIT));
+    if (discordRollQueue.length) console.log("[Cicatrizes] " + discordRollQueue.length + " envio(s) do Discord recuperado(s) da fila persistida.");
+  } catch (error) {
+    if (error.code !== "ENOENT") console.error("[Cicatrizes] Não foi possível recuperar a fila persistida do Discord:", error);
+  }
+}
 const DISCORD_QUEUE_LIMIT = 500;
 let discordWorkerRunning = false;
 let discordNextAttemptAt = 0;
@@ -479,11 +507,13 @@ async function processDiscordRollQueue() {
           continue;
         }
         discordRollQueue.shift();
+        await persistDiscordQueue();
         discordNextAttemptAt = 0;
       } catch (error) {
         item.attempts += 1;
         const backoff = Math.min(60000, 2000 * (2 ** Math.min(item.attempts, 5)));
         discordNextAttemptAt = Date.now() + backoff;
+        await persistDiscordQueue().catch(persistError => console.error("[Cicatrizes] Falha ao persistir tentativas da fila:", persistError));
         console.error("[Cicatrizes] Falha temporária no envio ao Discord; mantendo na fila. Tentativa " + item.attempts + ".", error);
       }
     }
@@ -494,7 +524,7 @@ async function processDiscordRollQueue() {
   }
 }
 
-app.post("/api/roll", (req, res) => {
+app.post("/api/roll", async (req, res) => {
   if (!DISCORD_WEBHOOK_URL) {
     // A rolagem continua válida e sincronizada na mesa; apenas o espelho no Discord
     // fica indisponível até a configuração do webhook.
@@ -523,7 +553,21 @@ app.post("/api/roll", (req, res) => {
   }
 
   discordRollQueue.push({ embed: buildDiscordEmbed({ ...body, total, rolls }), attempts: 0 });
+  try {
+    await persistDiscordQueue();
+  } catch (error) {
+    discordRollQueue.pop();
+    console.error("[Cicatrizes] Não foi possível persistir a rolagem para o Discord:", error);
+    // O envio ao Discord falha de forma isolada; a rolagem do Owlbear já ocorreu.
+    return res.status(202).json({ ok: true, queued: false, discord: "queue_storage_unavailable" });
+  }
   res.status(202).json({ ok: true, queued: true, queueLength: discordRollQueue.length });
   void processDiscordRollQueue();
 });
-app.listen(PORT, () => console.log("Servidor Cicatrizes rodando na porta " + PORT));
+await loadDiscordQueue();
+app.listen(PORT, () => {
+  console.log("Servidor Cicatrizes rodando na porta " + PORT);
+  if (DISCORD_QUEUE_FILE.startsWith("/var/data/")) console.log("[Cicatrizes] Fila do Discord configurada no disco persistente: " + DISCORD_QUEUE_FILE);
+  else console.warn("[Cicatrizes] DISCORD_QUEUE_FILE não aponta para /var/data; a persistência pode não sobreviver a reinicializações/deploys do Render.");
+  void processDiscordRollQueue();
+});
