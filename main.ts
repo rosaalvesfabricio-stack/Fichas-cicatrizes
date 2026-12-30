@@ -8031,7 +8031,7 @@ function renderTabMestre(): string {
         <button id="btn-audio-add" type="button" class="btn btn-amber">＋ Cadastrar áudio</button>
       </div>
       <p id="audio-status" class="section-sub">O navegador pode exigir uma interação inicial para liberar a reprodução.</p>
-      <div class="media-item-actions"><button id="btn-audio-unlock" type="button" class="btn btn-amber">🔊 Habilitar áudio neste navegador</button><button id="btn-audio-stop" type="button" class="btn btn-dark">■ Interromper sons</button></div>
+      <div class="media-item-actions"><button id="btn-audio-stop" type="button" class="btn btn-dark">■ Interromper sons</button></div>
       <div class="media-library-list">${audioLibrary.map(clip => `<div class="media-library-item"><div><strong>${escapeHtml(clip.name)}</strong><small>${escapeHtml(clip.category)} · Evento: ${escapeHtml(clip.eventKey)} · ${Math.round(clip.volume * 100)}% · ${clip.loop ? "Repetição" : "Único"}<br/>${escapeHtml(clip.url)}</small></div><div class="media-item-actions"><button type="button" class="btn btn-dark" data-audio-test="${escapeHtml(clip.id)}">▶ Testar</button><button type="button" class="btn btn-dark" data-audio-toggle="${escapeHtml(clip.id)}">${clip.enabled ? "Desativar" : "Ativar"}</button><button type="button" class="btn btn-dark" data-audio-remove="${escapeHtml(clip.id)}">Remover</button></div></div>`).join("") || '<p class="section-sub">Nenhum áudio cadastrado.</p>'}</div>
       <p class="section-sub">Links devem apontar diretamente para arquivos de áudio públicos. URLs de páginas de catálogo não são reproduzíveis por si só. O evento Ataque é emitido após a rolagem de ataque.</p>
     </section>`;
@@ -8084,7 +8084,6 @@ function bindTabMestreEvents() {
     else void updateTraumaTreatment(tokenId, treatmentId, { active: false });
   }));
   onAudioStatus((_unlocked, message) => { const status = document.getElementById("audio-status"); if (status) status.textContent = message; });
-  document.getElementById("btn-audio-unlock")?.addEventListener("click", () => unlockLocalAudio());
   document.getElementById("btn-audio-stop")?.addEventListener("click", () => stopLocalAudio());
   document.getElementById("btn-audio-add")?.addEventListener("click", () => void addCicatrizesAudio());
   document.querySelectorAll<HTMLButtonElement>("[data-audio-test]").forEach(button => button.addEventListener("click", () => testAudioClip(button.dataset.audioTest!)));
