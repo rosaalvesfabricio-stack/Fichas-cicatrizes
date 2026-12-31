@@ -2566,7 +2566,7 @@ body.compact-mode .sheet-layout .grid-4 { gap: 6px; }
 .new-sheet-option-action { margin-top: auto; padding-top: 4px; font-size: 0.78rem; font-weight: 700; color: var(--amber-accent); }
 
 .wizard-card { max-width: 900px; }
-.wizard-steps { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.wizard-steps { flex-wrap: wrap; overflow-x: visible; padding-bottom: 0; }
 .wizard-step-dot { flex: 0 0 auto; font-family: inherit; cursor: pointer; transition: border-color 0.12s ease, color 0.12s ease; }
 .wizard-step-dot:hover { border-color: var(--gold-bright); color: var(--gold-bright); }
 .wizard-step-dot:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
@@ -2669,6 +2669,30 @@ body.compact-mode .sheet-layout .grid-4 { gap: 6px; }
 .wizard-review-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; line-height: 1.4; }
 .wizard-review-list em { font-style: normal; color: var(--text-muted); }
 
+/* Feitos Normais (v0.12.0): comprados com os marcos ganhos */
+.wizard-feat-card:disabled { opacity: 0.55; cursor: not-allowed; }
+.wizard-feat-card:disabled:hover { border-color: var(--border-subtle); }
+.wizard-feat-card:disabled .wizard-feat-state { color: var(--text-muted); }
+.wizard-normal-feat-card.unaffordable { border-color: rgba(248, 113, 113, 0.55); }
+.wizard-normal-feat-card.unaffordable .wizard-feat-state { color: var(--val-red); }
+.wizard-feat-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.68rem; color: var(--text-muted); }
+.wizard-feat-cost { color: var(--text-muted); }
+.wizard-feat-spent { color: var(--gold-bright); font-weight: 700; }
+.wizard-feat-reqs { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 0.68rem; }
+.wizard-feat-req.ok { color: var(--val-green); }
+.wizard-feat-req.missing { color: var(--val-red); font-weight: 700; }
+.wizard-feat-soft { font-size: 0.68rem; color: var(--val-amber); }
+.wizard-normal-selected { display: flex; flex-direction: column; gap: 6px; }
+.wizard-normal-feat-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--bg-input); }
+.wizard-normal-feat-row.unaffordable { border-color: rgba(248, 113, 113, 0.55); }
+.wizard-normal-feat-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.wizard-normal-feat-info strong { font-size: 0.82rem; color: var(--gold-bright); }
+.wizard-normal-feat-info small { color: var(--text-muted); font-size: 0.68rem; }
+.wizard-normal-feat-row.unaffordable .wizard-normal-feat-info small { color: var(--val-red); }
+.wizard-normal-feat-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.wizard-cost-options { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.wizard-mini-btn.active { background: var(--amber-accent); border-color: var(--gold-bright); color: #fff; }
+
 @media (max-width: 760px) {
   .new-sheet-options { grid-template-columns: 1fr; }
   .wizard-choice-grid { grid-template-columns: 1fr; }
@@ -2676,4 +2700,5 @@ body.compact-mode .sheet-layout .grid-4 { gap: 6px; }
   .wizard-free-form { grid-template-columns: 1fr; }
   .wizard-craft-row { grid-template-columns: 1fr 1fr; }
   .wizard-skill-row { grid-template-columns: minmax(0, 1fr) auto 46px; }
+  .wizard-normal-feat-row { align-items: flex-start; }
 }
