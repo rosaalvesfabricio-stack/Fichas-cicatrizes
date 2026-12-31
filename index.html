@@ -10,14 +10,14 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./style.css?v=0.10.0" />
+    <link rel="stylesheet" href="./style.css?v=0.11.0" />
   </head>
   <body>
     <div id="app" class="app-shell">
       <!-- BARRA SUPERIOR -->
       <header id="topbar-controls" class="topbar">
         <div class="brand">
-          <div class="brand-emblem" aria-hidden="true"><img src="./icon.svg?v=0.10.0" alt="" /></div>
+          <div class="brand-emblem" aria-hidden="true"><img src="./icon.svg?v=0.11.0" alt="" /></div>
           <div class="brand-text">
             <div class="brand-title-row">
               <h1 class="brand-title">CICATRIZES</h1>
@@ -25,7 +25,7 @@
                 Modo Local
               </span>
             </div>
-            <p class="brand-sub">FICHA OFICIAL DO MERCENÁRIO — EXTENSÃO OWLBEAR RODEO v0.10.0</p>
+            <p class="brand-sub">FICHA OFICIAL DO MERCENÁRIO — EXTENSÃO OWLBEAR RODEO v0.11.0</p>
           </div>
         </div>
 
@@ -45,7 +45,7 @@
             <option value="local">Ficha Local (Navegador)</option>
           </select>
 
-          <button id="btn-new" class="btn btn-dark" type="button" title="Criar nova ficha em branco após confirmação">
+          <button id="btn-new" class="btn btn-dark" type="button" title="Criar nova ficha: escolher entre o assistente de criação ou ficha em branco">
             + Nova Ficha
           </button>
           <button id="btn-export" class="btn btn-dark" type="button" title="Exportar ficha em JSON">
@@ -64,10 +64,6 @@
             <span class="ico" aria-hidden="true">⚄</span> Bandeja
           </button>
 
-          <button id="btn-wizard" class="btn btn-dark" type="button" title="Abrir o assistente de criação de personagem">
-            <span class="ico" aria-hidden="true">✦</span> Assistente
-          </button>
-
           <button id="btn-close-sheet" class="btn-close-sheet" type="button" title="Fechar ficha" aria-label="Fechar ficha">
             <span aria-hidden="true">✕</span>
             <span>Fechar ficha</span>
@@ -80,9 +76,6 @@
             </button>
             <button id="btn-compact-mode" class="btn-icon" type="button" title="Alternar modo compacto" aria-label="Alternar modo compacto" aria-pressed="false">
               ▦
-            </button>
-            <button id="btn-timeline" class="btn-icon" type="button" title="Abrir a Linha do Tempo de Filly" aria-label="Abrir Linha do Tempo de Filly">
-              📜
             </button>
             <button id="btn-settings" class="btn-icon" type="button" title="Configurações Discord & Backend" aria-label="Configurações Discord e backend">
               ⚙
@@ -284,6 +277,37 @@
             <button id="dice-tray-clear-history" class="btn btn-dark" type="button">Limpar</button>
           </div>
           <div id="dice-tray-history" class="dice-tray-history"></div>
+        </div>
+      </div>
+
+      <!-- NOVA FICHA: ESCOLHA ENTRE ASSISTENTE E FICHA EM BRANCO -->
+      <div id="new-sheet-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="new-sheet-title">
+        <div class="modal-card new-sheet-card">
+          <div class="modal-header">
+            <div>
+              <h2 id="new-sheet-title" class="section-title">NOVA FICHA</h2>
+              <p class="section-sub">Alvo: <strong id="new-sheet-target">ficha local deste navegador</strong></p>
+            </div>
+            <button id="btn-close-new-sheet" class="btn-icon" type="button" aria-label="Fechar">✕</button>
+          </div>
+          <p class="muted-desc">Como você quer criar a nova ficha? A ficha atual só é substituída depois da confirmação — no assistente, apenas ao clicar em <strong>Criar Ficha</strong> na revisão. Cancelar preserva a ficha atual.</p>
+          <div class="new-sheet-options">
+            <button type="button" id="btn-new-sheet-wizard" class="new-sheet-option new-sheet-option-primary">
+              <span class="new-sheet-option-icon" aria-hidden="true">✦</span>
+              <span class="new-sheet-option-title">Usar o assistente de criação</span>
+              <span class="new-sheet-option-desc">Guia em 9 passos: identidade, raça e sub-raça, atributos, arquétipo, feitos iniciais (com dinheiro e feitos de arquétipo), marcos, kit de combate com armas e itens, perícias/ofícios e revisão.</span>
+              <span class="new-sheet-option-action">Começar pelo assistente →</span>
+            </button>
+            <button type="button" id="btn-new-sheet-blank" class="new-sheet-option">
+              <span class="new-sheet-option-icon" aria-hidden="true">📄</span>
+              <span class="new-sheet-option-title">Criar ficha em branco</span>
+              <span class="new-sheet-option-desc">Começa do zero com os valores mínimos da raça Humano. Você preenche as abas manualmente.</span>
+              <span class="new-sheet-option-action">Criar em branco</span>
+            </button>
+          </div>
+          <div class="modal-actions">
+            <button type="button" id="btn-new-sheet-cancel" class="btn btn-dark">Cancelar (manter ficha atual)</button>
+          </div>
         </div>
       </div>
 
