@@ -2,14 +2,15 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
-## Versão 0.9.4
+## Versão 0.10.0 — Ferramentas de mesa
 
-- A aba de inventário inclui uma lista aberta de itens do manual, com busca e filtros por tipo; armas, armaduras e escudos têm campos e traços próprios.
-- Bônus raciais são sincronizados com a raça e a sub-raça. Dados locais das versões v0.9.2 e v0.9.3 são preservados na migração.
-- O workflow de publicação e validação fica em `.github/workflows/deploy.yml`; pull requests executam o build, sem publicar no Pages.
-- Os manifestos da raiz e de `public/` apontam para os recursos publicados em `https://rosaalvesfabricio-stack.github.io/Fichas-cicatrizes/`. O `base: "./"` do Vite mantém os bundles acessíveis no caminho de projeto do GitHub Pages e no popover do Owlbear Rodeo.
-- O ícone do menu contextual do Owlbear é resolvido relativamente à URL da extensão, então também funciona no caminho de projeto do Pages.
-- O Bônus de Dano segue as faixas do manual, incluindo o ajuste de porte e o bônus de TAM dos Colossos do Povo Pedra.
+- **Bandeja de Dados** (botão ⚄ Bandeja): rola d4, d6, d8, d10, d12, d20 e d100 com quantidade (1–50) e modificador, ou qualquer fórmula livre no formato `2d6+3`. Guarda as últimas 20 rolagens no navegador com botão **Repetir** e permite escolher se a rolagem é registrada na mesa (histórico da sala, transmissão e Discord) ou apenas local.
+- **Assistente de Criação** (botão ✦ Assistente): fluxo em 4 passos — Identidade, Raça e sub-raça, Atributos e Revisão. Trabalha em um rascunho e só grava na ficha ao clicar em **Aplicar na Ficha**. Aplica mínimos e passivos raciais e mostra os pontos investidos acima do mínimo racial; o limite total de pontos da campanha continua sendo definido pelo Mestre.
+- **Modo compacto** (botão ▦): reduz espaçamentos, ícones e textos de apoio da ficha para caber melhor em popovers pequenos; a preferência fica salva no navegador.
+- **Prévia de impressão / PDF** (botão 🖨): gera localmente uma ficha A4 completa (resumo, atributos, perícias, ofícios, combate, cicatrizes, feitos, magias, inventário, montaria e anotações) em um iframe isolado, com botão **Imprimir / Salvar em PDF** e suporte a Ctrl+P.
+- **Linha do Tempo de Filly** (botão 📜): abre `timeline.html`, página autocontida publicada junto com a extensão, em uma janela do Owlbear (`OBR.modal.open`) ou nova aba no modo local.
+- Os manifestos da raiz e de `public/` agora apontam para a mesma versão (`0.10.0`); antes o manifesto publicado em `dist/` estava defasado em relação ao da raiz. O workflow de publicação e validação continua em `.github/workflows/deploy.yml`; pull requests executam o build, sem publicar no Pages.
+- O `base: "./"` do Vite mantém os bundles acessíveis no caminho de projeto do GitHub Pages e no popover do Owlbear Rodeo. O Bônus de Dano segue as faixas do manual, incluindo o ajuste de porte e o bônus de TAM dos Colossos do Povo Pedra.
 
 Para publicar, o GitHub Pages deve estar configurado para usar **GitHub Actions**. Cadastre a extensão no Owlbear com o manifesto em `https://rosaalvesfabricio-stack.github.io/Fichas-cicatrizes/manifest.json`.
 

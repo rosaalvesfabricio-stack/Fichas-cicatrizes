@@ -10,14 +10,14 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./style.css?v=0.9.65" />
+    <link rel="stylesheet" href="./style.css?v=0.10.0" />
   </head>
   <body>
     <div id="app" class="app-shell">
       <!-- BARRA SUPERIOR -->
       <header id="topbar-controls" class="topbar">
         <div class="brand">
-          <div class="brand-emblem" aria-hidden="true"><img src="./icon.svg?v=0.9.65" alt="" /></div>
+          <div class="brand-emblem" aria-hidden="true"><img src="./icon.svg?v=0.10.0" alt="" /></div>
           <div class="brand-text">
             <div class="brand-title-row">
               <h1 class="brand-title">CICATRIZES</h1>
@@ -25,7 +25,7 @@
                 Modo Local
               </span>
             </div>
-            <p class="brand-sub">FICHA OFICIAL DO MERCENÁRIO — EXTENSÃO OWLBEAR RODEO v0.9.65</p>
+            <p class="brand-sub">FICHA OFICIAL DO MERCENÁRIO — EXTENSÃO OWLBEAR RODEO v0.10.0</p>
           </div>
         </div>
 
@@ -60,6 +60,14 @@
             <span class="d100-dot">●</span> Rolar 1d100
           </button>
 
+          <button id="btn-dice-tray" class="btn btn-dark" type="button" title="Abrir a bandeja de dados (d4 a d100), com histórico e repetição">
+            <span class="ico" aria-hidden="true">⚄</span> Bandeja
+          </button>
+
+          <button id="btn-wizard" class="btn btn-dark" type="button" title="Abrir o assistente de criação de personagem">
+            <span class="ico" aria-hidden="true">✦</span> Assistente
+          </button>
+
           <button id="btn-close-sheet" class="btn-close-sheet" type="button" title="Fechar ficha" aria-label="Fechar ficha">
             <span aria-hidden="true">✕</span>
             <span>Fechar ficha</span>
@@ -67,7 +75,16 @@
 
 
           <div class="icon-group">
-            <button id="btn-settings" class="btn-icon" type="button" title="Configurações Discord & Backend">
+            <button id="btn-print-sheet" class="btn-icon" type="button" title="Prévia de impressão / Salvar em PDF" aria-label="Imprimir ou salvar ficha em PDF">
+              🖨
+            </button>
+            <button id="btn-compact-mode" class="btn-icon" type="button" title="Alternar modo compacto" aria-label="Alternar modo compacto" aria-pressed="false">
+              ▦
+            </button>
+            <button id="btn-timeline" class="btn-icon" type="button" title="Abrir a Linha do Tempo de Filly" aria-label="Abrir Linha do Tempo de Filly">
+              📜
+            </button>
+            <button id="btn-settings" class="btn-icon" type="button" title="Configurações Discord & Backend" aria-label="Configurações Discord e backend">
               ⚙
             </button>
             <span id="github-save-status" class="github-save-status" data-state="unknown" role="status" aria-live="polite">GitHub: não verificado</span>
@@ -223,6 +240,72 @@
 
       <!-- TOAST DE ROLAGEM FLUTUANTE -->
       <div id="roll-toast" class="roll-toast hidden" role="status" aria-live="polite"></div>
+
+      <!-- BANDEJA DE DADOS -->
+      <div id="dice-tray-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dice-tray-title">
+        <div class="modal-card dice-tray-card">
+          <div class="modal-header">
+            <h2 id="dice-tray-title" class="section-title">BANDEJA DE DADOS</h2>
+            <button id="dice-tray-close" class="btn-icon" type="button" aria-label="Fechar bandeja de dados">✕</button>
+          </div>
+          <div class="dice-tray-quick" id="dice-tray-faces" aria-label="Rolar um dado rápido" title="Clique em um dado para rolar a quantidade e o modificador escolhidos">
+            <button type="button" class="dice-face-btn" data-sides="4">d4</button>
+            <button type="button" class="dice-face-btn" data-sides="6">d6</button>
+            <button type="button" class="dice-face-btn" data-sides="8">d8</button>
+            <button type="button" class="dice-face-btn" data-sides="10">d10</button>
+            <button type="button" class="dice-face-btn" data-sides="12">d12</button>
+            <button type="button" class="dice-face-btn dice-face-d20" data-sides="20">d20</button>
+            <button type="button" class="dice-face-btn dice-face-d100" data-sides="100">d100</button>
+          </div>
+          <div class="dice-tray-controls">
+            <label class="field-group">
+              <span>QUANTIDADE (1–50)</span>
+              <input id="dice-tray-count" type="number" min="1" max="50" step="1" value="1" />
+            </label>
+            <label class="field-group">
+              <span>MODIFICADOR</span>
+              <input id="dice-tray-mod" type="number" min="-999" max="999" step="1" value="0" />
+            </label>
+          </div>
+          <div class="dice-tray-formula-row">
+            <input id="dice-tray-formula" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Fórmula livre — ex.: 2d6+3" aria-label="Fórmula dos dados" />
+            <button id="dice-tray-roll" class="btn btn-amber" type="button">Rolar</button>
+          </div>
+          <p class="muted-desc">Dados: d4, d6, d8, d10, d12, d20 e d100. Clique em um dado para usar a quantidade e o modificador acima, ou digite uma fórmula e pressione Enter.</p>
+          <div id="dice-tray-result" class="dice-tray-result" aria-live="polite">
+            <p class="section-sub">Escolha um dado ou digite uma fórmula para começar.</p>
+          </div>
+          <label class="dice-tray-send">
+            <input id="dice-tray-send-table" type="checkbox" checked />
+            <span>Registrar na mesa (histórico da sala, transmissão e Discord)</span>
+          </label>
+          <div class="dice-tray-history-head">
+            <span class="section-title" style="font-size:0.82rem;">HISTÓRICO RECENTE</span>
+            <button id="dice-tray-clear-history" class="btn btn-dark" type="button">Limpar</button>
+          </div>
+          <div id="dice-tray-history" class="dice-tray-history"></div>
+        </div>
+      </div>
+
+      <!-- ASSISTENTE DE CRIAÇÃO -->
+      <div id="creation-wizard-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="wizard-title">
+        <div class="modal-card wizard-card" id="wizard-card"></div>
+      </div>
+
+      <!-- PRÉVIA DE IMPRESSÃO / PDF -->
+      <div id="print-preview-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="print-preview-title">
+        <div class="modal-card print-preview-card">
+          <div class="modal-header">
+            <h2 id="print-preview-title" class="section-title">PRÉVIA DE IMPRESSÃO / PDF</h2>
+            <button id="btn-close-print-preview" class="btn-icon" type="button" aria-label="Fechar prévia de impressão">✕</button>
+          </div>
+          <p class="muted-desc">Confira a prévia abaixo. Se a janela de impressão não abrir, use o botão dentro da prévia ou pressione Ctrl+P e escolha "Salvar como PDF".</p>
+          <iframe id="print-preview-frame" class="print-preview-frame" title="Prévia da ficha para impressão"></iframe>
+          <div class="modal-actions">
+            <button id="btn-print-preview-confirm" class="btn btn-amber" type="button">🖨 Imprimir / Salvar em PDF</button>
+          </div>
+        </div>
+      </div>
 
       <!-- MODAL DE CONFIGURAÇÃO DISCORD / BACKEND -->
       <div id="settings-modal" class="modal-backdrop hidden">

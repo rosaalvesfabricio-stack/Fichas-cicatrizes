@@ -2,6 +2,9 @@ import OBR, { Item, buildCurve, buildImage, buildImageUpload, buildLabel, buildS
 import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, getConditionEffects, normalizeAppliedConditions, TRAUMA_TREATMENT_DAYS, type AppliedCondition, type TraumaTreatment } from "./rules-engine";
 import { normalizeMechanism, rollMechanismTest, type MechanismConfig, type MechanismAction } from "./mechanisms";
 import { initTravelCalendar } from "./travel-calendar";
+import { initDiceTray } from "./dice-tray";
+import { initCreationWizard } from "./creation-wizard";
+import { buildPrintableSheetHtml } from "./print-sheet";
 import {
   CatalogItem,
   FEAT_CATALOG,
@@ -85,6 +88,7 @@ const STORAGE_BESTIARY_UPLOAD_KEY = "cicatrizes_bestiary_upload_key";
 const DISCORD_RELAY_LOCK_KEY = `${EXT_ID}/discord-relay-lock`;
 const EXTENSION_INSTANCE_ID = `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 const STORAGE_THEME = "cicatrizes_sheet_theme";
+const STORAGE_COMPACT_MODE = "cicatrizes_sheet_compact_mode";
 
 type TabId =
   | "base"
@@ -299,10 +303,98 @@ document.addEventListener("DOMContentLoaded", () => {
 
   bindTopbarEvents();
   bindThemeSelector();
+  initTableTools();
   renderAll();
   initOwlbearSDK();
   initTravelCalendar();
 });
+
+/* =========================================================
+   FERRAMENTAS DE MESA: BANDEJA DE DADOS, ASSISTENTE DE CRIAÇÃO,
+   MODO COMPACTO, PRÉVIA DE IMPRESSÃO/PDF E LINHA DO TEMPO
+========================================================= */
+function initTableTools() {
+  // Bandeja de dados: rolagens livres entram no mesmo fluxo de histórico,
+  // transmissão e Discord usado pelas demais rolagens da ficha.
+  initDiceTray({
+    onRoll: (result) => triggerRoll({
+      label: "Bandeja de Dados",
+      formula: result.formula,
+      rolls: result.rolls,
+      total: result.total
+    })
+  });
+
+  initCreationWizard({
+    getCharacter: () => character,
+    canEditPlayer: () => !obrReady || playerRole === "GM",
+    onApply: (draft) => {
+      character = draft;
+      renderAll();
+      scheduleSave();
+      recordAudit("MODIFY", "Assistente de Criação", "Ficha atualizada pelo assistente de criação");
+      showSimpleToast("Assistente concluído", "As escolhas foram aplicadas à ficha atual.");
+    }
+  });
+
+  // Modo compacto: reduz espaçamentos e oculta textos de apoio para caber mais
+  // conteúdo em popovers pequenos. A preferência fica salva neste navegador.
+  const compactButton = document.getElementById("btn-compact-mode");
+  const applyCompactMode = (enabled: boolean) => {
+    document.body.classList.toggle("compact-mode", enabled);
+    compactButton?.setAttribute("aria-pressed", String(enabled));
+    try { localStorage.setItem(STORAGE_COMPACT_MODE, enabled ? "1" : "0"); } catch { /* armazenamento indisponível */ }
+  };
+  let compactEnabled = false;
+  try { compactEnabled = localStorage.getItem(STORAGE_COMPACT_MODE) === "1"; } catch { compactEnabled = false; }
+  document.body.classList.toggle("compact-mode", compactEnabled);
+  compactButton?.setAttribute("aria-pressed", String(compactEnabled));
+  compactButton?.addEventListener("click", () => {
+    compactEnabled = !document.body.classList.contains("compact-mode");
+    applyCompactMode(compactEnabled);
+  });
+
+  // Prévia de impressão / PDF: monta o documento A4 em um iframe isolado.
+  const printModal = document.getElementById("print-preview-modal");
+  const printFrame = document.getElementById("print-preview-frame") as HTMLIFrameElement | null;
+  document.getElementById("btn-print-sheet")?.addEventListener("click", () => {
+    if (!printModal || !printFrame) return;
+    printFrame.srcdoc = buildPrintableSheetHtml(character);
+    printModal.classList.remove("hidden");
+  });
+  document.getElementById("btn-print-preview-confirm")?.addEventListener("click", () => {
+    try {
+      printFrame?.contentWindow?.focus();
+      printFrame?.contentWindow?.print();
+    } catch (error) {
+      console.warn("[Cicatrizes] Não foi possível abrir a impressão:", error);
+      showSimpleToast("Impressão indisponível", "Use o botão dentro da prévia ou pressione Ctrl+P.");
+    }
+  });
+  const closePrintPreview = () => printModal?.classList.add("hidden");
+  document.getElementById("btn-close-print-preview")?.addEventListener("click", closePrintPreview);
+  printModal?.addEventListener("click", event => { if (event.target === printModal) closePrintPreview(); });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && printModal && !printModal.classList.contains("hidden")) closePrintPreview();
+  });
+
+  // Linha do Tempo de Filly: página estática autocontida em ./timeline.html.
+  document.getElementById("btn-timeline")?.addEventListener("click", () => {
+    const url = new URL("./timeline.html", window.location.href).toString();
+    if (OBR.isAvailable) {
+      const windowId = `${EXT_ID}/timeline-modal/${crypto.randomUUID()}`;
+      const modalUrl = new URL(url);
+      modalUrl.searchParams.set("windowId", windowId);
+      void OBR.modal.open({ id: windowId, url: modalUrl.toString(), width: 1280, height: 860 })
+        .catch(error => {
+          console.error("[Cicatrizes] Não foi possível abrir a Linha do Tempo na janela do Owlbear:", error);
+          window.open(url, "_blank", "noopener");
+        });
+    } else {
+      window.open(url, "_blank", "noopener");
+    }
+  });
+}
 
 
 const HP_EDITOR_POPOVER_ID = `${EXT_ID}/hp-editor-popover`;
