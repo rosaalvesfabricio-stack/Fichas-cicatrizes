@@ -1,5 +1,5 @@
-import { ITEM_CATALOG, type CatalogItem } from "./catalogs";
-import type { CicatrizesCharacter } from "./character";
+import { FEAT_CATALOG, ITEM_CATALOG, type CatalogItem } from "./catalogs";
+import type { AttributeKey, CicatrizesCharacter } from "./character";
 
 /**
  * Dados de criação de personagem usados pelo Assistente.
@@ -891,4 +891,413 @@ export function getArchetypeDetail(name: string): ArchetypeDetail {
 
 export function findCatalogItemById(id: string): CatalogItem | undefined {
   return ITEM_CATALOG.find((item) => item.id === id);
+}
+
+/* ------------------------------------------------------------------ */
+/* Feitos Normais: custo em marcos e pré-requisitos                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Feitos Normais são os feitos do livro comprados com Marcos (Manual —
+ * "Feitos e Marcos", "Comprando Feitos"). O custo em marcos e os demais
+ * pré-requisitos vêm do texto de pré-requisitos de cada feito no catálogo.
+ * Ex.: "2 Marcos de Combatente, Avanço Brutal".
+ */
+
+export const NORMAL_FEAT_CATEGORIES = [
+  "Combatente",
+  "Batedor",
+  "Social",
+  "Geral",
+  "Sagrado",
+  "Encarnado",
+  "Erudito",
+  "Arcano"
+] as const;
+
+export type NormalFeatCost = Partial<Record<MarcoKey, number>>;
+
+export interface NormalFeatHardRequirement {
+  kind: "feat" | "attribute";
+  /** Chaves canônicas dos nomes aceitos (kind = "feat"). */
+  options?: string[];
+  attr?: AttributeKey;
+  min?: number;
+  text: string;
+}
+
+export interface ParsedFeatPrereq {
+  /** Alternativas de custo (OR). Cada alternativa é um custo por tipo de marco. */
+  costOptions: NormalFeatCost[];
+  costText: string;
+  hard: NormalFeatHardRequirement[];
+  soft: string[];
+}
+
+export interface NormalFeatSpendEntry {
+  id: string;
+  cost: NormalFeatCost;
+  costText: string;
+  /** Índice da alternativa de custo usada em ParsedFeatPrereq.costOptions. */
+  optionIndex: number;
+}
+
+export interface NormalFeatSpendPlan {
+  entries: NormalFeatSpendEntry[];
+  unaffordable: string[];
+  remaining: CicatrizesCharacter["marcos"];
+}
+
+const MARCO_TYPE_ALIASES: Record<string, MarcoKey> = {
+  combatente: "Combatente",
+  combatentes: "Combatente",
+  batedor: "Batedor",
+  batedores: "Batedor",
+  social: "Social",
+  sociais: "Social",
+  geral: "Geral",
+  gerais: "Geral",
+  sagrado: "Sagrado",
+  sagrados: "Sagrado",
+  encarnado: "Encarnado",
+  encarnados: "Encarnado",
+  erudito: "Erudito",
+  eruditos: "Erudito",
+  arcano: "Arcano",
+  arcanos: "Arcano"
+};
+
+const MARCO_PLURAL_ADJ: Partial<Record<MarcoKey, string>> = {
+  Social: "Sociais",
+  Geral: "Gerais",
+  Sagrado: "Sagrados",
+  Encarnado: "Encarnados",
+  Erudito: "Eruditos",
+  Arcano: "Arcanos",
+  Livre: "Livres"
+};
+
+const MARCO_POOL_KEYS: MarcoKey[] = [
+  "Combatente",
+  "Batedor",
+  "Social",
+  "Geral",
+  "Sagrado",
+  "Encarnado",
+  "Erudito",
+  "Arcano",
+  "Livre"
+];
+
+export function normalizeFeatText(value: string): string {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+let entityLookupCache: Map<string, string> | null = null;
+
+/** Mapa nome normalizado -> chave canônica para feitos, feitos de arquétipo e arquétipos. */
+function getEntityLookup(): Map<string, string> {
+  if (entityLookupCache) return entityLookupCache;
+  const map = new Map<string, string>();
+  const add = (display: string, canonicalKey?: string) => {
+    const norm = normalizeFeatText(display);
+    if (!norm) return;
+    const key = canonicalKey || norm;
+    if (!map.has(norm)) map.set(norm, key);
+  };
+  for (const feat of FEAT_CATALOG) {
+    const key = normalizeFeatText(feat.name);
+    add(feat.name, key);
+    const misto = feat.name.replace(/\s*\(misto\)\s*$/i, "");
+    if (misto !== feat.name) add(misto, key);
+  }
+  for (const detail of Object.values(ARCHETYPE_DATA)) {
+    add(detail.name, normalizeFeatText(detail.name));
+    for (const feat of detail.archetypeFeats) add(feat.name);
+  }
+  entityLookupCache = map;
+  return map;
+}
+
+/** Chave canônica de um nome de feito/arquétipo (usada para conferir pré-requisitos). */
+export function canonicalFeatKey(name: string): string {
+  const norm = normalizeFeatText(name);
+  return getEntityLookup().get(norm) || norm;
+}
+
+function emptyMarcoPool(): CicatrizesCharacter["marcos"] {
+  return {
+    Combatente: 0,
+    Batedor: 0,
+    Social: 0,
+    Geral: 0,
+    Sagrado: 0,
+    Encarnado: 0,
+    Erudito: 0,
+    Arcano: 0,
+    Livre: 0,
+    DadosMelhoria: 0
+  };
+}
+
+function formatMarcoCount(key: MarcoKey, count: number): string {
+  const noun = count > 1 ? "Marcos" : "Marco";
+  const adj = MARCO_PLURAL_ADJ[key];
+  if (adj && count > 1) return `${count} ${noun} ${adj}`;
+  if (adj) return `${count} ${noun} ${MARCO_LABELS[key] || key}`;
+  return `${count} ${noun} de ${MARCO_LABELS[key] || key}`;
+}
+
+export function formatMarcoCost(cost: NormalFeatCost): string {
+  const parts: string[] = [];
+  for (const key of MARCO_POOL_KEYS) {
+    const count = cost[key];
+    if (count && count > 0) parts.push(formatMarcoCount(key, count));
+  }
+  return parts.join(" + ");
+}
+
+function costOptionsEqual(a: NormalFeatCost, b: NormalFeatCost): boolean {
+  for (const key of MARCO_POOL_KEYS) {
+    if ((a[key] || 0) !== (b[key] || 0)) return false;
+  }
+  return true;
+}
+
+function splitPrereqSegments(prereq: string): string[] {
+  const raw = String(prereq || "")
+    .replace(/[•;]/g, ",")
+    .split(",")
+    .map((part) => part.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  const lookup = getEntityLookup();
+  // Junta segmentos separados por vírgula quando formam um único nome de feito
+  // (ex.: "Corpo Marcado, Alma Dura").
+  const merged: string[] = [];
+  let i = 0;
+  while (i < raw.length) {
+    let best = i;
+    let candidate = raw[i];
+    for (let j = i + 1; j < raw.length; j += 1) {
+      candidate = `${candidate}, ${raw[j]}`;
+      if (lookup.has(normalizeFeatText(candidate))) best = j;
+    }
+    merged.push(raw.slice(i, best + 1).join(", "));
+    i = best + 1;
+  }
+  return merged;
+}
+
+function parseCostSegment(segment: string): { options: NormalFeatCost[]; leftover: string } {
+  const options: NormalFeatCost[] = [];
+  let leftover = segment;
+  const re = /(\d+)\s+Marcos?\s+(?:(?:de|do|da)\s+)?([A-Za-zÀ-ÿ]+(?:\s+ou\s+(?!\d)[A-Za-zÀ-ÿ]+)*)/gi;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(segment))) {
+    const count = parseInt(match[1], 10);
+    const words = match[2].split(/\s+ou\s+/i);
+    const types = words
+      .map((word) => MARCO_TYPE_ALIASES[normalizeFeatText(word)])
+      .filter((type): type is MarcoKey => Boolean(type));
+    if (!count || !types.length) continue;
+    for (const type of types) {
+      const option: NormalFeatCost = {};
+      option[type] = count;
+      if (!options.some((existing) => costOptionsEqual(existing, option))) options.push(option);
+    }
+    leftover = leftover.replace(match[0], " ");
+  }
+  leftover = leftover.replace(/^[\s,;:•-]+|[\s,;:•-]+$/g, "").replace(/\s+/g, " ").trim();
+  if (/^(ou|e)$/i.test(leftover)) leftover = "";
+  return { options, leftover };
+}
+
+const parsedPrereqCache = new Map<string, ParsedFeatPrereq>();
+
+/** Interpreta o texto de pré-requisitos de um feito (custo em marcos + exigências). */
+export function parseFeatPrereq(featOrPrereq: { id?: string; prereq: string } | string): ParsedFeatPrereq {
+  const prereq = typeof featOrPrereq === "string" ? featOrPrereq : featOrPrereq.prereq;
+  const cacheKey = typeof featOrPrereq === "string" ? prereq : featOrPrereq.id || prereq;
+  const cached = parsedPrereqCache.get(cacheKey);
+  if (cached) return cached;
+
+  const lookup = getEntityLookup();
+  const hard: NormalFeatHardRequirement[] = [];
+  const soft: string[] = [];
+  const costSegments: NormalFeatCost[][] = [];
+  for (const segment of splitPrereqSegments(prereq)) {
+    const { options, leftover } = parseCostSegment(segment);
+    if (options.length) costSegments.push(options);
+    if (!leftover) continue;
+    const norm = normalizeFeatText(leftover);
+    if (lookup.has(norm)) {
+      hard.push({ kind: "feat", options: [lookup.get(norm) as string], text: leftover });
+      continue;
+    }
+    const attrMatch = leftover.match(/^(FOR|DES|CON|INT|EDU|CAR|FE|TAM)\s+(\d+)\s*\+?$/i);
+    if (attrMatch) {
+      hard.push({
+        kind: "attribute",
+        attr: attrMatch[1].toUpperCase() as AttributeKey,
+        min: parseInt(attrMatch[2], 10),
+        text: leftover
+      });
+      continue;
+    }
+    if (/\s+ou\s+/i.test(leftover)) {
+      const parts = leftover.split(/\s+ou\s+/i).map((part) => part.trim()).filter(Boolean);
+      const keys = parts.map((part) => lookup.get(normalizeFeatText(part)) || "");
+      if (parts.length > 1 && keys.every(Boolean)) {
+        hard.push({ kind: "feat", options: Array.from(new Set(keys)), text: leftover });
+        continue;
+      }
+    }
+    soft.push(leftover);
+  }
+
+  let options: NormalFeatCost[] = costSegments.length ? [{}] : [];
+  for (const segmentOptions of costSegments) {
+    const next: NormalFeatCost[] = [];
+    for (const base of options) {
+      for (const option of segmentOptions) {
+        const merged: NormalFeatCost = { ...base };
+        for (const key of MARCO_POOL_KEYS) {
+          const count = option[key];
+          if (count) merged[key] = (merged[key] || 0) + count;
+        }
+        if (!next.some((existing) => costOptionsEqual(existing, merged))) next.push(merged);
+      }
+    }
+    options = next;
+  }
+
+  const parsed: ParsedFeatPrereq = {
+    costOptions: options,
+    costText: options.map(formatMarcoCost).join(" ou "),
+    hard,
+    soft
+  };
+  parsedPrereqCache.set(cacheKey, parsed);
+  return parsed;
+}
+
+export function getNormalFeatCatalog() {
+  return FEAT_CATALOG.filter((feat) =>
+    (NORMAL_FEAT_CATEGORIES as readonly string[]).includes(feat.category)
+  );
+}
+
+/** Escolhe a primeira alternativa de custo que cabe nos marcos restantes (tipados + Livres). */
+export function pickAffordableCostOption(
+  options: NormalFeatCost[],
+  remaining: Partial<CicatrizesCharacter["marcos"]>
+): { ok: boolean; missing: number; option: NormalFeatCost | null } {
+  if (!options.length) return { ok: true, missing: 0, option: null };
+  const livre = Math.max(0, Math.floor(remaining.Livre || 0));
+  let bestMissing = Number.POSITIVE_INFINITY;
+  for (const option of options) {
+    let deficit = 0;
+    for (const key of MARCO_POOL_KEYS) {
+      if (key === "Livre") continue;
+      const need = option[key] || 0;
+      if (!need) continue;
+      const have = Math.max(0, Math.floor(remaining[key] || 0));
+      if (have < need) deficit += need - have;
+    }
+    const missing = Math.max(0, deficit - livre);
+    if (missing === 0) return { ok: true, missing: 0, option };
+    if (missing < bestMissing) bestMissing = missing;
+  }
+  return { ok: false, missing: Number.isFinite(bestMissing) ? bestMissing : 0, option: null };
+}
+
+function deductCost(remaining: CicatrizesCharacter["marcos"], cost: NormalFeatCost): void {
+  let livreSpent = 0;
+  for (const key of MARCO_POOL_KEYS) {
+    if (key === "Livre") continue;
+    const need = cost[key] || 0;
+    if (!need) continue;
+    const have = Math.max(0, Math.floor(remaining[key] || 0));
+    const used = Math.min(have, need);
+    remaining[key] = have - used;
+    livreSpent += need - used;
+  }
+  remaining.Livre = Math.max(0, Math.floor(remaining.Livre || 0) - livreSpent);
+}
+
+/**
+ * Calcula quanto cada Feito Normal escolhido consome dos marcos ganhos e
+ * quanto sobra. Marcos Livres cobrem automaticamente a falta de um tipo.
+ *
+ * `preferredOptionByFeat` permite fixar qual alternativa de custo usar em
+ * feitos com mais de uma forma de pagamento (ex.: "1 Marco de Combatente ou
+ * 1 Marco de Batedor"). Sem preferência, usa a primeira alternativa que couber.
+ */
+export function computeNormalFeatSpend(
+  featIds: string[],
+  baseMarcos: Partial<CicatrizesCharacter["marcos"]> | undefined,
+  preferredOptionByFeat?: Record<string, number>
+): NormalFeatSpendPlan {
+  const remaining = emptyMarcoPool();
+  for (const key of MARCO_POOL_KEYS) {
+    remaining[key] = Math.max(0, Math.floor(Number(baseMarcos?.[key]) || 0));
+  }
+  remaining.DadosMelhoria = Math.max(0, Math.floor(Number(baseMarcos?.DadosMelhoria) || 0));
+  const entries: NormalFeatSpendEntry[] = [];
+  const unaffordable: string[] = [];
+  for (const id of featIds) {
+    const feat = FEAT_CATALOG.find((entry) => entry.id === id);
+    if (!feat) continue;
+    const parsed = parseFeatPrereq(feat);
+    const preferred = preferredOptionByFeat?.[id];
+    const hasPreferred =
+      typeof preferred === "number" &&
+      Number.isInteger(preferred) &&
+      preferred >= 0 &&
+      preferred < parsed.costOptions.length;
+    const optionsToTry = hasPreferred
+      ? [parsed.costOptions[preferred as number]]
+      : parsed.costOptions;
+    const choice = pickAffordableCostOption(optionsToTry, remaining);
+    if (!choice.ok || !choice.option) {
+      unaffordable.push(id);
+      continue;
+    }
+    const pickedCost = choice.option;
+    const optionIndex = hasPreferred
+      ? (preferred as number)
+      : Math.max(
+          0,
+          parsed.costOptions.findIndex((option) => costOptionsEqual(option, pickedCost))
+        );
+    deductCost(remaining, pickedCost);
+    entries.push({
+      id,
+      cost: pickedCost,
+      costText: formatMarcoCost(pickedCost),
+      optionIndex
+    });
+  }
+  return { entries, unaffordable, remaining };
+}
+
+/** Confere os pré-requisitos verificáveis (nomes de feitos/arquétipos e atributos mínimos). */
+export function evaluateFeatHardPrereqs(
+  parsed: ParsedFeatPrereq,
+  ownedKeys: Set<string>,
+  attributes: Partial<Record<AttributeKey, number>>
+): Array<{ text: string; ok: boolean }> {
+  return parsed.hard.map((requirement) => {
+    if (requirement.kind === "attribute") {
+      const value = Number(attributes[requirement.attr as AttributeKey] || 0);
+      return { text: requirement.text, ok: value >= (requirement.min || 0) };
+    }
+    const options = requirement.options || [];
+    return { text: requirement.text, ok: options.some((key) => ownedKeys.has(key)) };
+  });
 }

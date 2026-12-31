@@ -2,21 +2,25 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
-## Versão 0.11.0 — Assistente de criação completo e nova ficha
+## Versão 0.12.0 — Feitos Normais com marcos e Perícias por último
 
-- **+ Nova Ficha**: o botão agora pergunta como a ficha deve ser criada — **Usar o assistente de criação**, **Criar ficha em branco** ou **Cancelar** (mantém a ficha atual). A Linha do Tempo e o arquivo `timeline.html` foram removidos.
-- **Assistente de Criação em 9 passos** (Identidade, Raça e sub-raça, Atributos, Arquétipo, Feitos Iniciais, Marcos, Equipamento, Perícias e Revisão): trabalha em um rascunho novo, permite navegar pelas etapas já visitadas e só substitui a ficha atual ao clicar em **Criar Ficha** na revisão. Cancelar/fechar preserva a ficha existente.
+- **Feitos Normais no assistente**: novo passo **Feitos Normais** (entre Marcos e Equipamento) para escolher feitos do catálogo descontando os marcos ganhos. O custo e os pré-requisitos vêm do catálogo (Manual — Feitos e Marcos / Comprando Feitos); o gasto é descontado dos marcos concedidos pelo arquétipo e apenas as sobras ficam registradas na ficha.
+  - **Marcos**: preenchidos automaticamente conforme o arquétipo e editáveis (por exemplo, para converter Marcos Livres); o passo mostra ganhos, gastos em Feitos Normais e sobras.
+  - **Pagamento e Marcos Livres**: Marcos Livres cobrem automaticamente a falta de qualquer tipo de marco; feitos com mais de uma forma de pagamento (ex.: "1 Marco de Combatente ou 1 Marco de Batedor") permitem escolher com qual marco pagar.
+  - **Pré-requisitos**: feitos/arquétipos/atributos mínimos são conferidos automaticamente (✓/✗ no cartão e avisos na Revisão); requisitos narrativos ou não catalogados pedem confirmação do Mestre. Feitos sem marcos suficientes ficam bloqueados e a criação é impedida até ajustar a seleção.
+  - **Revisão**: novos cartões **Feitos Normais** e **Marcos Restantes** (ganhos, gastos e sobras).
+- **Assistente de Criação em 10 passos** (Identidade, Raça e sub-raça, Atributos, Arquétipo, Feitos Iniciais, Marcos, Feitos Normais, Equipamento, Perícias e Revisão): as **Perícias** são o último passo de escolha, imediatamente antes da Revisão. Trabalha em um rascunho novo, permite navegar pelas etapas já visitadas e só substitui a ficha atual ao clicar em **Criar Ficha** na revisão; cancelar/fechar preserva a ficha existente.
+  - **+ Nova Ficha**: o botão pergunta como a ficha deve ser criada — **Usar o assistente de criação**, **Criar ficha em branco** ou **Cancelar** (mantém a ficha atual). A Linha do Tempo e o arquivo `timeline.html` foram removidos.
   - **Atributos**: mínimos e máximos raciais, 130 pontos (+20 para Humanos), custo 1:1 até 50 e 2:1 de 51 a 100, com derivados parciais.
   - **Arquétipo detalhado**: descrição dos 8 arquétipos, Feitos Iniciais de Arquétipo, marcos concedidos e os Kits de Combate conforme o Manual de regras (Cicatrizes v0.9).
   - **Feitos Iniciais**: 3 (+1 para Humanos), sendo pelo menos 1 de Dinheiro (Camponês, Cidadão ou Nobre) com rolagem de moedas iniciais; busca no catálogo de Feitos Iniciais e suporte ao feito **Mestre dos Arquétipos** (+1 Feito de Arquétipo).
-  - **Marcos**: preenchidos automaticamente conforme o arquétipo e editáveis (por exemplo, para converter Marcos Livres).
   - **Equipamento**: escolha do Kit de Combate com opções filtradas por família de arma, categoria de armadura e preço em PO; seleção de itens do catálogo; **Equipamento Improvável** do Ocultista com orçamento igual ao dinheiro inicial; itens gerais livres. A primeira armadura e o primeiro escudo escolhidos já são aplicados em Defesa/RD.
   - **Perícias**: 27 perícias fixas + ofícios, armas e escudos com 150 PPP + 2 por ponto de EDU (+20 de Herdeiro de Ofício), máximo inicial de 60% antes de efeitos e custo 1:1 até 50 / 2:1 depois; armas e escudos do kit já entram como perícias para receber pontos.
-  - **Revisão**: resumo completo, derivados e avisos (pontos não distribuídos, feito de dinheiro, kit incompleto etc.) antes de criar a ficha.
+  - **Revisão**: resumo completo, derivados e avisos (pontos não distribuídos, feito de dinheiro, kit incompleto, feitos sem marcos etc.) antes de criar a ficha.
 - **Bandeja de Dados** (botão ⚄ Bandeja): rola d4, d6, d8, d10, d12, d20 e d100 com quantidade (1–50) e modificador, ou qualquer fórmula livre no formato `2d6+3`. Guarda as últimas 20 rolagens no navegador com botão **Repetir** e permite escolher se a rolagem é registrada na mesa (histórico da sala, transmissão e Discord) ou apenas local.
 - **Modo compacto** (botão ▦): reduz espaçamentos, ícones e textos de apoio da ficha para caber melhor em popovers pequenos; a preferência fica salva no navegador.
 - **Prévia de impressão / PDF** (botão 🖨): gera localmente uma ficha A4 completa (resumo, atributos, perícias, ofícios, combate, cicatrizes, feitos, magias, inventário, montaria e anotações) em um iframe isolado, com botão **Imprimir / Salvar em PDF** e suporte a Ctrl+P.
-- Os manifestos da raiz e de `public/` apontam para a mesma versão (`0.11.0`). O workflow de publicação e validação continua em `.github/workflows/deploy.yml`; pull requests executam o build, sem publicar no Pages.
+- Os manifestos da raiz e de `public/` apontam para a mesma versão (`0.12.0`). O workflow de publicação e validação continua em `.github/workflows/deploy.yml`; pull requests executam o build, sem publicar no Pages.
 - O `base: "./"` do Vite mantém os bundles acessíveis no caminho de projeto do GitHub Pages e no popover do Owlbear Rodeo. O Bônus de Dano segue as faixas do manual, incluindo o ajuste de porte e o bônus de TAM dos Colossos do Povo Pedra.
 
 Para publicar, o GitHub Pages deve estar configurado para usar **GitHub Actions**. Cadastre a extensão no Owlbear com o manifesto em `https://rosaalvesfabricio-stack.github.io/Fichas-cicatrizes/manifest.json`.

@@ -27,17 +27,26 @@ import { WEAPON_CONFIGURATIONS } from "./weapon-rules";
 import {
   MARCO_LABELS,
   MONEY_FEATS,
+  NORMAL_FEAT_CATEGORIES,
+  canonicalFeatKey,
+  computeNormalFeatSpend,
+  evaluateFeatHardPrereqs,
   findCatalogItemById,
+  formatMarcoCost,
   getArchetypeDetail,
   getEligibleKitItems,
+  getNormalFeatCatalog,
+  parseFeatPrereq,
   parsePriceInPo,
+  pickAffordableCostOption,
   type CombatKitDef,
   type KitSlotDef,
-  type MarcoKey
+  type MarcoKey,
+  type NormalFeatSpendPlan
 } from "./creation-data";
 
 /**
- * Assistente de criação de personagem em 9 passos.
+ * Assistente de criação de personagem em 10 passos.
  *
  * Acionado pelo botão "+ Nova Ficha" (o usuário escolhe entre assistente ou
  * ficha em branco). O assistente trabalha em um rascunho novo e nada é gravado
@@ -51,7 +60,11 @@ import {
  * - Máximo inicial de perícia: 60 antes de efeitos;
  * - Feitos Iniciais: 3 (+1 para Humanos), sendo pelo menos 1 de Dinheiro;
  * - Arquétipo concede 1 Feito Inicial de Arquétipo (+1 com Mestre dos
- *   Arquétipos), marcos, 1 Kit de Combate e itens gerais livres.
+ *   Arquétipos), marcos, 1 Kit de Combate e itens gerais livres;
+ * - Feitos Normais: comprados com os marcos ganhos (Manual — "Feitos e
+ *   Marcos", "Comprando Feitos"), descontando-os; os marcos que sobrarem
+ *   ficam registrados na ficha;
+ * - Perícias é o último passo de escolha, imediatamente antes da Revisão.
  */
 
 const WIZARD_STEPS = [
@@ -61,12 +74,26 @@ const WIZARD_STEPS = [
   { id: "archetype", title: "Arquétipo", short: "Arquétipo" },
   { id: "feats", title: "Feitos Iniciais", short: "Feitos" },
   { id: "marks", title: "Marcos", short: "Marcos" },
+  { id: "normalFeats", title: "Feitos Normais", short: "Feitos Normais" },
   { id: "equipment", title: "Equipamento", short: "Equipamento" },
   { id: "skills", title: "Perícias", short: "Perícias" },
   { id: "review", title: "Revisão", short: "Revisão" }
 ] as const;
 
 const LAST_STEP = WIZARD_STEPS.length - 1;
+const STEP_INDEX = {
+  identity: 0,
+  race: 1,
+  attributes: 2,
+  archetype: 3,
+  feats: 4,
+  marks: 5,
+  normalFeats: 6,
+  equipment: 7,
+  skills: 8,
+  review: 9
+} as const;
+const NORMAL_FEAT_CATEGORY_ALL = "Todos";
 const MONEY_FEAT_IDS = Object.keys(MONEY_FEATS);
 const MONEY_FEAT_ID_SET = new Set(MONEY_FEAT_IDS);
 const MARCO_KEYS: MarcoKey[] = [
@@ -110,6 +137,12 @@ interface WizardState {
   freeItems: FreeItem[];
   autoCrafts: AutoCraftLink[];
   featSearch: string;
+  /** Feitos Normais escolhidos (ids do FEAT_CATALOG), na ordem de seleção. */
+  normalFeatIds: string[];
+  /** Alternativa de custo escolhida manualmente para feitos com mais de uma forma de pagamento. */
+  normalFeatCostChoice: Record<string, number>;
+  normalFeatSearch: string;
+  normalFeatCategory: string;
   shopSearch: string;
   shopKind: string;
   skillSearch: string;
@@ -345,6 +378,10 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
       freeItems: [],
       autoCrafts: [],
       featSearch: "",
+      normalFeatIds: [],
+      normalFeatCostChoice: {},
+      normalFeatSearch: "",
+      normalFeatCategory: NORMAL_FEAT_CATEGORY_ALL,
       shopSearch: "",
       shopKind: "Todos",
       skillSearch: "",
@@ -396,6 +433,10 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
     state.variantId = firstKit?.variants?.[0]?.id || "";
     state.shopCart = {};
     state.notice = "";
+    const plan = getNormalFeatPlan();
+    if (plan.unaffordable.length) {
+      state.notice = `Os marcos do arquétipo ${name} não cobrem os Feitos Normais já escolhidos (${unaffordableFeatNames(plan).join(", ")}). Revise o passo Feitos Normais.`;
+    }
   };
 
   const getCurrentKit = (): CombatKitDef | null => {
@@ -434,6 +475,61 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
 
   const getInitialFeatCount = (): number =>
     state ? (state.moneyFeatId ? 1 : 0) + state.otherFeatIds.length : 0;
+
+  /** Total de marcos ganhos/distribuídos no passo Marcos (antes de gastar com Feitos Normais). */
+  const getEarnedMarksTotal = (): number => {
+    if (!state) return 0;
+    return MARCO_KEYS.reduce(
+      (acc, key) => acc + Math.max(0, Math.floor(Number(state!.draft.marcos[key]) || 0)),
+      0
+    );
+  };
+
+  /** Plano de gasto dos Feitos Normais: custo pago por feito, sobras e o que não couber. */
+  const getNormalFeatPlan = (): NormalFeatSpendPlan => {
+    if (!state) return computeNormalFeatSpend([], undefined);
+    return computeNormalFeatSpend(
+      state.normalFeatIds,
+      state.draft.marcos,
+      state.normalFeatCostChoice
+    );
+  };
+
+  const getNormalFeatName = (id: string): string =>
+    FEAT_CATALOG.find((feat) => feat.id === id)?.name || id;
+
+  const unaffordableFeatNames = (plan: NormalFeatSpendPlan): string[] =>
+    plan.unaffordable.map((id) => getNormalFeatName(id));
+
+  const getSpentMarksTotal = (plan: NormalFeatSpendPlan): number =>
+    plan.entries.reduce(
+      (acc, entry) =>
+        acc + MARCO_KEYS.reduce((costAcc, key) => costAcc + (entry.cost[key] || 0), 0),
+      0
+    );
+
+  const getRemainingMarksTotal = (plan: NormalFeatSpendPlan): number =>
+    MARCO_KEYS.reduce((acc, key) => acc + Math.max(0, Number(plan.remaining[key]) || 0), 0);
+
+  /** Chaves canônicas dos feitos/arquétipos já escolhidos (para validar pré-requisitos). */
+  const getOwnedFeatKeys = (): Set<string> => {
+    const keys = new Set<string>();
+    if (!state) return keys;
+    const add = (name: string | undefined | null) => {
+      const trimmed = (name || "").trim();
+      if (trimmed) keys.add(canonicalFeatKey(trimmed));
+    };
+    if (state.moneyFeatId) {
+      add(FEAT_CATALOG.find((feat) => feat.id === state!.moneyFeatId)?.name);
+    }
+    for (const id of state.otherFeatIds) add(FEAT_CATALOG.find((feat) => feat.id === id)?.name);
+    for (const id of state.normalFeatIds) add(FEAT_CATALOG.find((feat) => feat.id === id)?.name);
+    for (const name of state.archFeatNames) add(name);
+    add(state.draft.archetype);
+    add(state.draft.race);
+    add(state.draft.subrace);
+    return keys;
+  };
 
   const getSkillBudget = (): number => {
     if (!state) return 150;
@@ -633,15 +729,23 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
         effect: archFeat.effect
       });
     }
-    draft.feats = feats;
 
+    // Marcos ganhos no passo Marcos; os Feitos Normais escolhidos são pagos
+    // com esses marcos e apenas as sobras ficam disponíveis na ficha.
     const marcos = emptyMarcos();
     for (const key of MARCO_KEYS) {
       const raw = Number(draft.marcos?.[key] ?? 0);
       marcos[key] = clampNumber(Math.floor(Number.isFinite(raw) ? raw : 0), 0, 20);
     }
     marcos.DadosMelhoria = Math.max(0, Math.floor(draft.marcos?.DadosMelhoria || 0));
-    draft.marcos = marcos;
+    const normalPlan = computeNormalFeatSpend(
+      state.normalFeatIds,
+      marcos,
+      state.normalFeatCostChoice
+    );
+    for (const entry of normalPlan.entries) pushCatalogFeat(entry.id);
+    draft.feats = feats;
+    draft.marcos = normalPlan.remaining;
 
     const items = collectEquipmentItems();
     applyEquipmentDerived(draft, items);
@@ -716,6 +820,35 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
         }
       }
     }
+    const normalPlan = getNormalFeatPlan();
+    if (normalPlan.unaffordable.length) {
+      warnings.push(
+        `Sem marcos suficientes para os Feitos Normais: ${unaffordableFeatNames(normalPlan).join(", ")}. Desmarque-os no passo Feitos Normais ou ajuste os marcos.`
+      );
+    }
+    const ownedKeys = getOwnedFeatKeys();
+    for (const id of state.normalFeatIds) {
+      const feat = FEAT_CATALOG.find((entry) => entry.id === id);
+      if (!feat) continue;
+      const parsed = parseFeatPrereq(feat);
+      const missingReqs = evaluateFeatHardPrereqs(parsed, ownedKeys, draft.attributes)
+        .filter((requirement) => !requirement.ok)
+        .map((requirement) => requirement.text);
+      if (missingReqs.length) {
+        warnings.push(`Pré-requisito não atendido em "${feat.name}": ${missingReqs.join(", ")}.`);
+      }
+      if (parsed.soft.length) {
+        warnings.push(
+          `Confirme com o Mestre os pré-requisitos de "${feat.name}": ${parsed.soft.join("; ")}.`
+        );
+      }
+    }
+    const remainingMarks = getRemainingMarksTotal(normalPlan);
+    if (remainingMarks > 0) {
+      warnings.push(
+        `Ainda restam ${remainingMarks} marco(s) não gastos em Feitos Normais — eles ficarão disponíveis na ficha para uso futuro.`
+      );
+    }
     const skillRemaining = getSkillBudget() - getSkillSpent();
     if (skillRemaining > 0) warnings.push(`Sobram ${skillRemaining} PPP não distribuídos nas perícias.`);
     else if (skillRemaining < 0) {
@@ -756,7 +889,7 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
         </label>
       </div>
       <div class="wizard-info-card">
-        <p><strong>Como funciona:</strong> o assistente guia a criação em 9 passos — Identidade, Raça, Atributos, Arquétipo, Feitos Iniciais, Marcos, Equipamento, Perícias e Revisão. Nada é gravado na ficha atual até você clicar em <strong>Criar Ficha</strong> na revisão; cancelar ou fechar preserva a ficha existente.</p>
+        <p><strong>Como funciona:</strong> o assistente guia a criação em ${WIZARD_STEPS.length} passos — ${WIZARD_STEPS.map((entry) => entry.title).join(", ")}. Os Feitos Normais são comprados com os marcos ganhos (descontados do total), e as Perícias são o último passo de escolha antes da revisão. Nada é gravado na ficha atual até você clicar em <strong>Criar Ficha</strong> na revisão; cancelar ou fechar preserva a ficha existente.</p>
         <p class="muted-desc">${playerReadOnly ? "O campo Jogador só pode ser alterado pelo Mestre. " : ""}Tudo pode ser ajustado depois nas abas da ficha.</p>
       </div>
     `;
@@ -907,7 +1040,7 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
           <h4>KITS DE COMBATE</h4>
           ${kitItems}
         </div>
-        <p class="muted-desc">Você escolherá o Feito de Arquétipo no passo <strong>Feitos Iniciais</strong> e o Kit de Combate no passo <strong>Equipamento</strong>.</p>
+        <p class="muted-desc">Você escolherá o Feito de Arquétipo no passo <strong>Feitos Iniciais</strong>, gastará os marcos concedidos em <strong>Feitos Normais</strong> e escolherá o Kit de Combate no passo <strong>Equipamento</strong>. As Perícias ficam para o final, antes da Revisão.</p>
       </section>
     `;
   };
@@ -1050,16 +1183,19 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
         </label>
       `;
     }).join("");
-    const total = MARCO_KEYS.reduce((acc, key) => acc + (draft.marcos[key] || 0), 0);
+    const total = getEarnedMarksTotal();
     const granted = archetypeMarksTotal(draft.archetype);
+    const plan = getNormalFeatPlan();
+    const spent = getSpentMarksTotal(plan);
+    const remaining = getRemainingMarksTotal(plan);
     return `
       <div class="wizard-info-card">
         <div class="wizard-info-head">
           <strong>Marcos do ${escapeWizardHtml(draft.archetype)}</strong>
           <span class="wizard-badge">${escapeWizardHtml(detail.marksText.join(" · "))}</span>
         </div>
-        <p>Você recebe ${escapeWizardHtml(detail.marksText.join(", "))}. Os valores já vêm preenchidos conforme o arquétipo; ajuste apenas se sua mesa combinar outra distribuição (por exemplo, converter Marcos Livres em um tipo específico).</p>
-        <p class="muted-desc">Total distribuído: <strong>${total}</strong> · Concedido pelo arquétipo: <strong>${granted}</strong></p>
+        <p>Você recebe ${escapeWizardHtml(detail.marksText.join(", "))}. Esses são os marcos ganhos que podem ser gastos para comprar <strong>Feitos Normais</strong> no próximo passo (Manual — Feitos e Marcos / Comprando Feitos). Os valores já vêm preenchidos conforme o arquétipo; ajuste apenas se sua mesa combinar outra distribuição (por exemplo, converter Marcos Livres em um tipo específico).</p>
+        <p class="muted-desc">Total distribuído: <strong>${total}</strong> · Concedido pelo arquétipo: <strong>${granted}</strong> · Gastos em Feitos Normais: <strong>${spent}</strong> · Sobras para a ficha: <strong>${remaining}</strong></p>
       </div>
       <div class="wizard-marks-grid">${rows}</div>
       <div class="wizard-attr-summary">
@@ -1067,6 +1203,211 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
         <button type="button" data-action="marco-reset" class="btn btn-dark">↺ Restaurar marcos do arquétipo</button>
       </div>
       ${total !== granted ? `<div class="wizard-warning" role="status"><strong>Atenção:</strong> o total distribuído (${total}) é diferente do concedido pelo arquétipo (${granted}). Confirme com o Mestre.</div>` : ""}
+      ${
+        plan.unaffordable.length
+          ? `<div class="wizard-warning" role="status"><strong>Atenção:</strong> os Feitos Normais selecionados (${escapeWizardHtml(unaffordableFeatNames(plan).join(", "))}) não cabem mais nestes marcos. Desmarque-os ou troque a forma de pagamento no passo <strong>Feitos Normais</strong>.</div>`
+          : ""
+      }
+    `;
+  };
+
+  const getNormalFeatCostTotal = (featId: string): number => {
+    const feat = FEAT_CATALOG.find((entry) => entry.id === featId);
+    if (!feat) return 0;
+    const parsed = parseFeatPrereq(feat);
+    if (!parsed.costOptions.length) return 0;
+    return Math.min(
+      ...parsed.costOptions.map((option) =>
+        MARCO_KEYS.reduce((acc, key) => acc + (option[key] || 0), 0)
+      )
+    );
+  };
+
+  const getFilteredNormalFeats = () => {
+    if (!state) return [];
+    const query = normalizeSearch(state.normalFeatSearch);
+    const category = state.normalFeatCategory;
+    return getNormalFeatCatalog()
+      .filter((feat) => category === NORMAL_FEAT_CATEGORY_ALL || feat.category === category)
+      .filter((feat) => {
+        if (!query) return true;
+        return normalizeSearch(
+          `${feat.name} ${feat.category} ${feat.prereq} ${feat.effect}`
+        ).includes(query);
+      })
+      .sort((a, b) => {
+        const costDiff = getNormalFeatCostTotal(a.id) - getNormalFeatCostTotal(b.id);
+        if (costDiff !== 0) return costDiff;
+        return a.name.localeCompare(b.name, "pt-BR");
+      });
+  };
+
+  const renderNormalFeatCards = (): string => {
+    if (!state) return "";
+    const optionsList = getFilteredNormalFeats();
+    if (!optionsList.length) {
+      return `<p class="muted-desc">Nenhum Feito Normal encontrado com esse filtro.</p>`;
+    }
+    const plan = getNormalFeatPlan();
+    const remaining = plan.remaining;
+    const ownedKeys = getOwnedFeatKeys();
+    return optionsList
+      .map((feat) => {
+        const selected = state!.normalFeatIds.includes(feat.id);
+        const spendEntry = plan.entries.find((entry) => entry.id === feat.id);
+        const unaffordable = selected && !spendEntry;
+        const parsed = parseFeatPrereq(feat);
+        const fit = selected
+          ? { ok: true, missing: 0 }
+          : pickAffordableCostOption(parsed.costOptions, remaining);
+        const hardResults = evaluateFeatHardPrereqs(
+          parsed,
+          ownedKeys,
+          state!.draft.attributes
+        );
+        const disabled = !selected && !fit.ok;
+        const stateText = selected
+          ? unaffordable
+            ? "✗ Sem marcos"
+            : "✓ Escolhido"
+          : fit.ok
+            ? "Escolher"
+            : "Sem marcos";
+        const title = disabled
+          ? `Faltam ${fit.missing} marco(s) para escolher este feito.`
+          : selected
+            ? "Clique para remover este Feito Normal."
+            : "Clique para escolher este Feito Normal.";
+        const reqsHtml = hardResults.length
+          ? `<span class="wizard-feat-reqs">${hardResults
+              .map(
+                (requirement) =>
+                  `<span class="wizard-feat-req ${requirement.ok ? "ok" : "missing"}">${requirement.ok ? "✓" : "✗"} ${escapeWizardHtml(requirement.text)}</span>`
+              )
+              .join("")}</span>`
+          : "";
+        const softHtml = parsed.soft.length
+          ? `<span class="wizard-feat-soft">Confirme com o Mestre: ${escapeWizardHtml(parsed.soft.join("; "))}</span>`
+          : "";
+        return `
+          <button type="button" class="wizard-feat-card wizard-normal-feat-card ${selected ? "active" : ""} ${unaffordable ? "unaffordable" : ""}" data-action="normal-feat-toggle" data-id="${escapeWizardHtml(feat.id)}" aria-pressed="${selected}" ${disabled ? "disabled" : ""} title="${escapeWizardHtml(title)}">
+            <span class="wizard-feat-head">
+              <strong>${escapeWizardHtml(feat.name)}</strong>
+              <span class="wizard-feat-state">${stateText}</span>
+            </span>
+            <span class="wizard-feat-tags">
+              <span class="wizard-badge">${escapeWizardHtml(feat.category)}</span>
+              <span class="wizard-feat-cost">Custo: ${escapeWizardHtml(parsed.costText || "—")}</span>
+              ${spendEntry && parsed.costOptions.length > 1 ? `<span class="wizard-feat-spent">Pago com ${escapeWizardHtml(spendEntry.costText)}</span>` : ""}
+            </span>
+            ${reqsHtml}
+            ${softHtml}
+            <span class="wizard-feat-effect">${escapeWizardHtml(feat.effect)}</span>
+          </button>
+        `;
+      })
+      .join("");
+  };
+
+  const refreshNormalFeatList = () => {
+    const list = card?.querySelector<HTMLElement>("#wizard-normal-feat-list");
+    if (list) list.innerHTML = renderNormalFeatCards();
+    const count = card?.querySelector<HTMLElement>("#wizard-normal-feat-count");
+    if (count) count.textContent = `${getFilteredNormalFeats().length} feito(s)`;
+  };
+
+  const renderNormalFeatSelected = (plan: NormalFeatSpendPlan): string => {
+    if (!state) return "";
+    if (!state.normalFeatIds.length) {
+      return `<p class="muted-desc">Nenhum Feito Normal escolhido ainda. Escolha feitos abaixo: o custo é descontado dos marcos ganhos e o que sobrar fica registrado na ficha.</p>`;
+    }
+    return state.normalFeatIds
+      .map((id) => {
+        const feat = FEAT_CATALOG.find((entry) => entry.id === id);
+        if (!feat) return "";
+        const parsed = parseFeatPrereq(feat);
+        const entry = plan.entries.find((item) => item.id === id);
+        const name = escapeWizardHtml(feat.name);
+        const costButtons =
+          parsed.costOptions.length > 1
+            ? `<span class="wizard-cost-options">${parsed.costOptions
+                .map((option, index) => {
+                  const active = entry?.optionIndex === index;
+                  const optionText = formatMarcoCost(option);
+                  return `<button type="button" class="wizard-mini-btn ${active ? "active" : ""}" data-action="normal-feat-cost" data-id="${escapeWizardHtml(id)}" data-option-index="${index}" aria-pressed="${active}" title="Pagar com ${escapeWizardHtml(optionText)}">${escapeWizardHtml(optionText)}</button>`;
+                })
+                .join("")}</span>`
+            : "";
+        return `
+          <div class="wizard-normal-feat-row ${entry ? "" : "unaffordable"}">
+            <div class="wizard-normal-feat-info">
+              <strong>${name}</strong>
+              <small>${escapeWizardHtml(feat.category)} · ${entry ? `Pago com ${escapeWizardHtml(entry.costText)}` : "Sem marcos suficientes"}</small>
+            </div>
+            <div class="wizard-normal-feat-actions">
+              ${costButtons}
+              <button type="button" class="wizard-mini-btn danger" data-action="normal-feat-remove" data-id="${escapeWizardHtml(id)}" title="Remover ${name}">✕</button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  };
+
+  const renderStepNormalFeats = (): string => {
+    if (!state) return "";
+    const plan = getNormalFeatPlan();
+    const earned = getEarnedMarksTotal();
+    const spent = getSpentMarksTotal(plan);
+    const remaining = getRemainingMarksTotal(plan);
+    const over = plan.unaffordable.length > 0;
+    const poolChips = MARCO_KEYS.filter(
+      (key) => (state!.draft.marcos[key] || 0) > 0 || (plan.remaining[key] || 0) > 0
+    )
+      .map(
+        (key) =>
+          `<span class="wizard-review-chip" title="Restante / ganho"><strong>${escapeWizardHtml(MARCO_LABELS[key] || key)}</strong> ${plan.remaining[key] || 0}/${state!.draft.marcos[key] || 0}</span>`
+      )
+      .join("");
+    return `
+      <p class="muted-desc">Escolha os <strong>Feitos Normais</strong> do personagem. Cada feito tem um custo em marcos (Manual — Feitos e Marcos / Comprando Feitos) que é <strong>descontado dos marcos ganhos</strong> no passo Marcos. <strong>Marcos Livres</strong> cobrem a falta de qualquer tipo de marco; os marcos que sobrarem ficam disponíveis na ficha para uso futuro.</p>
+      <div class="wizard-budget ${over ? "over" : ""}">
+        <span>Marcos ganhos: <strong>${earned}</strong></span>
+        <span>Gastos em Feitos Normais: <strong>${spent}</strong></span>
+        <span>Sobras: <strong>${remaining}</strong></span>
+      </div>
+      ${poolChips ? `<div class="wizard-review-chips" aria-label="Marcos restantes por tipo (restante/ganho)">${poolChips}</div>` : ""}
+      ${
+        over
+          ? `<div class="wizard-warning" role="status"><strong>Marcos insuficientes:</strong> ${escapeWizardHtml(unaffordableFeatNames(plan).join(", "))} não cabe(m) nos marcos restantes. Desmarque, troque a forma de pagamento ou ajuste os marcos no passo Marcos.</div>`
+          : ""
+      }
+      <section class="wizard-section">
+        <div class="wizard-section-head">
+          <h3>FEITOS NORMAIS ESCOLHIDOS</h3>
+          <span class="wizard-counter ${state.normalFeatIds.length && !over ? "done" : ""}">${state.normalFeatIds.length} escolhido(s) · ${spent} marco(s) gastos</span>
+          ${state.normalFeatIds.length ? `<button type="button" class="wizard-mini-btn" data-action="normal-feat-clear">Limpar seleção</button>` : ""}
+        </div>
+        <div class="wizard-normal-selected">${renderNormalFeatSelected(plan)}</div>
+      </section>
+      <section class="wizard-section">
+        <div class="wizard-section-head">
+          <h3>CATÁLOGO DE FEITOS NORMAIS</h3>
+          <span class="muted-desc" id="wizard-normal-feat-count">${getFilteredNormalFeats().length} feito(s)</span>
+        </div>
+        <div class="wizard-search-row">
+          <input type="search" data-field="normal-feat-search" value="${escapeWizardHtml(state.normalFeatSearch)}" placeholder="Buscar Feito Normal por nome, tipo, pré-requisito ou efeito..." aria-label="Buscar Feito Normal" />
+          <select data-field="normal-feat-category" aria-label="Filtrar por categoria">
+            <option value="${NORMAL_FEAT_CATEGORY_ALL}" ${state.normalFeatCategory === NORMAL_FEAT_CATEGORY_ALL ? "selected" : ""}>Todos os tipos</option>
+            ${NORMAL_FEAT_CATEGORIES.map(
+              (category) =>
+                `<option value="${escapeWizardHtml(category)}" ${state!.normalFeatCategory === category ? "selected" : ""}>${escapeWizardHtml(category)}</option>`
+            ).join("")}
+          </select>
+        </div>
+        <div class="wizard-feat-list wizard-scroll" id="wizard-normal-feat-list" data-keep-scroll="normal-feat-list">${renderNormalFeatCards()}</div>
+        <p class="muted-desc">Os feitos são ordenados do menor para o maior custo. Feitos com pré-requisitos não atendidos continuam selecionáveis, mas ficam marcados com ✗ e aparecem nos avisos da Revisão; requisitos narrativos ou não catalogados pedem confirmação do Mestre. O custo e os pré-requisitos vêm do catálogo (Manual — Feitos).</p>
+      </section>
     `;
   };
 
@@ -1272,7 +1613,7 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
         ? state.moneyRolled === null
           ? `<button type="button" class="btn btn-amber" data-action="money-roll">🎲 Rolar moedas iniciais (${escapeWizardHtml(MONEY_FEATS[state.moneyFeatId]?.formula || "")})</button>`
           : `<span class="wizard-badge">Dinheiro inicial: ${state.moneyRolled} PO (${escapeWizardHtml(MONEY_FEATS[state.moneyFeatId]?.label || "")})</span>`
-        : `<button type="button" class="btn btn-dark" data-action="goto" data-step="4">Ir para Feitos Iniciais</button>`;
+        : `<button type="button" class="btn btn-dark" data-action="goto" data-step="${STEP_INDEX.feats}">Ir para Feitos Iniciais</button>`;
       specialHtml = `
         <section class="wizard-section">
           <div class="wizard-section-head">
@@ -1472,6 +1813,9 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
     const hasHeritage = hasFeatSelected("ft_init_herdeiro_oficio");
     const edu = draft.attributes.EDU || 0;
     return `
+      <div class="wizard-info-card">
+        <p><strong>Último passo de escolha:</strong> as Perícias vêm depois de feitos, marcos, Feitos Normais e equipamento. Depois desta etapa só resta a <strong>Revisão</strong> e o botão <strong>Criar Ficha</strong>.</p>
+      </div>
       <div class="wizard-budget ${remaining < 0 ? "over" : ""}">
         <span>Pontos de perícia: <strong>${spent} / ${budget}</strong></span>
         <span>Restante: <strong>${remaining}</strong></span>
@@ -1516,6 +1860,10 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
     const attrSpent = getAttributeSpentFor(draft);
     const skillBudget = getSkillBudget();
     const skillSpent = getSkillSpent();
+    const normalPlan = getNormalFeatPlan();
+    const earnedMarks = getEarnedMarksTotal();
+    const spentMarks = getSpentMarksTotal(normalPlan);
+    const remainingMarks = getRemainingMarksTotal(normalPlan);
     const detail = getArchetypeDetail(preview.archetype);
     const moneyFeat = state.moneyFeatId
       ? FEAT_CATALOG.find((feat) => feat.id === state!.moneyFeatId)
@@ -1537,7 +1885,21 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
           (key) =>
             `<span class="wizard-review-chip"><strong>${escapeWizardHtml(MARCO_LABELS[key] || key)}</strong> ${preview.marcos[key]}</span>`
         )
-        .join("") || `<span class="muted-desc">Nenhum marco definido.</span>`;
+        .join("") || `<span class="muted-desc">Nenhum marco restante.</span>`;
+    const normalFeatList = state.normalFeatIds.length
+      ? state.normalFeatIds
+          .map((id) => {
+            const feat = FEAT_CATALOG.find((entry) => entry.id === id);
+            if (!feat) return "";
+            const entry = normalPlan.entries.find((item) => item.id === id);
+            const payment = entry
+              ? `Pago com ${escapeWizardHtml(entry.costText)}`
+              : "Sem marcos suficientes";
+            return `<li><strong>${escapeWizardHtml(feat.name)}</strong> <em>(${escapeWizardHtml(feat.category)} · ${payment})</em> — ${escapeWizardHtml(feat.effect)}</li>`;
+          })
+          .filter(Boolean)
+          .join("")
+      : "";
     const itemList = preview.items.length
       ? preview.items
           .map(
@@ -1596,9 +1958,13 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
           <ul class="wizard-review-list">${featList || `<li class="muted-desc">Nenhum feito escolhido.</li>`}</ul>
         </section>
         <section class="wizard-review-card">
-          <h3>MARCOS</h3>
+          <h3>MARCOS RESTANTES <em>${spentMarks} gastos de ${earnedMarks}</em></h3>
           <div class="wizard-review-chips">${markChips}</div>
-          ${(preview.marcos.DadosMelhoria || 0) > 0 ? `<p class="muted-desc">Dados de Melhoria: ${preview.marcos.DadosMelhoria}</p>` : ""}
+          <p class="muted-desc">Ganhos no passo Marcos: ${earnedMarks} · Gastos em Feitos Normais: ${spentMarks} · Restantes para a ficha: ${remainingMarks}.${(preview.marcos.DadosMelhoria || 0) > 0 ? ` Dados de Melhoria: ${preview.marcos.DadosMelhoria}.` : ""}</p>
+        </section>
+        <section class="wizard-review-card wizard-review-wide">
+          <h3>FEITOS NORMAIS <em>${state.normalFeatIds.length} escolhido(s) · ${spentMarks} marco(s) gastos</em></h3>
+          <ul class="wizard-review-list">${normalFeatList || `<li class="muted-desc">Nenhum Feito Normal escolhido.</li>`}</ul>
         </section>
         <section class="wizard-review-card wizard-review-wide">
           <h3>EQUIPAMENTO E ITENS <em>${Math.floor(preview.coins.po || 0)} PO iniciais</em></h3>
@@ -1642,13 +2008,15 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
         return renderStepAttributes();
       case 3:
         return renderStepArchetype();
-      case 4:
+      case STEP_INDEX.feats:
         return renderStepFeats();
-      case 5:
+      case STEP_INDEX.marks:
         return renderStepMarks();
-      case 6:
+      case STEP_INDEX.normalFeats:
+        return renderStepNormalFeats();
+      case STEP_INDEX.equipment:
         return renderStepEquipment();
-      case 7:
+      case STEP_INDEX.skills:
         return renderStepSkills();
       default:
         return renderStepReview();
@@ -1719,6 +2087,15 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
     if (!state) return;
     if (state.moneyFeatId && state.moneyRolled === null) {
       rollMoney(false);
+    }
+    const normalPlan = getNormalFeatPlan();
+    if (normalPlan.unaffordable.length) {
+      const names = unaffordableFeatNames(normalPlan);
+      state.step = STEP_INDEX.normalFeats;
+      state.notice = `Não é possível criar a ficha ainda: sem marcos suficientes para ${names.map((name) => `"${name}"`).join(", ")}. Desmarque esses feitos, troque a forma de pagamento ou ajuste os marcos.`;
+      resetScrollOnRender = true;
+      render();
+      return;
     }
     ensureEquipmentCrafts();
     const applied = prepareDraftForApply();
@@ -1813,6 +2190,96 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
     } else {
       state.notice = `Você já escolheu ${getInitialFeatLimit()} Feitos Iniciais (incluindo o de Dinheiro). Desmarque um para escolher outro.`;
     }
+    render();
+  };
+
+  const getMissingMarksForFeat = (featId: string, plan: NormalFeatSpendPlan): number => {
+    const feat = FEAT_CATALOG.find((entry) => entry.id === featId);
+    if (!feat) return 0;
+    const parsed = parseFeatPrereq(feat);
+    const choice = pickAffordableCostOption(parsed.costOptions, plan.remaining);
+    return choice.ok ? 0 : choice.missing;
+  };
+
+  const toggleNormalFeat = (id: string) => {
+    if (!state) return;
+    const feat = FEAT_CATALOG.find(
+      (entry) =>
+        entry.id === id && (NORMAL_FEAT_CATEGORIES as readonly string[]).includes(entry.category)
+    );
+    if (!feat) return;
+    if (state.normalFeatIds.includes(id)) {
+      state.normalFeatIds = state.normalFeatIds.filter((item) => item !== id);
+      delete state.normalFeatCostChoice[id];
+      state.notice = "";
+      render();
+      return;
+    }
+    const currentPlan = getNormalFeatPlan();
+    const nextPlan = computeNormalFeatSpend(
+      [...state.normalFeatIds, id],
+      state.draft.marcos,
+      state.normalFeatCostChoice
+    );
+    if (nextPlan.unaffordable.includes(id)) {
+      const missing = getMissingMarksForFeat(id, currentPlan);
+      const parsed = parseFeatPrereq(feat);
+      state.notice =
+        missing > 0
+          ? `Marcos insuficientes para "${feat.name}": ${parsed.costText}. Faltam ${missing} marco(s) — escolha outro feito ou ajuste os marcos no passo Marcos.`
+          : `Marcos insuficientes para "${feat.name}" (${parsed.costText}).`;
+      render();
+      return;
+    }
+    state.normalFeatIds = [...state.normalFeatIds, id];
+    const parsed = parseFeatPrereq(feat);
+    const ownedKeys = getOwnedFeatKeys();
+    const missingReqs = evaluateFeatHardPrereqs(parsed, ownedKeys, state.draft.attributes)
+      .filter((requirement) => !requirement.ok)
+      .map((requirement) => requirement.text);
+    state.notice = missingReqs.length
+      ? `"${feat.name}" escolhido, mas o pré-requisito ${missingReqs.map((text) => `"${text}"`).join(", ")} ainda não foi atendido. Você pode escolher o feito pré-requisito em seguida ou confirmar com o Mestre.`
+      : "";
+    render();
+  };
+
+  const setNormalFeatCostOption = (id: string, optionIndex: number) => {
+    if (!state || !state.normalFeatIds.includes(id)) return;
+    const feat = FEAT_CATALOG.find((entry) => entry.id === id);
+    if (!feat) return;
+    const parsed = parseFeatPrereq(feat);
+    if (
+      !Number.isInteger(optionIndex) ||
+      optionIndex < 0 ||
+      optionIndex >= parsed.costOptions.length
+    ) {
+      return;
+    }
+    const before = getNormalFeatPlan();
+    const previous = state.normalFeatCostChoice[id];
+    state.normalFeatCostChoice[id] = optionIndex;
+    const after = computeNormalFeatSpend(
+      state.normalFeatIds,
+      state.draft.marcos,
+      state.normalFeatCostChoice
+    );
+    const gotWorse = after.unaffordable.some((unpaidId) => !before.unaffordable.includes(unpaidId));
+    if (gotWorse) {
+      if (previous === undefined) delete state.normalFeatCostChoice[id];
+      else state.normalFeatCostChoice[id] = previous;
+      const costText = formatMarcoCost(parsed.costOptions[optionIndex]);
+      state.notice = `Não há marcos suficientes para pagar "${feat.name}" com ${costText}. A forma de pagamento anterior foi mantida.`;
+    } else {
+      state.notice = "";
+    }
+    render();
+  };
+
+  const clearNormalFeats = () => {
+    if (!state) return;
+    state.normalFeatIds = [];
+    state.normalFeatCostChoice = {};
+    state.notice = "";
     render();
   };
 
@@ -1960,11 +2427,28 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
       case "feat-toggle":
         toggleOtherFeat(target.dataset.id || "");
         break;
-      case "marco-reset":
+      case "normal-feat-toggle":
+      case "normal-feat-remove":
+        toggleNormalFeat(target.dataset.id || "");
+        break;
+      case "normal-feat-cost":
+        setNormalFeatCostOption(
+          target.dataset.id || "",
+          parseInt(target.dataset.optionIndex || "", 10)
+        );
+        break;
+      case "normal-feat-clear":
+        clearNormalFeats();
+        break;
+      case "marco-reset": {
         draft.marcos = buildArchetypeMarcos(draft.archetype);
-        state.notice = "";
+        const plan = getNormalFeatPlan();
+        state.notice = plan.unaffordable.length
+          ? `Atenção: os Feitos Normais escolhidos (${unaffordableFeatNames(plan).join(", ")}) não cabem mais nestes marcos. Revise o passo Feitos Normais.`
+          : "";
         render();
         break;
+      }
       case "kit-select": {
         const kitId = target.dataset.kit || "";
         const detail = getArchetypeDetail(draft.archetype);
@@ -2052,10 +2536,19 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
         if (key && key in draft.marcos) {
           const value = parseInt((el as HTMLInputElement).value, 10);
           draft.marcos[key] = clampNumber(Number.isFinite(value) ? value : 0, 0, 20);
+          const plan = getNormalFeatPlan();
+          state.notice = plan.unaffordable.length
+            ? `Atenção: os Feitos Normais escolhidos (${unaffordableFeatNames(plan).join(", ")}) não cabem mais nestes marcos. Revise o passo Feitos Normais.`
+            : "";
           render();
         }
         break;
       }
+      case "normal-feat-category":
+        state.normalFeatCategory =
+          (el as HTMLSelectElement).value || NORMAL_FEAT_CATEGORY_ALL;
+        refreshNormalFeatList();
+        break;
       case "slot-item":
       case "slot-choice": {
         const key = el.dataset.slotKey || "";
@@ -2122,6 +2615,10 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
       case "feat-search":
         state.featSearch = el.value;
         refreshFeatList();
+        break;
+      case "normal-feat-search":
+        state.normalFeatSearch = el.value;
+        refreshNormalFeatList();
         break;
       case "shop-search":
         state.shopSearch = el.value;
