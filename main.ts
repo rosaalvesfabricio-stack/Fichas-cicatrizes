@@ -310,8 +310,9 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 /* =========================================================
-   FERRAMENTAS DE MESA: BANDEJA DE DADOS, ASSISTENTE DE CRIAÇÃO,
-   MODO COMPACTO, PRÉVIA DE IMPRESSÃO/PDF E LINHA DO TEMPO
+   FERRAMENTAS DE MESA: BANDEJA DE DADOS, ASSISTENTE DE CRIAÇÃO
+   (ACIONADO PELO BOTÃO "+ NOVA FICHA"), MODO COMPACTO E
+   PRÉVIA DE IMPRESSÃO/PDF
 ========================================================= */
 function initTableTools() {
   // Bandeja de dados: rolagens livres entram no mesmo fluxo de histórico,
@@ -325,15 +326,62 @@ function initTableTools() {
     })
   });
 
-  initCreationWizard({
-    getCharacter: () => character,
+  const createFreshDraft = (): CicatrizesCharacter => {
+    const draft = createBlankCharacter();
+    if (activeTokenId) {
+      const token = sceneTokens.find(item => item.id === activeTokenId);
+      if (token) draft.name = token.name;
+    }
+    if (playerName && playerName !== "Jogador") draft.player = playerName;
+    return draft;
+  };
+
+  const resetToBlankSheet = () => {
+    character = createBlankCharacter();
+    if (activeTokenId) {
+      const token = sceneTokens.find(item => item.id === activeTokenId);
+      if (token) character.name = token.name;
+    }
+    renderAll();
+    scheduleSave();
+    recordAudit("ADD", "Ficha", "Ficha atual limpa e reiniciada em branco após confirmação");
+    showSimpleToast("Nova Ficha Criada", "A ficha foi limpa e reiniciada com os valores mínimos.");
+  };
+
+  // Assistente de criação: trabalha em um rascunho novo e só substitui a
+  // ficha atual quando o usuário conclui em "Criar Ficha" na revisão.
+  const wizard = initCreationWizard({
     canEditPlayer: () => !obrReady || playerRole === "GM",
+    createNewDraft: createFreshDraft,
     onApply: (draft) => {
       character = draft;
       renderAll();
       scheduleSave();
-      recordAudit("MODIFY", "Assistente de Criação", "Ficha atualizada pelo assistente de criação");
-      showSimpleToast("Assistente concluído", "As escolhas foram aplicadas à ficha atual.");
+      recordAudit("ADD", "Assistente de Criação", "Nova ficha criada e preenchida pelo assistente de criação");
+      showSimpleToast("Ficha criada", "As escolhas do assistente foram aplicadas à nova ficha.");
+    }
+  });
+
+  // Modal "+ Nova Ficha": pergunta se o usuário quer usar o assistente de
+  // criação ou começar com uma ficha em branco.
+  const newSheetModal = document.getElementById("new-sheet-modal");
+  const closeNewSheetModal = () => newSheetModal?.classList.add("hidden");
+  document.getElementById("btn-new-sheet-wizard")?.addEventListener("click", () => {
+    closeNewSheetModal();
+    wizard.openNew();
+  });
+  document.getElementById("btn-new-sheet-blank")?.addEventListener("click", () => {
+    closeNewSheetModal();
+    resetToBlankSheet();
+  });
+  document.getElementById("btn-new-sheet-cancel")?.addEventListener("click", closeNewSheetModal);
+  document.getElementById("btn-close-new-sheet")?.addEventListener("click", closeNewSheetModal);
+  newSheetModal?.addEventListener("click", event => {
+    if (event.target === newSheetModal) closeNewSheetModal();
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && newSheetModal && !newSheetModal.classList.contains("hidden")) {
+      closeNewSheetModal();
     }
   });
 
@@ -376,23 +424,6 @@ function initTableTools() {
   printModal?.addEventListener("click", event => { if (event.target === printModal) closePrintPreview(); });
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && printModal && !printModal.classList.contains("hidden")) closePrintPreview();
-  });
-
-  // Linha do Tempo de Filly: página estática autocontida em ./timeline.html.
-  document.getElementById("btn-timeline")?.addEventListener("click", () => {
-    const url = new URL("./timeline.html", window.location.href).toString();
-    if (OBR.isAvailable) {
-      const windowId = `${EXT_ID}/timeline-modal/${crypto.randomUUID()}`;
-      const modalUrl = new URL(url);
-      modalUrl.searchParams.set("windowId", windowId);
-      void OBR.modal.open({ id: windowId, url: modalUrl.toString(), width: 1280, height: 860 })
-        .catch(error => {
-          console.error("[Cicatrizes] Não foi possível abrir a Linha do Tempo na janela do Owlbear:", error);
-          window.open(url, "_blank", "noopener");
-        });
-    } else {
-      window.open(url, "_blank", "noopener");
-    }
   });
 }
 
@@ -2566,20 +2597,9 @@ function bindTopbarEvents() {
     const targetName = activeTokenId
       ? sceneTokens.find(token => token.id === activeTokenId)?.name || "token selecionado"
       : "ficha local deste navegador";
-    const confirmed = window.confirm(
-      `Criar uma ficha nova em branco para ${targetName}?\n\nOs dados atuais desta ficha serão substituídos permanentemente.`
-    );
-    if (!confirmed) return;
-
-    character = createBlankCharacter();
-    if (activeTokenId) {
-      const token = sceneTokens.find(item => item.id === activeTokenId);
-      if (token) character.name = token.name;
-    }
-    renderAll();
-    scheduleSave();
-    recordAudit("ADD", "Ficha", "Ficha atual limpa e reiniciada em branco após confirmação");
-    showSimpleToast("Nova Ficha Criada", "A ficha foi limpa e reiniciada com os valores mínimos.");
+    const targetEl = document.getElementById("new-sheet-target");
+    if (targetEl) targetEl.textContent = targetName;
+    document.getElementById("new-sheet-modal")?.classList.remove("hidden");
   });
 
   document.getElementById("btn-export")?.addEventListener("click", () => {
@@ -2846,7 +2866,11 @@ function syncDamageAttacksToCrafts() {
   }
 
   for (const feat of character.feats || []) {
-    const text = `${feat.effect || ""} ${feat.prereq || ""}`;
+    // Rolagens de moedas (ex.: "4d6 + 20 PO" de Feitos de Dinheiro) não são dano.
+    const text = `${feat.effect || ""} ${feat.prereq || ""}`.replace(
+      /\b\d+d(?:4|6|8|10|12|20)(?:\s*[+-]\s*(?:\d+d(?:4|6|8|10|12|20)|\d+))?\s*(?:PO|PP|PL|PC)\b/gi,
+      ""
+    );
     if (!feat.name.trim() || !hasDamage(text)) continue;
     const automatic = isArea(text);
     sources.push({
