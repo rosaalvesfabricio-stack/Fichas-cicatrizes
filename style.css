@@ -2436,3 +2436,117 @@ body.bestiary-window-mode .bestiary-window {
 @media(max-width:760px){.merchant-admin-controls{align-items:flex-start;flex-direction:column;gap:10px}}
 
 
+
+/* =========================================================
+   FERRAMENTAS DE MESA (v0.10.0): bandeja de dados, assistente
+   de criacao, previa de impressao/PDF e modo compacto
+========================================================= */
+.dice-tray-card { max-width: 560px; max-height: 88vh; overflow-y: auto; }
+.dice-tray-quick { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.dice-face-btn { height: 44px; border-radius: 8px; border: 1px solid var(--border-gold); background: linear-gradient(180deg, var(--bg-card), var(--bg-input)); color: var(--gold-bright); font-family: var(--font-display); font-size: 0.95rem; font-weight: 700; cursor: pointer; transition: transform 0.12s ease, border-color 0.12s ease; }
+.dice-face-btn:hover { border-color: var(--gold-bright); transform: translateY(-1px); }
+.dice-face-btn:active { transform: translateY(0) scale(0.97); }
+.dice-face-btn:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
+.dice-face-d20 { border-color: var(--amber-accent); }
+.dice-face-d100 { border-color: var(--crimson-accent); }
+.dice-tray-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dice-tray-controls input { width: 100%; }
+.dice-tray-formula-row { display: flex; gap: 8px; }
+.dice-tray-formula-row input { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--bg-input); color: var(--text-main); font-size: 0.95rem; }
+.dice-tray-formula-row input:focus { outline: none; border-color: var(--gold-bright); }
+.dice-tray-result { min-height: 92px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-input); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.dice-result-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.dice-result-label { font-size: 0.66rem; letter-spacing: 0.08em; color: var(--text-muted); text-transform: uppercase; }
+.dice-result-formula { font-size: 0.78rem; color: var(--gold-muted); font-weight: 700; }
+.dice-result-total { font-family: var(--font-display); font-size: 2.3rem; line-height: 1; font-weight: 800; color: var(--gold-bright); }
+.dice-result-dice { display: flex; flex-wrap: wrap; gap: 4px; }
+.die-pill { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 5px; border-radius: 6px; border: 1px solid var(--border-gold); background: var(--bg-card); color: var(--text-main); font-size: 0.8rem; font-weight: 700; }
+.dice-result-note { margin: 0; font-size: 0.72rem; color: var(--text-muted); }
+.dice-tray-error { margin: 0; color: var(--val-red); font-size: 0.82rem; }
+.dice-tray-send { display: flex; align-items: flex-start; gap: 8px; font-size: 0.8rem; color: var(--text-muted); cursor: pointer; }
+.dice-tray-send input { margin-top: 2px; accent-color: var(--amber-accent); }
+.dice-tray-history-head { display: flex; justify-content: space-between; align-items: center; margin-top: 2px; }
+.dice-tray-history { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
+.dice-history-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--bg-card); }
+.dice-history-info { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; font-size: 0.8rem; }
+.dice-history-info strong { color: var(--gold-muted); }
+.dice-history-total { font-family: var(--font-display); font-size: 1.05rem; color: var(--text-main); }
+.dice-history-info small { color: var(--text-muted); font-size: 0.68rem; }
+.dice-history-repeat { height: 26px; padding: 0 8px; font-size: 0.7rem; }
+.dice-history-empty { margin: 0; }
+
+.wizard-card { max-width: 720px; max-height: 88vh; overflow-y: auto; }
+.wizard-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.wizard-step-dot { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 4px; border-radius: 999px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-muted); font-size: 0.7rem; }
+.wizard-step-dot em { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 999px; background: var(--bg-input); font-style: normal; font-weight: 700; font-size: 0.66rem; }
+.wizard-step-dot.active { border-color: var(--gold-bright); color: var(--gold-bright); }
+.wizard-step-dot.active em { background: var(--amber-accent); color: #fff; }
+.wizard-step-dot.done em { background: rgba(74, 222, 128, 0.18); color: var(--val-green); }
+.wizard-body { display: flex; flex-direction: column; gap: 10px; min-height: 240px; }
+.wizard-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.wizard-grid-2 input, .wizard-grid-2 select { width: 100%; }
+.wizard-info-card { border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-input); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 0.84rem; }
+.wizard-info-card p { margin: 0; }
+.wizard-info-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wizard-info-head strong { color: var(--gold-bright); font-family: var(--font-display); font-size: 1rem; }
+.wizard-badge { font-size: 0.7rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border-gold); color: var(--gold-muted); }
+.wizard-attr-list { display: flex; flex-direction: column; gap: 6px; }
+.wizard-attr-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--bg-card); flex-wrap: wrap; }
+.wizard-attr-label { display: flex; flex-direction: column; gap: 2px; min-width: 150px; }
+.wizard-attr-label strong { font-size: 0.8rem; }
+.wizard-attr-label small { color: var(--text-muted); font-size: 0.68rem; }
+.wizard-attr-controls { display: flex; align-items: center; gap: 6px; }
+.wizard-attr-step { height: 28px; padding: 0 8px; font-size: 0.74rem; }
+.wizard-attr-input { width: 72px; height: 30px; text-align: center; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--bg-input); color: var(--text-main); font-weight: 700; }
+.wizard-attr-bonus { min-width: 42px; text-align: center; padding: 3px 6px; border-radius: 6px; background: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--gold-bright); font-weight: 700; font-size: 0.8rem; }
+.wizard-attr-summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.8rem; color: var(--text-muted); }
+.wizard-attr-summary strong { color: var(--gold-bright); }
+.wizard-warning { border: 1px solid rgba(251, 191, 36, 0.5); background: rgba(251, 191, 36, 0.08); color: var(--val-amber); border-radius: 8px; padding: 8px 10px; font-size: 0.8rem; }
+.wizard-review-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wizard-review-card { border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-card); padding: 10px 12px; }
+.wizard-review-card h3 { margin: 0 0 6px; font-size: 0.72rem; letter-spacing: 0.08em; color: var(--gold-muted); text-transform: uppercase; }
+.wizard-review-card p { margin: 0 0 4px; font-size: 0.84rem; }
+.wizard-review-wide { grid-column: 1 / -1; }
+.wizard-review-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.wizard-review-chip { display: inline-flex; align-items: baseline; gap: 5px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--bg-input); font-size: 0.78rem; }
+.wizard-review-chip strong { color: var(--gold-muted); font-size: 0.7rem; }
+.wizard-review-chip em { color: var(--text-muted); font-style: normal; font-size: 0.7rem; }
+.wizard-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; }
+.wizard-footer-nav { display: flex; gap: 8px; }
+
+.print-preview-card { max-width: 900px; width: 100%; height: 88vh; max-height: 88vh; }
+.print-preview-frame { flex: 1; width: 100%; min-height: 320px; border: 1px solid var(--border-subtle); border-radius: 8px; background: #fff; }
+
+body.compact-mode .sheet-layout .muted-desc,
+body.compact-mode .sheet-layout .section-sub { display: none; }
+body.compact-mode .brand-sub { display: none; }
+body.compact-mode .sheet-layout { gap: 6px; }
+body.compact-mode .sheet-layout .sheet-body { gap: 8px; }
+body.compact-mode .sheet-layout .panel-card { padding: 8px 10px; margin-bottom: 8px; }
+body.compact-mode .sheet-layout .list-card { padding: 6px 8px; margin-bottom: 6px; }
+body.compact-mode .sheet-layout .field-group { margin-bottom: 4px; }
+body.compact-mode .sheet-layout .field-group label,
+body.compact-mode .sheet-layout .field-group > span { font-size: 0.68rem; margin-bottom: 2px; }
+body.compact-mode .sheet-layout input,
+body.compact-mode .sheet-layout select,
+body.compact-mode .sheet-layout textarea { padding-top: 3px; padding-bottom: 3px; font-size: 0.8rem; }
+body.compact-mode .sheet-layout .kpi-card { padding: 5px 7px; gap: 6px; }
+body.compact-mode .sheet-layout .kpi-grid { gap: 5px; }
+body.compact-mode .sheet-layout .kpi-icon { display: none; }
+body.compact-mode .sheet-layout .kpi-value { font-size: 0.95rem; }
+body.compact-mode .sheet-layout .tab-btn { padding: 5px 10px; font-size: 0.72rem; }
+body.compact-mode .sheet-layout .section-title { font-size: 0.84rem; margin-bottom: 4px; }
+body.compact-mode .sheet-layout .grid-2,
+body.compact-mode .sheet-layout .grid-3,
+body.compact-mode .sheet-layout .grid-4 { gap: 6px; }
+
+@media (max-width: 700px) {
+  .dice-tray-quick { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .wizard-grid-2, .wizard-review-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dice-face-btn, .btn, .btn-select { transition: none !important; }
+}
+/* Os cards com rolagem interna devem manter a altura real dos filhos (sem encolher
+   o resultado/botoes para caber no max-height do modal). */
+.dice-tray-card > *, .wizard-card > * { flex-shrink: 0; }
