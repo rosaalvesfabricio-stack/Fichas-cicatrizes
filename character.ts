@@ -234,6 +234,44 @@ export interface ItemEntry {
   shieldBlockReaction?: string;
   shieldFamilyAbility?: string;
   shieldMovePenalty?: number;
+
+  // Campos exclusivos de Notas (carta, livro, diário etc.)
+  noteKind?: "Carta" | "Livro" | "Diário" | "Nota" | string;
+  noteContent?: string;
+  /** Valor de referência em PO para desmanche/fabricação. */
+  craftValuePo?: number;
+}
+
+export type CraftingProjectKind = "arma" | "pocao" | "melhoria" | "arcana";
+
+export interface CraftingProject {
+  id: string;
+  name: string;
+  kind: CraftingProjectKind;
+  /** Custo de materiais em peças de ouro (PO). */
+  materialsCostPo: number;
+  /** Dias de trabalho necessários para concluir o projeto. */
+  daysRequired: number;
+  /** Dias de trabalho já acumulados (cada teste de Ofício representa um dia). */
+  daysWorked: number;
+  /** Ofício usado no teste (nome da perícia de Ofício da ficha). */
+  craftName: string;
+  /** Dificuldade (valor-alvo do teste de Ofício em d100). */
+  difficulty: number;
+  /** Soma das margens de sucesso obtidas nos testes bem-sucedidos. */
+  marginTotal: number;
+  /** Efeito ou descrição do resultado (arma, poção, fórmula arcana...). */
+  effect: string;
+  /** Custo em fórmulas para projetos arcanos. */
+  formulaCost?: number;
+  /** Efeito da fórmula arcana criada ao concluir (opcional). */
+  formulaEffect?: string;
+  /** Status do projeto. */
+  status: "em andamento" | "concluído";
+  resultItemId?: string;
+  resultMagicId?: string;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export interface RollLogEntry {
@@ -286,6 +324,13 @@ export interface CombatActionEntry {
   disadvantageCount?: number;
   damageBonus?: number;
   sourceCraftId?: string;
+  /** Recarga / munição (arma de fogo ou besta): disparos antes de recarregar. */
+  ammoMax?: number;
+  ammoCurrent?: number;
+  /** Custo da recarga (ex.: "1 Ação Rápida"). */
+  reloadCost?: string;
+  /** Empunhadura da arma no ataque (ex.: "Uma Mão", "Duas Mãos"). */
+  grip?: "Uma Mão" | "Duas Mãos";
 }
 
 export interface CicatrizesCharacter {
@@ -353,6 +398,10 @@ export interface CicatrizesCharacter {
   incarnateAttacks: IncarnateAttackEntry[];
   combatActions?: CombatActionEntry[];
   combatActionsCollapsed?: boolean;
+  /** Projetos de fabricação/desmanche e criação de fórmulas arcanas. */
+  craftingProjects?: CraftingProject[];
+  /** Versão da automação de itens equipados (1 = bônus derivados de equipped). */
+  equipAutoVersion?: number;
 
   skills: SkillEntry[];
   crafts: CraftSkillEntry[];
@@ -741,6 +790,8 @@ export function createBlankCharacter(raceName = "Humano", subraceName?: string):
     incarnateCorruption: 0,
     incarnateAttacks: [],
     combatActions: [],
+    craftingProjects: [],
+    equipAutoVersion: 1,
 
     skills: createDefaultSkills(),
     crafts: [],
@@ -877,8 +928,69 @@ export function calculateTotalSkillPointsSpent(char: CicatrizesCharacter): numbe
   return baseSkillsPts + craftPts;
 }
 
+export interface EquippedBonuses {
+  armorDef: number;
+  shieldDef: number;
+  armorRD: number;
+  armorInitPenalty: number;
+  armorMovePenalty: number;
+  armorName: string;
+  shieldName: string;
+  equippedArmor: ItemEntry[];
+  equippedShields: ItemEntry[];
+  equippedWeapons: ItemEntry[];
+}
+
+/**
+ * Bônus automáticos dos itens marcados como equipados (seção "Itens Equipados").
+ * Os campos manuais da ficha (armorDef, shieldDef, armorRD, ...) continuam
+ * funcionando como ajustes extras e não são sobrescritos.
+ */
+export function computeEquippedBonuses(char: Pick<CicatrizesCharacter, "items"> | undefined | null): EquippedBonuses {
+  const result: EquippedBonuses = {
+    armorDef: 0, shieldDef: 0, armorRD: 0, armorInitPenalty: 0, armorMovePenalty: 0,
+    armorName: "", shieldName: "", equippedArmor: [], equippedShields: [], equippedWeapons: []
+  };
+  const items = Array.isArray(char?.items) ? char!.items : [];
+  for (const item of items) {
+    if (!item || item.equipped !== true) continue;
+    if (item.itemType === "Armadura") {
+      const def = Number(item.armorDefBonus) || 0;
+      result.armorDef += def;
+      result.armorRD += Number(item.armorRD) || 0;
+      result.armorInitPenalty += Number(item.armorInitPenalty) || 0;
+      result.armorMovePenalty += Number(item.armorMovePenalty) || 0;
+      result.equippedArmor.push(item);
+      if (!result.armorName) result.armorName = item.name || "Armadura";
+    } else if (item.itemType === "Escudo") {
+      result.shieldDef += Number(item.shieldDefBonus) || 0;
+      result.armorMovePenalty += Number(item.shieldMovePenalty) || 0;
+      result.equippedShields.push(item);
+      if (!result.shieldName) result.shieldName = item.name || "Escudo";
+    } else if (item.itemType === "Arma") {
+      result.equippedWeapons.push(item);
+    }
+  }
+  return result;
+}
+
+/** Escudo equipado (para a reação de escudo antes da rolagem do ataque). */
+export function getEquippedShield(char: Pick<CicatrizesCharacter, "items"> | undefined | null): { name: string; defBonus: number; reaction: string; familyAbility: string; movePenalty: number } | null {
+  const shields = computeEquippedBonuses(char).equippedShields;
+  if (!shields.length) return null;
+  const shield = shields[0];
+  return {
+    name: shield.name || "Escudo",
+    defBonus: Number(shield.shieldDefBonus) || 0,
+    reaction: shield.shieldBlockReaction || "Reação de escudo: +" + (Number(shield.shieldDefBonus) || 0) + " Defesa contra 1 ataque",
+    familyAbility: shield.shieldFamilyAbility || "",
+    movePenalty: Number(shield.shieldMovePenalty) || 0
+  };
+}
+
 export function calculateDerivedStats(char: CicatrizesCharacter) {
   const a = char.attributes;
+  const equip = computeEquippedBonuses(char);
   const profile = getEffectiveRaceProfile(char.race, char.subrace);
   const porte = resolvePorte(char);
 
@@ -901,10 +1013,13 @@ export function calculateDerivedStats(char: CicatrizesCharacter) {
   const scarTrigger = Math.ceil((hpMax * 2) / 3);
 
   const defesaBase = Math.floor(a.DES / 20);
-  const defesaTotal = defesaBase + (char.armorDef || 0) + (char.shieldDef || 0) + (char.defBonus || 0);
+  const armorDefTotal = (char.armorDef || 0) + equip.armorDef;
+  const shieldDefTotal = (char.shieldDef || 0) + equip.shieldDef;
+  const defesaTotal = defesaBase + armorDefTotal + shieldDefTotal + (char.defBonus || 0);
+  const rdTotal = Math.max(0, (char.armorRD || 0) + equip.armorRD);
 
   const initBase = Math.floor((a.DES + a.INT) / 2);
-  const iniciativa = initBase + (char.armorInitPenalty || 0) + (char.initBonus || 0);
+  const iniciativa = initBase + (char.armorInitPenalty || 0) + equip.armorInitPenalty + (char.initBonus || 0);
 
   const baseMove = porte === "Pequeno" ? 7.5 : porte === "Grande" ? 10.5 : 9;
   let desMove = 0;
@@ -913,7 +1028,7 @@ export function calculateDerivedStats(char: CicatrizesCharacter) {
   else if (a.DES <= 60) desMove = 1.5;
   else if (a.DES <= 80) desMove = 3;
   else desMove = 4.5;
-  const movimento = Math.max(1.5, baseMove + desMove + (char.armorMovePenalty || 0) + (char.moveBonus || 0));
+  const movimento = Math.max(1.5, baseMove + desMove + (char.armorMovePenalty || 0) + equip.armorMovePenalty + (char.moveBonus || 0));
 
   const forPlusTam = a.FOR + a.TAM;
   const tamForDamageBonus =
@@ -934,6 +1049,10 @@ export function calculateDerivedStats(char: CicatrizesCharacter) {
     scarTrigger,
     defesaBase,
     defesaTotal,
+    armorDefTotal,
+    shieldDefTotal,
+    rdTotal,
+    equipped: equip,
     iniciativa,
     movimento,
     forPlusTam,

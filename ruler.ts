@@ -53,6 +53,7 @@ import {
 const EXT_ID = "com.rosaalvesfabricio.cicatrizes";
 const TERRAIN_KEY = `${EXT_ID}/terrain`;
 const SETTINGS_KEY = `${EXT_ID}/ruler-state`;
+const ROUTES_KEY = `${EXT_ID}/ruler-saved-routes`;
 const PREVIEW_KEY = `${EXT_ID}/ruler-preview`;
 const TRAVEL_KEY = `${EXT_ID}/travel-state`;
 const POPOVER_ID = `${EXT_ID}/ruler-popover`;
@@ -128,6 +129,30 @@ export interface RulerPayload {
   caravanRoute?: RulerCaravanRoutePayload | null;
   /** Última mensagem da caravana (confirmações/erros) para o painel. */
   caravanNotice?: string;
+  /** Rotas nomeadas salvas na metadata da sala (v0.23.0). */
+  savedRoutes?: SavedRouteSummary[];
+  /** Rota atualmente aberta na régua (para retomada). */
+  activeRoute?: { id: string; name: string; pointCount: number } | null;
+  /** Última mensagem sobre rotas salvas/retomadas. */
+  routesNotice?: string;
+  updatedAt: number;
+}
+
+export interface SavedRouteSummary {
+  id: string;
+  name: string;
+  pointsCount: number;
+  distanceKm: number;
+  updatedAt: number;
+  active: boolean;
+}
+
+export interface SavedRoute {
+  id: string;
+  name: string;
+  points: Pt[];
+  distanceKm: number;
+  createdAt: number;
   updatedAt: number;
 }
 
@@ -1052,12 +1077,214 @@ function buildCaravanRoutePayload(
   };
 }
 
+let savedRoutesCache: { list: SavedRoute[]; at: number } | null = null;
+let activeRouteId = "";
+let routesNotice = "";
+let activeRouteSaveTimer: number | null = null;
+
+function cancelActiveRouteAutosave(): void {
+  if (activeRouteSaveTimer !== null) {
+    window.clearTimeout(activeRouteSaveTimer);
+    activeRouteSaveTimer = null;
+  }
+}
+
+/** Mantém a rota aberta sincronizada na metadata enquanto o usuário continua o traçado. */
+function scheduleActiveRouteSnapshot(): void {
+  if (!activeRouteId) return;
+  cancelActiveRouteAutosave();
+  activeRouteSaveTimer = window.setTimeout(() => {
+    activeRouteSaveTimer = null;
+    void updateActiveSavedRouteSnapshot();
+  }, 180);
+}
+
+function normalizeSavedRoutes(raw: unknown): SavedRoute[] {
+  if (!Array.isArray(raw)) return [];
+  const routes: SavedRoute[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const record = entry as Record<string, unknown>;
+    const pointsRaw = Array.isArray(record.points) ? record.points : [];
+    const points: Pt[] = [];
+    for (const point of pointsRaw) {
+      const p = point as { x?: unknown; y?: unknown } | null;
+      const x = Number(p?.x);
+      const y = Number(p?.y);
+      if (Number.isFinite(x) && Number.isFinite(y)) points.push({ x, y });
+    }
+    if (points.length < 2) continue;
+    const now = Date.now();
+    routes.push({
+      id: String(record.id || `route_${now}_${Math.random().toString(36).slice(2, 7)}`),
+      name: String(record.name || "Rota").trim().slice(0, 60) || "Rota",
+      points,
+      distanceKm: Math.max(0, Number(record.distanceKm) || 0),
+      createdAt: Number(record.createdAt) || now,
+      updatedAt: Number(record.updatedAt) || now
+    });
+  }
+  return routes;
+}
+
+async function readSavedRoutes(force = false): Promise<SavedRoute[]> {
+  if (!force && savedRoutesCache && Date.now() - savedRoutesCache.at < 2000) return savedRoutesCache.list;
+  let list: SavedRoute[] = [];
+  try {
+    const meta = await OBR.room.getMetadata();
+    list = normalizeSavedRoutes(meta[ROUTES_KEY]);
+  } catch {
+    list = savedRoutesCache?.list || [];
+  }
+  savedRoutesCache = { list, at: Date.now() };
+  return list;
+}
+
+function currentRoutePoints(): Pt[] {
+  if (!rulerMeasure || rulerMeasure.points.length < 2) return [];
+  return rulerMeasure.points.map(point => ({ x: point.x, y: point.y }));
+}
+
+function currentRouteDistanceKm(points: Pt[]): number {
+  try {
+    const live = liveRouteAnalysis(points);
+    if (live && Number.isFinite(live.distanceKm)) return live.distanceKm;
+  } catch { /* usa o último payload */ }
+  return lastRulerPayload?.hasMeasurement ? Number(lastRulerPayload.distanceKm) || 0 : 0;
+}
+
+async function saveActiveRoute(name: string): Promise<void> {
+  const points = currentRoutePoints();
+  if (points.length < 2) {
+    routesNotice = "Marque ao menos dois pontos na régua para salvar a rota.";
+    scheduleRulerRecompute(0);
+    return;
+  }
+  let stored: SavedRoute[] = [];
+  try {
+    const meta = await OBR.room.getMetadata();
+    stored = normalizeSavedRoutes(meta[ROUTES_KEY]);
+  } catch {
+    stored = savedRoutesCache?.list ? [...savedRoutesCache.list] : [];
+  }
+  const now = Date.now();
+  const cleanName = String(name || "").trim().slice(0, 60) || `Rota ${stored.length + 1}`;
+  const distanceKm = currentRouteDistanceKm(points);
+  const existingIndex = activeRouteId
+    ? stored.findIndex(route => route.id === activeRouteId)
+    : stored.findIndex(route => route.name.toLocaleLowerCase("pt-BR") === cleanName.toLocaleLowerCase("pt-BR"));
+  let saved: SavedRoute;
+  if (existingIndex >= 0) {
+    saved = { ...stored[existingIndex], name: cleanName, points, distanceKm, updatedAt: now };
+    stored[existingIndex] = saved;
+  } else {
+    saved = {
+      id: `route_${now}_${Math.random().toString(36).slice(2, 7)}`,
+      name: cleanName,
+      points,
+      distanceKm,
+      createdAt: now,
+      updatedAt: now
+    };
+    stored.push(saved);
+  }
+  try {
+    await OBR.room.setMetadata({ [ROUTES_KEY]: stored });
+  } catch {
+    routesNotice = "Não foi possível salvar a rota na metadata da sala.";
+    scheduleRulerRecompute(0);
+    return;
+  }
+  savedRoutesCache = { list: stored, at: Date.now() };
+  activeRouteId = saved.id;
+  const distanceLabel = distanceKm > 0 ? `, ${fmtDistanceSmart(distanceKm)}` : "";
+  routesNotice = `Rota "${cleanName}" salva (${points.length} ponto(s)${distanceLabel}).`;
+  scheduleRulerRecompute(0);
+}
+
+async function pauseActiveRoute(name: string): Promise<void> {
+  if (!rulerMeasure || rulerMeasure.points.length < 2) {
+    routesNotice = "Nada para parar: marque ao menos dois pontos na régua.";
+    scheduleRulerRecompute(0);
+    return;
+  }
+  const fallbackName = (() => {
+    if (name && name.trim()) return name.trim();
+    const list = savedRoutesCache?.list || [];
+    return list.find(route => route.id === activeRouteId)?.name || `Rota ${list.length + 1}`;
+  })();
+  // Fixa o traço no mapa e guarda os pontos para retomar depois.
+  await finalizeMeasurement(false);
+  await saveActiveRoute(fallbackName);
+  routesNotice = `Rota "${fallbackName}" parada e guardada. Use Retomar para continuar de onde parou.`;
+  scheduleRulerRecompute(0);
+}
+
+async function resumeSavedRoute(routeId: string): Promise<void> {
+  const routes = await readSavedRoutes(true);
+  const route = routes.find(entry => entry.id === routeId);
+  if (!route || route.points.length < 2) {
+    routesNotice = "Rota não encontrada para retomar.";
+    scheduleRulerRecompute(0);
+    return;
+  }
+  previewGeneration++;
+  stopPreviewInteraction();
+  persistedPreviewLineId = "";
+  previewRouteKey = newPreviewRouteKey();
+  rulerActive = true;
+  rulerMeasure = { points: route.points.map(point => ({ x: point.x, y: point.y })), measuring: true };
+  pointerWorld = null;
+  draggingMeasure = false;
+  activeRouteId = route.id;
+  routesNotice = `Rota "${route.name}" reaberta na régua com ${route.points.length} ponto(s). Clique no mapa para continuar dali.`;
+  try { await removePersistedPreviewItems(previewRouteKey); } catch { /* ignora */ }
+  const last = rulerMeasure.points[rulerMeasure.points.length - 1];
+  void syncMeasureButtons(last, true);
+  void ensurePreviewInteraction();
+  renderPreviewNow();
+  void runRulerRecompute();
+  void activateTravelMeasureMode();
+}
+
+async function deleteSavedRoute(routeId: string): Promise<void> {
+  let stored: SavedRoute[] = [];
+  try {
+    const meta = await OBR.room.getMetadata();
+    stored = normalizeSavedRoutes(meta[ROUTES_KEY]);
+  } catch {
+    routesNotice = "Não foi possível ler as rotas salvas.";
+    scheduleRulerRecompute(0);
+    return;
+  }
+  const target = stored.find(route => route.id === routeId);
+  if (!target) {
+    routesNotice = "Rota não encontrada.";
+    scheduleRulerRecompute(0);
+    return;
+  }
+  const next = stored.filter(route => route.id !== routeId);
+  try {
+    await OBR.room.setMetadata({ [ROUTES_KEY]: next });
+  } catch {
+    routesNotice = "Não foi possível excluir a rota da sala.";
+    scheduleRulerRecompute(0);
+    return;
+  }
+  savedRoutesCache = { list: next, at: Date.now() };
+  if (activeRouteId === routeId) activeRouteId = "";
+  routesNotice = `Rota "${target.name}" excluída.`;
+  scheduleRulerRecompute(0);
+}
+
 async function syncMeasureButtons(point: Pt, create = false): Promise<void> {
   if (!OBR.scene?.local) return;
   const keepId = keepButtonId();
   const cancelId = cancelButtonId();
-  const keepPos = { x: point.x - 45, y: point.y - 40 };
-  const cancelPos = { x: point.x + 45, y: point.y - 40 };
+  // Botões menores e ancorados no ponto inicial da rota (v0.23.0).
+  const anchor = rulerMeasure?.points?.[0] || point;
+  const keepPos = { x: anchor.x - 30, y: anchor.y - 28 };
+  const cancelPos = { x: anchor.x + 30, y: anchor.y - 28 };
   try {
     if (create || !keepButtonReady || !cancelButtonReady) {
       const keep = buildLabel()
@@ -1066,7 +1293,7 @@ async function syncMeasureButtons(point: Pt, create = false): Promise<void> {
         .layer("CONTROL")
         .position(keepPos)
         .plainText("✅")
-        .fontSize(30)
+        .fontSize(20)
         .pointerHeight(0)
         .pointerWidth(0)
         .build();
@@ -1076,7 +1303,7 @@ async function syncMeasureButtons(point: Pt, create = false): Promise<void> {
         .layer("CONTROL")
         .position(cancelPos)
         .plainText("🗑️")
-        .fontSize(30)
+        .fontSize(20)
         .pointerHeight(0)
         .pointerWidth(0)
         .build();
@@ -1464,6 +1691,8 @@ async function computeRulerPayload(): Promise<RulerPayload> {
   const travelRaw = meta[TRAVEL_KEY] as { trips?: TripLike[] } | undefined;
   const trips = Array.isArray(travelRaw?.trips) ? travelRaw!.trips! : [];
   const activeTrip = trips.find(trip => trip && trip.status !== "completed" && Number(trip.totalKm) > 0 && Number(trip.coveredKm) < Number(trip.totalKm)) || null;
+  const savedRoutes = await readSavedRoutes();
+  const activeSavedRoute = activeRouteId ? savedRoutes.find(route => route.id === activeRouteId) || null : null;
   const { list: caravanList, active: activeCaravan } = await resolveActiveCaravan(meta);
   const caravanPayload = buildCaravanPayload(caravanList, activeCaravan);
   const caravanRoutePayload = buildCaravanRoutePayload(caravanRouteState, activeCaravan, config, date, trips, isGM);
@@ -1516,6 +1745,18 @@ async function computeRulerPayload(): Promise<RulerPayload> {
     caravan: caravanPayload,
     caravanRoute: caravanRoutePayload,
     caravanNotice: lastCaravanNotice,
+    savedRoutes: savedRoutes.map(route => ({
+      id: route.id,
+      name: route.name,
+      pointsCount: route.points.length,
+      distanceKm: route.distanceKm,
+      updatedAt: route.updatedAt,
+      active: route.id === activeRouteId
+    })),
+    activeRoute: activeSavedRoute
+      ? { id: activeSavedRoute.id, name: activeSavedRoute.name, pointCount: activeSavedRoute.points.length }
+      : null,
+    routesNotice,
     updatedAt: Date.now()
   };
 
@@ -1941,6 +2182,8 @@ async function persistPreviewRouteNow(): Promise<void> {
 --------------------------------------------------------- */
 function startMeasurement(point: Vector2, free = false): void {
   rulerActive = true;
+  activeRouteId = "";
+  cancelActiveRouteAutosave();
   caravanRouteBuildSeq++;
   if (caravanRouteState) {
     caravanRouteState = null;
@@ -1982,6 +2225,8 @@ function addMeasurementPoint(point: Vector2, free = false): void {
   const index = pts.push(raw) - 1;
   const generation = previewGeneration;
   pointerWorld = null;
+  // Rota retomada/salva: guarda os novos pontos na metadata sem esperar o término.
+  scheduleActiveRouteSnapshot();
   void syncMeasureButtons(raw);
   renderPreviewNow();
   void snapPoint(raw, free).then(snapped => {
@@ -1992,6 +2237,7 @@ function addMeasurementPoint(point: Vector2, free = false): void {
       void syncMeasureButtons(snapped);
       renderPreviewNow();
     }
+    scheduleActiveRouteSnapshot();
     void runRulerRecompute();
   });
   void runRulerRecompute();
@@ -2000,14 +2246,31 @@ function addMeasurementPoint(point: Vector2, free = false): void {
 async function finalizeMeasurement(buildCaravanRoute: boolean): Promise<void> {
   if (!rulerMeasure || !rulerMeasure.measuring) return;
   if (rulerMeasure.points.length < 2) return;
+  cancelActiveRouteAutosave();
   rulerMeasure.measuring = false;
   pointerWorld = null;
   draggingMeasure = false;
   void removeMeasureButtons();
   // Fixa a rota no mapa imediatamente (sem esperar o recálculo do rótulo).
   await persistPreviewRouteNow();
+  await updateActiveSavedRouteSnapshot();
   void runRulerRecompute();
   if (buildCaravanRoute) void beginCaravanRoute();
+}
+
+async function updateActiveSavedRouteSnapshot(): Promise<void> {
+  if (!activeRouteId) return;
+  const points = currentRoutePoints();
+  if (points.length < 2) return;
+  try {
+    const meta = await OBR.room.getMetadata();
+    const stored = normalizeSavedRoutes(meta[ROUTES_KEY]);
+    const index = stored.findIndex(route => route.id === activeRouteId);
+    if (index < 0) return;
+    stored[index] = { ...stored[index], points, distanceKm: currentRouteDistanceKm(points), updatedAt: Date.now() };
+    await OBR.room.setMetadata({ [ROUTES_KEY]: stored });
+    savedRoutesCache = { list: stored, at: Date.now() };
+  } catch { /* rota salva permanece com a última versão persistida */ }
 }
 
 async function finishMeasurement(): Promise<void> {
@@ -2022,6 +2285,7 @@ async function undoMeasurementPoint(): Promise<void> {
     const last = rulerMeasure.points[rulerMeasure.points.length - 1];
     if (last) void syncMeasureButtons(last);
     renderPreviewNow();
+    scheduleActiveRouteSnapshot();
     await runRulerRecompute();
   } else {
     await clearMeasurement();
@@ -2032,6 +2296,9 @@ async function clearMeasurement(): Promise<void> {
   caravanRouteBuildSeq++;
   caravanRouteState = null;
   lastCaravanNotice = "";
+  activeRouteId = "";
+  routesNotice = "";
+  cancelActiveRouteAutosave();
   previewGeneration++;
   stopPreviewInteraction();
   rulerMeasure = null;
@@ -2358,7 +2625,7 @@ export function initTravelRuler(options: { register?: boolean } = {}): void {
         else void runRulerRecompute();
       });
       OBR.broadcast.onMessage(COMMAND_CHANNEL, (event) => {
-        const data = (event.data || {}) as { cmd?: string; tokenId?: string };
+        const data = (event.data || {}) as { cmd?: string; tokenId?: string; name?: string; routeId?: string };
         const cmd = data.cmd;
         if (cmd === "clear") void clearMeasurement();
         else if (cmd === "activate") void activateTravelMeasureMode();
@@ -2366,9 +2633,14 @@ export function initTravelRuler(options: { register?: boolean } = {}): void {
         else if (cmd === "confirm-caravan") void confirmCaravanLeg();
         else if (cmd === "cancel-caravan-route") void cancelCaravanRoute();
         else if (cmd === "set-caravan") void setActiveCaravan(typeof data.tokenId === "string" ? data.tokenId : "");
+        else if (cmd === "save-route") void saveActiveRoute(typeof data.name === "string" ? data.name : "");
+        else if (cmd === "pause-route") void pauseActiveRoute(typeof data.name === "string" ? data.name : "");
+        else if (cmd === "resume-route") void resumeSavedRoute(typeof data.routeId === "string" ? data.routeId : "");
+        else if (cmd === "delete-route") void deleteSavedRoute(typeof data.routeId === "string" ? data.routeId : "");
       });
       OBR.room.onMetadataChange(() => {
         caravanCache = null;
+        savedRoutesCache = null;
         if (lastRulerPayload || rulerMeasure || rulerPopoverWanted) scheduleRulerRecompute(90);
       });
       try {
@@ -2736,6 +3008,36 @@ function renderPanel(): void {
   }
   if (caravanNotice) caravanNotice.textContent = payload?.caravanNotice || "";
 
+  const routesBadge = byIdPanel("ruler-routes-badge");
+  const routesList = byIdPanel("ruler-routes-list");
+  const routesStatus = byIdPanel("ruler-routes-status");
+  const routesPause = byIdPanel<HTMLButtonElement>("ruler-route-pause");
+  const routesNameInput = byIdPanel<HTMLInputElement>("ruler-route-name");
+  const savedRoutes = payload?.savedRoutes || [];
+  if (routesBadge) routesBadge.textContent = String(savedRoutes.length);
+  if (routesPause) routesPause.hidden = !(payload?.measuring && (payload?.pointCount || 0) >= 2);
+  if (routesList) {
+    routesList.innerHTML = savedRoutes.length
+      ? savedRoutes.map(route => `<div class="ruler-route-row${route.active ? " is-active" : ""}" data-route-row="${panelEsc(route.id)}">
+          <div><strong>${panelEsc(route.name)}</strong><small>${route.pointsCount} ponto(s)${route.distanceKm > 0 ? ` · ${panelEsc(fmtDistanceSmart(route.distanceKm))}` : ""}${route.active ? " · aberta na régua" : ""}</small></div>
+          <div class="ruler-route-buttons">
+            <button type="button" class="ruler-mini-btn" data-resume-route="${panelEsc(route.id)}">Retomar</button>
+            <button type="button" class="ruler-mini-btn is-danger" data-delete-route="${panelEsc(route.id)}">Excluir</button>
+          </div>
+        </div>`).join("")
+      : `<p class="ruler-hint">Nenhuma rota salva ainda. Desenhe uma rota e clique em Salvar rota.</p>`;
+    routesList.querySelectorAll<HTMLElement>("[data-resume-route]").forEach(button => {
+      button.addEventListener("click", () => sendPanelCommand("resume-route", { routeId: button.dataset.resumeRoute || "" }));
+    });
+    routesList.querySelectorAll<HTMLElement>("[data-delete-route]").forEach(button => {
+      button.addEventListener("click", () => sendPanelCommand("delete-route", { routeId: button.dataset.deleteRoute || "" }));
+    });
+  }
+  if (routesStatus) routesStatus.textContent = payload?.routesNotice || "";
+  if (routesNameInput && !routesNameInput.value.trim() && payload?.activeRoute?.name && document.activeElement !== routesNameInput) {
+    routesNameInput.value = payload.activeRoute.name;
+  }
+
   const barsEl = byIdPanel("ruler-terrain-bars");
   if (barsEl && payload) {
     const km = payload.terrainKm;
@@ -2933,6 +3235,14 @@ export function initRulerWindow(): void {
     });
     byIdPanel("ruler-caravan-confirm")?.addEventListener("click", () => sendPanelCommand("confirm-caravan"));
     byIdPanel("ruler-caravan-cancel")?.addEventListener("click", () => sendPanelCommand("cancel-caravan-route"));
+
+    const routeNameInput = byIdPanel<HTMLInputElement>("ruler-route-name");
+    const sendSaveRoute = () => sendPanelCommand("save-route", { name: routeNameInput?.value || "" });
+    byIdPanel("ruler-route-save")?.addEventListener("click", sendSaveRoute);
+    routeNameInput?.addEventListener("keydown", (event) => {
+      if ((event as KeyboardEvent).key === "Enter") { event.preventDefault(); sendSaveRoute(); }
+    });
+    byIdPanel("ruler-route-pause")?.addEventListener("click", () => sendPanelCommand("pause-route", { name: routeNameInput?.value || "" }));
 
     byIdPanel<HTMLInputElement>("ruler-set-risks")?.addEventListener("change", (event) => {
       void savePanelSettings({ risksEnabled: (event.target as HTMLInputElement).checked });

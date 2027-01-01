@@ -1,6 +1,6 @@
 import { AttributeKey } from "./character";
 
-export type ItemKind = "Arma" | "Armadura" | "Escudo" | "Geral";
+export type ItemKind = "Arma" | "Armadura" | "Escudo" | "Geral" | "Notas";
 
 export const WEAPON_TRAITS_LIST: string[] = [
   "Leve",
@@ -4068,7 +4068,38 @@ export const ITEM_CATALOG: CatalogItem[] = [
   }),
   ...LEGACY_ITEM_CATALOG.filter((item) =>
     !getCatalogItemNameAliases(item.name).some((alias) => manualItemAliases.has(alias))
-  )
+  ),
+  // NOTAS (documentos escrevíveis/legíveis: cartas, livros, diários)
+  {
+    id: "it_nota_carta",
+    name: "Carta",
+    itemType: "Notas",
+    subcategory: "Documento • Carta",
+    price: "1 PP",
+    weight: "—",
+    charges: "—",
+    notes: "Documento escrito à mão. Pode ser lido, editado e entregue a outro personagem."
+  },
+  {
+    id: "it_nota_livro",
+    name: "Livro",
+    itemType: "Notas",
+    subcategory: "Documento • Livro",
+    price: "10 PO",
+    weight: "1,0 kg",
+    charges: "—",
+    notes: "Livro encadernado com páginas escrevíveis e legíveis."
+  },
+  {
+    id: "it_nota_diario",
+    name: "Diário de Viagem",
+    itemType: "Notas",
+    subcategory: "Documento • Diário",
+    price: "5 PO",
+    weight: "0,5 kg",
+    charges: "—",
+    notes: "Caderno de anotações do personagem."
+  }
 ];
 
 export const FEAT_CATALOG: CatalogFeat[] = [

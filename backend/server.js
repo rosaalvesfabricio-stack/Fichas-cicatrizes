@@ -719,6 +719,67 @@ app.post("/api/roll", async (req, res) => {
   res.status(202).json({ ok: true, queued: true, queueLength: discordRollQueue.length });
   void processDiscordRollQueue();
 });
+// Sincronização ao vivo de fichas por sala (v0.23.0).
+// Mantém somente conexões SSE em memória: sem persistência de dados de ficha
+// no servidor; o papel do backend é retransmitir edições entre dispositivos.
+const liveRooms = new Map();
+function normalizeLiveRoom(value) {
+  return String(value || "sala")
+    .replace(/[^a-zA-Z0-9_.:-]/g, "_")
+    .slice(0, 120) || "sala";
+}
+
+app.get("/api/live/:room/events", (req, res) => {
+  const room = normalizeLiveRoom(req.params.room);
+  res.set({
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "Cache-Control": "no-cache, no-transform",
+    "Connection": "keep-alive",
+    "X-Accel-Buffering": "no"
+  });
+  if (typeof res.flushHeaders === "function") res.flushHeaders();
+  res.write("event: ready\ndata: {\"ok\":true}\n\n");
+  let clients = liveRooms.get(room);
+  if (!clients) {
+    clients = new Set();
+    liveRooms.set(room, clients);
+  }
+  clients.add(res);
+  const keepAlive = setInterval(() => {
+    try { res.write(": ping\n\n"); } catch { /* conexão encerrada */ }
+  }, 25000);
+  req.on("close", () => {
+    clearInterval(keepAlive);
+    const roomClients = liveRooms.get(room);
+    if (roomClients) {
+      roomClients.delete(res);
+      if (!roomClients.size) liveRooms.delete(room);
+    }
+  });
+});
+
+app.post("/api/live/:room/publish", (req, res) => {
+  const room = normalizeLiveRoom(req.params.room);
+  const body = req.body;
+  if (!body || typeof body !== "object" || Array.isArray(body)
+    || (typeof body.tokenId !== "string" && typeof body.memberId !== "string")
+    || typeof body.timestamp !== "number" || !body.sheet || typeof body.sheet !== "object") {
+    return res.status(400).json({ error: "Mensagem de sincronização inválida." });
+  }
+  const message = JSON.stringify(body);
+  const clients = liveRooms.get(room);
+  let delivered = 0;
+  if (clients) {
+    for (const client of clients) {
+      try {
+        client.write("data: " + message + "\n\n");
+        delivered += 1;
+      } catch { /* conexão encerrada */ }
+    }
+  }
+  res.status(202).json({ ok: true, delivered });
+});
+
 await loadDiscordQueue();
 app.listen(PORT, () => {
   console.log("Servidor Cicatrizes rodando na porta " + PORT);

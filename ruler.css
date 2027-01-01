@@ -598,3 +598,15 @@ body { min-height: 100vh; }
 .ruler-caravan-body .ruler-hint { margin: 0; }
 #ruler-caravan-notice { margin-top: 6px; }
 #ruler-caravan-notice:empty { display: none; }
+
+/* Rotas persistentes (v0.23.0) */
+.ruler-route-save-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.ruler-route-save-row input { flex: 1; min-width: 150px; padding: 7px 9px; border-radius: 8px; border: 1px solid rgba(212, 160, 80, 0.35); background: rgba(0,0,0,0.28); color: #f3e6d0; font: inherit; font-size: 0.78rem; }
+.ruler-route-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.ruler-routes-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.ruler-route-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 9px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.03); }
+.ruler-route-row.is-active { border-color: rgba(247, 215, 116, 0.6); background: rgba(247, 215, 116, 0.1); }
+.ruler-route-row > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ruler-route-row strong { font-size: 0.8rem; overflow-wrap: anywhere; }
+.ruler-route-row small { font-size: 0.68rem; color: #cbbba3; }
+.ruler-route-buttons { display: flex; gap: 6px; flex: 0 0 auto; }
