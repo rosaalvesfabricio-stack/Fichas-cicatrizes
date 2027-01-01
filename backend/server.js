@@ -263,9 +263,97 @@ app.use("/api/group-backup", (req, res, next) => {
   if (groupBackupBuckets.size > 2000) for (const [key, value] of groupBackupBuckets) if (now > value.resetAt) groupBackupBuckets.delete(key);
   next();
 });
+const groupMemberBackupBuckets = new Map();
+app.use("/api/group-member-backup", (req, res, next) => {
+  const now = Date.now(); const ip = req.ip || req.socket.remoteAddress || "unknown";
+  const bucket = groupMemberBackupBuckets.get(ip) || { count: 0, resetAt: now + 60000 };
+  if (now > bucket.resetAt) { bucket.count = 0; bucket.resetAt = now + 60000; }
+  bucket.count += 1; groupMemberBackupBuckets.set(ip, bucket);
+  if (bucket.count > 20) return res.status(429).json({ error: "Muitos backups em pouco tempo. Aguarde um minuto." });
+  if (groupMemberBackupBuckets.size > 2000) for (const [key, value] of groupMemberBackupBuckets) if (now > value.resetAt) groupMemberBackupBuckets.delete(key);
+  next();
+});
 function safeGroupPathPart(value, fallback) {
   const normalized = String(value || fallback).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 55);
   return normalized || fallback;
+}
+const GROUP_MEMBER_FILE_PATTERN = /^backups\/grupos\/[a-z0-9_-]+\/personagens\/[a-z0-9_.-]+\.json$/;
+function isValidGroupMemberPayload(member) {
+  return Boolean(member && typeof member === "object" && safeSheetBackupId(member.memberId) && member.token && typeof member.token === "object" && member.sheet && typeof member.sheet === "object" && member.sheet.name);
+}
+function buildGroupMemberFilePath(root, member) {
+  const characterSlug = safeGroupPathPart(member.characterName || member.sheet?.name || member.tokenName, "personagem");
+  const playerSlug = safeGroupPathPart(member.playerName || "sem-jogador", "sem-jogador");
+  return root + "/personagens/" + characterSlug + "-" + playerSlug + "-" + safeSheetBackupId(member.memberId) + ".json";
+}
+function buildGroupMemberDocument(member, groupId, groupName) {
+  return {
+    schemaVersion: 1,
+    groupId,
+    groupName: cleanText(groupName, "Grupo", 100),
+    memberId: member.memberId,
+    tokenId: cleanText(member.tokenId, "", 100),
+    tokenName: cleanText(member.tokenName, "Personagem", 120),
+    playerName: cleanText(member.playerName, "Sem jogador", 100),
+    characterName: cleanText(member.characterName || member.sheet.name, "Personagem", 120),
+    characterType: cleanText(member.characterType, "UNKNOWN", 30),
+    savedAt: new Date().toISOString(),
+    sheet: member.sheet,
+    token: member.token
+  };
+}
+function buildGroupMemberIndexEntry(member, filePath, document) {
+  return { memberId: member.memberId, characterName: document.characterName, playerName: document.playerName, tokenName: document.tokenName, characterType: document.characterType, file: filePath };
+}
+async function readGithubJsonFile(api, headers, path, ref) {
+  const response = await fetch(api + "/contents/" + path.split("/").map(encodeURIComponent).join("/") + "?ref=" + encodeURIComponent(ref), { headers });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("Não foi possível ler " + path + " do GitHub.");
+  const file = await response.json();
+  if (!file.content || file.encoding !== "base64") throw new Error("Conteúdo inválido em " + path);
+  try {
+    return JSON.parse(Buffer.from(file.content, "base64").toString("utf8"));
+  } catch {
+    throw new Error("JSON inválido em " + path);
+  }
+}
+/**
+ * Cria um commit com os arquivos informados, tentando novamente quando a
+ * branch muda entre a leitura da árvore e o PATCH da referência (corridas
+ * entre o Mestre e jogadores salvando quase ao mesmo tempo).
+ */
+async function commitGithubEntries(buildEntries, message, maxAttempts = 3) {
+  const api = "https://api.github.com/repos/" + GITHUB_REPOSITORY;
+  const branch = process.env.GITHUB_BRANCH || "main";
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const headers = githubHeaders();
+    const refResponse = await fetch(api + "/git/ref/heads/" + encodeURIComponent(branch), { headers });
+    if (!refResponse.ok) return { ok: false, status: 502, error: "Não foi possível localizar a branch de backup no GitHub." };
+    const refData = await refResponse.json();
+    const parentSha = refData.object.sha;
+    const commitResponse = await fetch(api + "/git/commits/" + parentSha, { headers });
+    if (!commitResponse.ok) return { ok: false, status: 502, error: "Não foi possível ler a árvore atual do GitHub." };
+    const parentCommit = await commitResponse.json();
+    const entries = await buildEntries({ api, headers, branch, parentSha });
+    const treeEntries = [];
+    for (const entry of entries) {
+      const blobResponse = await fetch(api + "/git/blobs", { method: "POST", headers, body: JSON.stringify({ content: entry.content, encoding: "utf-8" }) });
+      if (!blobResponse.ok) return { ok: false, status: 502, error: "Falha ao preparar o arquivo " + entry.path + " no GitHub." };
+      const blob = await blobResponse.json();
+      treeEntries.push({ path: entry.path, mode: "100644", type: "blob", sha: blob.sha });
+    }
+    const treeResponse = await fetch(api + "/git/trees", { method: "POST", headers, body: JSON.stringify({ base_tree: parentCommit.tree.sha, tree: treeEntries }) });
+    if (!treeResponse.ok) return { ok: false, status: 502, error: "Falha ao montar os arquivos do backup no GitHub." };
+    const tree = await treeResponse.json();
+    const newCommitResponse = await fetch(api + "/git/commits", { method: "POST", headers, body: JSON.stringify({ message, tree: tree.sha, parents: [parentSha] }) });
+    if (!newCommitResponse.ok) return { ok: false, status: 502, error: "Falha ao criar o commit do backup." };
+    const newCommit = await newCommitResponse.json();
+    const updateRef = await fetch(api + "/git/refs/heads/" + encodeURIComponent(branch), { method: "PATCH", headers, body: JSON.stringify({ sha: newCommit.sha, force: false }) });
+    if (updateRef.ok) return { ok: true, commit: newCommit.sha, branch, files: entries.length };
+    if (attempt >= maxAttempts) return { ok: false, status: 409, error: "A branch do GitHub mudou durante o backup. Salve novamente para tentar outra vez." };
+    await new Promise((resolve) => setTimeout(resolve, 180 * attempt + Math.floor(Math.random() * 220)));
+  }
+  return { ok: false, status: 409, error: "A branch do GitHub mudou durante o backup. Salve novamente para tentar outra vez." };
 }
 app.get("/api/group-backups", async (_req, res) => {
   if (!GITHUB_TOKEN) return res.status(503).json({ error: "Consulta de grupos do GitHub indisponível. Configure GITHUB_TOKEN no Render." });
@@ -325,43 +413,110 @@ app.post("/api/group-backup", async (req, res) => {
   const groupId = safeSheetBackupId(group.id);
   if (!groupId || !String(group.name || "").trim() || !Array.isArray(members) || members.length < 1 || members.length > 50) return res.status(400).json({ error: "Grupo inválido. Informe nome e de 1 a 50 personagens." });
   if (Buffer.byteLength(JSON.stringify(body), "utf8") > 7 * 1024 * 1024) return res.status(413).json({ error: "O grupo ultrapassa o limite de 7 MB para backup. Reduza imagens incorporadas aos dados." });
-  for (const member of members) if (!safeSheetBackupId(member.memberId) || !member.token || typeof member.token !== "object" || !member.sheet || typeof member.sheet !== "object" || !member.sheet.name) return res.status(400).json({ error: "Um integrante do grupo está sem ficha, nome ou identificador válido." });
+  for (const member of members) if (!isValidGroupMemberPayload(member)) return res.status(400).json({ error: "Um integrante do grupo está sem ficha, nome ou identificador válido." });
   try {
     const root = "backups/grupos/" + safeGroupPathPart(group.name, "grupo") + "-" + groupId;
     const entries = []; const memberIndex = [];
     for (const member of members) {
-      const characterSlug = safeGroupPathPart(member.characterName || member.tokenName, "personagem");
-      const playerSlug = safeGroupPathPart(member.playerName || "sem-jogador", "sem-jogador");
-      const filePath = root + "/personagens/" + characterSlug + "-" + playerSlug + "-" + safeSheetBackupId(member.memberId) + ".json";
-      const document = { schemaVersion: 1, groupId, groupName: cleanText(group.name, "Grupo", 100), memberId: member.memberId, tokenId: cleanText(member.tokenId, "", 100), tokenName: cleanText(member.tokenName, "Personagem", 120), playerName: cleanText(member.playerName, "Sem jogador", 100), characterName: cleanText(member.characterName || member.sheet.name, "Personagem", 120), characterType: cleanText(member.characterType, "UNKNOWN", 30), savedAt: new Date().toISOString(), sheet: member.sheet, token: member.token };
+      const filePath = buildGroupMemberFilePath(root, member);
+      const document = buildGroupMemberDocument(member, groupId, group.name);
       entries.push({ path: filePath, content: JSON.stringify(document, null, 2) });
-      memberIndex.push({ memberId: member.memberId, characterName: document.characterName, playerName: document.playerName, tokenName: document.tokenName, characterType: document.characterType, file: filePath });
+      memberIndex.push(buildGroupMemberIndexEntry(member, filePath, document));
     }
     const manifestPath = root + "/grupo.json";
     const manifest = { schemaVersion: 1, source: "Backup automático de grupo — Cicatrizes", group: { id: groupId, name: cleanText(group.name, "Grupo", 100), createdAt: group.createdAt || null, updatedAt: group.updatedAt || null }, memberCount: memberIndex.length, members: memberIndex, savedAt: new Date().toISOString() };
     entries.push({ path: manifestPath, content: JSON.stringify(manifest, null, 2) });
-    const api = "https://api.github.com/repos/" + GITHUB_REPOSITORY; const branch = process.env.GITHUB_BRANCH || "main";
-    const refResponse = await fetch(api + "/git/ref/heads/" + encodeURIComponent(branch), { headers: githubHeaders() });
-    if (!refResponse.ok) return res.status(502).json({ error: "Não foi possível localizar a branch de backup no GitHub." });
-    const refData = await refResponse.json(); const parentSha = refData.object.sha;
-    const commitResponse = await fetch(api + "/git/commits/" + parentSha, { headers: githubHeaders() });
-    if (!commitResponse.ok) return res.status(502).json({ error: "Não foi possível ler a árvore atual do GitHub." });
-    const parentCommit = await commitResponse.json(); const treeEntries = [];
-    for (const entry of entries) {
-      const blobResponse = await fetch(api + "/git/blobs", { method: "POST", headers: githubHeaders(), body: JSON.stringify({ content: entry.content, encoding: "utf-8" }) });
-      if (!blobResponse.ok) return res.status(502).json({ error: "Falha ao preparar o arquivo " + entry.path + " no GitHub." });
-      const blob = await blobResponse.json(); treeEntries.push({ path: entry.path, mode: "100644", type: "blob", sha: blob.sha });
-    }
-    const treeResponse = await fetch(api + "/git/trees", { method: "POST", headers: githubHeaders(), body: JSON.stringify({ base_tree: parentCommit.tree.sha, tree: treeEntries }) });
-    if (!treeResponse.ok) return res.status(502).json({ error: "Falha ao montar os arquivos do grupo no GitHub." });
-    const tree = await treeResponse.json();
-    const newCommitResponse = await fetch(api + "/git/commits", { method: "POST", headers: githubHeaders(), body: JSON.stringify({ message: "Backup do grupo " + cleanText(group.name, "Grupo", 100) + " (" + members.length + " integrantes)", tree: tree.sha, parents: [parentSha] }) });
-    if (!newCommitResponse.ok) return res.status(502).json({ error: "Falha ao criar o commit do backup do grupo." });
-    const newCommit = await newCommitResponse.json();
-    const updateRef = await fetch(api + "/git/refs/heads/" + encodeURIComponent(branch), { method: "PATCH", headers: githubHeaders(), body: JSON.stringify({ sha: newCommit.sha, force: false }) });
-    if (!updateRef.ok) return res.status(409).json({ error: "A branch do GitHub mudou durante o backup. Salve novamente para tentar outra vez." });
-    return res.json({ ok: true, path: manifestPath, files: entries.length, commit: newCommit.sha, url: "https://github.com/" + GITHUB_REPOSITORY + "/blob/" + branch + "/" + manifestPath });
+    const result = await commitGithubEntries(() => entries, "Backup do grupo " + cleanText(group.name, "Grupo", 100) + " (" + members.length + " integrantes)");
+    if (!result.ok) return res.status(result.status || 502).json({ error: result.error || "Falha ao gravar o grupo no GitHub." });
+    return res.json({ ok: true, path: manifestPath, files: entries.length, commit: result.commit, url: "https://github.com/" + GITHUB_REPOSITORY + "/blob/" + result.branch + "/" + manifestPath });
   } catch (error) { console.error("[Cicatrizes] Erro no backup de grupo:", error); return res.status(502).json({ error: "Falha ao gravar o grupo no GitHub." }); }
+});
+/**
+ * Atualização incremental de um único integrante do grupo (jogador sem token).
+ * Lê o manifesto atual no GitHub, faz merge apenas daquele memberId e grava o
+ * arquivo do integrante + manifesto no mesmo commit. Se o manifesto ainda não
+ * existir, monta o backup inicial do grupo com base em fallbackMembers.
+ */
+app.post("/api/group-member-backup", async (req, res) => {
+  if (!GITHUB_TOKEN) return res.status(503).json({ error: "Backup do GitHub não configurado. Configure GITHUB_TOKEN no Render." });
+  const body = req.body || {}; const group = body.group || {}; const member = body.member;
+  const fallbackMembers = Array.isArray(body.fallbackMembers) ? body.fallbackMembers : [];
+  const groupId = safeSheetBackupId(group.id);
+  if (!groupId || !String(group.name || "").trim() || !isValidGroupMemberPayload(member)) {
+    return res.status(400).json({ error: "Grupo ou integrante inválido para backup." });
+  }
+  if (fallbackMembers.length > 50) return res.status(400).json({ error: "O grupo informou integrantes demais para o backup." });
+  for (const entry of fallbackMembers) {
+    if (!isValidGroupMemberPayload(entry)) return res.status(400).json({ error: "Um integrante de apoio do grupo está sem ficha, nome ou identificador válido." });
+  }
+  if (Buffer.byteLength(JSON.stringify(body), "utf8") > 7 * 1024 * 1024) return res.status(413).json({ error: "O grupo ultrapassa o limite de 7 MB para backup. Reduza imagens incorporadas aos dados." });
+  try {
+    const root = "backups/grupos/" + safeGroupPathPart(group.name, "grupo") + "-" + groupId;
+    const manifestPath = root + "/grupo.json";
+    let manifestMissing = false;
+    const result = await commitGithubEntries(async ({ api, headers, parentSha }) => {
+      manifestMissing = false;
+      const existing = await readGithubJsonFile(api, headers, manifestPath, parentSha);
+      const entries = [];
+      let manifest;
+      let existingMemberRef = null;
+      if (existing && typeof existing === "object") {
+        manifest = existing;
+        manifest.schemaVersion = 1;
+        manifest.group = {
+          ...(manifest.group && typeof manifest.group === "object" ? manifest.group : {}),
+          id: groupId,
+          name: cleanText(group.name || manifest.group?.name, "Grupo", 100),
+          createdAt: group.createdAt || manifest.group?.createdAt || null,
+          updatedAt: group.updatedAt || Date.now()
+        };
+        manifest.members = Array.isArray(manifest.members) ? manifest.members : [];
+        existingMemberRef = manifest.members.find((ref) => String(ref?.memberId) === String(member.memberId)) || null;
+      } else {
+        manifestMissing = true;
+        if (!fallbackMembers.length) {
+          throw Object.assign(new Error("O backup do grupo ainda não existe no GitHub e o Mestre não enviou os demais integrantes."), { status: 404 });
+        }
+        manifest = {
+          schemaVersion: 1,
+          source: "Backup automático de grupo — Cicatrizes",
+          group: { id: groupId, name: cleanText(group.name, "Grupo", 100), createdAt: group.createdAt || null, updatedAt: group.updatedAt || Date.now() },
+          members: []
+        };
+        const others = fallbackMembers.filter((entry) => String(entry.memberId) !== String(member.memberId));
+        const allMembers = [...others, member];
+        for (const entry of allMembers) {
+          const filePath = buildGroupMemberFilePath(root, entry);
+          const document = buildGroupMemberDocument(entry, groupId, manifest.group.name);
+          entries.push({ path: filePath, content: JSON.stringify(document, null, 2) });
+          manifest.members.push(buildGroupMemberIndexEntry(entry, filePath, document));
+        }
+      }
+      if (!manifestMissing) {
+        const filePath = existingMemberRef && GROUP_MEMBER_FILE_PATTERN.test(String(existingMemberRef.file || ""))
+          ? String(existingMemberRef.file)
+          : buildGroupMemberFilePath(root, member);
+        const document = buildGroupMemberDocument(member, groupId, manifest.group.name);
+        entries.push({ path: filePath, content: JSON.stringify(document, null, 2) });
+        const indexEntry = buildGroupMemberIndexEntry(member, filePath, document);
+        if (existingMemberRef) Object.assign(existingMemberRef, indexEntry);
+        else manifest.members.push(indexEntry);
+      }
+      manifest.memberCount = manifest.members.length;
+      manifest.savedAt = new Date().toISOString();
+      entries.push({ path: manifestPath, content: JSON.stringify(manifest, null, 2) });
+      return entries;
+    }, "Backup do grupo " + cleanText(group.name, "Grupo", 100) + " — atualizar " + cleanText(member.characterName || member.sheet?.name, "Personagem", 120));
+    if (!result.ok) {
+      if (result.status === 404) return res.status(404).json({ error: "O backup do grupo ainda não existe no GitHub. Peça ao Mestre para salvar o grupo uma vez." });
+      return res.status(result.status || 502).json({ error: result.error || "Falha ao atualizar o integrante no GitHub." });
+    }
+    return res.json({ ok: true, path: manifestPath, created: manifestMissing, files: result.files, commit: result.commit, url: "https://github.com/" + GITHUB_REPOSITORY + "/blob/" + result.branch + "/" + manifestPath });
+  } catch (error) {
+    if (error && error.status === 404) return res.status(404).json({ error: error.message });
+    console.error("[Cicatrizes] Erro no backup incremental de integrante:", error);
+    return res.status(502).json({ error: "Falha ao atualizar o integrante do grupo no GitHub." });
+  }
 });
 app.get("/api/sheet-backup/:memberId", async (req, res) => {
   if (!GITHUB_TOKEN) return res.status(503).json({ error: "Consulta do GitHub não configurada. Configure GITHUB_TOKEN no Render." });

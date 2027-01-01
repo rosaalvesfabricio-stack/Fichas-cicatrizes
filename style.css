@@ -5611,3 +5611,826 @@ body.force-mobile .app-shell .mobile-menu-toggle {
     justify-content: center;
   }
 }
+
+/* =========================================================
+   v0.16.0 — GUIAS DE MAGIA, ASSISTENTE ARCANO E PACTOS
+   ========================================================= */
+
+.app-shell .btn-mini {
+  min-height: 30px;
+  padding: 5px 10px;
+  font-size: 0.7rem;
+}
+
+/* ---------- Guias de magia (abas e assistente de criação) ---------- */
+.app-shell .magic-guide-panel {
+  margin-top: 10px;
+  border: 1px solid color-mix(in srgb, var(--gold-bright) 35%, var(--border-subtle));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg-input) 70%, transparent);
+  overflow: hidden;
+}
+
+.app-shell .magic-guide-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.app-shell .magic-guide-summary::-webkit-details-marker { display: none; }
+.app-shell .magic-guide-summary:hover { background: color-mix(in srgb, var(--gold-bright) 8%, transparent); }
+
+.app-shell .magic-guide-summary-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  border: 1px solid var(--border-gold);
+  background: color-mix(in srgb, var(--gold-bright) 12%, var(--bg-card));
+  color: var(--gold-bright);
+  font-size: 1rem;
+}
+
+.app-shell .magic-guide-summary-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.app-shell .magic-guide-summary-copy strong {
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  color: var(--gold-bright);
+}
+
+.app-shell .magic-guide-summary-copy small {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.app-shell .magic-guide-summary-toggle {
+  flex: 0 0 auto;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--gold-muted);
+  white-space: nowrap;
+}
+
+.app-shell .magic-guide-panel[open] .magic-guide-summary-toggle { color: var(--text-muted); }
+.app-shell .magic-guide-panel[open] .magic-guide-summary-toggle::after { content: " (recolher)"; }
+
+.app-shell .magic-guide-body {
+  padding: 0 12px 12px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.app-shell .magic-guide-content { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+
+.app-shell .guide-unlocked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.app-shell .guide-unlocked-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--val-green) 45%, var(--border-subtle));
+  background: color-mix(in srgb, var(--val-green) 12%, transparent);
+  color: var(--val-green);
+  font-weight: 700;
+  font-size: 0.7rem;
+}
+
+.app-shell .guide-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.app-shell .guide-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-card);
+}
+
+.app-shell .guide-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-shell .guide-card-head h4 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  letter-spacing: 0.05em;
+  color: var(--gold-muted);
+  text-transform: uppercase;
+}
+
+.app-shell .guide-card-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--gold-bright) 10%, var(--bg-input));
+  font-size: 0.85rem;
+}
+
+.app-shell .guide-card-body {
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-main);
+}
+
+.app-shell .guide-card-body p { margin: 0 0 6px; }
+.app-shell .guide-card-body p:last-child { margin-bottom: 0; }
+
+.app-shell .guide-list,
+.app-shell .guide-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.app-shell .guide-steps { padding-left: 20px; }
+.app-shell .guide-steps li::marker { color: var(--gold-bright); font-weight: 700; }
+
+.app-shell .guide-formula-grid,
+.app-shell .guide-entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.app-shell .guide-formula-chip,
+.app-shell .guide-entity-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-input);
+  font-size: 0.72rem;
+}
+
+.app-shell .guide-formula-chip strong,
+.app-shell .guide-entity-card strong { color: var(--gold-bright); font-size: 0.72rem; }
+.app-shell .guide-formula-chip span,
+.app-shell .guide-entity-card span { color: var(--text-muted); }
+.app-shell .guide-examples { font-size: 0.74rem; color: var(--text-muted); }
+.app-shell .guide-note {
+  margin: 6px 0 0;
+  padding: 7px 9px;
+  border-left: 3px solid var(--gold-bright);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--gold-bright) 8%, transparent);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+/* Guias dentro do assistente de criação */
+.app-shell .wizard-guide-hint {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--gold-bright) 45%, var(--border-subtle));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--gold-bright) 8%, transparent);
+  font-size: 0.78rem;
+  color: var(--text-main);
+}
+
+.app-shell .wizard-guide-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+
+.app-shell .wizard-guide-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-shell .wizard-guide-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  border: 1px solid var(--border-gold);
+  background: color-mix(in srgb, var(--gold-bright) 12%, var(--bg-input));
+  color: var(--gold-bright);
+  font-size: 1.05rem;
+}
+
+.app-shell .wizard-guide-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  color: var(--gold-bright);
+  letter-spacing: 0.04em;
+}
+
+.app-shell .wizard-guide-head .muted-desc { margin: 2px 0 0; }
+.app-shell .wizard-guide-block .magic-guide-content { margin-top: 0; }
+
+/* ---------- Assistente de fórmula arcana ---------- */
+.app-shell .arcane-wizard-card {
+  max-width: 840px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.app-shell .arcane-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+}
+
+.app-shell .arcane-comp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+
+.app-shell .arcane-comp-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--bg-input);
+}
+
+.app-shell .arcane-comp-card.is-active {
+  border-color: var(--gold-bright);
+  background: color-mix(in srgb, var(--gold-bright) 12%, var(--bg-input));
+}
+
+.app-shell .arcane-comp-name {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-shell .arcane-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.app-shell .arcane-step-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background: var(--button-dark);
+  color: var(--gold-bright);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.app-shell .arcane-step-btn:hover:not(:disabled) { border-color: var(--gold-bright); }
+.app-shell .arcane-step-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.app-shell .arcane-step-count {
+  min-width: 18px;
+  text-align: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+}
+
+.app-shell .arcane-custom-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.app-shell .arcane-custom-row input { flex: 1 1 180px; }
+
+.app-shell .arcane-review-card {
+  border: 1px solid color-mix(in srgb, var(--gold-bright) 40%, var(--border-subtle));
+  border-radius: 12px;
+  background: var(--bg-card);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.app-shell .arcane-review-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-shell .arcane-review-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  border: 1px solid var(--border-gold);
+  background: color-mix(in srgb, var(--gold-bright) 12%, var(--bg-input));
+  color: var(--gold-bright);
+  font-size: 1.05rem;
+}
+
+.app-shell .arcane-review-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  color: var(--gold-bright);
+}
+
+.app-shell .arcane-review-head .muted-desc { margin: 2px 0 0; }
+
+.app-shell .arcane-preview-formula {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px dashed var(--border-gold);
+  background: var(--bg-input);
+  font-size: 0.78rem;
+  color: var(--text-main);
+}
+
+.app-shell .arcane-review-grid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px;
+}
+
+.app-shell .arcane-review-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-input);
+}
+
+.app-shell .arcane-review-row dt {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--gold-muted);
+}
+
+.app-shell .arcane-review-row dd {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-main);
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+/* ---------- Aba Pactos reorganizada ---------- */
+.app-shell .pact-header-card { display: flex; flex-direction: column; gap: 8px; }
+
+.app-shell .pact-kpi-row,
+.app-shell .pact-patron-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.app-shell .pact-kpi {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--bg-input);
+  min-width: 94px;
+}
+
+.app-shell .pact-kpi small {
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gold-muted);
+}
+
+.app-shell .pact-kpi strong {
+  font-size: 0.82rem;
+  color: var(--gold-bright);
+}
+
+.app-shell .pact-kpi-hint { opacity: 0.85; }
+
+.app-shell .pact-section-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.app-shell .pact-section-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.76rem;
+  cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+
+.app-shell .pact-section-tab:hover { border-color: var(--gold-bright); color: var(--gold-bright); }
+.app-shell .pact-section-tab.active {
+  border-color: var(--gold-bright);
+  background: color-mix(in srgb, var(--gold-bright) 14%, var(--bg-input));
+  color: var(--gold-bright);
+}
+
+.app-shell .pact-section-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-card) 90%, transparent);
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.app-shell .pact-section-panel { display: flex; flex-direction: column; gap: 10px; }
+
+.app-shell .pact-patrons-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.app-shell .pact-patron-group { display: flex; flex-direction: column; gap: 8px; }
+
+.app-shell .pact-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+}
+
+.app-shell .pact-group-head .section-title { margin: 0; }
+
+.app-shell .pact-group-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--gold-muted);
+}
+
+.app-shell .pact-patron-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  background: var(--bg-card);
+}
+
+.app-shell .pact-patron-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.app-shell .pact-patron-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.app-shell .pact-patron-sigil {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  border: 1px solid var(--border-gold);
+  background: color-mix(in srgb, var(--gold-bright) 10%, var(--bg-input));
+  font-size: 1rem;
+}
+
+.app-shell .pact-patron-title h3 { margin: 0; overflow-wrap: anywhere; }
+.app-shell .pact-patron-title .section-sub { margin: 2px 0 0; }
+
+.app-shell .pact-patron-identity,
+.app-shell .pact-patron-details,
+.app-shell .pact-catalog-details,
+.app-shell .pact-raw-details {
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-input);
+  overflow: hidden;
+}
+
+.app-shell .pact-patron-identity > summary,
+.app-shell .pact-patron-details > summary,
+.app-shell .pact-raw-details > summary {
+  padding: 8px 10px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--gold-muted);
+  user-select: none;
+}
+
+.app-shell .pact-patron-identity > summary::-webkit-details-marker,
+.app-shell .pact-patron-details > summary::-webkit-details-marker,
+.app-shell .pact-raw-details > summary::-webkit-details-marker,
+.app-shell .pact-catalog-details > summary::-webkit-details-marker { display: none; }
+
+.app-shell .pact-patron-identity > summary::before,
+.app-shell .pact-patron-details > summary::before,
+.app-shell .pact-raw-details > summary::before { content: "▸ "; color: var(--gold-bright); }
+
+.app-shell .pact-patron-identity[open] > summary::before,
+.app-shell .pact-patron-details[open] > summary::before,
+.app-shell .pact-raw-details[open] > summary::before { content: "▾ "; }
+
+.app-shell .pact-patron-identity > summary:hover,
+.app-shell .pact-patron-details > summary:hover,
+.app-shell .pact-raw-details > summary:hover { background: color-mix(in srgb, var(--gold-bright) 7%, transparent); color: var(--gold-bright); }
+
+.app-shell .pact-patron-identity > .grid-3,
+.app-shell .pact-patron-details > .grid-2,
+.app-shell .pact-raw-details > .field-group,
+.app-shell .pact-raw-details > .field-group + .field-group { padding: 0 10px 10px; }
+
+.app-shell .pact-patron-identity > .grid-3,
+.app-shell .pact-patron-details > .grid-2 { padding-top: 8px; }
+
+.app-shell .pact-catalog-details > summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+  user-select: none;
+}
+
+.app-shell .pact-catalog-details > summary small { font-weight: 400; color: var(--text-muted); font-size: 0.7rem; }
+.app-shell .pact-catalog-details > summary:hover { background: color-mix(in srgb, var(--gold-bright) 7%, transparent); }
+.app-shell .pact-catalog-body { padding: 0 10px 10px; }
+
+.app-shell .pact-rituals-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.app-shell .pact-rituals-head .section-title { margin: 0; }
+.app-shell .pact-rituals-head .section-sub { margin: 2px 0 0; }
+
+.app-shell .pact-ritual-list { display: flex; flex-direction: column; gap: 8px; }
+
+.app-shell .pact-ritual-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--bg-input);
+}
+
+.app-shell .pact-ritual-card.is-inactive { opacity: 0.72; }
+
+.app-shell .pact-ritual-head { display: flex; flex-direction: column; gap: 6px; }
+
+.app-shell .pact-ritual-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.app-shell .pact-ritual-name {
+  flex: 1 1 180px;
+  min-width: 0;
+  font-weight: 700;
+  color: var(--gold-bright);
+}
+
+.app-shell .pact-active-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.app-shell .pact-chip-row { display: flex; flex-wrap: wrap; gap: 5px; }
+
+.app-shell .pact-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--bg-card);
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.app-shell .pact-chip-category { border-color: var(--border-gold); color: var(--gold-bright); }
+.app-shell .pact-chip-ok { border-color: color-mix(in srgb, var(--val-green) 45%, var(--border-subtle)); color: var(--val-green); }
+.app-shell .pact-chip-danger { border-color: color-mix(in srgb, var(--val-red) 55%, var(--border-subtle)); color: var(--val-red); }
+.app-shell .pact-chip-muted { opacity: 0.7; }
+
+.app-shell .pact-ritual-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+  align-items: start;
+}
+
+.app-shell .pact-link-field { grid-column: 1 / -1; }
+
+.app-shell .pact-effect-structured {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--gold-bright) 25%, var(--border-subtle));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-card) 80%, transparent);
+}
+
+.app-shell .pact-tier-block { display: flex; flex-direction: column; gap: 5px; }
+
+.app-shell .pact-tier-title {
+  margin: 0;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold-muted);
+}
+
+.app-shell .pact-effect-intro {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--text-main);
+  line-height: 1.4;
+}
+
+.app-shell .pact-tier-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.app-shell .pact-tier-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--bg-input);
+  font-size: 0.74rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.app-shell .pact-tier-row.is-locked { opacity: 0.62; }
+.app-shell .pact-tier-row.is-unlocked { color: var(--text-main); }
+
+.app-shell .pact-tier-row.is-current {
+  border-color: var(--gold-bright);
+  background: color-mix(in srgb, var(--gold-bright) 12%, var(--bg-input));
+  color: var(--text-main);
+}
+
+.app-shell .pact-tier-badge {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--gold-muted);
+  white-space: nowrap;
+}
+
+.app-shell .pact-tier-row.is-current .pact-tier-badge {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+}
+
+.app-shell .pact-tier-text { flex: 1 1 190px; min-width: 0; }
+
+.app-shell .pact-tier-current {
+  flex: 0 0 auto;
+  font-size: 0.62rem;
+  font-style: normal;
+  font-weight: 800;
+  color: var(--gold-bright);
+  white-space: nowrap;
+}
+
+.app-shell .pact-raw-details > summary { font-size: 0.72rem; }
+
+@media (max-width: 560px) {
+  .app-shell .panel-actions { width: 100%; }
+  .app-shell .panel-actions > .btn { flex: 1 1 auto; justify-content: center; }
+  .app-shell .guide-card-grid { grid-template-columns: 1fr; }
+  .app-shell .arcane-form-grid,
+  .app-shell .arcane-comp-grid { grid-template-columns: 1fr; }
+  .app-shell .arcane-custom-row .btn { width: 100%; }
+  .app-shell .pact-kpi { flex: 1 1 42%; }
+  .app-shell .pact-section-tabs { display: grid; grid-template-columns: 1fr; }
+  .app-shell .pact-section-tab { justify-content: flex-start; }
+  .app-shell .pact-ritual-fields { grid-template-columns: 1fr; }
+  .app-shell .pact-ritual-title-row .btn-danger-mini { width: 100%; }
+  .app-shell .wizard-footer { flex-wrap: wrap; }
+  .app-shell .wizard-footer-nav { width: 100%; justify-content: flex-end; }
+}

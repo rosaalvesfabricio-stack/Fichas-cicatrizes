@@ -25,6 +25,12 @@ import {
 import { FEAT_CATALOG, ITEM_CATALOG, type CatalogItem, type ItemKind } from "./catalogs";
 import { WEAPON_CONFIGURATIONS } from "./weapon-rules";
 import {
+  getMagicGuideMeta,
+  getUnlockedMagicGuides,
+  renderMagicGuideContent,
+  type MagicGuideKind
+} from "./magic-guides";
+import {
   MARCO_LABELS,
   MONEY_FEATS,
   NORMAL_FEAT_CATEGORIES,
@@ -75,6 +81,7 @@ const WIZARD_STEPS = [
   { id: "feats", title: "Feitos Iniciais", short: "Feitos" },
   { id: "marks", title: "Marcos", short: "Marcos" },
   { id: "normalFeats", title: "Feitos Normais", short: "Feitos Normais" },
+  { id: "magicGuides", title: "Guias de Magia", short: "Guias" },
   { id: "equipment", title: "Equipamento", short: "Equipamento" },
   { id: "skills", title: "Perícias", short: "Perícias" },
   { id: "review", title: "Revisão", short: "Revisão" }
@@ -89,9 +96,10 @@ const STEP_INDEX = {
   feats: 4,
   marks: 5,
   normalFeats: 6,
-  equipment: 7,
-  skills: 8,
-  review: 9
+  magicGuides: 7,
+  equipment: 8,
+  skills: 9,
+  review: 10
 } as const;
 const NORMAL_FEAT_CATEGORY_ALL = "Todos";
 const MONEY_FEAT_IDS = Object.keys(MONEY_FEATS);
@@ -529,6 +537,43 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
     add(state.draft.race);
     add(state.draft.subrace);
     return keys;
+  };
+
+  /**
+   * Feitos escolhidos até agora (catálogo + arquétipo) para descobrir quais
+   * guias de magia devem aparecer no assistente.
+   */
+  const getSelectedFeatEntries = (): Array<{ id?: string; name?: string; effect?: string }> => {
+    if (!state) return [];
+    const entries: Array<{ id?: string; name?: string; effect?: string }> = [];
+    const catalogIds = [...(state.moneyFeatId ? [state.moneyFeatId] : []), ...state.otherFeatIds, ...state.normalFeatIds];
+    for (const id of catalogIds) {
+      const feat = FEAT_CATALOG.find((entry) => entry.id === id);
+      if (feat) entries.push({ id: feat.id, name: feat.name, effect: feat.effect });
+    }
+    const detail = getArchetypeDetail(state.draft.archetype);
+    for (const name of state.archFeatNames) {
+      const archFeat = detail.archetypeFeats.find((entry) => entry.name === name);
+      if (archFeat) entries.push({ name: archFeat.name, effect: archFeat.effect });
+    }
+    return entries;
+  };
+
+  const getUnlockedGuides = (): Array<{ kind: MagicGuideKind; unlockedBy: string[] }> =>
+    getUnlockedMagicGuides(getSelectedFeatEntries());
+
+  const getVisibleStepIndexes = (): number[] => {
+    const hasGuides = getUnlockedGuides().length > 0;
+    return WIZARD_STEPS.map((_, index) => index).filter(
+      (index) => index !== STEP_INDEX.magicGuides || hasGuides
+    );
+  };
+
+  const renderUnlockedGuidesHint = (): string => {
+    const unlocked = getUnlockedGuides();
+    if (!unlocked.length) return "";
+    const labels = unlocked.map(({ kind }) => `${getMagicGuideMeta(kind).icon} ${getMagicGuideMeta(kind).short}`);
+    return `<div class="wizard-guide-hint"><strong>✦ Guias de magia liberados:</strong> ${escapeWizardHtml(labels.join(" · "))} — abra o passo <strong>Guias</strong> para consultar.</div>`;
   };
 
   const getSkillBudget = (): number => {
@@ -1167,6 +1212,7 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
         </div>
         <div class="wizard-feat-list wizard-scroll" id="wizard-feat-list" data-keep-scroll="feat-list">${renderInitialFeatCards()}</div>
       </section>
+      ${renderUnlockedGuidesHint()}
     `;
   };
 
@@ -1408,6 +1454,36 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
         <div class="wizard-feat-list wizard-scroll" id="wizard-normal-feat-list" data-keep-scroll="normal-feat-list">${renderNormalFeatCards()}</div>
         <p class="muted-desc">Os feitos são ordenados do menor para o maior custo. Feitos com pré-requisitos não atendidos continuam selecionáveis, mas ficam marcados com ✗ e aparecem nos avisos da Revisão; requisitos narrativos ou não catalogados pedem confirmação do Mestre. O custo e os pré-requisitos vêm do catálogo (Manual — Feitos).</p>
       </section>
+      ${renderUnlockedGuidesHint()}
+    `;
+  };
+
+  const renderStepMagicGuides = (): string => {
+    if (!state) return "";
+    const unlocked = getUnlockedGuides();
+    if (!unlocked.length) {
+      return `<div class="wizard-info-card"><p>Nenhum feito escolhido até agora libera magia arcana, milagres ou pactos. Escolha um feito como <strong>Iniciado no Arcano</strong>, <strong>Servo dos Pactos</strong> ou <strong>Iniciado dos Milagres</strong> para que o guia correspondente apareça aqui.</p></div>`;
+    }
+    return `
+      <p class="muted-desc">Os feitos escolhidos liberaram acesso a uma ou mais tradições mágicas. Consulte os guias abaixo antes de concluir a ficha — eles resumem as regras que também ficam disponíveis nas abas <strong>Magia</strong>, <strong>Milagres</strong> e <strong>Pactos</strong>.</p>
+      ${unlocked
+        .map(({ kind, unlockedBy }) => {
+          const meta = getMagicGuideMeta(kind);
+          return `
+            <section class="wizard-guide-block">
+              <header class="wizard-guide-head">
+                <span class="wizard-guide-icon" aria-hidden="true">${meta.icon}</span>
+                <div>
+                  <h3>${escapeWizardHtml(meta.title)}</h3>
+                  <p class="muted-desc">${escapeWizardHtml(meta.subtitle)}</p>
+                </div>
+              </header>
+              ${renderMagicGuideContent(kind, { unlockedBy })}
+            </section>
+          `;
+        })
+        .join("")}
+      <div class="wizard-info-card"><p><strong>Depois de criar a ficha:</strong> registre as magias nas abas <strong>Magia</strong> (que tem o assistente de fórmula arcana), <strong>Milagres</strong> ou <strong>Pactos</strong>. Cada aba guarda o guia completo e as ferramentas de registro.</p></div>
     `;
   };
 
@@ -1864,6 +1940,7 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
     const earnedMarks = getEarnedMarksTotal();
     const spentMarks = getSpentMarksTotal(normalPlan);
     const remainingMarks = getRemainingMarksTotal(normalPlan);
+    const unlockedGuides = getUnlockedGuides();
     const detail = getArchetypeDetail(preview.archetype);
     const moneyFeat = state.moneyFeatId
       ? FEAT_CATALOG.find((feat) => feat.id === state!.moneyFeatId)
@@ -1966,6 +2043,22 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
           <h3>FEITOS NORMAIS <em>${state.normalFeatIds.length} escolhido(s) · ${spentMarks} marco(s) gastos</em></h3>
           <ul class="wizard-review-list">${normalFeatList || `<li class="muted-desc">Nenhum Feito Normal escolhido.</li>`}</ul>
         </section>
+        ${
+          unlockedGuides.length
+            ? `<section class="wizard-review-card wizard-review-wide">
+                <h3>GUIAS DE MAGIA LIBERADOS <em>${unlockedGuides.length} guia(s)</em></h3>
+                <div class="wizard-review-chips">
+                  ${unlockedGuides
+                    .map(({ kind, unlockedBy }) => {
+                      const meta = getMagicGuideMeta(kind);
+                      return `<span class="wizard-review-chip" title="Liberado por: ${escapeWizardHtml(unlockedBy.join(", "))}"><strong>${meta.icon} ${escapeWizardHtml(meta.title)}</strong> <em>${escapeWizardHtml(unlockedBy.join(", "))}</em></span>`;
+                    })
+                    .join("")}
+                </div>
+                <p class="muted-desc">Os guias completos ficam no passo <strong>Guias de Magia</strong> (durante a criação) e nas abas Magia, Milagres e Pactos da ficha.</p>
+              </section>`
+            : ""
+        }
         <section class="wizard-review-card wizard-review-wide">
           <h3>EQUIPAMENTO E ITENS <em>${Math.floor(preview.coins.po || 0)} PO iniciais</em></h3>
           <ul class="wizard-review-list">${itemList}</ul>
@@ -2014,6 +2107,8 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
         return renderStepMarks();
       case STEP_INDEX.normalFeats:
         return renderStepNormalFeats();
+      case STEP_INDEX.magicGuides:
+        return renderStepMagicGuides();
       case STEP_INDEX.equipment:
         return renderStepEquipment();
       case STEP_INDEX.skills:
@@ -2030,20 +2125,32 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
       scrollSnapshot.set(el.dataset.keepScroll || "", el.scrollTop);
     });
     const previousCardScroll = card.scrollTop;
+    const visibleSteps = getVisibleStepIndexes();
+    if (!visibleSteps.includes(state.step)) {
+      const fallbackStep = state.step;
+      state.step =
+        visibleSteps.find((index) => index > fallbackStep) ?? visibleSteps[visibleSteps.length - 1];
+    }
     const step = state.step;
+    const currentVisiblePos = Math.max(0, visibleSteps.indexOf(step));
     const meta = WIZARD_STEPS[step] || WIZARD_STEPS[0];
     const notice = state.notice;
     state.notice = "";
-    const stepsHtml = WIZARD_STEPS.map((entry, index) => {
-      const cls = index === step ? "active" : index < step ? "done" : "";
-      return `<button type="button" class="wizard-step-dot ${cls}" data-action="goto" data-step="${index}" ${index === step ? 'aria-current="step"' : ""} title="Ir para ${escapeWizardHtml(entry.title)}"><em>${index + 1}</em>${escapeWizardHtml(entry.short)}</button>`;
-    }).join("");
+    const stepsHtml = visibleSteps
+      .map((index, position) => {
+        const entry = WIZARD_STEPS[index];
+        const cls = index === step ? "active" : index < step ? "done" : "";
+        return `<button type="button" class="wizard-step-dot ${cls}" data-action="goto" data-step="${index}" ${index === step ? 'aria-current="step"' : ""} title="Ir para ${escapeWizardHtml(entry.title)}"><em>${position + 1}</em>${escapeWizardHtml(entry.short)}</button>`;
+      })
+      .join("");
     const body = renderStepBody();
+    const hasPrevious = currentVisiblePos > 0;
+    const hasNext = currentVisiblePos < visibleSteps.length - 1;
     card.innerHTML = `
       <div class="modal-header">
         <div>
           <h2 class="section-title" id="wizard-title">ASSISTENTE DE CRIAÇÃO</h2>
-          <p class="section-sub">Passo ${step + 1} de ${WIZARD_STEPS.length} — ${escapeWizardHtml(meta.title)}</p>
+          <p class="section-sub">Passo ${currentVisiblePos + 1} de ${visibleSteps.length} — ${escapeWizardHtml(meta.title)}</p>
         </div>
         <button type="button" class="btn-icon" id="wizard-close" data-action="close" aria-label="Fechar assistente">✕</button>
       </div>
@@ -2053,9 +2160,9 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
       <footer class="wizard-footer">
         <button type="button" id="wizard-cancel" class="btn btn-dark" data-action="close">Cancelar</button>
         <div class="wizard-footer-nav">
-          ${step > 0 ? `<button type="button" id="wizard-prev" class="btn btn-dark" data-action="prev">← Anterior</button>` : ""}
+          ${hasPrevious ? `<button type="button" id="wizard-prev" class="btn btn-dark" data-action="prev">← Anterior</button>` : ""}
           ${
-            step < LAST_STEP
+            hasNext
               ? `<button type="button" id="wizard-next" class="btn btn-amber" data-action="next">Próximo →</button>`
               : `<button type="button" id="wizard-apply" class="btn btn-amber" data-action="apply">✓ Criar Ficha</button>`
           }
@@ -2081,6 +2188,14 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
     state.notice = "";
     resetScrollOnRender = true;
     render();
+  };
+
+  const moveStep = (delta: number) => {
+    if (!state) return;
+    const visibleSteps = getVisibleStepIndexes();
+    const currentPos = visibleSteps.indexOf(state.step);
+    const nextPos = clampNumber((currentPos < 0 ? 0 : currentPos) + delta, 0, visibleSteps.length - 1);
+    goToStep(visibleSteps[nextPos]);
   };
 
   const applyWizard = () => {
@@ -2379,10 +2494,10 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
         close();
         break;
       case "prev":
-        goToStep(state.step - 1);
+        moveStep(-1);
         break;
       case "next":
-        goToStep(state.step + 1);
+        moveStep(1);
         break;
       case "goto": {
         const stepIndex = parseInt(target.dataset.step || "", 10);
