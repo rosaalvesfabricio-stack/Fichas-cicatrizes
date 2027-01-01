@@ -3139,3 +3139,1745 @@ body.compact-mode .sheet-layout .grid-4 { gap: 6px; }
     max-height: none;
   }
 }
+
+/* =========================================================
+   POLIMENTO VISUAL GERAL (v0.13.0)
+   Unifica toda a extensão com a linguagem visual do assistente
+   de criação e dos seletores de catálogo: cartões com gradiente
+   suave, bordas douradas, cantos arredondados, foco visível e
+   hierarquia tipográfica consistente.
+   ========================================================= */
+:root {
+  color-scheme: dark;
+}
+
+:root[data-theme="parchment"] {
+  color-scheme: light;
+}
+
+.app-shell {
+  --radius-card: 16px;
+  --radius-inner: 12px;
+  --radius-control: 10px;
+  --shadow-card: 0 10px 26px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  --shadow-float: 0 24px 64px rgba(0, 0, 0, 0.55);
+  --ring-gold: 0 0 0 2px color-mix(in srgb, var(--gold-bright) 24%, transparent);
+  gap: 14px;
+  padding: 14px 16px 34px;
+}
+
+.app-shell ::selection {
+  background: color-mix(in srgb, var(--gold-bright) 32%, transparent);
+  color: var(--text-main);
+}
+
+.app-shell button:focus-visible,
+.app-shell [role="button"]:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+/* Barras de rolagem finas e temáticas nos painéis com rolagem interna */
+.app-shell .modal-card,
+.app-shell .cat-list,
+.app-shell .cat-detail,
+.app-shell .wizard-scroll,
+.app-shell .wizard-shop-list,
+.app-shell .wizard-shop-cart,
+.app-shell .dice-tray-history,
+.app-shell .dice-tray-card,
+.app-shell .bestiary-target-list,
+.app-shell .book-item-list,
+.app-shell .sheet-tabs,
+.app-shell textarea {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-gold) transparent;
+}
+
+.app-shell .modal-card::-webkit-scrollbar,
+.app-shell .cat-list::-webkit-scrollbar,
+.app-shell .cat-detail::-webkit-scrollbar,
+.app-shell .wizard-scroll::-webkit-scrollbar,
+.app-shell .wizard-shop-list::-webkit-scrollbar,
+.app-shell .wizard-shop-cart::-webkit-scrollbar,
+.app-shell .dice-tray-history::-webkit-scrollbar,
+.app-shell .dice-tray-card::-webkit-scrollbar,
+.app-shell .bestiary-target-list::-webkit-scrollbar,
+.app-shell .book-item-list::-webkit-scrollbar,
+.app-shell .sheet-tabs::-webkit-scrollbar,
+.app-shell textarea::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+  display: block;
+}
+
+.app-shell .modal-card::-webkit-scrollbar-thumb,
+.app-shell .cat-list::-webkit-scrollbar-thumb,
+.app-shell .cat-detail::-webkit-scrollbar-thumb,
+.app-shell .wizard-scroll::-webkit-scrollbar-thumb,
+.app-shell .wizard-shop-list::-webkit-scrollbar-thumb,
+.app-shell .wizard-shop-cart::-webkit-scrollbar-thumb,
+.app-shell .dice-tray-history::-webkit-scrollbar-thumb,
+.app-shell .dice-tray-card::-webkit-scrollbar-thumb,
+.app-shell .bestiary-target-list::-webkit-scrollbar-thumb,
+.app-shell .book-item-list::-webkit-scrollbar-thumb,
+.app-shell .sheet-tabs::-webkit-scrollbar-thumb,
+.app-shell textarea::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--border-gold) 85%, transparent);
+  border-radius: 999px;
+}
+
+.app-shell .modal-card::-webkit-scrollbar-track,
+.app-shell .cat-list::-webkit-scrollbar-track,
+.app-shell .cat-detail::-webkit-scrollbar-track,
+.app-shell .wizard-scroll::-webkit-scrollbar-track,
+.app-shell .dice-tray-history::-webkit-scrollbar-track,
+.app-shell textarea::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---------- BARRA SUPERIOR ---------- */
+.app-shell .topbar {
+  border-radius: var(--radius-card);
+  border-color: color-mix(in srgb, var(--border-gold) 78%, transparent);
+  padding: 12px 16px;
+  gap: 12px 16px;
+  background: linear-gradient(180deg, var(--bg-topbar) 0%, var(--bg-panel) 100%);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  backdrop-filter: blur(10px);
+}
+
+.app-shell .brand {
+  gap: 12px;
+}
+
+.app-shell .brand-emblem {
+  width: 48px;
+  height: 48px;
+  flex-basis: 48px;
+  border-radius: 14px;
+  border-color: var(--border-gold);
+  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--gold-bright) 22%, var(--bg-card)), var(--bg-input));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold-bright) 10%, transparent), 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+.app-shell .brand-title {
+  font-size: 1.38rem;
+  letter-spacing: 0.12em;
+  text-shadow: 0 2px 14px color-mix(in srgb, var(--gold-bright) 28%, transparent);
+}
+
+.app-shell .brand-sub {
+  margin-top: 1px;
+  font-size: 0.63rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.92;
+}
+
+.app-shell .status-pill {
+  padding: 3px 10px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--bg-input) 78%, transparent);
+  border-color: var(--border-subtle);
+}
+
+.app-shell .status-pill.connected {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(74, 222, 128, 0.45);
+}
+
+.app-shell .topbar-actions {
+  flex: 1 1 760px;
+  max-width: 1060px;
+  gap: 8px;
+}
+
+/* ---------- BOTÕES E SELETORES ---------- */
+.app-shell .btn,
+.app-shell .btn-select {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 6px rgba(0, 0, 0, 0.16);
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, color 0.15s ease, filter 0.15s ease;
+}
+
+.app-shell .btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.app-shell .btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+.app-shell .btn:disabled,
+.app-shell .btn[disabled] {
+  opacity: 0.48;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+  filter: grayscale(0.3);
+}
+
+.app-shell .btn-dark {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--button-dark) 94%, #fff 4%), var(--bg-card));
+  border-color: color-mix(in srgb, var(--border-gold) 55%, var(--border-subtle));
+  color: var(--text-main);
+}
+
+.app-shell .btn-dark:hover:not(:disabled) {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+  background: linear-gradient(180deg, var(--button-dark-hover), var(--bg-card));
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.28);
+}
+
+.app-shell .btn-secondary {
+  background: linear-gradient(180deg, var(--button-dark), var(--bg-card));
+  border-color: var(--border-gold);
+  color: var(--text-main);
+}
+
+.app-shell .btn-secondary:hover:not(:disabled) {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+  background: linear-gradient(180deg, var(--button-dark-hover), var(--bg-card));
+}
+
+.app-shell .btn-amber {
+  background: linear-gradient(180deg, var(--button-primary-top) 0%, var(--button-primary-bottom) 100%);
+  border-color: var(--button-primary-border);
+  color: #fff;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--amber-accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.app-shell .btn-amber:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow: 0 7px 18px color-mix(in srgb, var(--amber-accent) 42%, transparent);
+}
+
+.app-shell .btn-crimson {
+  background: linear-gradient(180deg, var(--button-danger-top) 0%, var(--button-danger-bottom) 100%);
+  border-color: var(--button-danger-border);
+  color: #fff;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--crimson-accent) 34%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.app-shell .btn-crimson:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--crimson-hover), var(--button-danger-bottom));
+}
+
+.app-shell .btn-danger {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--crimson-accent) 68%, var(--bg-card)), color-mix(in srgb, var(--crimson-accent) 38%, var(--bg-card)));
+  border-color: color-mix(in srgb, var(--crimson-accent) 70%, var(--border-subtle));
+  color: #ffe4e0;
+}
+
+.app-shell .btn-danger:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--crimson-hover), var(--button-danger-bottom));
+  color: #fff;
+}
+
+.app-shell .btn-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-control);
+  border-color: color-mix(in srgb, var(--border-gold) 55%, var(--border-subtle));
+  background: linear-gradient(180deg, var(--button-dark), var(--bg-card));
+  color: var(--text-main);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 6px rgba(0, 0, 0, 0.16);
+  transition: transform 0.12s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.app-shell .btn-icon:hover {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+  transform: translateY(-1px);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.28);
+}
+
+.app-shell .icon-group {
+  gap: 6px;
+  padding-left: 8px;
+  margin-left: 2px;
+  border-left: 1px solid color-mix(in srgb, var(--border-gold) 45%, transparent);
+}
+
+.app-shell .btn-select {
+  background: var(--bg-input);
+  border-color: var(--border-subtle);
+  color: var(--text-main);
+}
+
+.app-shell .btn-select:hover {
+  border-color: var(--gold-bright);
+}
+
+.app-shell .github-save-status {
+  min-height: 32px;
+  border-color: var(--border-subtle);
+  background: color-mix(in srgb, var(--bg-input) 82%, transparent);
+}
+
+.app-shell .btn-close-sheet {
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: var(--radius-control);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.app-shell .mobile-menu-row {
+  padding: 0;
+  margin-top: -6px;
+}
+
+.app-shell .mobile-menu-toggle {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.app-shell .mobile-menu-toggle:hover {
+  color: var(--gold-bright);
+  border-color: var(--border-gold);
+  background: color-mix(in srgb, var(--bg-card) 82%, transparent);
+}
+
+body.force-mobile .app-shell .mobile-menu-toggle {
+  min-height: 34px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  border-color: var(--border-gold);
+  background: var(--bg-card);
+  color: var(--gold-bright);
+}
+
+/* ---------- CALENDÁRIO / FAIXA DA CAMPANHA ---------- */
+.app-shell .cic-calendar-strip {
+  border-radius: var(--radius-card);
+  border-color: color-mix(in srgb, var(--border-gold) 75%, transparent);
+  padding: 10px 14px;
+  gap: 12px;
+  background: linear-gradient(90deg, var(--bg-panel), var(--bg-card));
+  box-shadow: var(--shadow-card);
+}
+
+.app-shell .cic-calendar-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 10px;
+  border: 1px solid var(--border-gold);
+  background: color-mix(in srgb, var(--gold-bright) 12%, transparent);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.app-shell .cic-calendar-date strong {
+  font-size: 0.84rem;
+  letter-spacing: 0.04em;
+}
+
+.app-shell .cic-calendar-date small {
+  font-size: 0.67rem;
+}
+
+.app-shell .cic-calendar-open {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border-color: var(--border-gold);
+  background: linear-gradient(180deg, var(--button-dark), var(--bg-card));
+  color: var(--gold-bright);
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.app-shell .cic-calendar-open:hover {
+  border-color: var(--gold-bright);
+  transform: translateY(-1px);
+}
+
+/* ---------- KPI CARDS ---------- */
+.app-shell .basic-column .kpi-grid {
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.app-shell .kpi-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  padding: 10px 12px;
+  gap: 10px;
+  background: linear-gradient(155deg, var(--bg-card), var(--bg-panel));
+  border: 1px solid color-mix(in srgb, var(--border-gold) 48%, var(--border-subtle));
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.app-shell .kpi-card::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--kpi-color, var(--gold-bright)), transparent);
+  opacity: 0.75;
+}
+
+.app-shell .kpi-card:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--kpi-color, var(--gold-bright)) 52%, var(--border-gold));
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.28);
+}
+
+.app-shell .kpi-hp { --kpi-color: var(--val-red); }
+.app-shell .kpi-def { --kpi-color: var(--val-blue); }
+.app-shell .kpi-init { --kpi-color: var(--val-amber); }
+.app-shell .kpi-move { --kpi-color: var(--val-green); }
+.app-shell .kpi-dmg { --kpi-color: var(--val-orange); }
+.app-shell .kpi-rd,
+.app-shell .kpi-grace { --kpi-color: var(--gold-bright); }
+
+.app-shell .kpi-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--kpi-color, var(--gold-bright));
+  background: color-mix(in srgb, var(--kpi-color, var(--gold-bright)) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--kpi-color, var(--gold-bright)) 30%, transparent);
+}
+
+.app-shell .kpi-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.app-shell .kpi-label {
+  font-size: 0.6rem;
+  letter-spacing: 0.09em;
+}
+
+.app-shell .kpi-value {
+  font-size: 1.12rem;
+  letter-spacing: 0.01em;
+}
+
+.app-shell .kpi-meta {
+  gap: 1px;
+  font-size: 0.64rem;
+}
+
+.app-shell .kpi-card .hp-input {
+  width: 44px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0 4px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--val-red) 45%, var(--border-subtle));
+  background: var(--bg-input);
+  box-shadow: none;
+  font-size: 0.92rem;
+}
+
+.app-shell .kpi-card .hp-input:focus {
+  border-color: var(--val-red);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--val-red) 20%, transparent);
+}
+
+.app-shell .kpi-card .kpi-rd-input {
+  width: 62px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-main);
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 700;
+}
+
+.app-shell .kpi-card .kpi-rd-input:focus {
+  box-shadow: none;
+  border: 0;
+}
+
+/* ---------- ABAS ---------- */
+.app-shell .sheet-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 6px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--border-gold) 65%, var(--border-subtle));
+  background: linear-gradient(180deg, var(--bg-panel), var(--bg-card));
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.tab-column .sheet-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  margin-bottom: 12px;
+  background: color-mix(in srgb, var(--bg-panel) 94%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.app-shell .tab-btn {
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.2;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 0.63rem;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+
+.app-shell .tab-btn:hover {
+  color: var(--text-main);
+  border-color: color-mix(in srgb, var(--border-gold) 70%, transparent);
+  background: color-mix(in srgb, var(--bg-card) 85%, transparent);
+  box-shadow: none;
+}
+
+.app-shell .tab-btn.active {
+  background: linear-gradient(180deg, var(--button-primary-top) 0%, var(--button-primary-bottom) 100%);
+  border-color: var(--button-primary-border);
+  color: #fff;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--amber-accent) 36%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.app-shell .tab-btn.tab-gm {
+  border-color: color-mix(in srgb, var(--gold-bright) 28%, transparent);
+  color: var(--gold-bright);
+}
+
+/* ---------- PAINÉIS, CABEÇALHOS E TÍTULOS ---------- */
+.app-shell .panel-card {
+  border-radius: var(--radius-card);
+  border: 1px solid color-mix(in srgb, var(--border-gold) 66%, var(--border-subtle));
+  padding: 14px;
+  background: linear-gradient(180deg, var(--bg-card) 0%, var(--bg-panel) 100%);
+  box-shadow: var(--shadow-card);
+}
+
+.app-shell .panel-header {
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--border-gold) 42%, var(--border-subtle));
+  border-left: 3px solid var(--gold-bright);
+  border-radius: var(--radius-inner);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--amber-accent) 17%, transparent), transparent 76%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.app-shell .panel-header > div {
+  min-width: 0;
+}
+
+.app-shell .panel-header .section-title {
+  margin-bottom: 2px;
+}
+
+.app-shell .panel-header .section-sub {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.app-shell .section-title {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.065em;
+  color: var(--gold-bright);
+}
+
+.app-shell .section-sub,
+.app-shell .muted-desc {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.app-shell .panel-tag,
+.app-shell .lock-tag {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  color: var(--gold-muted);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.app-shell .panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-shell .readonly-box {
+  min-height: 38px;
+  border-radius: var(--radius-control);
+  border-color: var(--border-gold);
+  background: linear-gradient(180deg, var(--bg-input), var(--bg-card));
+  color: var(--gold-bright);
+  padding: 8px 12px;
+}
+
+.app-shell .group-roster {
+  gap: 12px;
+}
+
+.app-shell .group-roster-header {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--border-gold) 42%, var(--border-subtle));
+  border-left: 3px solid var(--gold-bright);
+  border-radius: var(--radius-inner);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--amber-accent) 17%, transparent), transparent 76%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.app-shell .group-roster-header .section-sub {
+  margin-top: 2px;
+}
+
+.app-shell .group-member-count {
+  font-family: var(--font-sans);
+  font-size: 0.65rem;
+  letter-spacing: 0.06em;
+  color: var(--gold-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  padding: 4px 11px;
+  background: var(--bg-input);
+  white-space: nowrap;
+}
+
+/* ---------- FILTROS EM PÍLULA ---------- */
+.app-shell .subfilter-bar {
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.app-shell .pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.app-shell .pill-btn:hover {
+  border-color: var(--gold-bright);
+  color: var(--text-main);
+}
+
+.app-shell .pill-btn.active {
+  border-color: var(--gold-bright);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--amber-accent) 24%, transparent), color-mix(in srgb, var(--amber-accent) 8%, transparent));
+  color: var(--gold-bright);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold-bright) 20%, transparent);
+}
+
+/* ---------- FORMULÁRIOS ---------- */
+.app-shell .field-group {
+  gap: 5px;
+}
+
+.app-shell .field-group label,
+.app-shell .field-group > span {
+  font-size: 0.63rem;
+  font-weight: 700;
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.app-shell input[type="text"],
+.app-shell input[type="number"],
+.app-shell input[type="url"],
+.app-shell input[type="password"],
+.app-shell input[type="search"],
+.app-shell select,
+.app-shell textarea {
+  width: 100%;
+  min-width: 0;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  padding: 8px 10px;
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.app-shell input[type="text"],
+.app-shell input[type="number"],
+.app-shell input[type="url"],
+.app-shell input[type="password"],
+.app-shell input[type="search"] {
+  min-height: 36px;
+}
+
+.app-shell select {
+  min-height: 36px;
+  padding-right: 30px;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23b8893d' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 12px;
+  cursor: pointer;
+}
+
+.app-shell select[multiple],
+.app-shell select[size] {
+  padding-right: 10px;
+  background-image: none;
+  appearance: auto;
+  -webkit-appearance: auto;
+  cursor: auto;
+}
+
+.app-shell select option {
+  background: var(--bg-panel);
+  color: var(--text-main);
+}
+
+.app-shell textarea {
+  padding: 9px 11px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.app-shell input:hover:not(:disabled),
+.app-shell select:hover:not(:disabled),
+.app-shell textarea:hover:not(:disabled) {
+  border-color: var(--border-gold);
+}
+
+.app-shell input:focus,
+.app-shell select:focus,
+.app-shell textarea:focus {
+  outline: none;
+  border-color: var(--gold-bright);
+  box-shadow: var(--ring-gold);
+}
+
+.app-shell input::placeholder,
+.app-shell textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+.app-shell input[type="checkbox"],
+.app-shell input[type="radio"] {
+  accent-color: var(--amber-accent);
+}
+
+/* Controles compactos que preservam o tamanho original */
+.app-shell .bonus-inline {
+  gap: 5px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.app-shell .bonus-inline input {
+  width: 54px;
+  min-height: 28px;
+  height: 28px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 0.76rem;
+}
+
+.app-shell .skill-row .skill-pts-input {
+  width: 46px !important;
+  min-height: 28px;
+  height: 28px;
+  padding: 0 4px !important;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 0.78rem;
+}
+
+.app-shell .attr-input {
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+.app-shell .condition-controls input {
+  width: 48px;
+  min-height: 28px;
+  height: 28px;
+  padding: 3px 4px;
+  border-radius: 8px;
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.app-shell .condition-controls select {
+  min-height: 30px;
+  padding: 4px 24px 4px 8px;
+  font-size: 0.72rem;
+}
+
+.app-shell .initiative-hp-edit input {
+  width: 58px;
+  min-height: 26px;
+  height: 26px;
+  padding: 2px 5px;
+  border-radius: 8px;
+  font-size: 0.72rem;
+}
+
+.app-shell .initiative-hp-adjust input {
+  width: 105px;
+  min-height: 28px;
+  height: 28px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  font-size: 0.7rem;
+}
+
+.app-shell .saved-group-permission-label select[size] {
+  min-height: 66px;
+  padding: 6px;
+  border-radius: 8px;
+}
+
+.app-shell .dice-tray-formula-row input {
+  height: 38px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  font-size: 0.9rem;
+}
+
+.app-shell .dice-tray-controls input {
+  min-height: 36px;
+}
+
+/* Ajustes finos para o assistente de criação continuar compacto */
+.app-shell .wizard-card .btn-icon {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  border-radius: 9px;
+}
+
+.app-shell .wizard-attr-step {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  font-size: 0.74rem;
+}
+
+.app-shell .wizard-attr-input {
+  width: 72px;
+  min-height: 32px;
+  height: 32px;
+  padding: 0 6px;
+  border-radius: 8px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.app-shell .wizard-search-row input,
+.app-shell .wizard-search-row select {
+  min-height: 36px;
+  height: 36px;
+}
+
+.app-shell .wizard-skill-input input {
+  width: 68px;
+  min-height: 30px;
+  height: 30px;
+  padding: 0 5px;
+  border-radius: 8px;
+}
+
+.app-shell .wizard-craft-row input,
+.app-shell .wizard-craft-row select {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 7px;
+  border-radius: 8px;
+}
+
+.app-shell .wizard-craft-row select {
+  padding-right: 22px;
+  background-position: right 6px center;
+}
+
+.app-shell .wizard-free-form input {
+  min-height: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 8px;
+}
+
+.app-shell .wizard-slot-row select {
+  min-height: 34px;
+  margin-top: 4px;
+}
+
+.app-shell .wizard-steps {
+  gap: 6px;
+}
+
+.app-shell .wizard-step-dot {
+  padding: 4px 10px 4px 5px;
+  background: var(--bg-input);
+  transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+
+.app-shell .wizard-step-dot.active {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--amber-accent) 20%, transparent), color-mix(in srgb, var(--amber-accent) 6%, transparent));
+}
+
+.app-shell .wizard-section {
+  border-radius: 14px;
+  padding: 11px 12px;
+}
+
+.app-shell .wizard-choice-card,
+.app-shell .wizard-feat-card {
+  border-radius: 12px;
+}
+
+.app-shell .wizard-choice-card:hover,
+.app-shell .wizard-feat-card:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16);
+}
+
+.app-shell .wizard-attr-row,
+.app-shell .wizard-slot-row,
+.app-shell .wizard-skill-row,
+.app-shell .wizard-craft-row,
+.app-shell .wizard-free-row {
+  border-radius: 10px;
+}
+
+.app-shell .wizard-budget,
+.app-shell .wizard-money-result,
+.app-shell .wizard-info-card,
+.app-shell .wizard-review-card {
+  border-radius: 12px;
+}
+
+.app-shell .wizard-footer {
+  padding-top: 10px;
+  margin-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* ---------- LISTAS, CARTÕES INTERNOS E LINHAS ---------- */
+.app-shell .item-list {
+  gap: 10px;
+}
+
+.app-shell .list-card {
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  padding: 12px;
+  gap: 9px;
+  background: linear-gradient(180deg, var(--bg-card) 0%, var(--bg-input) 100%);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.app-shell .list-card:hover {
+  border-color: color-mix(in srgb, var(--border-gold) 82%, var(--border-subtle));
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+}
+
+.app-shell .list-card-header {
+  padding-bottom: 7px;
+  border-bottom: 1px dashed color-mix(in srgb, var(--border-gold) 45%, transparent);
+}
+
+.app-shell .list-card-header strong,
+.app-shell .list-card-header h3 {
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  letter-spacing: 0.04em;
+  color: var(--gold-bright);
+}
+
+.app-shell .incarnate-attack-card {
+  border-left: 3px solid var(--amber-accent);
+}
+
+.app-shell .pact-ritual-card {
+  border-left: 3px solid var(--gold-muted);
+}
+
+.app-shell .pact-patron-card {
+  border-color: var(--border-gold);
+}
+
+.app-shell .craft-skill-card {
+  padding-left: 42px;
+}
+
+.app-shell .craft-session-mark {
+  top: 15px;
+}
+
+.app-shell .weapon-trait-help {
+  border-radius: var(--radius-inner);
+  border-color: var(--border-gold);
+  background: linear-gradient(135deg, var(--header-highlight), var(--bg-input));
+  padding: 11px 13px;
+}
+
+.app-shell .weapon-trait-help h3 {
+  font-size: 0.8rem;
+}
+
+.app-shell .traits-grid {
+  gap: 6px;
+  border-radius: var(--radius-control);
+  border-color: var(--border-subtle);
+  background: var(--bg-input);
+  padding: 8px 9px;
+}
+
+.app-shell .trait-check {
+  padding: 4px 8px;
+  border-radius: 8px;
+  border-color: var(--border-subtle);
+  background: var(--bg-card);
+  transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+
+.app-shell .trait-check:hover {
+  border-color: var(--border-gold);
+}
+
+.app-shell .trait-check.checked {
+  border-color: var(--amber-accent);
+  background: color-mix(in srgb, var(--amber-accent) 20%, transparent);
+  color: var(--gold-bright);
+}
+
+.app-shell .btn-danger-mini {
+  border-radius: 8px;
+  padding: 5px 9px;
+  background: color-mix(in srgb, var(--crimson-accent) 24%, transparent);
+  border: 1px solid color-mix(in srgb, var(--val-red) 48%, transparent);
+  color: #fca5a5;
+  font-size: 0.72rem;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.app-shell .btn-danger-mini:hover {
+  background: color-mix(in srgb, var(--crimson-accent) 48%, transparent);
+  border-color: var(--val-red);
+}
+
+.app-shell .mini-d100 {
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: linear-gradient(180deg, var(--button-dark), var(--bg-card));
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.app-shell .mini-d100:hover {
+  border-color: var(--button-danger-border);
+  background: linear-gradient(180deg, var(--button-danger-top), var(--button-danger-bottom));
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.app-shell .cost-pill {
+  border-radius: var(--radius-control);
+  border-color: var(--border-gold);
+  background: linear-gradient(180deg, var(--bg-input), var(--bg-card));
+  padding: 5px 10px;
+}
+
+.app-shell .attr-box {
+  border-radius: var(--radius-inner);
+  border-color: var(--border-subtle);
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-input));
+  padding: 9px 11px;
+  gap: 7px;
+  transition: border-color 0.15s ease;
+}
+
+.app-shell .attr-box:hover {
+  border-color: color-mix(in srgb, var(--border-gold) 80%, var(--border-subtle));
+}
+
+.app-shell .attr-name-btn {
+  font-size: 0.78rem;
+  letter-spacing: 0.03em;
+}
+
+.app-shell .attr-bonus-pill {
+  min-width: 44px;
+  padding: 5px 7px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--gold-bright) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gold-bright) 35%, transparent);
+}
+
+.app-shell .derived-list {
+  gap: 8px;
+}
+
+.app-shell .derived-row {
+  border-radius: var(--radius-control);
+  border-color: var(--border-subtle);
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-input));
+  padding: 8px 11px;
+  transition: border-color 0.15s ease;
+}
+
+.app-shell .derived-row:hover {
+  border-color: color-mix(in srgb, var(--border-gold) 80%, var(--border-subtle));
+}
+
+.app-shell .derived-title {
+  font-size: 0.8rem;
+}
+
+.app-shell .derived-formula {
+  font-size: 0.67rem;
+}
+
+.app-shell .derived-total {
+  font-size: 1rem;
+}
+
+.app-shell .skill-row {
+  border-radius: var(--radius-control);
+  border-color: var(--border-subtle);
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-input));
+  padding: 7px 10px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.app-shell .skill-row:hover {
+  border-color: color-mix(in srgb, var(--border-gold) 82%, var(--border-subtle));
+}
+
+.app-shell .skill-name-btn {
+  font-size: 0.79rem;
+}
+
+.app-shell .skill-sub {
+  font-size: 0.65rem;
+}
+
+.app-shell .skill-final {
+  color: var(--gold-bright);
+  font-size: 0.8rem;
+}
+
+.app-shell .session-mark-toggle input {
+  border-radius: 6px;
+  border-color: var(--border-gold);
+  background: var(--bg-input);
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.app-shell .session-mark-toggle input:checked {
+  background: var(--gold-bright);
+  border-color: var(--gold-bright);
+}
+
+.app-shell .session-progress-panel {
+  border-radius: 14px;
+  border-color: var(--border-gold);
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-panel));
+}
+
+.app-shell .session-success-group {
+  border-radius: var(--radius-inner);
+  border-color: var(--border-subtle);
+  background: var(--bg-input);
+}
+
+.app-shell .session-success-chip {
+  border-radius: 8px;
+  border-color: var(--border-gold);
+  background: color-mix(in srgb, var(--amber-accent) 12%, transparent);
+}
+
+.app-shell .faith-rule-group,
+.app-shell .faith-taboo,
+.app-shell .faith-grace,
+.app-shell .faith-domain-line {
+  border-radius: var(--radius-inner);
+  border-color: var(--border-subtle);
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-input));
+  padding: 12px 13px;
+}
+
+.app-shell .faith-grace {
+  border-color: var(--border-gold);
+  background: linear-gradient(135deg, var(--header-highlight), var(--bg-card));
+}
+
+.app-shell .faith-feat-card {
+  border-radius: var(--radius-inner);
+  border-color: var(--border-subtle);
+  background: linear-gradient(180deg, var(--bg-input), var(--bg-card));
+  padding: 11px 12px;
+}
+
+.app-shell .faith-feat-card.is-owned {
+  border-color: var(--border-gold);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--val-green) 8%, var(--bg-card)), var(--bg-card));
+  opacity: 0.9;
+}
+
+.app-shell .incarnate-bde-row,
+.app-shell .incarnate-recovery-rule,
+.app-shell .incarnate-attack-result {
+  border-radius: var(--radius-inner);
+  border-color: var(--border-gold);
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-input));
+  padding: 11px 13px;
+}
+
+.app-shell .incarnate-rule-warning {
+  border-radius: 0 10px 10px 0;
+}
+
+.app-shell .turn-controls,
+.app-shell .turn-status {
+  border-radius: var(--radius-inner);
+  border-color: var(--border-gold);
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-panel));
+  padding: 12px 13px;
+}
+
+.app-shell .condition-chip {
+  border-radius: 8px;
+  border-color: color-mix(in srgb, var(--val-red) 45%, transparent);
+  background: color-mix(in srgb, var(--crimson-accent) 18%, transparent);
+  padding: 3px 8px;
+}
+
+.app-shell .combat-actions-toolbar {
+  border-radius: var(--radius-control);
+  border-color: var(--border-subtle);
+  background: var(--bg-input);
+  padding: 9px 11px;
+}
+
+.app-shell .attack-action-summary {
+  border-radius: var(--radius-inner);
+  border-color: var(--border-gold);
+  background: linear-gradient(180deg, var(--bg-input), var(--bg-card));
+  padding: 12px 13px;
+}
+
+.app-shell .hp-bar-setting {
+  border-radius: var(--radius-inner);
+  border-color: var(--border-gold);
+  border-left: 3px solid var(--amber-accent);
+  background: linear-gradient(90deg, var(--header-highlight), var(--bg-card));
+  padding: 10px 12px;
+}
+
+.app-shell .readonly-box .lock-tag {
+  margin-left: auto;
+}
+
+.app-shell .catalog-box {
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-card);
+  padding: 12px;
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-panel));
+  box-shadow: var(--shadow-card);
+}
+
+.app-shell .catalog-preview {
+  border-radius: var(--radius-control);
+  border-left: 3px solid var(--gold-bright);
+  background: var(--bg-input);
+  padding: 9px 12px;
+  font-size: 0.76rem;
+  line-height: 1.55;
+}
+
+/* Cartões de grupo, personagens e mídia */
+.app-shell .group-member-card,
+.app-shell .my-character-card {
+  border-radius: 14px;
+  border-color: var(--border-subtle);
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-input));
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.app-shell .group-member-card:hover,
+.app-shell .my-character-card:hover {
+  border-color: var(--border-gold);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.24);
+}
+
+.app-shell .group-member-portrait {
+  border-radius: 10px;
+  border-color: var(--border-gold);
+  background: linear-gradient(160deg, var(--bg-panel), var(--bg-input));
+  color: var(--gold-bright);
+}
+
+.app-shell .group-member-kind {
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 0.58rem;
+}
+
+.app-shell .group-empty {
+  border-radius: 14px;
+  border: 1px dashed var(--border-gold);
+  background: color-mix(in srgb, var(--bg-card) 85%, transparent);
+  padding: 26px 18px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.app-shell .group-empty strong {
+  display: block;
+  margin-bottom: 4px;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  letter-spacing: 0.04em;
+  color: var(--gold-bright);
+}
+
+.app-shell .group-manager-row {
+  border-radius: var(--radius-inner);
+  border-color: var(--border-subtle);
+  background: linear-gradient(180deg, var(--bg-input), var(--bg-card));
+  padding: 10px 12px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.app-shell .group-manager-row:hover {
+  border-color: var(--gold-bright);
+}
+
+.app-shell .group-manager-row:has(input:checked) {
+  border-color: var(--border-gold);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--amber-accent) 14%, var(--bg-card)), var(--bg-card));
+}
+
+.app-shell .saved-group-tools {
+  border-top: 1px dashed color-mix(in srgb, var(--border-gold) 55%, transparent);
+  margin-top: 16px;
+  padding-top: 14px;
+  gap: 10px;
+}
+
+.app-shell .saved-group-create input,
+.app-shell .saved-group-select-row select {
+  border-radius: var(--radius-control);
+  border-color: var(--border-subtle);
+  background: var(--bg-input);
+}
+
+.app-shell .saved-group-member-editor {
+  border-radius: var(--radius-inner);
+  border-color: var(--border-gold);
+  background: var(--bg-input);
+  padding: 12px 13px;
+}
+
+.app-shell .saved-group-edit-banner {
+  border-radius: var(--radius-inner);
+  border-color: var(--border-gold);
+  background: color-mix(in srgb, var(--amber-accent) 16%, var(--bg-card));
+}
+
+.app-shell .media-library-item {
+  border-radius: var(--radius-inner);
+  border-color: var(--border-gold);
+  background: linear-gradient(180deg, var(--bg-input), var(--bg-card));
+  padding: 11px 13px;
+}
+
+.app-shell .no-owned-sheet {
+  border-radius: 18px;
+  border-color: var(--border-gold);
+  padding: 34px 26px;
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-panel));
+  box-shadow: var(--shadow-card);
+}
+
+.app-shell .no-owned-sheet-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--border-gold);
+  background: color-mix(in srgb, var(--gold-bright) 12%, transparent);
+  font-size: 1.6rem;
+}
+
+/* ---------- SELETOR DE CATÁLOGO E DETALHES ---------- */
+.app-shell .cat-picker {
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.app-shell .cat-picker-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+}
+
+.app-shell .cat-picker-title {
+  font-size: 0.88rem;
+}
+
+.app-shell .cat-picker-count {
+  padding: 3px 10px;
+  background: var(--bg-input);
+}
+
+.app-shell .cat-picker-search input {
+  height: 38px;
+  min-height: 38px;
+  padding-left: 34px;
+  border-radius: var(--radius-control);
+}
+
+.app-shell .cat-picker-search input:focus {
+  border-color: var(--gold-bright);
+  box-shadow: var(--ring-gold);
+}
+
+.app-shell .cat-pill {
+  padding: 5px 11px;
+  transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+}
+
+.app-shell .cat-card {
+  border-radius: var(--radius-inner);
+  padding: 9px 11px;
+}
+
+.app-shell .cat-card:hover {
+  transform: translateX(2px) translateY(-1px);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18);
+}
+
+.app-shell .cat-detail {
+  border-radius: var(--radius-inner);
+  padding: 13px;
+}
+
+.app-shell .cat-detail-add {
+  min-height: 38px;
+  height: 38px;
+}
+
+/* ---------- MODAIS, ASSISTENTE, BANDEJA E TOAST ---------- */
+.app-shell .modal-backdrop {
+  padding: 20px;
+  background: radial-gradient(circle at 50% 35%, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.82));
+  backdrop-filter: blur(5px);
+}
+
+.app-shell .modal-card {
+  border-radius: 18px;
+  border-color: var(--border-gold);
+  padding: 18px;
+  gap: 12px;
+  background: linear-gradient(180deg, var(--bg-card) 0%, var(--bg-panel) 100%);
+  box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.app-shell .modal-header {
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.app-shell .modal-header .section-title {
+  font-size: 0.98rem;
+  letter-spacing: 0.08em;
+}
+
+.app-shell .modal-actions {
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.app-shell #settings-modal .modal-card {
+  max-width: 520px;
+}
+
+.app-shell .new-sheet-options {
+  gap: 12px;
+}
+
+.app-shell .new-sheet-option {
+  gap: 7px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-input));
+}
+
+.app-shell .new-sheet-option:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.22);
+}
+
+.app-shell .new-sheet-option-primary {
+  border-color: var(--border-gold);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--amber-accent) 16%, var(--bg-card)), var(--bg-card));
+}
+
+.app-shell .new-sheet-option-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  border: 1px solid var(--border-gold);
+  background: color-mix(in srgb, var(--gold-bright) 12%, transparent);
+  font-size: 1.25rem;
+}
+
+.app-shell .new-sheet-option-title {
+  font-size: 1rem;
+}
+
+.app-shell .print-preview-frame {
+  border-radius: var(--radius-inner);
+  border-color: var(--border-subtle);
+}
+
+.app-shell .dice-tray-card {
+  max-width: 580px;
+}
+
+.app-shell .dice-tray-quick {
+  gap: 8px;
+}
+
+.app-shell .dice-face-btn {
+  height: 46px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-input));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 3px 8px rgba(0, 0, 0, 0.18);
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.app-shell .dice-face-btn:hover {
+  border-color: var(--gold-bright);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.26);
+}
+
+.app-shell .dice-tray-result {
+  border-radius: var(--radius-inner);
+  border-color: var(--border-gold);
+  background: linear-gradient(180deg, var(--bg-input), var(--bg-card));
+  padding: 12px 14px;
+}
+
+.app-shell .dice-result-total {
+  font-size: 2.5rem;
+  text-shadow: 0 2px 16px color-mix(in srgb, var(--gold-bright) 30%, transparent);
+}
+
+.app-shell .die-pill {
+  border-radius: 8px;
+  border-color: var(--border-gold);
+  background: var(--bg-card);
+}
+
+.app-shell .dice-history-row {
+  border-radius: var(--radius-control);
+  border-color: var(--border-subtle);
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-input));
+  padding: 7px 10px;
+}
+
+.app-shell .dice-tray-history-head .btn,
+.app-shell .dice-history-repeat {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 0.7rem;
+}
+
+.app-shell .roll-toast {
+  border-radius: 14px;
+  border-color: var(--gold-bright);
+  padding: 13px 16px;
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-panel));
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6), 0 0 0 1px color-mix(in srgb, var(--gold-bright) 18%, transparent);
+  animation: toastSlideIn 0.2s ease-out;
+}
+
+@keyframes toastSlideIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.app-shell .toast-outcome,
+.app-shell .outcome-crit,
+.app-shell .outcome-great,
+.app-shell .outcome-ok,
+.app-shell .outcome-fail {
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+
+/* ---------- JANELA DO BESTIÁRIO ---------- */
+.app-shell .bestiary-window-header {
+  padding: 10px 4px 14px;
+  border-bottom: 1px solid var(--border-gold);
+}
+
+.app-shell .bestiary-kicker {
+  color: var(--gold-muted);
+}
+
+.app-shell .bestiary-window-header .section-title {
+  font-size: 1.5rem;
+  margin: 4px 0;
+}
+
+.app-shell .bestiary-image-preview {
+  border-radius: 14px;
+  border-color: var(--border-gold);
+  background: linear-gradient(180deg, var(--bg-input), var(--bg-card));
+}
+
+.app-shell #gm-enemy-preset {
+  border-radius: var(--radius-inner);
+  border-color: var(--border-gold);
+  background: var(--bg-input);
+}
+
+/* ---------- RESPONSIVIDADE ---------- */
+@media (max-width: 720px) {
+  .app-shell .sheet-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    padding: 6px;
+    scroll-snap-type: x proximity;
+  }
+
+  .app-shell .tab-btn {
+    flex: 0 0 auto;
+    min-width: max-content;
+    padding: 8px 12px;
+    scroll-snap-align: start;
+  }
+}
+
+@media (max-width: 560px) {
+  .app-shell {
+    padding: 10px 10px 26px;
+  }
+
+  .app-shell .topbar {
+    padding: 10px 12px;
+  }
+
+  .app-shell .brand-emblem {
+    width: 42px;
+    height: 42px;
+    flex-basis: 42px;
+    border-radius: 12px;
+  }
+
+  .app-shell .brand-title {
+    font-size: 1.2rem;
+  }
+
+  .app-shell .panel-card {
+    padding: 12px;
+  }
+
+  .app-shell .modal-card {
+    padding: 14px;
+    border-radius: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell *,
+  .app-shell *::before,
+  .app-shell *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
