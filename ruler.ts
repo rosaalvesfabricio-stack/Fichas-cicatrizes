@@ -940,6 +940,8 @@ let lastCaravanNotice = "";
 let keepButtonReady = false;
 let cancelButtonReady = false;
 let caravanConfirmButtonReady = false;
+let saveRouteButtonReady = false;
+let saveRouteButtonSaved = false;
 
 function rulerOwnerId(): string {
   if (!previewOwnerId) previewOwnerId = OBR.player.id || "player";
@@ -948,6 +950,7 @@ function rulerOwnerId(): string {
 function keepButtonId(): string { return `${EXT_ID}/ruler-keep-${rulerOwnerId()}`; }
 function cancelButtonId(): string { return `${EXT_ID}/ruler-cancel-${rulerOwnerId()}`; }
 function caravanConfirmButtonId(): string { return `${EXT_ID}/ruler-caravan-confirm-${rulerOwnerId()}`; }
+function saveRouteButtonId(): string { return `${EXT_ID}/ruler-save-route-${rulerOwnerId()}`; }
 
 async function readCaravanList(force = false): Promise<CaravanEntry[]> {
   if (!force && caravanCache && Date.now() - caravanCache.at < 400) return caravanCache.list;
@@ -1153,12 +1156,12 @@ function currentRouteDistanceKm(points: Pt[]): number {
   return lastRulerPayload?.hasMeasurement ? Number(lastRulerPayload.distanceKm) || 0 : 0;
 }
 
-async function saveActiveRoute(name: string): Promise<void> {
+async function saveActiveRoute(name: string): Promise<boolean> {
   const points = currentRoutePoints();
   if (points.length < 2) {
     routesNotice = "Marque ao menos dois pontos na régua para salvar a rota.";
     scheduleRulerRecompute(0);
-    return;
+    return false;
   }
   let stored: SavedRoute[] = [];
   try {
@@ -1168,10 +1171,12 @@ async function saveActiveRoute(name: string): Promise<void> {
     stored = savedRoutesCache?.list ? [...savedRoutesCache.list] : [];
   }
   const now = Date.now();
-  const cleanName = String(name || "").trim().slice(0, 60) || `Rota ${stored.length + 1}`;
+  const requestedName = String(name || "").trim().slice(0, 60);
+  const activeIndex = activeRouteId ? stored.findIndex(route => route.id === activeRouteId) : -1;
+  const cleanName = requestedName || (activeIndex >= 0 ? stored[activeIndex].name : `Rota ${stored.length + 1}`);
   const distanceKm = currentRouteDistanceKm(points);
-  const existingIndex = activeRouteId
-    ? stored.findIndex(route => route.id === activeRouteId)
+  const existingIndex = activeIndex >= 0
+    ? activeIndex
     : stored.findIndex(route => route.name.toLocaleLowerCase("pt-BR") === cleanName.toLocaleLowerCase("pt-BR"));
   let saved: SavedRoute;
   if (existingIndex >= 0) {
@@ -1193,13 +1198,14 @@ async function saveActiveRoute(name: string): Promise<void> {
   } catch {
     routesNotice = "Não foi possível salvar a rota na metadata da sala.";
     scheduleRulerRecompute(0);
-    return;
+    return false;
   }
   savedRoutesCache = { list: stored, at: Date.now() };
   activeRouteId = saved.id;
   const distanceLabel = distanceKm > 0 ? `, ${fmtDistanceSmart(distanceKm)}` : "";
   routesNotice = `Rota "${cleanName}" salva (${points.length} ponto(s)${distanceLabel}).`;
   scheduleRulerRecompute(0);
+  return true;
 }
 
 async function pauseActiveRoute(name: string): Promise<void> {
@@ -1215,7 +1221,11 @@ async function pauseActiveRoute(name: string): Promise<void> {
   })();
   // Fixa o traço no mapa e guarda os pontos para retomar depois.
   await finalizeMeasurement(false);
-  await saveActiveRoute(fallbackName);
+  const ok = await saveActiveRoute(fallbackName);
+  if (ok) {
+    saveRouteButtonSaved = true;
+    await syncSaveRouteButton();
+  }
   routesNotice = `Rota "${fallbackName}" parada e guardada. Use Retomar para continuar de onde parou.`;
   scheduleRulerRecompute(0);
 }
@@ -1238,6 +1248,7 @@ async function resumeSavedRoute(routeId: string): Promise<void> {
   draggingMeasure = false;
   activeRouteId = route.id;
   routesNotice = `Rota "${route.name}" reaberta na régua com ${route.points.length} ponto(s). Clique no mapa para continuar dali.`;
+  await removeSaveRouteButton();
   try { await removePersistedPreviewItems(previewRouteKey); } catch { /* ignora */ }
   const last = rulerMeasure.points[rulerMeasure.points.length - 1];
   void syncMeasureButtons(last, true);
@@ -1272,7 +1283,11 @@ async function deleteSavedRoute(routeId: string): Promise<void> {
     return;
   }
   savedRoutesCache = { list: next, at: Date.now() };
-  if (activeRouteId === routeId) activeRouteId = "";
+  if (activeRouteId === routeId) {
+    activeRouteId = "";
+    saveRouteButtonSaved = false;
+    void syncSaveRouteButton();
+  }
   routesNotice = `Rota "${target.name}" excluída.`;
   scheduleRulerRecompute(0);
 }
@@ -1333,6 +1348,81 @@ async function removeMeasureButtons(): Promise<void> {
   try {
     if (OBR.scene?.local) await OBR.scene.local.deleteItems([keepButtonId(), cancelButtonId()]);
   } catch { /* ignora */ }
+}
+
+/** Remove o botão "Salvar rota" exibido no mapa após concluir uma rota (v0.23.1). */
+async function removeSaveRouteButton(): Promise<void> {
+  const had = saveRouteButtonReady || saveRouteButtonSaved;
+  saveRouteButtonReady = false;
+  saveRouteButtonSaved = false;
+  if (!had) return;
+  try {
+    if (OBR.scene?.local) await OBR.scene.local.deleteItems([saveRouteButtonId()]);
+  } catch { /* ignora */ }
+}
+
+/** Exibe no mapa a opção "Salvar rota" enquanto a rota concluída está ativa. */
+async function syncSaveRouteButton(): Promise<void> {
+  if (!OBR.scene?.local) return;
+  const points = rulerActive && rulerMeasure && !rulerMeasure.measuring ? currentRoutePoints() : [];
+  if (points.length < 2) {
+    await removeSaveRouteButton();
+    return;
+  }
+  const last = points[points.length - 1];
+  const pos = { x: last.x, y: last.y - 62 };
+  const text = saveRouteButtonSaved ? "✅ Rota salva" : "💾 Salvar rota";
+  const id = saveRouteButtonId();
+  try {
+    if (saveRouteButtonReady) {
+      await OBR.scene.local.updateItems([id], (drafts) => {
+        for (const draft of drafts) {
+          draft.position = pos;
+          const label = draft as unknown as { text?: { plainText?: string } };
+          if (label.text) label.text.plainText = text;
+        }
+      });
+    } else {
+      const button = buildLabel()
+        .id(id)
+        .name("Régua de Viagem — salvar rota")
+        .layer("CONTROL")
+        .position(pos)
+        .plainText(text)
+        .fontFamily("Inter")
+        .fontSize(20)
+        .fontWeight(700)
+        .fillColor("#fff3cf")
+        .backgroundColor("#3a2a12")
+        .backgroundOpacity(0.95)
+        .cornerRadius(8)
+        .padding(6)
+        .pointerDirection("DOWN")
+        .pointerWidth(8)
+        .pointerHeight(8)
+        .build();
+      try { await OBR.scene.local.deleteItems([id]); } catch { /* ainda não existe */ }
+      await OBR.scene.local.addItems([button]);
+      saveRouteButtonReady = true;
+    }
+  } catch (error) {
+    saveRouteButtonReady = false;
+    console.error("[Cicatrizes] Não foi possível desenhar o botão de salvar rota:", error);
+  }
+}
+
+/** Salva a rota concluída diretamente pelo botão do mapa, sem abrir o painel. */
+async function saveRouteFromMap(): Promise<void> {
+  if (!rulerMeasure || rulerMeasure.measuring || rulerMeasure.points.length < 2) return;
+  const ok = await saveActiveRoute("");
+  if (ok) {
+    saveRouteButtonSaved = true;
+    await syncSaveRouteButton();
+    if (routesNotice) void OBR.notification.show(routesNotice, "SUCCESS");
+  } else {
+    if (routesNotice) void OBR.notification.show(routesNotice, "ERROR");
+    scheduleRulerRecompute(0);
+  }
 }
 
 async function removeCaravanConfirmButton(): Promise<void> {
@@ -2192,6 +2282,8 @@ function startMeasurement(point: Vector2, free = false): void {
     lastCaravanNotice = "";
   }
   void removeCaravanConfirmButton();
+  void removeSaveRouteButton();
+  saveRouteButtonSaved = false;
   previewGeneration++;
   stopPreviewInteraction();
   persistedPreviewLineId = "";
@@ -2254,6 +2346,9 @@ async function finalizeMeasurement(buildCaravanRoute: boolean): Promise<void> {
   // Fixa a rota no mapa imediatamente (sem esperar o recálculo do rótulo).
   await persistPreviewRouteNow();
   await updateActiveSavedRouteSnapshot();
+  // v0.23.1: após confirmar a rota, oferece "Salvar rota" direto no mapa,
+  // sem precisar abrir o painel/menu de rotas salvas.
+  await syncSaveRouteButton();
   void runRulerRecompute();
   if (buildCaravanRoute) void beginCaravanRoute();
 }
@@ -2306,6 +2401,7 @@ async function clearMeasurement(): Promise<void> {
   draggingMeasure = false;
   persistedPreviewLineId = "";
   await removeMeasureButtons();
+  await removeSaveRouteButton();
   await removeCaravanConfirmButton();
   await removePersistedPreviewItems("");
   await runRulerRecompute();
@@ -2343,6 +2439,7 @@ async function registerRulerTool(): Promise<void> {
       if (rulerMeasure && !rulerMeasure.measuring && !persistedPreviewLineId) {
         void persistPreviewRouteNow();
       }
+      void syncSaveRouteButton();
       void syncCaravanConfirmButton();
       void runRulerRecompute();
     },
@@ -2351,6 +2448,7 @@ async function registerRulerTool(): Promise<void> {
       draggingMeasure = false;
       pointerWorld = null;
       void removeMeasureButtons();
+      void removeSaveRouteButton();
       void removeCaravanConfirmButton();
       if (rulerMeasure) {
         if (rulerMeasure.measuring) {
@@ -2377,6 +2475,10 @@ async function registerRulerTool(): Promise<void> {
         }
         if (targetId === keepButtonId()) {
           if (rulerMeasure?.measuring) void finishMeasurement();
+          return false;
+        }
+        if (targetId === saveRouteButtonId()) {
+          if (rulerMeasure && !rulerMeasure.measuring) void saveRouteFromMap();
           return false;
         }
         if (targetId === caravanConfirmButtonId()) {
@@ -2603,8 +2705,10 @@ async function cleanupStaleRulerButtons(): Promise<void> {
   keepButtonReady = false;
   cancelButtonReady = false;
   caravanConfirmButtonReady = false;
+  saveRouteButtonReady = false;
+  saveRouteButtonSaved = false;
   try {
-    if (OBR.scene?.local) await OBR.scene.local.deleteItems([keepButtonId(), cancelButtonId(), caravanConfirmButtonId()]);
+    if (OBR.scene?.local) await OBR.scene.local.deleteItems([keepButtonId(), cancelButtonId(), saveRouteButtonId(), caravanConfirmButtonId()]);
   } catch {
     /* ignora */
   }

@@ -134,6 +134,7 @@ let cachedCalendar: { config: CalendarConfig; date: CampaignDate } | null = null
 let cachedTravel: RoomTravelState = { trips: [] };
 let cachedPaces: CustomPace[] = [];
 let calendarGridView: { year: number; month: number } | null = null;
+let calendarGridDateKey = "";
 let currentRole: "GM" | "PLAYER" = "PLAYER";
 let calendarWindowBound = false;
 let editingTravelPaceId: string | null = null;
@@ -449,9 +450,20 @@ function renderCalendarStrip() {
   const special = formatted.festivals[0]?.name || formatted.pico?.name || "";
   const seasonLabel = formatted.season ? `${formatted.season.icon} ${formatted.season.name}` : "";
   const title = [formatted.full, formatted.pico ? `${formatted.pico.name}: ${formatted.pico.description}` : "", ...formatted.festivals.map(festival => `${festival.name}: ${festival.description}`)].filter(Boolean).join("\n");
-  strip.title = title;
-  strip.innerHTML = `<span class="cic-calendar-mark">☼</span><span class="cic-calendar-date"><strong>${escapeHtml(weekday + formatted.date)}</strong><small>${escapeHtml(formatted.yearLabel + " · " + formatted.time + (special ? " · " + special : ""))}</small></span><span class="cic-calendar-season">${escapeHtml(seasonLabel)}</span><button type="button" id="cic-calendar-open" class="cic-calendar-open" title="Abrir calendário">▦</button>`;
-  byId<HTMLButtonElement>("cic-calendar-open")?.addEventListener("click", openCalendarWindow);
+  strip.title = `${title}\nClique para abrir o calendário da campanha`;
+  strip.innerHTML = `<span class="cic-calendar-mark">☼</span><span class="cic-calendar-date"><strong>${escapeHtml(weekday + formatted.date)}</strong><small>${escapeHtml(formatted.yearLabel + " · " + formatted.time + (special ? " · " + special : ""))}</small></span><span class="cic-calendar-season">${escapeHtml(seasonLabel)}</span><span class="cic-calendar-open-hint" aria-hidden="true">Abrir calendário ›</span>`;
+  // A faixa inteira abre o calendário; assim não existe um segundo botão "▦"
+  // idêntico ao do modo compacto na barra superior (v0.23.1).
+  strip.setAttribute("role", "button");
+  strip.setAttribute("tabindex", "0");
+  strip.setAttribute("aria-label", `Calendário da campanha: ${weekday}${formatted.date}, ${formatted.yearLabel}, ${formatted.time}. Abrir calendário.`);
+  strip.onclick = () => { void openCalendarWindow(); };
+  strip.onkeydown = (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      void openCalendarWindow();
+    }
+  };
 }
 async function openCalendarWindow() {
   const windowId = `${WINDOW_ID}/${crypto.randomUUID()}`;
@@ -590,6 +602,12 @@ function renderCalendarGrid() {
   const root = byId("calendar-grid");
   if (!root || !cachedCalendar) return;
   const { config, date } = cachedCalendar;
+  // Sempre que o dia atual muda (avançar horas, salvar data, caravana, metadata),
+  // a grade volta a exibir o mês do novo "hoje" para o dia marcado não ficar preso
+  // a um mês navegado anteriormente.
+  const dateKey = `${date.year}-${date.month}-${date.day}`;
+  if (calendarGridDateKey && calendarGridDateKey !== dateKey) calendarGridView = null;
+  calendarGridDateKey = dateKey;
   if (calendarGridView && !config.months[calendarGridView.month]) calendarGridView = null;
   const view = calendarGridView ? { ...calendarGridView } : { year: date.year, month: date.month };
   const grid = buildMonthGrid(config, view.year, view.month, date);
