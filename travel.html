@@ -4,7 +4,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <meta name="theme-color" content="#120d0a">
-  <link rel="stylesheet" href="./travel.css?v=0.19.0"></head>
+  <link rel="stylesheet" href="./travel.css?v=0.20.0"></head>
 <body><main class="travel-shell">
 <header class="travel-header"><div><p class="eyebrow">CICATRIZES · REGISTRO DA SALA</p><h1>VIAGENS & CALENDÁRIO</h1><p id="travel-current-date" class="current-date">Sincronizando calendário…</p></div><button id="travel-close" class="close" type="button" aria-label="Fechar">×</button></header>
 
@@ -14,7 +14,7 @@
   <div id="calendar-grid" class="cal-grid" aria-label="Calendário visual do mês"></div>
   <div id="calendar-day-details" class="cal-details"></div>
   <div id="calendar-upcoming" class="cal-upcoming"></div>
-  <div class="calendar-actions"><label>AVANÇAR HORAS<input id="calendar-advance-hours" type="number" min="0" value="8"></label><button id="calendar-advance" type="button" class="primary">Avançar relógio</button><button id="calendar-edit-open" type="button">Editar data / calendário</button></div>
+  <div class="calendar-actions"><label>AVANÇAR HORAS<input id="calendar-advance-hours" type="number" min="0" value="8"></label><button id="calendar-advance" type="button" class="primary">Avançar relógio</button><button id="calendar-edit-open" type="button">Editar data / calendário</button><button id="travel-open-calc" type="button">Calculadora de viagem</button></div>
   <div id="calendar-editor" class="calendar-editor" hidden>
     <div class="cal-editor-block">
       <h3>Data e hora atuais (Mestre)</h3>
@@ -45,13 +45,27 @@
   </div>
 </section>
 
-<section class="travel-card" id="travel-planner" hidden><div class="section-head"><div><h2>Planejar expedição</h2><p>Montaria: <strong id="travel-token-title">—</strong></p></div><span class="stamp">MESTRE</span></div>
+<section class="travel-card" id="travel-planner" hidden><div class="section-head"><div><h2>Planejar expedição</h2><p>Montaria / veículo: <strong id="travel-token-title">—</strong></p></div><span id="travel-planner-stamp" class="stamp">CALCULADORA</span></div>
 <div class="fields"><label>ORIGEM<input id="trip-origin" placeholder="Local de partida"></label><label>DESTINO<input id="trip-destination" placeholder="Destino"></label><label>DISTÂNCIA TOTAL (KM)<input id="trip-distance" type="number" min="0.1" step="0.1" value="24"></label>
 <label>RITMO<select id="trip-pace"><option value="slow">Lento — 16 km/dia</option><option value="normal" selected>Normal — 24 km/dia</option><option value="forced">Forçado — 32 km/dia</option></select></label><label>TERRENO<select id="trip-terrain"><option value="normal">Normal — 100%</option><option value="difficult">Difícil — ⅔</option><option value="very-difficult">Muito difícil — ½</option></select></label><label>HORAS NESTE TRECHO<input id="trip-hours" type="number" min="1" max="24" value="8"></label>
 <label>VIAJANTES<input id="trip-travelers" type="number" min="1" value="1"></label><label>CUSTO POR VIAJANTE / DIA (PO)<input id="trip-person-cost" type="number" min="0" step="0.1" value="0"></label><label>CUSTO DA MONTARIA / DIA (PO)<input id="trip-mount-cost" type="number" min="0" step="0.1" value="0"></label><label>OUTROS CUSTOS / DIA (PO)<input id="trip-other-cost" type="number" min="0" step="0.1" value="0"></label></div>
-<p class="hint">Base do Manual v0.9: 16 / 24 / 32 km por dia. Terreno difícil reduz para ⅔; muito difícil para ½. Custos são definidos pelo Mestre; o sistema não presume preços oficiais de alimentação ou hospedagem.</p><button id="travel-create" class="primary" type="button">Iniciar expedição</button></section>
+<p class="hint">Base do Manual v0.9: 16 / 24 / 32 km por dia, além de ritmos personalizados para veículos e condições especiais. Terreno difícil reduz para ⅔; muito difícil para ½. Custos são definidos pelo Mestre; o sistema não presume preços oficiais de alimentação ou hospedagem.</p>
+<div class="travel-planner-actions"><button id="travel-calc" type="button" class="primary">Calcular viagem</button><button id="travel-open-ruler" type="button">Usar régua no mapa</button><button id="travel-create" class="primary" type="button">Iniciar expedição</button></div>
+<div id="travel-calc-result" class="travel-calc-result" hidden aria-live="polite"></div></section>
+
+<section class="travel-card" id="travel-paces-card"><div class="section-head"><div><h2>Ritmos personalizados</h2><p>Adicione e edite ritmos para veículos, montarias e condições especiais. Ficam disponíveis para toda a sala.</p></div><span class="stamp">MESTRE</span></div>
+<div class="fields travel-pace-form">
+  <label>NOME<input id="travel-pace-name" maxlength="60" placeholder="Ex.: Carroça pesada"></label>
+  <label>CATEGORIA<select id="travel-pace-category"><option value="vehicle">Veículo / montaria</option><option value="condition">Condição especial</option><option value="general">Ritmo do grupo</option></select></label>
+  <label>KM / DIA<input id="travel-pace-km" type="number" min="0.1" max="9999" step="0.1" value="24"></label>
+  <label class="is-wide">DESCRIÇÃO<input id="travel-pace-desc" maxlength="240" placeholder="Opcional: detalhes do veículo ou da condição"></label>
+</div>
+<div class="travel-planner-actions"><button id="travel-pace-save" type="button" class="primary">＋ Adicionar ritmo</button><button id="travel-pace-cancel" type="button" hidden>Cancelar edição</button></div>
+<div id="travel-pace-list" class="travel-pace-list"></div>
+<p id="travel-pace-status" class="hint" role="status"></p>
+</section>
 
 <section class="travel-card"><div class="section-head"><div><h2>Registro de expedições</h2><p>Avance por trechos para permitir encontros e interrupções.</p></div></div><div id="travel-trip-list" class="trip-list">Carregando…</div></section>
 
-<p id="travel-status" class="status" role="status">Aguardando sincronização.</p><p class="footer-note">Os dados são salvos nos metadados compartilhados da sala Owlbear Rodeo. O Mestre controla as alterações de calendário e os trechos de viagem.</p>
+<p id="travel-status" class="status" role="status">Aguardando sincronização.</p><p class="footer-note">Os dados são salvos nos metadados compartilhados da sala Owlbear Rodeo. O Mestre controla as alterações de calendário e os trechos de viagem; jogadores podem consultar o calendário, calcular viagens e usar a Régua de Viagem no mapa.</p>
 </main><script type="module">import { initTravelWindow } from "./travel-calendar.ts"; initTravelWindow();</script></body></html>
