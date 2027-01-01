@@ -1,0 +1,403 @@
+{
+  "schemaVersion": 1,
+  "source": "Backup automático — Ficha de jogador Cicatrizes",
+  "memberId": "8ce4cd6b-e194-433d-8b72-f043e06190bb",
+  "playerName": "GM",
+  "character": {
+    "version": "0.9",
+    "pointCostVersion": 2,
+    "name": "Jao",
+    "player": "",
+    "race": "Humano",
+    "subrace": "",
+    "archetype": "Bárbaro",
+    "porteMode": "auto",
+    "deityOrPatron": "",
+    "origin": "",
+    "racialPassives": "Adaptabilidade Humana (+20 pontos iniciais de atributo; +1 Feito Inicial extra).",
+    "ui": {},
+    "attributes": {
+      "FOR": 20,
+      "DES": 20,
+      "CON": 20,
+      "INT": 20,
+      "EDU": 20,
+      "CAR": 20,
+      "FE": 20,
+      "TAM": 50
+    },
+    "hpCurrent": 7,
+    "hpBonus": 0,
+    "hideHpBarForPlayers": false,
+    "showHpBar": true,
+    "characterType": "PLAYER",
+    "defBonus": 0,
+    "armorDef": 0,
+    "shieldDef": 0,
+    "armorRD": 0,
+    "rdDamageType": "",
+    "armorPenalties": "",
+    "initBonus": 0,
+    "armorInitPenalty": 0,
+    "moveBonus": 0,
+    "armorMovePenalty": 0,
+    "dmgBonusOverride": "",
+    "attacksPerTurn": 1,
+    "gracePoints": 10,
+    "graceMax": 10,
+    "sigilsCurrent": 6,
+    "sigilsMax": 6,
+    "formulasMaxBonus": 0,
+    "pactTitle": "",
+    "pactPayments": "",
+    "pactAffinity": 0,
+    "pactPatrons": [],
+    "usurpationAffinities": {
+      "natural": 0,
+      "fragment": 0,
+      "chain": 0
+    },
+    "elementalEnergyCurrent": 0,
+    "elementalEnergyMax": 0,
+    "elementalStyle": "",
+    "incarnateAxis": "",
+    "incarnateCorruption": 0,
+    "incarnateAttacks": [],
+    "combatActions": [],
+    "skills": [
+      {
+        "id": "sk_1",
+        "name": "Visão",
+        "attr": "INT",
+        "base": 25,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_2",
+        "name": "Ouvir",
+        "attr": "INT",
+        "base": 20,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_3",
+        "name": "Furtividade",
+        "attr": "DES",
+        "base": 20,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_4",
+        "name": "Atletismo",
+        "attr": "FOR",
+        "base": 20,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Física"
+      },
+      {
+        "id": "sk_5",
+        "name": "Acrobacia",
+        "attr": "DES",
+        "base": 15,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Física"
+      },
+      {
+        "id": "sk_6",
+        "name": "Sobrevivência",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_7",
+        "name": "Navegação",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_8",
+        "name": "Rastreamento",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_9",
+        "name": "Esquiva",
+        "attr": "DES",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Combate"
+      },
+      {
+        "id": "sk_10",
+        "name": "Vigor",
+        "attr": "CON",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Física"
+      },
+      {
+        "id": "sk_11",
+        "name": "Persuasão",
+        "attr": "CAR",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_12",
+        "name": "Enganação",
+        "attr": "CAR",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_13",
+        "name": "Intimidação",
+        "attr": "CAR",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_14",
+        "name": "Intuição",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_15",
+        "name": "Etiqueta",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_16",
+        "name": "Liderança",
+        "attr": "CAR",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Social"
+      },
+      {
+        "id": "sk_17",
+        "name": "Religião",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_18",
+        "name": "Ocultismo",
+        "attr": "INT",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_19",
+        "name": "Arcano",
+        "attr": "INT",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_20",
+        "name": "História",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_21",
+        "name": "Natureza",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_22",
+        "name": "Investigação",
+        "attr": "INT",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_23",
+        "name": "Idiomas",
+        "attr": "EDU",
+        "base": 1,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_24",
+        "name": "Primeiros Socorros",
+        "attr": "EDU",
+        "base": 10,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_25",
+        "name": "Medicina",
+        "attr": "EDU",
+        "base": 5,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Mística"
+      },
+      {
+        "id": "sk_26",
+        "name": "Arrombamento",
+        "attr": "DES",
+        "base": 1,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Exploração"
+      },
+      {
+        "id": "sk_27",
+        "name": "Arremesso",
+        "attr": "DES",
+        "base": 15,
+        "points": 0,
+        "tempBonus": 0,
+        "category": "Combate"
+      }
+    ],
+    "crafts": [
+      {
+        "id": "auto_item_afd958d0-5fb1-47d8-b61f-8c56d9490f97",
+        "name": "Montante Colossal",
+        "type": "Arma",
+        "attr": "FOR",
+        "points": 0,
+        "bonus": 0,
+        "notes": "Cortante • Corpo a corpo • Enorme • Duas Mãos • Brutal • Cortante • Longa",
+        "attackSourceKey": "item:afd958d0-5fb1-47d8-b61f-8c56d9490f97",
+        "attackDamage": "1d10",
+        "attackMode": "normal",
+        "includeBD": false
+      }
+    ],
+    "sessionMarks": {
+      "skills": [],
+      "crafts": [],
+      "craftNotes": ""
+    },
+    "scars": [],
+    "conditions": "",
+    "marcosTemp": 0,
+    "marcos": {
+      "Combatente": 0,
+      "Batedor": 0,
+      "Social": 0,
+      "Geral": 0,
+      "Sagrado": 0,
+      "Encarnado": 0,
+      "Erudito": 0,
+      "Arcano": 0,
+      "Livre": 0,
+      "DadosMelhoria": 0
+    },
+    "feats": [],
+    "magics": [],
+    "minions": [],
+    "coins": {
+      "po": 10,
+      "pl": 11,
+      "pp": 1,
+      "pc": 13
+    },
+    "items": [
+      {
+        "itemType": "Arma",
+        "weight": "—",
+        "charges": "—",
+        "notes": "HP da arma: 12. Família — Habilidade de Família — Açougueiro: Caso seu ataque seja um critico em uma criatura media ou menor, ela deve rolar um teste de Esquiva ou Vigor a sua escolha, este teste deve ser feito com desvantagem, em uma falha, ela recebe uma condiçao de Aleijado a sua escolha. Habilidades individuais: Varredura. Se derrubar um alvo a 0 HP, aplique metade do dano em outro inimigo adj",
+        "damage": "1d10",
+        "damageType": "Cortante",
+        "range": "Corpo a corpo",
+        "weaponAttr": "FOR",
+        "traits": [
+          "Enorme",
+          "Duas Mãos",
+          "Brutal",
+          "Cortante",
+          "Longa"
+        ],
+        "id": "afd958d0-5fb1-47d8-b61f-8c56d9490f97",
+        "name": "Montante Colossal",
+        "qty": 1,
+        "equipped": false
+      }
+    ],
+    "mount": {
+      "name": "",
+      "type": "",
+      "hpCurrent": 0,
+      "hpMax": 0,
+      "rd": 0,
+      "move": "15 m",
+      "saddleReserve": 0
+    },
+    "notes": {
+      "concept": "",
+      "vowsAndTaboos": "",
+      "contacts": "",
+      "backstory": "",
+      "creatureDescription": "",
+      "creatureNature": "",
+      "creatureBehavior": "",
+      "creatureOrigin": "",
+      "creatureTactics": "",
+      "imagePrompt": ""
+    },
+    "combatActionsCollapsed": false
+  },
+  "savedAt": "2027-01-01T17:27:56.416Z"
+}
