@@ -68,6 +68,37 @@ body { min-height: 100vh; }
   line-height: 1.4;
 }
 
+.ruler-header-side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ruler-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-input);
+  color: var(--gold-bright);
+  font-size: 0.8rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ruler-close:hover {
+  border-color: var(--border-gold);
+}
+
+.ruler-close[hidden] {
+  display: none;
+}
+
 .ruler-stamp {
   flex-shrink: 0;
   padding: 3px 9px;

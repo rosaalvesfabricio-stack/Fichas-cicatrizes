@@ -467,6 +467,34 @@ async function openTripWindow(tokenId: string, tokenName: string) {
   url.searchParams.set("windowId", windowId);
   await OBR.modal.open({ id: windowId, url: url.toString(), width: 960, height: 860 });
 }
+/** Abre o painel da Régua de Viagem (distância, tempo, terreno, caravana) ancorado ao token de montaria. */
+async function openRulerPanel(elementId = "") {
+  const popoverId = `${EXT_ID}/ruler-popover`;
+  const url = new URL("./ruler.html", window.location.href);
+  url.searchParams.set("popoverId", popoverId);
+  const popover: any = {
+    id: popoverId,
+    url: url.toString(),
+    width: 410,
+    height: 780
+  };
+  if (elementId) {
+    popover.anchorElementId = elementId;
+    popover.anchorOrigin = { horizontal: "RIGHT", vertical: "TOP" };
+    popover.transformOrigin = { horizontal: "LEFT", vertical: "TOP" };
+  } else {
+    popover.anchorReference = "POSITION";
+    popover.anchorPosition = { left: 380, top: 90 };
+    popover.anchorOrigin = { horizontal: "LEFT", vertical: "TOP" };
+    popover.transformOrigin = { horizontal: "LEFT", vertical: "TOP" };
+  }
+  try {
+    await OBR.popover.open(popover);
+  } catch {
+    try { await OBR.popover.close(popoverId); } catch { /* ainda não aberto */ }
+    await OBR.popover.open(popover);
+  }
+}
 /** Abre o menu do grupo (caravana) vinculado ao token de montaria. */
 async function openCaravanWindow(itemId: string, tokenName = "") {
   const windowId = `${WINDOW_ID}/${crypto.randomUUID()}`;
@@ -523,6 +551,26 @@ export function initTravelCalendar(options: { registerContextMenus?: boolean } =
           });
         } catch (error) {
           console.error("[Cicatrizes] Não foi possível registrar o menu Criar caravana:", error);
+        }
+        // v0.22.1: o painel da Régua de Viagem (distância, tempo, terreno,
+        // riscos e caravana) também fica disponível no token de montaria.
+        try {
+          await OBR.contextMenu.create({
+            id: `${EXT_ID}/mount-ruler-panel-menu`,
+            icons: [
+              {
+                icon, label: "Painel de viagem (Régua de Viagem)",
+                filter: { every: [{ key: "layer", value: "MOUNT" }] }
+              }
+            ],
+            onClick: async (context, elementId) => {
+              const item = context.items[0];
+              if (!item) return;
+              await openRulerPanel(elementId || item.id);
+            }
+          });
+        } catch (error) {
+          console.error("[Cicatrizes] Não foi possível registrar o menu Painel de viagem:", error);
         }
       }
       OBR.room.onMetadataChange(() => { void readRoom().then(renderCalendarStrip).catch(() => {}); });
