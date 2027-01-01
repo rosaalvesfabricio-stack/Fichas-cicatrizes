@@ -265,6 +265,20 @@ function quadPoint(p0: Pt, cp: Pt, p1: Pt, t: number): Pt {
   };
 }
 
+/** Curva cônica racional (usada pelo PATH para arcos e elipses). */
+function conicPoint(p0: Pt, cp: Pt, p1: Pt, weight: number, t: number): Pt {
+  const w = Number.isFinite(weight) && weight > 0 ? weight : 1;
+  const mt = 1 - t;
+  const a = mt * mt;
+  const b = 2 * mt * t * w;
+  const c = t * t;
+  const den = a + b + c || 1;
+  return {
+    x: (a * p0.x + b * cp.x + c * p1.x) / den,
+    y: (a * p0.y + b * cp.y + c * p1.y) / den
+  };
+}
+
 function cubicPoint(p0: Pt, c1: Pt, c2: Pt, p1: Pt, t: number): Pt {
   const mt = 1 - t;
   return {
@@ -297,11 +311,12 @@ function parsePathSubpaths(commands: unknown): Pt[][] {
       const end = { x: Number(raw[3]) || 0, y: Number(raw[4]) || 0 };
       for (let i = 1; i <= 8; i++) current.push(quadPoint(prev, cp, end, i / 8));
     } else if (code === 3) {
-      // ConicCommand: aproximado como curva quadrática (peso ignorado).
+      // ConicCommand: arco cônico racional (peso em raw[5], ex.: elipses e círculos).
       const prev = current[current.length - 1] || { x: 0, y: 0 };
       const cp = { x: Number(raw[1]) || 0, y: Number(raw[2]) || 0 };
       const end = { x: Number(raw[3]) || 0, y: Number(raw[4]) || 0 };
-      for (let i = 1; i <= 8; i++) current.push(quadPoint(prev, cp, end, i / 8));
+      const weight = Number(raw[5]);
+      for (let i = 1; i <= 12; i++) current.push(conicPoint(prev, cp, end, weight, i / 12));
     } else if (code === 4) {
       const prev = current[current.length - 1] || { x: 0, y: 0 };
       const c1 = { x: Number(raw[1]) || 0, y: Number(raw[2]) || 0 };
@@ -352,6 +367,34 @@ function nearSubpaths(subpaths: Pt[][], point: Pt, tolerance: number): boolean {
   return false;
 }
 
+function pointsBoundsCenter(points: Pt[]): { center: Pt; extent: number } {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const point of points) {
+    if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
+    if (point.x < minX) minX = point.x;
+    if (point.x > maxX) maxX = point.x;
+    if (point.y < minY) minY = point.y;
+    if (point.y > maxY) maxY = point.y;
+  }
+  if (!Number.isFinite(minX)) return { center: { x: 0, y: 0 }, extent: 1 };
+  return {
+    center: { x: (minX + maxX) / 2, y: (minY + maxY) / 2 },
+    extent: Math.max(maxX - minX, maxY - minY, 1)
+  };
+}
+
+/**
+ * Descobre se os pontos de CURVE/PATH/WALL/PATH já estão em coordenadas de
+ * mundo (alguns itens do Owlbear mantêm `position` no centro e os pontos
+ * absolutos) ou em coordenadas locais relativas a `position`.
+ */
+function usesAbsolutePoints(points: Pt[], item: Item, worldTolerance: number): boolean {
+  const pos = { x: Number(item.position?.x) || 0, y: Number(item.position?.y) || 0 };
+  if (Math.hypot(pos.x, pos.y) < 1e-6) return false;
+  const { center, extent } = pointsBoundsCenter(points);
+  return Math.hypot(pos.x - center.x, pos.y - center.y) <= extent * 0.55 + worldTolerance;
+}
+
 function buildTerrainZone(item: Item): TerrainZone | null {
   const meta = item.metadata?.[TERRAIN_KEY] as Partial<TerrainMeta> | undefined;
   if (!meta || meta.terrain !== true) return null;
@@ -361,6 +404,9 @@ function buildTerrainZone(item: Item): TerrainZone | null {
   const strokeWidth = Math.max(0, Number(style.strokeWidth) || 0);
   const tolerance = strokeWidth / 2 + 4;
   const name = String(item.name || "Área").slice(0, 80);
+  const itemScale = (item as unknown as { scale?: Pt }).scale;
+  const minScale = Math.max(0.0001, Math.min(Math.abs(Number(itemScale?.x) || 1), Math.abs(Number(itemScale?.y) || 1)));
+  const localTolerance = (worldTol: number) => worldTol / minScale;
 
   if (item.type === "SHAPE") {
     const shape = item as unknown as { width?: number; height?: number; shapeType?: string; position: Vector2 };
@@ -369,6 +415,7 @@ function buildTerrainZone(item: Item): TerrainZone | null {
     const halfW = width / 2;
     const halfH = height / 2;
     const shapeType = String(shape.shapeType || "RECTANGLE");
+    const tol = localTolerance(tolerance);
     return {
       id: item.id,
       name,
@@ -376,32 +423,80 @@ function buildTerrainZone(item: Item): TerrainZone | null {
       factor,
       contains: (world: Pt) => {
         const local = toLocalPoint(item, world);
-        if (shapeType === "RECTANGLE") return Math.abs(local.x) <= halfW + tolerance && Math.abs(local.y) <= halfH + tolerance;
+        if (shapeType === "RECTANGLE") return Math.abs(local.x) <= halfW + tol && Math.abs(local.y) <= halfH + tol;
         if (shapeType === "CIRCLE") {
-          const nx = local.x / (halfW + tolerance);
-          const ny = local.y / (halfH + tolerance);
+          const nx = local.x / (halfW + tol);
+          const ny = local.y / (halfH + tol);
           return nx * nx + ny * ny <= 1;
         }
-        // Triângulo e hexágono: elipse inscrita no retângulo (aproximação segura).
-        const nx = local.x / (halfW + tolerance);
-        const ny = local.y / (halfH + tolerance);
+        if (shapeType === "TRIANGLE") {
+          const poly: Pt[] = [
+            { x: 0, y: -halfH - tol },
+            { x: -halfW - tol, y: halfH + tol },
+            { x: halfW + tol, y: halfH + tol }
+          ];
+          return pointInSubpaths([poly], local);
+        }
+        if (shapeType === "HEXAGON") {
+          // Hexágono regular de ponta para cima inscrito no retângulo do SHAPE.
+          const poly: Pt[] = [
+            { x: 0, y: -halfH - tol },
+            { x: halfW + tol, y: -halfH / 2 },
+            { x: halfW + tol, y: halfH / 2 },
+            { x: 0, y: halfH + tol },
+            { x: -halfW - tol, y: halfH / 2 },
+            { x: -halfW - tol, y: -halfH / 2 }
+          ];
+          return pointInSubpaths([poly], local);
+        }
+        const nx = local.x / (halfW + tol);
+        const ny = local.y / (halfH + tol);
         return nx * nx + ny * ny <= 1;
       }
     };
   }
 
-  if (item.type === "LINE" || item.type === "WALL") {
-    const line = item as unknown as { startPosition?: Pt; endPosition?: Pt };
+  if (item.type === "LINE") {
+    const line = item as unknown as { startPosition?: Pt; endPosition?: Pt; points?: Pt[] };
     const start = line.startPosition || { x: 0, y: 0 };
     const end = line.endPosition || { x: 0, y: 0 };
+    const rawPoly: Pt[] = Array.isArray(line.points) && line.points.length > 1
+      ? line.points.map(point => ({ x: Number(point.x) || 0, y: Number(point.y) || 0 }))
+      : [{ x: Number(start.x) || 0, y: Number(start.y) || 0 }, { x: Number(end.x) || 0, y: Number(end.y) || 0 }];
+    const absolute = usesAbsolutePoints(rawPoly, item, tolerance);
+    const tol = localTolerance(tolerance);
     return {
       id: item.id,
       name,
       level,
       factor,
       contains: (world: Pt) => {
+        if (absolute) return nearSubpaths([rawPoly], world, tolerance);
         const local = toLocalPoint(item, world);
-        return distanceToSegment(local, start, end) <= tolerance;
+        return nearSubpaths([rawPoly], local, tol);
+      }
+    };
+  }
+
+  if (item.type === "WALL") {
+    const wall = item as unknown as { points?: Pt[]; startPosition?: Pt; endPosition?: Pt };
+    const rawPoints: Pt[] = Array.isArray(wall.points) && wall.points.length
+      ? wall.points.map(point => ({ x: Number(point.x) || 0, y: Number(point.y) || 0 }))
+      : [wall.startPosition || { x: 0, y: 0 }, wall.endPosition || { x: 0, y: 0 }]
+          .map(point => ({ x: Number(point.x) || 0, y: Number(point.y) || 0 }));
+    if (rawPoints.length < 2) return null;
+    const wallTol = Math.max(tolerance, 8);
+    const absolute = usesAbsolutePoints(rawPoints, item, wallTol);
+    const tol = localTolerance(wallTol);
+    return {
+      id: item.id,
+      name,
+      level,
+      factor,
+      contains: (world: Pt) => {
+        if (absolute) return nearSubpaths([rawPoints], world, wallTol);
+        const local = toLocalPoint(item, world);
+        return nearSubpaths([rawPoints], local, tol);
       }
     };
   }
@@ -416,6 +511,10 @@ function buildTerrainZone(item: Item): TerrainZone | null {
     }
   }
   if (!subpaths.length) return null;
+  const allPoints = subpaths.flat();
+  const curveTol = item.type === "CURVE" ? tolerance + Math.max(8, strokeWidth) : tolerance;
+  const absolute = usesAbsolutePoints(allPoints, item, curveTol);
+  const tol = localTolerance(curveTol);
 
   return {
     id: item.id,
@@ -423,8 +522,11 @@ function buildTerrainZone(item: Item): TerrainZone | null {
     level,
     factor,
     contains: (world: Pt) => {
+      if (absolute) {
+        return pointInSubpaths(subpaths, world) || nearSubpaths(subpaths, world, curveTol);
+      }
       const local = toLocalPoint(item, world);
-      return pointInSubpaths(subpaths, local) || nearSubpaths(subpaths, local, tolerance);
+      return pointInSubpaths(subpaths, local) || nearSubpaths(subpaths, local, tol);
     }
   };
 }
@@ -440,6 +542,35 @@ function buildTerrainZones(items: Item[]): TerrainZone[] {
     }
   }
   return zones;
+}
+
+/** Assinatura barata das áreas de terreno para detectar qualquer edição (nível, mover, redimensionar). */
+function terrainItemsSignature(items: Item[]): string {
+  return items
+    .filter(item => Boolean(item.metadata?.[TERRAIN_KEY]))
+    .map(item => {
+      const meta = item.metadata?.[TERRAIN_KEY] as Partial<TerrainMeta> | undefined;
+      const anyItem = item as unknown as Record<string, unknown>;
+      return JSON.stringify([
+        item.id,
+        item.type,
+        meta?.level,
+        meta?.updatedAt || 0,
+        item.position,
+        item.rotation,
+        anyItem.scale,
+        anyItem.width,
+        anyItem.height,
+        anyItem.shapeType,
+        anyItem.startPosition,
+        anyItem.endPosition,
+        anyItem.points,
+        anyItem.commands,
+        anyItem.required
+      ]);
+    })
+    .sort()
+    .join("|");
 }
 
 /* ---------------------------------------------------------
@@ -730,9 +861,21 @@ let lastRulerPayload: RulerPayload | null = null;
 let recomputeSeq = 0;
 let recomputeTimer: number | null = null;
 let previewOwnerId = "";
-let lastTerrainPresence = false;
 interface GridInfo { ok: boolean; metersPerUnit: number; label: string; error: string; }
+interface GridSyncInfo {
+  ok: boolean;
+  metersPerUnit: number;
+  dpi: number;
+  measurement: string;
+  label: string;
+  error: string;
+}
 let gridCache: { info: GridInfo; at: number } | null = null;
+/** Cópia síncrona da grade (dpi, tipo de medição e escala) para a prévia instantânea. */
+let gridSync: GridSyncInfo | null = null;
+/** Contexto síncrono da última leitura da sala (ritmo, terreno base, zonas e horas/dia). */
+let liveRulerContext: { paceKm: number; baseTerrain: TerrainLevel; hoursPerDay: number; zones: TerrainZone[] } | null = null;
+let lastTerrainSignature = "";
 let zonesCache: { items: Item[]; at: number } | null = null;
 interface PreviewIds { line: string; underlay: string; markers: string; label: string; }
 function previewOwner(): string {
@@ -1199,8 +1342,16 @@ async function setActiveCaravan(tokenId: string): Promise<void> {
 async function readGridInfo(useCache = false): Promise<GridInfo> {
   if (useCache && gridCache && Date.now() - gridCache.at < 900) return gridCache.info;
   let info: GridInfo;
+  let dpi = 0;
+  let measurement = "CHEBYSHEV";
   try {
-    const scale = await OBR.scene.grid.getScale();
+    const [scale, dpiRaw, measurementRaw] = await Promise.all([
+      OBR.scene.grid.getScale(),
+      Promise.resolve().then(() => OBR.scene.grid.getDpi()).catch(() => 0),
+      Promise.resolve().then(() => OBR.scene.grid.getMeasurement()).catch(() => "CHEBYSHEV")
+    ]);
+    dpi = Number(dpiRaw) || 0;
+    measurement = String(measurementRaw || "CHEBYSHEV").toUpperCase();
     const multiplier = Number(scale?.parsed?.multiplier) || 0;
     const unitRaw = String(scale?.parsed?.unit || "").trim();
     const unit = unitRaw.toLowerCase().replace(/\s+/g, "");
@@ -1225,8 +1376,55 @@ async function readGridInfo(useCache = false): Promise<GridInfo> {
   } catch {
     info = { ok: false, metersPerUnit: 0, label: "—", error: "Não foi possível ler a escala da grade da cena." };
   }
+  gridSync = {
+    ok: info.ok,
+    metersPerUnit: info.metersPerUnit,
+    dpi,
+    measurement,
+    label: info.label,
+    error: info.error
+  };
   gridCache = { info, at: Date.now() };
   return info;
+}
+
+/** Distância local (em unidades da grade) usando a mesma regra do Owlbear. */
+function localGridUnits(a: Pt, b: Pt): number | null {
+  if (!gridSync?.ok || !(gridSync.dpi > 0)) return null;
+  const dx = Math.abs((Number(b.x) || 0) - (Number(a.x) || 0)) / gridSync.dpi;
+  const dy = Math.abs((Number(b.y) || 0) - (Number(a.y) || 0)) / gridSync.dpi;
+  const measurement = gridSync.measurement;
+  if (measurement === "EUCLIDEAN") return Math.hypot(dx, dy);
+  if (measurement === "MANHATTAN") return dx + dy;
+  if (measurement === "ALTERNATING") {
+    const max = Math.max(dx, dy);
+    const min = Math.min(dx, dy);
+    return max + Math.floor(min / 2);
+  }
+  return Math.max(dx, dy);
+}
+
+/** Análise síncrona da rota atual para o rótulo da prévia (sem esperar o SDK). */
+function liveRouteAnalysis(points: Pt[]): { distanceKm: number; days: number; hoursPerDay: number } | null {
+  if (!gridSync?.ok || !liveRulerContext || points.length < 2) return null;
+  const segmentKms: number[] = [];
+  let distanceKm = 0;
+  for (let i = 1; i < points.length; i++) {
+    const units = localGridUnits(points[i - 1], points[i]);
+    if (units === null) return null;
+    const km = Math.max(0, units * gridSync.metersPerUnit) / 1000;
+    segmentKms.push(km);
+    distanceKm += km;
+  }
+  if (!(distanceKm > 0.00001)) return null;
+  const analysis = analyzeRoutePolyline(
+    points,
+    segmentKms,
+    liveRulerContext.baseTerrain,
+    liveRulerContext.paceKm,
+    liveRulerContext.zones
+  );
+  return { distanceKm: analysis.distanceKm, days: analysis.weightedDays, hoursPerDay: liveRulerContext.hoursPerDay };
 }
 
 function buildTripPayload(trip: TripLike | null, distanceKm: number): RulerPayload["trip"] {
@@ -1323,6 +1521,23 @@ async function computeRulerPayload(): Promise<RulerPayload> {
 
   if (!grid.ok || !rulerMeasure) return base;
   const measurePoints = activeMeasurePoints().filter(point => Number.isFinite(point.x) && Number.isFinite(point.y));
+
+  // Zonas de terreno: lidas antes da checagem de quantidade de pontos para que
+  // o contexto síncrono da prévia (rótulo instantâneo) já fique atualizado.
+  let zoneItems: Item[] = [];
+  try {
+    if (measuringNow && zonesCache && Date.now() - zonesCache.at < 350) {
+      zoneItems = zonesCache.items;
+    } else if (await OBR.scene.isReady()) {
+      zoneItems = await OBR.scene.items.getItems(item => Boolean(item.metadata?.[TERRAIN_KEY]));
+      zonesCache = { items: zoneItems, at: Date.now() };
+    }
+  } catch {
+    zoneItems = [];
+  }
+  const zones = buildTerrainZones(zoneItems);
+  liveRulerContext = { paceKm, baseTerrain, hoursPerDay: config.hoursPerDay, zones };
+
   if (measurePoints.length < 2) return { ...base, pointCount: measurePoints.length };
 
   // Soma a distância de cada segmento pela grade da cena (respeita o tipo de
@@ -1348,18 +1563,6 @@ async function computeRulerPayload(): Promise<RulerPayload> {
     return { ...base, hasMeasurement: true, pointCount: measurePoints.length, trip: buildTripPayload(activeTrip, 0), updatedAt: Date.now() };
   }
 
-  let zoneItems: Item[] = [];
-  try {
-    if (measuringNow && zonesCache && Date.now() - zonesCache.at < 350) {
-      zoneItems = zonesCache.items;
-    } else if (await OBR.scene.isReady()) {
-      zoneItems = await OBR.scene.items.getItems(item => Boolean(item.metadata?.[TERRAIN_KEY]));
-      zonesCache = { items: zoneItems, at: Date.now() };
-    }
-  } catch {
-    zoneItems = [];
-  }
-  const zones = buildTerrainZones(zoneItems);
   const analysis = analyzeRoutePolyline(measurePoints, segmentKms, baseTerrain, paceKm, zones);
   const days = analysis.weightedDays;
   const arrival = shiftCalendarDate(config, date, days * config.hoursPerDay * 60);
@@ -1587,12 +1790,25 @@ function applyPreviewVisuals(drafts: any[], committed: Pt[], all: Pt[], anchor: 
   }
 }
 function previewLabelText(): string {
+  // Cálculo síncrono com a grade em cache e as zonas de terreno atuais:
+  // o rótulo acompanha o mouse/cliques no mesmo quadro, sem esperar o SDK.
+  if (rulerMeasure) {
+    const points = activeMeasurePoints();
+    if (points.length >= 2) {
+      const live = liveRouteAnalysis(points);
+      if (live) {
+        const distance = fmtDistanceSmart(live.distanceKm);
+        const duration = live.days > 0 ? formatDurationDays(live.days, live.hoursPerDay) : "";
+        return duration ? `${distance} · ${duration}` : distance;
+      }
+    }
+  }
   const payload = lastRulerPayload;
   if (payload?.hasMeasurement && payload.distanceKm > 0.00001) {
     const distance = fmtDistanceSmart(payload.distanceKm);
     return payload.days > 0 ? `${distance} · ${payload.durationLabel}` : distance;
   }
-  if (payload?.gridError) return "Configurar escala da grade";
+  if (payload?.gridError || gridSync?.error) return "Configurar escala da grade";
   return "…";
 }
 function previewAnchor(all: Pt[]): Pt {
@@ -1992,6 +2208,8 @@ async function applyTerrainAction(item: Item, action: TerrainAction): Promise<vo
             const original = existing.originalStyle;
             if (typeof original.fillColor === "string") style.fillColor = original.fillColor;
             if (typeof original.fillOpacity === "number") style.fillOpacity = original.fillOpacity;
+            if (typeof original.strokeColor === "string") style.strokeColor = original.strokeColor;
+            if (typeof original.strokeOpacity === "number") style.strokeOpacity = original.strokeOpacity;
           }
           delete metadata[TERRAIN_KEY];
           continue;
@@ -2001,10 +2219,17 @@ async function applyTerrainAction(item: Item, action: TerrainAction): Promise<vo
           originalStyle = {};
           if (typeof style.fillColor === "string") originalStyle.fillColor = style.fillColor;
           if (typeof style.fillOpacity === "number") originalStyle.fillOpacity = style.fillOpacity;
+          if (typeof style.strokeColor === "string") originalStyle.strokeColor = style.strokeColor;
+          if (typeof style.strokeOpacity === "number") originalStyle.strokeOpacity = style.strokeOpacity;
         }
         if (style) {
           style.fillColor = action === "difficult" ? "#d98a2b" : "#c0452f";
           style.fillOpacity = action === "difficult" ? 0.22 : 0.34;
+          // Também tinge o contorno para que áreas desenhadas só com traço (ex.: elipses com preenchimento 0) fiquem visivelmente marcadas.
+          if (typeof style.strokeColor === "string" && Number(style.strokeOpacity ?? 1) > 0) {
+            style.strokeColor = action === "difficult" ? "#d98a2b" : "#c0452f";
+            style.strokeOpacity = Math.max(0.55, Math.min(1, Number(style.strokeOpacity) || 1));
+          }
         }
         const meta: TerrainMeta = {
           terrain: true,
@@ -2017,7 +2242,10 @@ async function applyTerrainAction(item: Item, action: TerrainAction): Promise<vo
         metadata[TERRAIN_KEY] = meta;
       }
     });
-    if (rulerMeasure) scheduleRulerRecompute(90);
+    // Invalida imediatamente o cache de zonas para o próximo cálculo já enxergar a mudança.
+    zonesCache = null;
+    lastTerrainSignature = "";
+    if (rulerMeasure || lastRulerPayload || rulerPopoverWanted) scheduleRulerRecompute(60);
     else void runRulerRecompute();
     void OBR.notification.show(
       action === "remove"
@@ -2143,14 +2371,22 @@ export function initTravelRuler(options: { register?: boolean } = {}): void {
         caravanCache = null;
         if (lastRulerPayload || rulerMeasure || rulerPopoverWanted) scheduleRulerRecompute(90);
       });
+      try {
+        OBR.scene.grid.onChange(() => {
+          gridCache = null;
+          gridSync = null;
+          if (lastRulerPayload || rulerMeasure || rulerPopoverWanted) scheduleRulerRecompute(40);
+        });
+      } catch {
+        /* versão do SDK sem grid.onChange */
+      }
       OBR.scene.items.onChange((items) => {
-        if (rulerMeasure && !rulerMeasure.measuring) zonesCache = null;
         if (!rulerMeasure?.measuring) caravanCache = null;
-        const hasTerrain = items.some(item => Boolean(item.metadata?.[TERRAIN_KEY]));
-        if (hasTerrain !== lastTerrainPresence) {
-          lastTerrainPresence = hasTerrain;
+        const terrainSignature = terrainItemsSignature(items);
+        if (terrainSignature !== lastTerrainSignature) {
+          lastTerrainSignature = terrainSignature;
           zonesCache = null;
-          if (rulerMeasure) scheduleRulerRecompute(120);
+          if (rulerMeasure || lastRulerPayload || rulerPopoverWanted) scheduleRulerRecompute(90);
         }
         if (rulerMeasure && !rulerMeasure.measuring && persistedPreviewLineId) {
           const lineId = persistedPreviewLineId;
@@ -2434,7 +2670,9 @@ function renderPanel(): void {
       } else {
         rows.push(`<p class="ruler-hint">Nenhuma expedição ativa no calendário de viagens. A comparação usa o ritmo diário do grupo.</p>`);
       }
-      rows.push(`<div class="ruler-trip-row"><span>Km do grupo por dia</span><strong>${panelEsc(fmtKm(payload.paceKmDay))} km/dia</strong></div>`);
+      const effectivePaceKmDay = payload.hasMeasurement && payload.days > 0 && payload.distanceKm > 0 ? payload.distanceKm / payload.days : 0;
+      const terrainSlows = effectivePaceKmDay > 0 && effectivePaceKmDay < payload.paceKmDay - 0.05;
+      rows.push(`<div class="ruler-trip-row"><span>Km do grupo por dia</span><strong>${panelEsc(fmtKm(payload.paceKmDay))} km/dia${terrainSlows ? ` <small>(na rota: ${panelEsc(fmtKm(effectivePaceKmDay))} km/dia)</small>` : ""}</strong></div>`);
       tripBody.innerHTML = rows.join("");
     }
   }

@@ -8,6 +8,7 @@ import { initDiceTray } from "./dice-tray";
 import { initCreationWizard } from "./creation-wizard";
 import { initArcaneWizard } from "./arcane-wizard";
 import { initMinionWizard, normalizeMinionEntry, getMaterialLabel } from "./minion-wizard";
+import { CARAVAN_DATA_KEY, CARAVAN_KEY, normalizeCaravanData, type CaravanData } from "./caravan-data";
 import { getUnlockedMagicGuides, renderMagicGuideDetails, type MagicGuideKind } from "./magic-guides";
 import { buildPrintableSheetHtml } from "./print-sheet";
 import {
@@ -66,6 +67,7 @@ import {
   formatSigned,
   getAttributeBonus,
   getAttributePointsSpent,
+  getCraftBaseValue,
   getCraftTotal,
   getPointsSpentForIncrease,
   getEffectiveRaceProfile,
@@ -77,6 +79,7 @@ import {
 import {
   GENERAL_WEAPON_ABILITY_OPTIONS,
   WEAPON_CONFIGURATIONS,
+  getWeaponAttackBase,
   getWeaponConfiguration,
   WEAPON_TRAIT_EFFECTS
 } from "./weapon-rules";
@@ -107,6 +110,7 @@ const BROADCAST_CHANNEL = `${EXT_ID}/roll-event`;
 const SHEET_SELECT_CHANNEL = `${EXT_ID}/select-sheet`;
 const SHEET_SYNC_CHANNEL = `${EXT_ID}/saved-sheet-sync`;
 const TRADE_CHANNEL = `${EXT_ID}/item-trade`;
+const CARAVAN_TRANSFER_CHANNEL = `${EXT_ID}/caravan-transfer`;
 const PLAYER_META_KEY = `${EXT_ID}/player`;
 const STORAGE_LOCAL_SHEET = "cicatrizes_local_sheet_v093";
 const STORAGE_LOCAL_SHEET_LEGACY = "cicatrizes_local_sheet_v092";
@@ -214,7 +218,7 @@ const collapsedItemIds = new Set<string>();
 type TradeCoinKey = "po" | "pl" | "pp" | "pc";
 type TradeDraft = { kind: "item"; itemId: string } | { kind: "money" };
 let tradeDraft: TradeDraft | null = null;
-let partyRoster: Array<{ id: string; name: string; role: string }> = [];
+let partyRoster: Array<{ id: string; name: string; role: string; kind: "PLAYER" | "CARAVAN" }> = [];
 type EnemyPreset = {
   id: string; name: string; classification: string; defense: number; hp: number;
   move: string; rd: number; size: string; calamity: string;
@@ -1459,9 +1463,10 @@ function initOwlbearSDK() {
     void refreshRoomPlayers();
     OBR.party.onChange(() => void refreshRoomPlayers());
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
+  OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.22.1", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.22.2", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -2842,6 +2847,28 @@ function queueSavedGroupGithubBackup(sheet: CicatrizesCharacter, editing: Editin
   }, 2500);
 }
 
+function sheetCopyIdentity(item: Item): string {
+  return String(item.metadata[GROUP_MEMBER_ID_KEY] || item.id);
+}
+
+/** Propaga a ficha para todas as cópias do mesmo integrante na cena aberta. */
+async function propagateSheetToSceneCopies(memberId: string, sheet: CicatrizesCharacter, excludeIds: string[] = []): Promise<number> {
+  if (!obrReady || !memberId) return 0;
+  const serialized = JSON.parse(JSON.stringify(sheet)) as CicatrizesCharacter;
+  const copies = await OBR.scene.items.getItems(item =>
+    item.layer === "CHARACTER" &&
+    !excludeIds.includes(item.id) &&
+    Boolean(item.metadata[TOKEN_META_KEY]) &&
+    sheetCopyIdentity(item) === memberId
+  );
+  const changed = copies.filter(item => JSON.stringify(item.metadata[TOKEN_META_KEY]) !== JSON.stringify(serialized));
+  if (!changed.length) return 0;
+  await OBR.scene.items.updateItems(changed, drafts => {
+    for (const draft of drafts) draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(serialized));
+  });
+  return changed.length;
+}
+
 function broadcastSavedGroupSheet(groupId: string, memberId: string, sheet: CicatrizesCharacter) {
   if (!obrReady) return;
   void OBR.broadcast.sendMessage(SHEET_SYNC_CHANNEL, {
@@ -2868,7 +2895,7 @@ async function receiveSavedGroupSheetSync(data: unknown) {
     const next = current.map(group => {
       let groupChanged = false;
       const members = group.members.map(member => {
-        if (String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) !== memberId) return member;
+        if (sheetCopyIdentity(member) !== memberId) return member;
         const existing = member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
         if (existing && JSON.stringify(existing) === JSON.stringify(sheet)) return member;
         changed = true;
@@ -2877,17 +2904,16 @@ async function receiveSavedGroupSheetSync(data: unknown) {
       });
       return groupChanged ? { ...group, members, updatedAt: Date.now() } : group;
     });
-    if (!changed) return;
-    await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: next });
-    savedGroupRosters = next;
-    const sceneCopies = await OBR.scene.items.getItems(item => item.layer === "CHARACTER" && String(item.metadata[GROUP_MEMBER_ID_KEY] || item.id) === memberId);
-    if (sceneCopies.length) {
-      await OBR.scene.items.updateItems(sceneCopies, drafts => {
-        for (const draft of drafts) draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(sheet));
-      });
-      await refreshSceneTokens();
+    if (changed) {
+      await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: next });
+      savedGroupRosters = next;
     }
-    if (currentTab === "grupo" || currentTab === "meus-personagens") renderTabContent();
+    // Atualiza também as cópias do integrante na cena (inclusive quando o token não está em nenhum grupo salvo).
+    const updatedCopies = await propagateSheetToSceneCopies(memberId, sheet);
+    if (updatedCopies > 0) {
+      await refreshSceneTokens();
+      if (currentTab === "grupo" || currentTab === "meus-personagens") renderTabContent();
+    }
   } catch (error) {
     console.warn("[Cicatrizes] Falha ao consolidar ficha recebida do jogador:", error);
   }
@@ -2938,9 +2964,10 @@ async function persistSavedGroupMemberSheet(notify = false) {
 
   if (playerRole !== "GM") {
     // Jogador: gravação local otimista + broadcast para o Mestre consolidar a
-    // metadata da sala + backup direto no GitHub através do backend (merge).
+    // metadata da sala e atualizar as cópias na cena + backup direto no GitHub (merge).
     savedGroupRosters = next;
     broadcastSavedGroupSheet(editing.groupId, editing.memberId, updatedSheet);
+    try { await propagateSheetToSceneCopies(editing.memberId, updatedSheet); } catch { /* sem permissão: o Mestre atualiza pelo broadcast */ }
     if (notify) {
       if (savedGroupBackupTimer !== null) window.clearTimeout(savedGroupBackupTimer);
       savedGroupBackupTimer = null;
@@ -2959,15 +2986,11 @@ async function persistSavedGroupMemberSheet(notify = false) {
     return;
   }
   savedGroupRosters = next;
-  // Atualiza também cópias do mesmo integrante que estejam na cena atualmente aberta.
+  // Atualiza também todas as cópias do mesmo integrante na cena atualmente aberta
+  // (token original, cópias coladas e cópias de outros grupos com o mesmo memberId).
   try {
-    const sceneCopies = await OBR.scene.items.getItems(item => item.layer === "CHARACTER" && String(item.metadata[GROUP_MEMBER_ID_KEY] || item.id) === editing.memberId);
-    if (sceneCopies.length) {
-      await OBR.scene.items.updateItems(sceneCopies, drafts => {
-        for (const draft of drafts) draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(updatedSheet));
-      });
-      await refreshSceneTokens();
-    }
+    const updatedCopies = await propagateSheetToSceneCopies(editing.memberId, updatedSheet);
+    if (updatedCopies > 0) await refreshSceneTokens();
   } catch (error) {
     console.warn("[Cicatrizes] Não foi possível atualizar cópias do integrante na cena:", error);
   }
@@ -3023,10 +3046,20 @@ async function saveCharacterToGithub() {
 
 async function syncTokenSheetToSavedGroups(token: Item, updatedSheet: CicatrizesCharacter) {
   if (!obrReady) return;
-  const memberId = String(token.metadata[GROUP_MEMBER_ID_KEY] || token.id);
+  const memberId = sheetCopyIdentity(token);
+  const buildBackupContext = (groupId: string): EditingSavedGroupMember => ({
+    groupId,
+    memberId,
+    displayName: updatedSheet.name || String(token.name || "Personagem"),
+    returnTab: "grupo"
+  });
   const roomMetadata = await OBR.room.getMetadata();
   const roomGroups = roomMetadata[ROOM_SAVED_GROUPS_KEY];
-  if (!Array.isArray(roomGroups)) return;
+  if (!Array.isArray(roomGroups)) {
+    // Jogador: transmite mesmo sem grupos salvos para o Mestre alinhar as cópias da cena.
+    if (playerRole !== "GM") broadcastSavedGroupSheet("", memberId, updatedSheet);
+    return;
+  }
   let changed = false;
   const next = (roomGroups as SavedGroupRoster[]).map(group => {
     let groupChanged = false;
@@ -3041,38 +3074,23 @@ async function syncTokenSheetToSavedGroups(token: Item, updatedSheet: Cicatrizes
     });
     return groupChanged ? { ...group, members, updatedAt: Date.now() } : group;
   });
-  if (!changed) return;
-  const affected = next.find(group => group.members.some(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === memberId));
+  const affected = next.find(group => group.members.some(member => sheetCopyIdentity(member) === memberId));
   // Jogadores não podem (e não precisam) reescrever a metadata da sala:
-  // guardam a cópia local, avisam o Mestre por broadcast e enviam o backup
-  // ao GitHub pelo backend. O Mestre consolida a metadata ao receber o evento.
+  // guardam a cópia local, avisam o Mestre por broadcast (que consolida a
+  // metadata e atualiza as cópias na cena) e enviam o backup ao GitHub pelo backend.
   if (playerRole !== "GM") {
-    savedGroupRosters = next;
-    if (affected) {
-      broadcastSavedGroupSheet(affected.id, memberId, updatedSheet);
-      const backupContext: EditingSavedGroupMember = {
-        groupId: affected.id,
-        memberId,
-        displayName: updatedSheet.name || String(token.name || "Personagem"),
-        returnTab: "grupo"
-      };
-      queueSavedGroupGithubBackup(updatedSheet, backupContext);
-    }
+    if (changed) savedGroupRosters = next;
+    // Transmite sempre (mesmo sem grupo salvo) para o Mestre alinhar cópias na cena.
+    broadcastSavedGroupSheet(affected?.id || "", memberId, updatedSheet);
+    if (affected && changed) queueSavedGroupGithubBackup(updatedSheet, buildBackupContext(affected.id));
     return;
   }
+  if (!changed) return;
   // Usa a versão mais recente lida da metadata da sala para não substituir
   // alterações de outros grupos que não estejam no estado local deste cliente.
   await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: next });
   savedGroupRosters = next;
-  if (affected) {
-    const backupContext: EditingSavedGroupMember = {
-      groupId: affected.id,
-      memberId,
-      displayName: updatedSheet.name || String(token.name || "Personagem"),
-      returnTab: "grupo"
-    };
-    queueSavedGroupGithubBackup(updatedSheet, backupContext);
-  }
+  if (affected) queueSavedGroupGithubBackup(updatedSheet, buildBackupContext(affected.id));
 }
 
 async function persistToOwlbearToken(notify = false) {
@@ -3093,6 +3111,7 @@ async function persistToOwlbearToken(notify = false) {
     if (!latestToken || !canAccessCharacterSheet(latestSheet, latestToken.createdUserId, grants)) {
       throw new Error("Acesso negado ou permissão removida pelo Mestre.");
     }
+    const sheetSnapshot = JSON.parse(JSON.stringify(character)) as CicatrizesCharacter;
 
     await OBR.scene.items.updateItems([tokenId], drafts => {
       const item = drafts.find(draft => draft.id === tokenId);
@@ -3102,11 +3121,20 @@ async function persistToOwlbearToken(notify = false) {
       if (!canAccessCharacterSheet(currentSheet, item.createdUserId, currentGrants)) {
         throw new Error("Acesso negado. O Mestre removeu sua permissão para editar esta ficha.");
       }
-      item.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(character));
+      item.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(sheetSnapshot));
     });
-    await syncTokenSheetToSavedGroups(latestToken, character);
+    // v0.22.2: propaga a ficha para as demais cópias do mesmo integrante já
+    // presentes na cena (ex.: tokens colados pelo gerenciador de grupos).
+    const memberId = sheetCopyIdentity(latestToken);
+    try {
+      const updatedCopies = await propagateSheetToSceneCopies(memberId, sheetSnapshot, [tokenId]);
+      if (updatedCopies > 0) await refreshSceneTokens();
+    } catch (copyError) {
+      console.warn("[Cicatrizes] Não foi possível atualizar as cópias do token na cena:", copyError);
+    }
+    await syncTokenSheetToSavedGroups(latestToken, sheetSnapshot);
     await syncAllHpBars();
-    if (notify) showSimpleToast("Ficha sincronizada", `Ficha de ${character.name || "Mercenário"} salva no token e nos grupos salvos.`);
+    if (notify) showSimpleToast("Ficha sincronizada", `Ficha de ${character.name || "Mercenário"} salva no token, nas cópias da cena e nos grupos salvos.`);
   } catch (error) {
     console.error("[Cicatrizes] Falha ao salvar ficha no token:", error);
     if (notify || playerRole !== "GM") {
@@ -4492,6 +4520,7 @@ function renderTabCrafts(): string {
   const craftsHtml = character.crafts
     .map((cr) => {
       const finalVal = getCraftTotal(cr, character);
+      const baseVal = getCraftBaseValue(cr);
       return `
         <div class="list-card craft-skill-card">
           <label class="session-mark-toggle craft-session-mark" title="Marcar esta perícia de ofício como sucesso na sessão">
@@ -4523,7 +4552,7 @@ function renderTabCrafts(): string {
               <div style="display:flex; align-items:center; gap:6px;">
                 <input type="number" data-craft-field="points" data-craft-id="${cr.id}" value="${cr.points}" aria-label="Pontos" />
                 <input type="number" data-craft-field="bonus" data-craft-id="${cr.id}" value="${cr.bonus}" aria-label="Bônus" />
-                <strong id="craft-final-${cr.id}" style="color:var(--gold-bright); min-width:34px; text-align:center;">${finalVal}%</strong>
+                <strong id="craft-final-${cr.id}" title="Base ${baseVal}% + pontos (1:1 até 50%, depois 2:1) + atributo + bônus (não reduz abaixo da base)" style="color:var(--gold-bright); min-width:34px; text-align:center;">${finalVal}%</strong>
                 <button type="button" class="mini-d100" data-roll-craft="${cr.id}">d100</button>
               </div>
             </div>
@@ -4547,7 +4576,7 @@ function renderTabCrafts(): string {
       <div class="panel-header">
         <div>
           <h2 class="section-title">PERÍCIAS DE OFÍCIO, ARMAS, ESCUDOS &amp; INSTRUMENTOS</h2>
-          <p class="section-sub">Armas treinadas, famílias de escudos e ofícios especializados (base 0% antes dos pontos gastos).</p>
+          <p class="section-sub">Armas começam na base mínima de Acerto (corpo a corpo 20%, arcos 5%, bestas 10%, armas de fogo 15%); escudos, ofícios e instrumentos começam em 0%. Os pontos somam a partir dessa base (1:1 até 50%, depois 2:1) e um bônus negativo não reduz abaixo da base.</p>
         </div>
         ${craftsHtml ? `<button id="btn-add-craft" type="button" class="btn btn-amber">+ Adicionar Ofício / Arma</button>` : ""}
       </div>
@@ -4793,10 +4822,14 @@ function bindTabCraftEvents() {
       const val = (el as HTMLInputElement).value;
       if (field === "points" || field === "bonus") {
         cr[field] = val.trim() === "" ? 0 : (parseInt(val, 10) || 0);
-        const finalLabel = document.getElementById(`craft-final-${id}`);
-        if (finalLabel) finalLabel.textContent = `${getCraftTotal(cr, character)}%`;
       } else {
         (cr[field] as string) = val;
+      }
+      const finalLabel = document.getElementById(`craft-final-${id}`);
+      if (finalLabel) {
+        const baseVal = getCraftBaseValue(cr);
+        finalLabel.textContent = `${getCraftTotal(cr, character)}%`;
+        finalLabel.title = `Base ${baseVal}% + pontos (1:1 até 50%, depois 2:1) + atributo + bônus (não reduz abaixo da base)`;
       }
       scheduleSave();
     });
@@ -5039,11 +5072,12 @@ function getCombatCatalogEntries(): CombatCatalogOption[] {
 
 function getCombatCatalogSkillValue(entry: CombatCatalogOption): number {
   const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  if (entry.source === "Encarnado") return getIncarnateAttackSkillValue();
   if (entry.kind === "Ataque") {
     const weaponCraft = character.crafts.find(craft => normalize(craft.name) === normalize(entry.name));
-    return weaponCraft ? getCraftTotal(weaponCraft, character) : 0;
+    // Sem treino, o ataque ainda usa a Base mínima da arma (regra "Acerto mínimo").
+    return weaponCraft ? getCraftTotal(weaponCraft, character) : getWeaponAttackBase(entry.id, entry.name);
   }
-  if (entry.source === "Encarnado") return getIncarnateAttackSkillValue();
   const skillName = entry.source === "Arcana" ? "Arcano" : entry.source === "Milagre" ? "Religião" : "Ocultismo";
   const skill = character.skills.find(candidate => normalize(candidate.name) === normalize(skillName));
   return skill ? getSkillTotal(skill, character) : 0;
@@ -8060,22 +8094,30 @@ function renderTransferPanel(): string {
     : undefined;
   if (tradeDraft.kind === "item" && !selectedItem) return "";
 
-  const playerOptions = partyRoster.map((token) =>
-    `<option value="${escapeHtml(token.id)}">${escapeHtml(token.name)}</option>`
-  ).join("");
+  const playerTokens = partyRoster.filter((token) => token.kind === "PLAYER");
+  const caravanTokens = partyRoster.filter((token) => token.kind === "CARAVAN");
+  const optionOf = (token: { id: string; name: string }) =>
+    `<option value="${escapeHtml(token.id)}">${escapeHtml(token.name)}</option>`;
+  const playerOptions = playerTokens.length
+    ? `<optgroup label="Jogadores">${playerTokens.map(optionOf).join("")}</optgroup>`
+    : "";
+  const caravanOptions = caravanTokens.length
+    ? `<optgroup label="Caravana do grupo">${caravanTokens.map(optionOf).join("")}</optgroup>`
+    : "";
 
   return `
     <div class="catalog-box" style="margin:10px 0; border-color:var(--gold-muted);">
       <div class="catalog-header">
-        <span class="catalog-title">↗ TRANSFERÊNCIA PARA TOKEN</span>
+        <span class="catalog-title">↗ TRANSFERÊNCIA PARA TOKEN / CARAVANA</span>
         <button id="btn-cancel-trade" type="button" class="btn btn-dark">Cancelar</button>
       </div>
       <div class="grid-3" style="align-items:end;">
         <div class="field-group">
-          <label>ENVIAR PARA TOKEN</label>
+          <label>ENVIAR PARA TOKEN OU CARAVANA</label>
           <select id="trade-recipient" ${partyRoster.length ? "" : "disabled"}>
-            <option value="">Selecione um token...</option>
+            <option value="">Selecione um destino...</option>
             ${playerOptions}
+            ${caravanOptions}
           </select>
         </div>
         ${tradeDraft.kind === "item" ? `
@@ -8103,7 +8145,8 @@ function renderTransferPanel(): string {
           </div>
         `}
       </div>
-      ${partyRoster.length ? "" : '<p class="section-sub">Nenhum token marcado como Jogador foi encontrado na cena.</p>'}
+      ${partyRoster.length ? "" : '<p class="section-sub">Nenhum token marcado como Jogador ou caravana foi encontrado na cena.</p>'}
+      ${caravanTokens.length ? '<p class="section-sub">A caravana recebe itens e moedas no token de montaria (aba Caravana do grupo / Régua de Viagem).</p>' : ""}
       <div style="display:flex; justify-content:flex-end; margin-top:10px;">
         <button id="btn-confirm-trade" type="button" class="btn btn-amber" ${partyRoster.length ? "" : "disabled"}>Enviar</button>
       </div>
@@ -8114,10 +8157,15 @@ function renderTransferPanel(): string {
 async function refreshTradeParty(): Promise<void> {
   if (!obrReady) return;
   try {
-    const tokens = await OBR.scene.items.getItems((item: Item) =>
-      item.layer === "CHARACTER" && Boolean(item.metadata[TOKEN_META_KEY])
-    );
-    partyRoster = tokens.flatMap((token) => {
+    const [tokens, caravanTokens] = await Promise.all([
+      OBR.scene.items.getItems((item: Item) =>
+        item.layer === "CHARACTER" && Boolean(item.metadata[TOKEN_META_KEY])
+      ),
+      OBR.scene.items.getItems((item: Item) =>
+        Boolean(item.metadata[CARAVAN_DATA_KEY] || item.metadata[CARAVAN_KEY] === true)
+      )
+    ]);
+    const players = tokens.flatMap((token) => {
       const rawSheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
       if (!rawSheet) return [];
       const sheet = hydrateCharacter(rawSheet);
@@ -8125,12 +8173,25 @@ async function refreshTradeParty(): Promise<void> {
       return [{
         id: token.id,
         name: token.name?.trim() || sheet.name?.trim() || "Token sem nome",
-        role: "PLAYER"
+        role: "PLAYER",
+        kind: "PLAYER" as const
       }];
     }).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    const seen = new Set(players.map((token) => token.id));
+    const caravans = caravanTokens.flatMap((token) => {
+      if (seen.has(token.id)) return [];
+      const data = normalizeCaravanData(token.metadata[CARAVAN_DATA_KEY], token.id, token.name);
+      return [{
+        id: token.id,
+        name: token.name?.trim() || data.name?.trim() || "Caravana do grupo",
+        role: "CARAVAN",
+        kind: "CARAVAN" as const
+      }];
+    }).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    partyRoster = [...players, ...caravans];
     if (currentTab === "itens" && tradeDraft) renderTabContent();
   } catch (error) {
-    console.warn("[Cicatrizes] Não foi possível atualizar os tokens jogadores para transferência.", error);
+    console.warn("[Cicatrizes] Não foi possível atualizar os destinos de transferência.", error);
   }
 }
 
@@ -8138,6 +8199,37 @@ function openTradePanel(draft: TradeDraft): void {
   tradeDraft = draft;
   void refreshTradeParty();
   renderTabContent();
+}
+
+function caravanTransferNotes(item: ItemEntry): string {
+  const damage = item.damage ? `Dano ${item.damage}${item.damageType ? ` (${item.damageType})` : ""}` : "";
+  return [damage, ...(Array.isArray(item.traits) ? item.traits : []), item.notes || ""]
+    .map(part => String(part || "").trim())
+    .filter(Boolean)
+    .join(" • ")
+    .slice(0, 400);
+}
+
+/** Adiciona um item ou moedas aos dados da caravana no token de montaria. */
+function applyCaravanTransfer(target: Item, itemToSend: ItemEntry | null, coinKey: TradeCoinKey | null, quantity: number): CaravanData {
+  const data = normalizeCaravanData(target.metadata[CARAVAN_DATA_KEY], target.id, target.name || "Caravana do grupo");
+  if (itemToSend) {
+    const catalogId = String((itemToSend as unknown as { catalogId?: string }).catalogId || "").trim();
+    data.items.push({
+      id: `caravan_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      name: String(itemToSend.name || "Item").slice(0, 120),
+      qty: Math.max(1, Math.min(999, Math.floor(quantity) || 1)),
+      notes: caravanTransferNotes(itemToSend),
+      ...(catalogId ? { catalogId: catalogId.slice(0, 120) } : {}),
+      itemData: JSON.parse(JSON.stringify(itemToSend)) as Record<string, unknown>
+    });
+  } else if (coinKey) {
+    data.coins[coinKey] = Math.min(99999999, Number(data.coins[coinKey] || 0) + quantity);
+  }
+  data.updatedAt = Date.now();
+  target.metadata[CARAVAN_KEY] = true;
+  target.metadata[CARAVAN_DATA_KEY] = JSON.parse(JSON.stringify(data));
+  return data;
 }
 
 async function sendTrade(): Promise<void> {
@@ -8160,14 +8252,15 @@ async function sendTrade(): Promise<void> {
 
   const recipient = partyRoster.find((token) => token.id === recipientTokenId);
   if (!recipient) {
-    showSimpleToast("Token indisponível", "Atualize a lista e selecione um token marcado como Jogador.");
+    showSimpleToast("Destino indisponível", "Atualize a lista e selecione um token de Jogador ou uma caravana.");
     return;
   }
 
   let coinKey: TradeCoinKey | null = null;
   let itemToSend: ItemEntry | null = null;
   const sourceItemId = tradeDraft.kind === "item" ? tradeDraft.itemId : null;
-  if (tradeDraft.kind === "item") {
+  const draftSnapshot = tradeDraft;
+  if (draftSnapshot.kind === "item") {
     const item = character.items.find((entry) => entry.id === sourceItemId);
     if (!item) return;
     if (quantity > item.qty) {
@@ -8191,11 +8284,37 @@ async function sendTrade(): Promise<void> {
     }
   }
 
+  const deductSource = (drafts: Item[]) => {
+    if (!activeTokenId) return;
+    const source = drafts.find((draft) => draft.id === activeTokenId);
+    if (!source) throw new Error("Token de origem não encontrado.");
+    const latestSource = hydrateCharacter(source.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
+    if (itemToSend && sourceItemId) {
+      const sourceItem = latestSource.items.find((entry) => entry.id === sourceItemId);
+      if (!sourceItem || sourceItem.qty < quantity) throw new Error("O inventário de origem foi alterado. Atualize a ficha e tente novamente.");
+      sourceItem.qty -= quantity;
+      if (sourceItem.qty <= 0) latestSource.items = latestSource.items.filter((entry) => entry.id !== sourceItem.id);
+    } else if (coinKey) {
+      const currentBalance = Number(latestSource.coins[coinKey] || 0);
+      if (currentBalance < quantity) throw new Error("O saldo de origem foi alterado. Atualize a ficha e tente novamente.");
+      latestSource.coins[coinKey] = currentBalance - quantity;
+    }
+    source.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latestSource));
+  };
+
   try {
     const ids = activeTokenId ? [recipientTokenId, activeTokenId] : [recipientTokenId];
     await OBR.scene.items.updateItems(ids, (drafts) => {
       const target = drafts.find((draft) => draft.id === recipientTokenId);
-      if (!target) throw new Error("Token de destino não encontrado.");
+      if (!target) throw new Error(recipient.kind === "CARAVAN" ? "Token da caravana não encontrado." : "Token de destino não encontrado.");
+      if (recipient.kind === "CARAVAN") {
+        if (!target.metadata[CARAVAN_DATA_KEY] && target.metadata[CARAVAN_KEY] !== true) {
+          throw new Error("A caravana não está mais disponível neste token.");
+        }
+        applyCaravanTransfer(target as unknown as Item, itemToSend, coinKey, quantity);
+        deductSource(drafts);
+        return;
+      }
       const rawTarget = target.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
       if (!rawTarget) throw new Error("A ficha do token de destino não foi encontrada.");
       const targetCharacter = hydrateCharacter(rawTarget);
@@ -8213,23 +8332,7 @@ async function sendTrade(): Promise<void> {
         targetCharacter.coins[coinKey] = Number(targetCharacter.coins[coinKey] || 0) + quantity;
       }
       target.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(targetCharacter));
-
-      if (activeTokenId) {
-        const source = drafts.find((draft) => draft.id === activeTokenId);
-        if (!source) throw new Error("Token de origem não encontrado.");
-        const latestSource = hydrateCharacter(source.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
-        if (itemToSend && sourceItemId) {
-          const sourceItem = latestSource.items.find((entry) => entry.id === sourceItemId);
-          if (!sourceItem || sourceItem.qty < quantity) throw new Error("O inventário de origem foi alterado. Atualize a ficha e tente novamente.");
-          sourceItem.qty -= quantity;
-          if (sourceItem.qty <= 0) latestSource.items = latestSource.items.filter((entry) => entry.id !== sourceItem.id);
-        } else if (coinKey) {
-          const currentBalance = Number(latestSource.coins[coinKey] || 0);
-          if (currentBalance < quantity) throw new Error("O saldo de origem foi alterado. Atualize a ficha e tente novamente.");
-          latestSource.coins[coinKey] = currentBalance - quantity;
-        }
-        source.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latestSource));
-      }
+      deductSource(drafts);
     });
 
     if (activeTokenId) {
@@ -8247,21 +8350,118 @@ async function sendTrade(): Promise<void> {
       saveLocalSheet(character);
     }
 
+    const destinationLabel = recipient.kind === "CARAVAN" ? `a caravana "${recipient.name}"` : `o token "${recipient.name}"`;
     if (itemToSend) {
-      recordAudit("REMOVE", "Inventário", `Enviou ${quantity}x ${itemToSend.name} para o token "${recipient.name}".`);
-      showSimpleToast("Item enviado", `${quantity}x ${itemToSend.name} enviado para "${recipient.name}".`);
+      recordAudit("REMOVE", "Inventário", `Enviou ${quantity}x ${itemToSend.name} para ${destinationLabel}.`);
+      showSimpleToast(recipient.kind === "CARAVAN" ? "Item enviado à caravana" : "Item enviado", `${quantity}x ${itemToSend.name} enviado para ${destinationLabel}.`);
     } else if (coinKey) {
       const labels: Record<TradeCoinKey, string> = { pl: "PL ◆", po: "PO ●", pp: "PP ◐", pc: "PC ○" };
-      recordAudit("REMOVE", "Moedas", `Enviou ${quantity} ${labels[coinKey]} para o token "${recipient.name}".`);
-      showSimpleToast("Dinheiro enviado", `${quantity} ${labels[coinKey]} enviado para "${recipient.name}".`);
+      recordAudit("REMOVE", "Moedas", `Enviou ${quantity} ${labels[coinKey]} para ${destinationLabel}.`);
+      showSimpleToast(recipient.kind === "CARAVAN" ? "Dinheiro enviado à caravana" : "Dinheiro enviado", `${quantity} ${labels[coinKey]} enviado para ${destinationLabel}.`);
     }
 
     tradeDraft = null;
     await refreshSceneTokens();
     renderTabContent();
   } catch (error) {
+    // Jogadores sem permissão para editar o token da caravana podem pedir ao Mestre para aplicar a transferência.
+    if (recipient.kind === "CARAVAN" && playerRole !== "GM" && (itemToSend || coinKey)) {
+      try {
+        await OBR.broadcast.sendMessage(CARAVAN_TRANSFER_CHANNEL, {
+          kind: "caravan-transfer-request",
+          transactionId: `ct_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          recipientTokenId,
+          recipientName: recipient.name,
+          sourceTokenId: activeTokenId || "",
+          sourceItemId: sourceItemId || "",
+          transferKind: itemToSend ? "item" : "money",
+          item: itemToSend ? JSON.parse(JSON.stringify(itemToSend)) : null,
+          coin: coinKey,
+          quantity,
+          fromCharacterName: character.name || "Personagem",
+          senderId: EXTENSION_INSTANCE_ID
+        });
+        showSimpleToast("Transferência encaminhada", `Pedido enviado ao Mestre para entregar à caravana "${recipient.name}".`);
+        tradeDraft = null;
+        renderTabContent();
+        return;
+      } catch {
+        /* cai no aviso padrão abaixo */
+      }
+    }
     console.error("[Cicatrizes] Falha ao enviar transferência.", error);
-    showSimpleToast("Falha na transferência", error instanceof Error ? error.message : "Não foi possível atualizar os tokens. Nenhum valor foi descontado.");
+    showSimpleToast("Falha na transferência", error instanceof Error ? error.message : "Não foi possível atualizar o destino. Nenhum valor foi descontado.");
+  }
+}
+
+/** Mestre consolida uma transferência para caravana pedida por um jogador sem permissão direta. */
+async function receiveCaravanTransfer(raw: unknown): Promise<void> {
+  const message = raw as {
+    kind?: string;
+    transactionId?: string;
+    recipientTokenId?: string;
+    recipientName?: string;
+    sourceTokenId?: string;
+    sourceItemId?: string;
+    transferKind?: "item" | "money";
+    item?: ItemEntry | null;
+    coin?: TradeCoinKey | null;
+    quantity?: number;
+    fromCharacterName?: string;
+    senderId?: string;
+  } | undefined;
+  if (!message || typeof message !== "object") return;
+  if (message.kind === "caravan-transfer-done") {
+    if (message.sourceTokenId && activeTokenId === message.sourceTokenId && obrReady) {
+      try {
+        await refreshSceneTokens();
+        if (currentTab === "itens") renderTabContent();
+      } catch { /* ignora */ }
+    }
+    return;
+  }
+  if (message.kind !== "caravan-transfer-request" || playerRole !== "GM" || !obrReady) return;
+  if (message.senderId === EXTENSION_INSTANCE_ID) return;
+  const recipientTokenId = String(message.recipientTokenId || "");
+  const sourceTokenId = String(message.sourceTokenId || "");
+  const quantity = Math.floor(Number(message.quantity));
+  if (!recipientTokenId || !sourceTokenId || !Number.isFinite(quantity) || quantity < 1) return;
+  const coinKey = message.coin && (["po", "pl", "pp", "pc"] as string[]).includes(message.coin) ? message.coin as TradeCoinKey : null;
+  const item = message.transferKind === "item" && message.item ? message.item as ItemEntry : null;
+  if (!item && !coinKey) return;
+  try {
+    await OBR.scene.items.updateItems([recipientTokenId, sourceTokenId], (drafts) => {
+      const target = drafts.find((draft) => draft.id === recipientTokenId);
+      const source = drafts.find((draft) => draft.id === sourceTokenId);
+      if (!target) throw new Error("Token da caravana não encontrado.");
+      if (!source) throw new Error("Token de origem não encontrado.");
+      if (!target.metadata[CARAVAN_DATA_KEY] && target.metadata[CARAVAN_KEY] !== true) throw new Error("A caravana não está mais disponível neste token.");
+      const latestSource = hydrateCharacter(source.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
+      if (item) {
+        const sourceItemId = String(message.sourceItemId || item.id || "");
+        const sourceItem = latestSource.items.find((entry) => entry.id === sourceItemId) || latestSource.items.find((entry) => entry.name === item.name);
+        if (!sourceItem || sourceItem.qty < quantity) throw new Error("O inventário de origem não possui mais a quantidade pedida.");
+        sourceItem.qty -= quantity;
+        if (sourceItem.qty <= 0) latestSource.items = latestSource.items.filter((entry) => entry.id !== sourceItem.id);
+        applyCaravanTransfer(target, item, null, quantity);
+      } else if (coinKey) {
+        const balance = Number(latestSource.coins[coinKey] || 0);
+        if (balance < quantity) throw new Error("O saldo de origem não possui mais a quantidade pedida.");
+        latestSource.coins[coinKey] = balance - quantity;
+        applyCaravanTransfer(target, null, coinKey, quantity);
+      }
+      source.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latestSource));
+    });
+    await refreshSceneTokens();
+    const labels: Record<TradeCoinKey, string> = { pl: "PL ◆", po: "PO ●", pp: "PP ◐", pc: "PC ○" };
+    const detail = item ? `${quantity}x ${item.name}` : `${quantity} ${labels[coinKey!]}`;
+    showSimpleToast("Transferência à caravana aplicada", `${message.fromCharacterName || "Jogador"} enviou ${detail} para "${message.recipientName || "Caravana"}".`);
+    try {
+      await OBR.broadcast.sendMessage(CARAVAN_TRANSFER_CHANNEL, { kind: "caravan-transfer-done", sourceTokenId, transactionId: message.transactionId }, { destination: "LOCAL" });
+    } catch { /* ignora */ }
+    if (currentTab === "itens" && tradeDraft) renderTabContent();
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao aplicar transferência de caravana pedida por jogador:", error);
   }
 }
 
@@ -8942,30 +9142,49 @@ function bindTabItensEvents() {
 /* ---------------------------------------------------------
    ABA: GRUPO — fichas escolhidas pelo Mestre
 --------------------------------------------------------- */
-async function syncSavedGroupMembersToCurrentScene() {
-  if (!obrReady || !savedGroupRosters.length) return;
-  const canonical = new Map<string, CicatrizesCharacter>();
-  for (const group of savedGroupRosters) for (const member of group.members) {
-    const id = String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id);
-    const sheet = member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-    if (sheet && !canonical.has(id)) canonical.set(id, sheet);
+async function syncSavedGroupMembersToCurrentScene(showFeedback = false): Promise<number> {
+  if (!obrReady || !savedGroupRosters.length) {
+    if (showFeedback) showSimpleToast("Nenhum grupo salvo", "Salve um modelo de grupo antes de sincronizar as fichas da mesa.");
+    return 0;
   }
-  if (!canonical.size) return;
-  const current = await OBR.scene.items.getItems(item => item.layer === "CHARACTER");
-  const changed = current.filter(item => {
-    const id = String(item.metadata[GROUP_MEMBER_ID_KEY] || item.id);
-    const latest = canonical.get(id);
-    const existing = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-    return Boolean(latest && existing && JSON.stringify(existing) !== JSON.stringify(latest));
-  });
-  if (!changed.length) return;
-  await OBR.scene.items.updateItems(changed, drafts => {
-    for (const draft of drafts) {
-      const id = String(draft.metadata[GROUP_MEMBER_ID_KEY] || draft.id);
-      const latest = canonical.get(id);
-      if (latest) draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latest));
+  try {
+    const canonical = new Map<string, { sheet: CicatrizesCharacter; updatedAt: number }>();
+    const orderedGroups = [...savedGroupRosters].sort((a, b) => (Number(a.updatedAt) || 0) - (Number(b.updatedAt) || 0));
+    for (const group of orderedGroups) for (const member of group.members) {
+      const id = sheetCopyIdentity(member);
+      const sheet = member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+      if (!sheet) continue;
+      const groupAt = Number(group.updatedAt) || 0;
+      const existing = canonical.get(id);
+      // Em caso de conflito entre grupos, vale a versão do grupo atualizado mais recentemente.
+      if (!existing || groupAt >= existing.updatedAt) canonical.set(id, { sheet, updatedAt: groupAt });
     }
-  });
+    if (!canonical.size) return 0;
+    const current = await OBR.scene.items.getItems(item => item.layer === "CHARACTER");
+    const changed = current.filter(item => {
+      const id = sheetCopyIdentity(item);
+      const latest = canonical.get(id)?.sheet;
+      const existing = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+      return Boolean(latest && existing && JSON.stringify(existing) !== JSON.stringify(latest));
+    });
+    if (!changed.length) {
+      if (showFeedback) showSimpleToast("Fichas já sincronizadas", "Todos os tokens da cena já estão com a versão mais recente dos grupos salvos.");
+      return 0;
+    }
+    await OBR.scene.items.updateItems(changed, drafts => {
+      for (const draft of drafts) {
+        const latest = canonical.get(sheetCopyIdentity(draft))?.sheet;
+        if (latest) draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latest));
+      }
+    });
+    await refreshSceneTokens();
+    if (showFeedback) showSimpleToast("Fichas sincronizadas", `${changed.length} token(s) da cena atualizados com a versão mais recente dos grupos salvos.`);
+    return changed.length;
+  } catch (error) {
+    console.warn("[Cicatrizes] Não foi possível sincronizar as fichas da cena:", error);
+    if (showFeedback) showSimpleToast("Falha ao sincronizar", "Não foi possível atualizar as cópias da cena. Verifique se você tem permissão de edição nos tokens.");
+    return 0;
+  }
 }
 
 function renderTabGrupo(): string {
@@ -9020,11 +9239,12 @@ function renderTabGrupo(): string {
         </div>
         <button class="btn btn-secondary saved-group-github-sync" id="btn-sync-github-groups" type="button">↻ RECUPERAR GRUPOS DO GITHUB</button>
         <div class="saved-group-actions">
+          <button class="btn btn-secondary" id="btn-sync-scene-sheets" type="button" ${savedGroupRosters.length ? "" : "disabled"}>↻ SINCRONIZAR FICHAS DA MESA</button>
           <button class="btn btn-secondary" id="btn-update-saved-group" type="button" ${selectedSavedGroup ? "" : "disabled"}>ATUALIZAR COM SELEÇÃO ATUAL</button>
           <button class="btn btn-danger" id="btn-delete-saved-group" type="button" ${selectedSavedGroup ? "" : "disabled"}>EXCLUIR GRUPO</button>
         </div>
         ${selectedSavedGroup ? `<div class="saved-group-member-editor"><strong>MEMBROS DO MODELO: ${escapeHtml(selectedSavedGroup.name)}</strong><p class="section-sub">Remova integrantes salvos individualmente ou atualize o modelo usando a seleção de tokens presentes na cena.</p><div class="saved-group-member-list">${selectedSavedGroup.members.map((item,index) => { const sheet=item.metadata[TOKEN_META_KEY] as CicatrizesCharacter|undefined; const allowedIds=Array.isArray(item.metadata[EDIT_ACCESS_KEY]) ? item.metadata[EDIT_ACCESS_KEY] as string[] : []; const knownPlayerIds=Array.from(new Set([...roomPlayers.map(player=>player.id),...allowedIds])); const playerOptions=knownPlayerIds.map(id=>{const player=roomPlayers.find(entry=>entry.id===id); const label=player?.name || `Jogador desconectado (${id.slice(0,8)})`; return `<option value="${escapeHtml(id)}" ${allowedIds.includes(id) ? "selected" : ""}>${escapeHtml(label)}</option>`;}).join(""); return `<div class="saved-group-member saved-group-permission-row"><div><strong>${escapeHtml(sheet?.name || item.name || "Token sem nome")}</strong> <small>${sheet?.characterType === "NPC" ? "NPC" : "Jogador"}</small><label class="saved-group-permission-label">JOGADORES AUTORIZADOS<select multiple size="3" data-member-edit-access="${index}" aria-label="Jogadores autorizados" ${sheet?.characterType === "NPC" ? "disabled" : ""}>${playerOptions}</select></label></div><span class="saved-group-member-actions"><button type="button" class="btn btn-secondary" data-save-member-access="${index}" ${sheet?.characterType === "NPC" ? "disabled" : ""}>SALVAR ACESSO</button><button type="button" class="btn btn-secondary" data-open-saved-member="${index}">ABRIR FICHA</button><button type="button" class="btn-icon" data-remove-saved-member="${index}" title="Remover deste grupo">×</button></span></div>`; }).join("") || renderEmptyState({ icon: "📦", title: "Grupo sem integrantes", description: "Atualize o modelo com a seleção atual de tokens da cena.", className: "empty-state-compact" })}</div></div>` : ""}
-        <p class="section-sub saved-group-note">Os modelos ficam salvos na sala, mesmo quando os tokens são removidos da cena. Colar cria cópias independentes dos tokens e das fichas.</p>
+        <p class="section-sub saved-group-note">Os modelos ficam salvos na sala, mesmo quando os tokens são removidos da cena. Colar cria tokens vinculados ao mesmo integrante: ao salvar a ficha em qualquer cópia (ou no token original), a versão mais recente é propagada para as demais cópias da cena e para os grupos salvos. Use "Sincronizar fichas da mesa" para reaplicar os modelos salvos aos tokens já presentes.</p>
       </div>
     </section>` : "";
   return `
@@ -9332,6 +9552,7 @@ function bindTabGrupoEvents() {
     });
   });
   document.getElementById("btn-save-new-group")?.addEventListener("click",()=>void saveNewGroupRoster());
+  document.getElementById("btn-sync-scene-sheets")?.addEventListener("click",()=>void syncSavedGroupMembersToCurrentScene(true));
   document.getElementById("btn-sync-github-groups")?.addEventListener("click",()=>void restoreSavedGroupsFromGithub(true));
   document.getElementById("btn-update-saved-group")?.addEventListener("click",()=>void updateSelectedSavedGroup());
   document.getElementById("btn-paste-saved-group")?.addEventListener("click",()=>void pasteSelectedSavedGroup());
