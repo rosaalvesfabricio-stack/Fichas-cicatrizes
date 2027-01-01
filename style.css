@@ -6811,3 +6811,78 @@ body.force-mobile .app-shell .mobile-menu-toggle {
   .app-shell .wizard-footer { flex-wrap: wrap; }
   .app-shell .wizard-footer-nav { width: 100%; justify-content: flex-end; }
 }
+
+/* =========================================================
+   MINIONS & INVOCAÇÕES (CCD) — v0.18.0
+========================================================= */
+.minion-wizard-card { max-width: 980px; }
+.minion-rune-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.minion-rune-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 9px 8px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-card); }
+.minion-rune-card.is-active { border-color: var(--border-gold); background: linear-gradient(180deg, rgba(189, 132, 59, 0.12), var(--bg-card)); }
+.minion-rune-card strong { color: var(--gold-bright); font-family: var(--font-display); font-size: 0.78rem; letter-spacing: 0.04em; }
+.minion-readout { padding: 8px 10px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-input); color: var(--text-main); font-size: 0.78rem; line-height: 1.5; }
+.minion-readout strong { color: var(--gold-bright); }
+.minion-subhead { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.minion-subhead h3 { display: flex; align-items: center; gap: 8px; margin: 0; flex-wrap: wrap; }
+.minion-subhead h3 span { padding: 2px 8px; border: 1px solid var(--border-subtle); border-radius: 999px; color: var(--text-muted); font-family: var(--font-sans); font-size: 0.66rem; font-weight: 700; letter-spacing: 0.02em; text-transform: none; }
+.minion-subhead h3 span.is-over { border-color: var(--val-red); color: var(--val-red); }
+.minion-add-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.minion-rows { display: grid; gap: 6px; }
+.minion-row { display: grid; grid-template-columns: minmax(0, 1.2fr) 86px minmax(0, 1.4fr) auto; gap: 6px; align-items: center; }
+.minion-row input, .minion-action-grid input, .minion-action-grid select { width: 100%; min-width: 0; height: 34px; padding: 0 9px; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--bg-input); color: var(--text-main); font: 0.78rem var(--font-sans); }
+.minion-actions { display: grid; gap: 9px; }
+.minion-action-card { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-input); }
+.minion-action-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.minion-action-head strong { color: var(--gold-bright); font: 700 0.78rem var(--font-display); letter-spacing: 0.05em; text-transform: uppercase; }
+.minion-action-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.minion-action-grid label { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--text-muted); font-size: 0.6rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+.minion-action-notes { grid-column: 1 / -1; }
+.minion-trait-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 8px; }
+.minion-trait-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; padding: 9px 10px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-card); color: var(--text-main); font-family: inherit; text-align: left; cursor: pointer; transition: border-color 0.12s ease, background 0.12s ease; }
+.minion-trait-card:hover:not(:disabled) { border-color: var(--gold-bright); }
+.minion-trait-card.active { border-color: var(--gold-bright); background: linear-gradient(180deg, rgba(189, 132, 59, 0.16), var(--bg-card)); box-shadow: inset 0 0 0 1px rgba(189, 132, 59, 0.35); }
+.minion-trait-card:disabled, .minion-trait-card.is-disabled { opacity: 0.55; cursor: not-allowed; }
+.minion-trait-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; width: 100%; }
+.minion-trait-head strong { color: var(--gold-bright); font-family: var(--font-display); font-size: 0.82rem; letter-spacing: 0.03em; }
+.minion-trait-card small { display: block; color: var(--text-muted); font-size: 0.68rem; line-height: 1.45; }
+.minion-trait-card small strong { color: var(--gold-muted); }
+.minion-trait-card p { margin: 0; color: var(--text-main); font-size: 0.73rem; line-height: 1.45; }
+
+/* Cards de minions na aba Magia */
+.minion-card { display: grid; gap: 10px; }
+.minion-card-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px; }
+.minion-card-head h3 { margin: 0; color: var(--gold-bright); font: 700 1rem var(--font-display); letter-spacing: 0.04em; }
+.minion-card-head p { margin: 3px 0 0; color: var(--text-muted); font-size: 0.72rem; }
+.minion-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.minion-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--border-subtle); border-radius: 999px; background: var(--bg-input); color: var(--text-muted); font-size: 0.65rem; font-weight: 700; }
+.minion-chip.is-ccd { border-color: var(--border-gold); color: var(--gold-bright); }
+.minion-chip.is-kind { border-color: rgba(189, 132, 59, 0.6); color: var(--gold-muted); }
+.minion-stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 6px; }
+.minion-stat { padding: 7px 9px; border: 1px solid var(--border-subtle); border-radius: 9px; background: var(--bg-input); }
+.minion-stat small { display: block; color: var(--text-muted); font-size: 0.58rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.minion-stat strong { display: block; margin-top: 2px; color: var(--text-main); font-size: 0.78rem; }
+.minion-traits-list { display: flex; flex-wrap: wrap; gap: 5px; }
+.minion-trait-chip { padding: 2px 8px; border: 1px solid var(--border-gold); border-radius: 8px; background: rgba(189, 132, 59, 0.08); color: var(--text-main); font-size: 0.68rem; }
+.minion-trait-chip em { color: var(--gold-muted); font-style: normal; font-weight: 700; }
+.minion-actions-list { display: grid; gap: 6px; }
+.minion-action-line { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 10px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-input); }
+.minion-action-line strong { color: var(--gold-bright); font-size: 0.8rem; }
+.minion-action-line small { display: block; margin-top: 2px; color: var(--text-muted); font-size: 0.68rem; line-height: 1.45; }
+.minion-card-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.minion-details { margin-top: 2px; font-size: 0.72rem; color: var(--text-muted); }
+.minion-details summary { cursor: pointer; color: var(--gold-muted); font-weight: 600; }
+.minion-details ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+.minion-skills-list { display: flex; flex-wrap: wrap; gap: 5px; }
+.minion-skill-chip { padding: 2px 8px; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--bg-card); color: var(--text-muted); font-size: 0.68rem; }
+.minion-skill-chip strong { color: var(--text-main); }
+
+@media (max-width: 720px) {
+  .minion-rune-grid { grid-template-columns: 1fr 1fr; }
+  .minion-row { grid-template-columns: 1fr; }
+  .minion-action-grid { grid-template-columns: 1fr 1fr; }
+  .minion-action-notes { grid-column: auto; }
+}
+@media (max-width: 480px) {
+  .minion-action-grid { grid-template-columns: 1fr; }
+  .minion-trait-grid { grid-template-columns: 1fr; }
+}

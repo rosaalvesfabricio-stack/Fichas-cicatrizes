@@ -8,10 +8,51 @@ const SHEET_KEY = `${EXT}/sheet`;
 const EDIT_KEY = `${EXT}/edit-access-player-ids`;
 const PRIMARY_KEY = `${EXT}/primary-player-sheets`;
 const STOCK_KEY = `${EXT}/merchant-stock`;
+const CUSTOM_JOBS_KEY = `${EXT}/merchant-custom-jobs`;
 const PORTRAIT_VISIBILITY_KEY = `${EXT}/merchant-show-portrait`;
 const COMMERCE_ENABLED_KEY = `${EXT}/merchant-commerce-enabled`;
 type Coin = "po"|"pl"|"pp"|"pc";
-type Offer = {id:string;kind:"item"|"service";name:string;description:string;price:number;coin:Coin;itemType:ItemEntry["itemType"];itemData?:ItemEntry};
+type Offer = {id:string;kind:"item"|"service";name:string;description:string;price:number;coin:Coin;itemType:string;itemData?:ItemEntry};
+type ServiceDef = { id: string; name: string; category: string; role: string; price: number; coin: Coin; priceNote: string; time: string; description: string };
+type CustomJob = { id: string; name: string; role: string; price: number; coin: Coin; time: string; description: string };
+
+/**
+ * Trabalhos e serviços do livro (Tabelas de Referência — Itens e Serviços)
+ * somados a sugestões pertinentes de mesa. Todos os campos são editáveis no
+ * formulário antes de registrar a oferta.
+ */
+const SERVICE_CATALOG: ServiceDef[] = [
+  // Melhorias estruturais
+  { id: "srv_afiar", name: "Afiar", category: "Melhoria estrutural", role: "Ferreiro", price: 5, coin: "po", priceNote: "5 PO por nível", time: "1 hora", description: "Afia lâminas e armas perfurantes. Valor adicional de 5 PO por nível da melhoria." },
+  { id: "srv_reforco", name: "Reforço Estrutural", category: "Melhoria estrutural", role: "Ferreiro", price: 15, coin: "po", priceNote: "15 PO por nível", time: "4 horas", description: "Reforça lâminas, perfurantes, maças e martelos. Valor adicional de 15 PO por nível." },
+  { id: "srv_adaptar", name: "Adaptar Arma", category: "Melhoria estrutural", role: "Ferreiro ou Artesão", price: 20, coin: "po", priceNote: "20 PO por nível", time: "1 dia", description: "Adapta uma arma compatível. Valor adicional de 20 PO por nível." },
+  { id: "srv_contrapeso", name: "Contrapeso", category: "Melhoria estrutural", role: "Ferreiro", price: 10, coin: "po", priceNote: "10 PO por nível", time: "2 horas", description: "Ajusta o contrapeso de maças e martelos. Valor adicional de 10 PO por nível." },
+  { id: "srv_tensao", name: "Tensão Extra", category: "Melhoria estrutural", role: "Artesão", price: 10, coin: "po", priceNote: "10 PO por nível", time: "2 horas", description: "Aumenta a tensão de arcos e bestas. Valor adicional de 10 PO por nível." },
+  { id: "srv_peso_extra", name: "Peso Extra", category: "Melhoria estrutural", role: "Ferreiro", price: 20, coin: "po", priceNote: "20 PO por nível", time: "4 horas", description: "Reforça escudos com peso extra. Valor adicional de 20 PO por nível." },
+  { id: "srv_bastiao", name: "Bastião Temporário", category: "Melhoria estrutural", role: "Ferreiro", price: 25, coin: "po", priceNote: "25 PO por nível", time: "1 dia", description: "Instala um bastião temporário em escudos. Valor adicional de 25 PO por nível." },
+  // Criação, reparo e encantamento
+  { id: "srv_criar_mundano", name: "Criar item mundano", category: "Criação e reparo", role: "Ofício adequado", price: 0, coin: "po", priceNote: "Valor do item (mão de obra: 1 dia / 5 PO)", time: "1 dia / 5 PO", description: "Cria um item mundano escolhido. O preço base é o valor do item; a mão de obra custa 1 dia e 5 PO, conforme o livro." },
+  { id: "srv_criar_exotico", name: "Criar item de material exótico", category: "Criação e reparo", role: "Ofício adequado", price: 0, coin: "po", priceNote: "Valor do item + material (mão de obra: 2 dias / 5 PO)", time: "2 dias / 5 PO", description: "Cria um item com material exótico. Some o valor do material ao valor do item; mão de obra de 2 dias e 5 PO." },
+  { id: "srv_reparo_simples", name: "Reparo simples", category: "Criação e reparo", role: "Ferreiro ou Artesão", price: 0, coin: "po", priceNote: "10% do valor do item", time: "1 hora", description: "Remove dano superficial de um item. Custo adicional de 10% do valor do item." },
+  { id: "srv_reparo_danificado", name: "Reparo de item danificado", category: "Criação e reparo", role: "Ferreiro ou Artesão", price: 0, coin: "po", priceNote: "25% do valor do item", time: "1 dia / 5 PO", description: "Restaura um item danificado. Custo de 25% do valor do item e 1 dia de trabalho." },
+  { id: "srv_restaurar_otima", name: "Restaurar qualidade Ótima", category: "Criação e reparo", role: "Ofício adequado", price: 0, coin: "po", priceNote: "50% do valor do item", time: "1 dia / 5 PO", description: "Recupera a qualidade Ótima de um item pelo conserto. Custo de 50% do valor do item." },
+  { id: "srv_veneno", name: "Aplicar veneno em arma", category: "Criação e reparo", role: "Apotecário", price: 2, coin: "pp", priceNote: "2 PP", time: "1 ação", description: "Aplica 1 dose de veneno em arma ou munições. Custo de 2 PP por aplicação." },
+  { id: "srv_encanto_unico", name: "Encantar item de uso único", category: "Encantamento", role: "Ofício Arcano", price: 0, coin: "po", priceNote: "Materiais do encanto", time: "Tempo da conjuração", description: "Armazena uma magia em um item para 1 uso. Custo conforme os materiais do encanto." },
+  { id: "srv_bateria_arcana", name: "Criar bateria arcana", category: "Encantamento", role: "Ofício Arcano", price: 100, coin: "po", priceNote: "100 PO + 10 PO por faixa de PPD", time: "Tempo da conjuração", description: "Cria 1 carga recarregável. Custo de 100 PO mais 10 PO por faixa de PPD armazenada." },
+  { id: "srv_encanto_permanente", name: "Encantar item permanente", category: "Encantamento", role: "Ofício Arcano", price: 0, coin: "po", priceNote: "Materiais nobres e componentes", time: "Tempo da conjuração", description: "Cria um efeito mágico permanente reduzido. Custo conforme materiais nobres e componentes." },
+  // Sugestões pertinentes de mesa
+  { id: "srv_hospedagem", name: "Hospedagem simples (1 noite)", category: "Trabalho adicional", role: "Estalagem", price: 1, coin: "po", priceNote: "Sugestão: 1 PO", time: "1 noite", description: "Pernoite simples em estalagem. Sugestão de preço; ajuste conforme a mesa." },
+  { id: "srv_refeicao", name: "Refeição quente", category: "Trabalho adicional", role: "Estalagem", price: 2, coin: "pp", priceNote: "Sugestão: 2 PP", time: "—", description: "Refeição preparada em estalagem ou taverna. Sugestão de preço; ajuste conforme a mesa." },
+  { id: "srv_mensageiro", name: "Mensageiro local (até 1 dia)", category: "Trabalho adicional", role: "Mensageiro", price: 1, coin: "po", priceNote: "Sugestão: 1 PO", time: "1 dia", description: "Entrega uma mensagem ou pequeno pacote nas redondezas. Sugestão de preço; ajuste conforme a mesa." },
+  { id: "srv_guia", name: "Guia local (1 dia)", category: "Trabalho adicional", role: "Guia", price: 5, coin: "po", priceNote: "Sugestão: 5 PO", time: "1 dia", description: "Acompanha o grupo por estradas e trilhas conhecidas durante um dia. Sugestão de preço; ajuste conforme a mesa." },
+  { id: "srv_escolta", name: "Escolta armada (1 dia)", category: "Trabalho adicional", role: "Escolta", price: 10, coin: "po", priceNote: "Sugestão: 10 PO", time: "1 dia", description: "Escolta o grupo ou uma carga durante um dia de viagem. Sugestão de preço; ajuste conforme a mesa." },
+  { id: "srv_traducao", name: "Tradução de documento (1 página)", category: "Trabalho adicional", role: "Escriba", price: 1, coin: "po", priceNote: "Sugestão: 1 PO", time: "1 hora", description: "Traduz ou copia uma página de documento. Sugestão de preço; ajuste conforme a mesa." },
+  { id: "srv_avaliacao", name: "Avaliar item ou relíquia", category: "Trabalho adicional", role: "Avaliador", price: 3, coin: "po", priceNote: "Sugestão: 3 PO", time: "10 minutos", description: "Estima valor, procedência e qualidade de um item. Sugestão de preço; ajuste conforme a mesa." },
+  { id: "srv_ferradura", name: "Ferrar montaria", category: "Trabalho adicional", role: "Ferreiro", price: 1, coin: "po", priceNote: "Sugestão: 1 PO", time: "1 hora", description: "Coloca ou troca ferraduras de uma montaria. Sugestão de preço; ajuste conforme a mesa." },
+  { id: "srv_montaria", name: "Aluguel de montaria (1 dia)", category: "Trabalho adicional", role: "Estalagem", price: 5, coin: "po", priceNote: "Sugestão: 5 PO", time: "1 dia", description: "Aluga uma montaria treinada por um dia. Sugestão de preço; ajuste conforme a mesa." },
+  { id: "srv_costura", name: "Conserto de vestuário", category: "Trabalho adicional", role: "Alfaiate", price: 5, coin: "pp", priceNote: "Sugestão: 5 PP", time: "1 hora", description: "Repara rasgos e desgastes em roupas e capas. Sugestão de preço; ajuste conforme a mesa." }
+];
+
 let tokenId = "";
 let merchant: Item | null = null;
 let role = "PLAYER";
@@ -27,6 +68,41 @@ function safePortrait(value: unknown): string {
  try{const url=new URL(raw);return url.protocol==="https:"||url.protocol==="http:"?url.toString():"";}catch{return "";}
 }
 function formatPrice(value:number,coin:Coin):string{return `${Number(value).toLocaleString("pt-BR")} ${coin.toUpperCase()}`;}
+function parseCatalogPrice(raw:string): { price:number; coin:Coin } | null {
+ const match = String(raw || "").match(/(\d[\d.,]*)\s*(PL|PO|PP|PC)\b/i);
+ if (!match) return null;
+ const digits = match[1].replace(/\./g, "").replace(",", ".");
+ const price = Math.round(Number(digits));
+ if (!Number.isFinite(price) || price < 0) return null;
+ return { price, coin: match[2].toLowerCase() as Coin };
+}
+function getCustomJobs(): CustomJob[] {
+ const raw = merchant?.metadata[CUSTOM_JOBS_KEY];
+ if (!Array.isArray(raw)) return [];
+ return raw.flatMap(entry => {
+  if (!entry || typeof entry !== "object") return [];
+  const value = entry as Partial<CustomJob>;
+  if (typeof value.id !== "string" || typeof value.name !== "string" || !value.name.trim()) return [];
+  const price = Math.max(0, Math.round(Number(value.price) || 0));
+  const coin: Coin = ["po","pl","pp","pc"].includes(String(value.coin)) ? value.coin as Coin : "po";
+  return [{ id: value.id, name: value.name.trim().slice(0, 100), role: String(value.role || "Personalizado").slice(0, 60), price, coin, time: String(value.time || "").slice(0, 60), description: String(value.description || "").slice(0, 500) }];
+ });
+}
+function renderServiceOptions(customJobs: CustomJob[]): string {
+ const book = SERVICE_CATALOG.filter(entry => entry.category !== "Trabalho adicional");
+ const extra = SERVICE_CATALOG.filter(entry => entry.category === "Trabalho adicional");
+ const group = (label: string, list: ServiceDef[]) => list.length
+  ? `<optgroup label="${esc(label)}">${list.map(entry => `<option value="${esc(entry.id)}">${esc(entry.name)} — ${esc(entry.priceNote)} · ${esc(entry.time)}</option>`).join("")}</optgroup>`
+  : "";
+ return `<option value="">Selecione um trabalho…</option>` +
+  group("Serviços de Ofício (livro)", book) +
+  group("Trabalhos adicionais (sugestões)", extra) +
+  (customJobs.length ? `<optgroup label="Trabalhos personalizados">${customJobs.map(entry => `<option value="custom:${esc(entry.id)}">${esc(entry.name)} — ${esc(formatPrice(entry.price, entry.coin))}</option>`).join("")}</optgroup>` : "");
+}
+function findService(id: string, customJobs: CustomJob[]): ServiceDef | CustomJob | undefined {
+ if (id.startsWith("custom:")) return customJobs.find(entry => `custom:${entry.id}` === id);
+ return SERVICE_CATALOG.find(entry => entry.id === id);
+}
 function render(){
  if(!merchant){app.innerHTML='<section class="merchant-error"><span class="merchant-error-mark">✕</span><h1>MERCADOR INDISPONÍVEL</h1><p>Não foi possível encontrar este comerciante na cena.</p></section>';return;}
  const offers=(merchant.metadata[STOCK_KEY] as Offer[]||[]);
@@ -36,6 +112,7 @@ function render(){
  const commerceEnabled=merchant.metadata[COMMERCE_ENABLED_KEY]!==false;
  const displayPortrait=portrait&&showPortrait;
  const items=offers.filter(o=>o.kind==="item"),services=offers.filter(o=>o.kind==="service");
+ const customJobs=getCustomJobs();
  const portraitMarkup=displayPortrait?`<div class="merchant-portrait"><img src="${esc(portrait)}" alt="Retrato de ${esc(merchant.name||"Mercador")}" /><span class="merchant-portrait-frame"></span></div>`:'<div class="merchant-portrait merchant-portrait-placeholder"><span>✦</span><small>CASA DE COMÉRCIO</small></div>';
  const offerCard=(o:Offer)=>`<article class="merchant-offer-card ${o.kind==="service"?"is-service":"is-item"}"><div class="merchant-offer-symbol">${o.kind==="service"?"⚒":"◇"}</div><div class="merchant-offer-copy"><span class="merchant-offer-type">${o.kind==="service"?"SERVIÇO":"MERCADORIA"} · ${esc(o.itemType||"Geral")}</span><h3>${esc(o.name)}</h3><p>${esc(o.description|| (o.kind==="item"?"Item disponível para aquisição.":"Serviço disponível mediante pagamento."))}</p><div class="merchant-offer-foot"><strong class="merchant-price">${formatPrice(o.price,o.coin)}</strong>${role==="GM"?`<button class="merchant-remove" data-remove="${esc(o.id)}" title="Remover oferta" aria-label="Remover ${esc(o.name)}">×</button>`:`<button class="btn btn-amber merchant-buy" data-buy="${esc(o.id)}" ${commerceEnabled?"":"disabled"}>${commerceEnabled?"Adquirir":"Comércio suspenso"} <span>↗</span></button>`}</div></div></article>`;
  app.innerHTML=`<div class="merchant-frame">
@@ -50,7 +127,7 @@ function render(){
    <div class="merchant-section-heading"><div><span class="merchant-kicker">DISPONÍVEL NESTA CASA</span><h2>Catálogo</h2></div><span class="merchant-count">${offers.length} REGISTRO(S)</span></div>
    ${offers.length?`<div class="merchant-offer-grid">${offers.map(offerCard).join("")}</div>`:'<div class="merchant-empty"><span>◇</span><h3>O balcão ainda está vazio</h3><p>Não há mercadorias ou serviços cadastrados neste estabelecimento.</p></div>'}
   </section>
-  ${role==="GM"?`<section class="merchant-editor"><div class="merchant-section-heading"><div><span class="merchant-kicker">IDENTIDADE DO ESTABELECIMENTO</span><h2>Editar apresentação</h2></div><span class="merchant-editor-stamp">ACESSO DO MESTRE</span></div><div class="merchant-form-grid merchant-profile-grid"><label class="merchant-field merchant-field-wide"><span>NOME DO ESTABELECIMENTO</span><input id="merchant-edit-name" maxlength="100" value="${esc(merchant.name||"")}"/></label><label class="merchant-field merchant-field-wide"><span>BIOGRAFIA / DESCRIÇÃO</span><textarea id="merchant-edit-bio" maxlength="1200" rows="3">${esc(sheet?.notes?.concept||"")}</textarea></label><label class="merchant-field merchant-field-wide"><span>LINK DO RETRATO (OPCIONAL)</span><input id="merchant-edit-portrait" type="url" value="${esc(portrait)}" placeholder="https://…"/></label></div><div class="merchant-editor-actions"><p>O nome, a biografia e o retrato são salvos nos dados do token do estabelecimento.</p><button id="save-profile" class="btn btn-amber">Salvar apresentação</button></div></section><section class="merchant-editor"><div class="merchant-section-heading"><div><span class="merchant-kicker">GESTÃO DO ESTOQUE</span><h2>Registrar nova oferta</h2></div><span class="merchant-editor-stamp">ACESSO DO MESTRE</span></div><div class="merchant-form-grid"><label class="merchant-field"><span>CATEGORIA</span><select id="kind"><option value="item">Mercadoria</option><option value="service">Serviço</option></select></label><label class="merchant-field merchant-field-wide"><span>ITEM DO CATÁLOGO CICATRIZES</span><select id="catalog-item"><option value="">Selecione um item…</option>${ITEM_CATALOG.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.name)+' — '+esc(item.itemType)+'</option>').join("")}</select></label><label class="merchant-field"><span>NOME DA OFERTA</span><input id="name" maxlength="100" placeholder="Ex.: Lâmina de campanha"/></label><label class="merchant-field"><span>DESCRIÇÃO</span><input id="description" maxlength="240" placeholder="Detalhes, condições ou qualidade…"/></label><label class="merchant-field"><span>PREÇO</span><input id="price" type="number" min="0" step="1" value="1"/></label><label class="merchant-field"><span>MOEDA</span><select id="coin"><option value="po">PO</option><option value="pl">PL</option><option value="pp">PP</option><option value="pc">PC</option></select></label></div><div class="merchant-editor-actions"><p>Itens do catálogo preservam suas definições de arma, armadura e escudo ao serem comprados.</p><button id="add" class="btn btn-amber">＋ Registrar oferta</button></div></section>`:""}
+  ${role==="GM"?`<section class="merchant-editor"><div class="merchant-section-heading"><div><span class="merchant-kicker">IDENTIDADE DO ESTABELECIMENTO</span><h2>Editar apresentação</h2></div><span class="merchant-editor-stamp">ACESSO DO MESTRE</span></div><div class="merchant-form-grid merchant-profile-grid"><label class="merchant-field merchant-field-wide"><span>NOME DO ESTABELECIMENTO</span><input id="merchant-edit-name" maxlength="100" value="${esc(merchant.name||"")}"/></label><label class="merchant-field merchant-field-wide"><span>BIOGRAFIA / DESCRIÇÃO</span><textarea id="merchant-edit-bio" maxlength="1200" rows="3">${esc(sheet?.notes?.concept||"")}</textarea></label><label class="merchant-field merchant-field-wide"><span>LINK DO RETRATO (OPCIONAL)</span><input id="merchant-edit-portrait" type="url" value="${esc(portrait)}" placeholder="https://…"/></label></div><div class="merchant-editor-actions"><p>O nome, a biografia e o retrato são salvos nos dados do token do estabelecimento.</p><button id="save-profile" class="btn btn-amber">Salvar apresentação</button></div></section><section class="merchant-editor"><div class="merchant-section-heading"><div><span class="merchant-kicker">GESTÃO DO ESTOQUE</span><h2>Registrar nova oferta</h2></div><span class="merchant-editor-stamp">ACESSO DO MESTRE</span></div><div class="merchant-form-grid"><label class="merchant-field"><span>CATEGORIA</span><select id="kind"><option value="item">Mercadoria</option><option value="service">Serviço / trabalho</option></select></label><label class="merchant-field merchant-field-wide" id="item-catalog-field"><span>ITEM DO CATÁLOGO CICATRIZES</span><select id="catalog-item"><option value="">Selecione um item…</option>${ITEM_CATALOG.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.name)+' — '+esc(item.itemType)+' · '+esc(item.price)+'</option>').join("")}</select></label><label class="merchant-field merchant-field-wide" id="service-catalog-field" hidden><span>TRABALHO / SERVIÇO</span><select id="catalog-service">${renderServiceOptions(customJobs)}</select></label><label class="merchant-field"><span>NOME DA OFERTA</span><input id="name" maxlength="100" placeholder="Ex.: Lâmina de campanha"/></label><label class="merchant-field"><span>DESCRIÇÃO</span><input id="description" maxlength="240" placeholder="Detalhes, condições ou qualidade…"/></label><label class="merchant-field"><span>PREÇO</span><input id="price" type="number" min="0" step="1" value="1"/></label><label class="merchant-field"><span>MOEDA</span><select id="coin"><option value="pl">PL ◆ — Platina</option><option value="po" selected>PO ● — Ouro</option><option value="pp">PP ◐ — Prata</option><option value="pc">PC ○ — Cobre</option></select></label></div><div class="merchant-editor-actions"><div><p id="service-hint" hidden>Escolha um trabalho do livro ou uma sugestão para preencher nome, preço, moeda e descrição automaticamente. Tudo permanece editável.</p><div id="custom-job-actions" hidden><button id="save-custom-job" class="btn btn-dark" type="button">＋ Salvar trabalho atual na lista</button> <button id="remove-custom-job" class="btn btn-dark" type="button">Remover trabalho personalizado</button></div></div><button id="add" class="btn btn-amber">＋ Registrar oferta</button></div></section>`:""}
   <footer class="merchant-footer"><span>CICATRIZES · REGISTRO DE COMÉRCIO</span><span>QUE TODA TROCA TENHA SEU PREÇO.</span></footer>
   <p id="merchant-status" class="merchant-status-message" role="status" aria-live="polite"></p>
  </div>`;
@@ -58,7 +135,64 @@ function render(){
  document.getElementById("add")?.addEventListener("click",()=>void addOffer());
  document.getElementById("save-profile")?.addEventListener("click",()=>void saveProfile());
  document.getElementById("merchant-commerce-enabled")?.addEventListener("change",event=>{const enabled=(event.currentTarget as HTMLInputElement).checked;void OBR.scene.items.updateItems([tokenId],items=>{for(const item of items)item.metadata[COMMERCE_ENABLED_KEY]=enabled;}).then(async()=>{merchant=(await OBR.scene.items.getItems(i=>i.id===tokenId))[0]||null;render();}).catch(()=>toast("Não foi possível alterar o funcionamento do comércio."));});
- document.getElementById("catalog-item")?.addEventListener("change",event=>{const select=event.currentTarget as HTMLSelectElement;const selected=ITEM_CATALOG.find(item=>item.id===select.value);const nameInput=document.getElementById("name") as HTMLInputElement|null;if(selected&&nameInput)nameInput.value=selected.name;});
+ const kindSelect = document.getElementById("kind") as HTMLSelectElement | null;
+ const syncKindFields = () => {
+  const isService = kindSelect?.value === "service";
+  const itemField = document.getElementById("item-catalog-field");
+  const serviceField = document.getElementById("service-catalog-field");
+  const hint = document.getElementById("service-hint");
+  const customActions = document.getElementById("custom-job-actions");
+  if (itemField) itemField.hidden = isService;
+  if (serviceField) serviceField.hidden = !isService;
+  if (hint) hint.hidden = !isService;
+  if (customActions) customActions.hidden = !isService;
+ };
+ kindSelect?.addEventListener("change", () => {
+  syncKindFields();
+  if (kindSelect.value === "service") {
+   const defaultCoin = document.getElementById("coin") as HTMLSelectElement | null;
+   if (defaultCoin) defaultCoin.value = "po";
+  }
+ });
+ syncKindFields();
+ document.getElementById("catalog-item")?.addEventListener("change",event=>{
+  const select=event.currentTarget as HTMLSelectElement;
+  const selected=ITEM_CATALOG.find(item=>item.id===select.value);
+  if(!selected)return;
+  const nameInput=document.getElementById("name") as HTMLInputElement|null;
+  const priceInput=document.getElementById("price") as HTMLInputElement|null;
+  const coinSelect=document.getElementById("coin") as HTMLSelectElement|null;
+  const descInput=document.getElementById("description") as HTMLInputElement|null;
+  if(nameInput)nameInput.value=selected.name;
+  const parsed=parseCatalogPrice(selected.price);
+  if(parsed){
+   if(priceInput)priceInput.value=String(parsed.price);
+   if(coinSelect)coinSelect.value=parsed.coin;
+  }
+  if(descInput && !descInput.value.trim()){
+   descInput.value=(selected.notes || selected.subcategory || selected.itemType || "").slice(0,240);
+  }
+ });
+ const applySelectedService = () => {
+  const select = document.getElementById("catalog-service") as HTMLSelectElement | null;
+  if (!select || !select.value) return;
+  const service = findService(select.value, getCustomJobs());
+  if (!service) return;
+  const nameInput = document.getElementById("name") as HTMLInputElement | null;
+  const priceInput = document.getElementById("price") as HTMLInputElement | null;
+  const coinSelect = document.getElementById("coin") as HTMLSelectElement | null;
+  const descInput = document.getElementById("description") as HTMLInputElement | null;
+  if (nameInput) nameInput.value = service.name;
+  if (priceInput) priceInput.value = String(service.price);
+  if (coinSelect) coinSelect.value = service.coin;
+  if (descInput) {
+   const detail = service.description || `${service.role}${service.time ? ` • ${service.time}` : ""}`;
+   descInput.value = detail.slice(0, 240);
+  }
+ };
+ document.getElementById("catalog-service")?.addEventListener("change", applySelectedService);
+ document.getElementById("save-custom-job")?.addEventListener("click", () => void saveCustomJob());
+ document.getElementById("remove-custom-job")?.addEventListener("click", () => void removeCustomJob());
  document.getElementById("merchant-show-portrait")?.addEventListener("change",event=>{const checked=(event.currentTarget as HTMLInputElement).checked;void OBR.scene.items.updateItems([tokenId],items=>{for(const item of items)item.metadata[PORTRAIT_VISIBILITY_KEY]=checked;}).then(async()=>{merchant=(await OBR.scene.items.getItems(i=>i.id===tokenId))[0]||null;render();}).catch(()=>toast("Não foi possível salvar a exibição do retrato."));});
  document.querySelectorAll<HTMLElement>("[data-remove]").forEach(b=>b.addEventListener("click",()=>void removeOffer(b.dataset.remove!)));
  document.querySelectorAll<HTMLElement>("[data-buy]").forEach(b=>b.addEventListener("click",()=>void buy(b.dataset.buy!)));
@@ -76,6 +210,45 @@ async function saveProfile(){
   merchant=(await OBR.scene.items.getItems(i=>i.id===tokenId))[0]||null;render();toast("Apresentação do estabelecimento salva.");
  }catch{toast("Não foi possível salvar a apresentação.");}
 }
+async function saveCustomJob(){
+ if(role!=="GM"||!merchant)return;
+ const name=(document.getElementById("name") as HTMLInputElement|null)?.value.trim()||"";
+ const price=Math.max(0, Math.round(Number((document.getElementById("price") as HTMLInputElement|null)?.value)||0));
+ if(!name){toast("Preencha o nome do trabalho antes de salvá-lo na lista.");return;}
+ const coin=((document.getElementById("coin") as HTMLSelectElement|null)?.value||"po") as Coin;
+ const description=(document.getElementById("description") as HTMLInputElement|null)?.value.trim()||"Trabalho personalizado definido pelo Mestre.";
+ const customJobs=getCustomJobs();
+ const existing=customJobs.find(entry=>entry.name.toLocaleLowerCase("pt-BR")===name.toLocaleLowerCase("pt-BR"));
+ const job:CustomJob={id:existing?.id||"job_"+Date.now(),name:name.slice(0,100),role:"Personalizado",price,coin,time:"",description:description.slice(0,500)};
+ const next=[...customJobs.filter(entry=>entry.id!==job.id),job];
+ try{
+  await OBR.scene.items.updateItems([tokenId],items=>{for(const item of items)item.metadata[CUSTOM_JOBS_KEY]=next;});
+  merchant=(await OBR.scene.items.getItems(i=>i.id===tokenId))[0]||null;
+  render();
+  // Mantém o formulário no contexto de serviço e já seleciona o trabalho salvo.
+  const kindAfter=document.getElementById("kind") as HTMLSelectElement|null;
+  if(kindAfter){kindAfter.value="service";kindAfter.dispatchEvent(new Event("change",{bubbles:true}));}
+  const serviceAfter=document.getElementById("catalog-service") as HTMLSelectElement|null;
+  if(serviceAfter){serviceAfter.value=`custom:${job.id}`;serviceAfter.dispatchEvent(new Event("change",{bubbles:true}));}
+  toast(existing?"Trabalho personalizado atualizado na lista.":"Trabalho adicionado à lista de serviços.");
+ }catch{toast("Não foi possível salvar o trabalho personalizado.");}
+}
+async function removeCustomJob(){
+ if(role!=="GM"||!merchant)return;
+ const select=document.getElementById("catalog-service") as HTMLSelectElement|null;
+ const value=select?.value||"";
+ if(!value.startsWith("custom:")){toast("Selecione um trabalho personalizado para remover.");return;}
+ const id=value.slice("custom:".length);
+ const next=getCustomJobs().filter(entry=>entry.id!==id);
+ try{
+  await OBR.scene.items.updateItems([tokenId],items=>{for(const item of items)item.metadata[CUSTOM_JOBS_KEY]=next;});
+  merchant=(await OBR.scene.items.getItems(i=>i.id===tokenId))[0]||null;
+  render();
+  const kindAfter=document.getElementById("kind") as HTMLSelectElement|null;
+  if(kindAfter){kindAfter.value="service";kindAfter.dispatchEvent(new Event("change",{bubbles:true}));}
+  toast("Trabalho personalizado removido da lista.");
+ }catch{toast("Não foi possível remover o trabalho personalizado.");}
+}
 async function saveStock(stock:Offer[]){await OBR.scene.items.updateItems([tokenId],items=>{for(const item of items)item.metadata[STOCK_KEY]=stock;});merchant=(await OBR.scene.items.getItems(i=>i.id===tokenId))[0]||null;render();}
 async function addOffer(){
  const name=(document.getElementById("name") as HTMLInputElement).value.trim(),price=Number((document.getElementById("price") as HTMLInputElement).value);
@@ -83,6 +256,7 @@ async function addOffer(){
  const kind=(document.getElementById("kind") as HTMLSelectElement).value as Offer["kind"];
  const selected=ITEM_CATALOG.find(item=>item.id===(document.getElementById("catalog-item") as HTMLSelectElement|null)?.value);
  let itemData:ItemEntry|undefined;
+ let serviceType="Geral";
  if(kind==="item"){
   if(!selected){toast("Selecione um item do catálogo Cicatrizes.");return;}
   itemData={id:"merchant-item-"+Date.now(),name:selected.name,itemType:selected.itemType,qty:1,weight:selected.weight,charges:selected.charges,notes:selected.notes,equipped:false};
@@ -92,9 +266,13 @@ async function addOffer(){
   }
   if(selected.armorData)Object.assign(itemData,{armorDefBonus:selected.armorData.defBonus,armorRD:selected.armorData.rd,armorInitPenalty:selected.armorData.initPenalty,armorMovePenalty:selected.armorData.movePenalty,armorStealthPenalty:selected.armorData.stealthPenalty});
   if(selected.shieldData)Object.assign(itemData,{shieldDefBonus:selected.shieldData.defBonus,shieldBlockReaction:selected.shieldData.blockReaction,shieldFamilyAbility:selected.shieldData.familyAbility,shieldMovePenalty:selected.shieldData.movePenalty});
+ } else {
+  const serviceId=(document.getElementById("catalog-service") as HTMLSelectElement|null)?.value||"";
+  const service=serviceId?findService(serviceId,getCustomJobs()):undefined;
+  if(service){const category=(service as { category?: string }).category;if(category)serviceType=category;}
  }
  const stock=(merchant?.metadata[STOCK_KEY] as Offer[]||[]).slice();
- stock.push({id:"offer_"+Date.now(),kind,name:kind==="item"?(selected?.name||name):name,description:(document.getElementById("description") as HTMLInputElement).value.trim(),price,coin:(document.getElementById("coin") as HTMLSelectElement).value as Coin,itemType:itemData?.itemType||"Geral",itemData});
+ stock.push({id:"offer_"+Date.now(),kind,name:kind==="item"?(selected?.name||name):name,description:(document.getElementById("description") as HTMLInputElement).value.trim(),price,coin:(document.getElementById("coin") as HTMLSelectElement).value as Coin,itemType:itemData?.itemType|| (kind==="service" ? serviceType : "Geral"),itemData});
  await saveStock(stock);
 }
 async function removeOffer(id:string){if(role!=="GM")return;await saveStock((merchant?.metadata[STOCK_KEY] as Offer[]||[]).filter(o=>o.id!==id));}
@@ -105,7 +283,7 @@ async function buy(id:string){
   const room=await OBR.room.getMetadata();
   const mapping=(room[PRIMARY_KEY]||{}) as Record<string,string>;
   const playerName=await OBR.player.getName();
-  const normalized=(value:string)=>value.trim().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLocaleLowerCase();
+  const normalized=(value:string)=>value.trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase();
   let primaryId=String(mapping[playerId]||mapping[playerId.toLowerCase()]||"").trim();
   let target:Item|undefined;
   let tokens=await OBR.scene.items.getItems(i=>i.layer==="CHARACTER");
@@ -113,11 +291,11 @@ async function buy(id:string){
   // Compatibilidade: recupera vínculo antigo por proprietário ou nome do jogador
   // quando a chave gravada na sala não corresponde ao ID retornado nesta janela.
   if(!target) {
-    const owned=tokens.filter(item=>{
-      const raw=item.metadata[SHEET_KEY] as CicatrizesCharacter|undefined;
-      return Boolean(raw) && (item.createdUserId===playerId || normalized(String(raw?.player||""))===normalized(playerName));
-    });
-    if(owned.length===1) target=owned[0];
+   const owned=tokens.filter(item=>{
+    const raw=item.metadata[SHEET_KEY] as CicatrizesCharacter|undefined;
+    return Boolean(raw) && (item.createdUserId===playerId || normalized(String(raw?.player||""))===normalized(playerName));
+   });
+   if(owned.length===1) target=owned[0];
   }
   if(!target)throw new Error(primaryId ? "A ficha principal salva não está disponível nesta cena." : "O vínculo da ficha principal não foi encontrado para este jogador. Peça ao Mestre para salvar novamente.");
   primaryId=target.id;

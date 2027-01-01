@@ -1,0 +1,1529 @@
+import OBR, { buildLabel, buildLine } from "@owlbear-rodeo/sdk";
+import type { Item, Popover, Vector2 } from "@owlbear-rodeo/sdk";
+import {
+  DEFAULT_CONFIG,
+  DEFAULT_DATE,
+  formatDate,
+  getFestivalsOn,
+  getPico,
+  loadCalendarForRuler,
+  shiftCalendarDate,
+  type CalendarConfig,
+  type CampaignDate
+} from "./travel-calendar";
+
+/**
+ * Régua de Viagem (v0.18.0)
+ * - Ferramenta de mapa que mede a distância em km usando a grade da cena.
+ * - Compara com o ritmo diário do grupo (16/24/32 km) e com a expedição ativa.
+ * - Calcula tempo e chegada com o calendário Onairad compartilhado.
+ * - Considera áreas de terreno difícil marcadas em formas do pincel.
+ * - Mostra riscos de viagem quando o Mestre ativa a opção.
+ */
+
+const EXT_ID = "com.rosaalvesfabricio.cicatrizes";
+const TERRAIN_KEY = `${EXT_ID}/terrain`;
+const SETTINGS_KEY = `${EXT_ID}/ruler-state`;
+const PREVIEW_KEY = `${EXT_ID}/ruler-preview`;
+const TRAVEL_KEY = `${EXT_ID}/travel-state`;
+const POPOVER_ID = `${EXT_ID}/ruler-popover`;
+const TOOL_ID = `${EXT_ID}/travel-ruler`;
+const MODE_ID = `${EXT_ID}/travel-ruler/measure`;
+const MEASURE_CHANNEL = `${EXT_ID}/ruler-measure`;
+const READY_CHANNEL = `${EXT_ID}/ruler-ready`;
+const COMMAND_CHANNEL = `${EXT_ID}/ruler-command`;
+
+type TravelPace = "slow" | "normal" | "forced";
+type TerrainLevel = "normal" | "difficult" | "very-difficult";
+type ZoneLevel = "difficult" | "very-difficult";
+type Severity = "info" | "warn" | "danger";
+
+export interface RulerSettings {
+  risksEnabled: boolean;
+  riskChance: number;
+  pace: TravelPace;
+  terrain: TerrainLevel;
+  followTrip: boolean;
+  updatedAt: number;
+}
+
+export interface RulerPayload {
+  active: boolean;
+  measuring: boolean;
+  hasMeasurement: boolean;
+  distanceKm: number;
+  gridLabel: string;
+  gridError: string;
+  settings: RulerSettings;
+  isGM: boolean;
+  startDateFull: string;
+  startDateShort: string;
+  pace: TravelPace;
+  paceKmDay: number;
+  paceLabel: string;
+  terrain: TerrainLevel;
+  terrainLabel: string;
+  paceSource: string;
+  days: number;
+  durationLabel: string;
+  arrivalLabel: string;
+  arrivalShort: string;
+  terrainKm: { normal: number; difficult: number; veryDifficult: number };
+  zones: Array<{ id: string; name: string; level: ZoneLevel; km: number }>;
+  trip: null | {
+    name: string;
+    remainingKm: number;
+    totalKm: number;
+    coveredKm: number;
+    diffKm: number;
+    statusLabel: string;
+  };
+  risks: {
+    enabled: boolean;
+    factors: Array<{ title: string; detail: string; severity: Severity }>;
+    checks: number;
+    chance: number;
+    expected: number;
+    days: Array<{ day: number; label: string }>;
+  };
+  updatedAt: number;
+}
+
+interface TerrainMeta {
+  terrain: true;
+  level: ZoneLevel;
+  factor: number;
+  label: string;
+  originalStyle?: Record<string, unknown>;
+  updatedAt: number;
+}
+
+const DEFAULT_SETTINGS: RulerSettings = {
+  risksEnabled: false,
+  riskChance: 25,
+  pace: "normal",
+  terrain: "normal",
+  followTrip: true,
+  updatedAt: 0
+};
+
+const PACE_KM: Record<TravelPace, number> = { slow: 16, normal: 24, forced: 32 };
+const PACE_LABEL: Record<TravelPace, string> = { slow: "Lento", normal: "Normal", forced: "Forçado" };
+const TERRAIN_FACTOR: Record<TerrainLevel, number> = { normal: 1, difficult: 2 / 3, "very-difficult": 1 / 2 };
+const TERRAIN_LABEL: Record<TerrainLevel, string> = {
+  normal: "Normal (100%)",
+  difficult: "Difícil (×2/3)",
+  "very-difficult": "Muito difícil (×1/2)"
+};
+const UNIT_FACTORS: Record<string, number> = {
+  m: 1, meter: 1, meters: 1, metro: 1, metros: 1,
+  km: 1000, quilometro: 1000, quilometros: 1000, "km.": 1000,
+  cm: 0.01, mm: 0.001,
+  ft: 0.3048, feet: 0.3048, foot: 0.3048, pes: 0.3048, pe: 0.3048,
+  in: 0.0254, inch: 0.0254, inches: 0.0254, polegada: 0.0254, polegadas: 0.0254
+};
+
+interface Pt { x: number; y: number; }
+
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+const fmtKm = (value: number, digits = 1) => {
+  if (!Number.isFinite(value)) return "—";
+  return value.toLocaleString("pt-BR", { minimumFractionDigits: value > 0 && value < 10 ? digits : 0, maximumFractionDigits: digits });
+};
+const fmtPercent = (value: number) => `${Math.round(clamp(value, 0, 100))}%`;
+
+function normalizeSettings(raw: unknown): RulerSettings {
+  const value = (raw && typeof raw === "object" ? raw : {}) as Partial<RulerSettings>;
+  const pace: TravelPace = value.pace === "slow" || value.pace === "forced" ? value.pace : "normal";
+  const terrain: TerrainLevel = value.terrain === "difficult" || value.terrain === "very-difficult" ? value.terrain : "normal";
+  const chanceRaw = Number(value.riskChance);
+  return {
+    risksEnabled: value.risksEnabled === true,
+    riskChance: Number.isFinite(chanceRaw) ? clamp(Math.round(chanceRaw), 0, 100) : DEFAULT_SETTINGS.riskChance,
+    pace,
+    terrain,
+    followTrip: value.followTrip !== false,
+    updatedAt: Number(value.updatedAt) || 0
+  };
+}
+
+/* ---------------------------------------------------------
+   GEOMETRIA DAS ÁREAS DE TERRENO
+--------------------------------------------------------- */
+interface TerrainZone {
+  id: string;
+  name: string;
+  level: ZoneLevel;
+  factor: number;
+  contains: (world: Pt) => boolean;
+}
+
+function rotatePoint(point: Pt, degrees: number): Pt {
+  const rad = (degrees * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  return { x: point.x * cos - point.y * sin, y: point.x * sin + point.y * cos };
+}
+
+function toLocalPoint(item: Item, world: Pt): Pt {
+  const dx = world.x - (item.position?.x || 0);
+  const dy = world.y - (item.position?.y || 0);
+  const unrotated = rotatePoint({ x: dx, y: dy }, -(Number(item.rotation) || 0));
+  const sx = Number(item.scale?.x) || 1;
+  const sy = Number(item.scale?.y) || 1;
+  return { x: unrotated.x / sx, y: unrotated.y / sy };
+}
+
+function quadPoint(p0: Pt, cp: Pt, p1: Pt, t: number): Pt {
+  const mt = 1 - t;
+  return {
+    x: mt * mt * p0.x + 2 * mt * t * cp.x + t * t * p1.x,
+    y: mt * mt * p0.y + 2 * mt * t * cp.y + t * t * p1.y
+  };
+}
+
+function cubicPoint(p0: Pt, c1: Pt, c2: Pt, p1: Pt, t: number): Pt {
+  const mt = 1 - t;
+  return {
+    x: mt * mt * mt * p0.x + 3 * mt * mt * t * c1.x + 3 * mt * t * t * c2.x + t * t * t * p1.x,
+    y: mt * mt * mt * p0.y + 3 * mt * mt * t * c1.y + 3 * mt * t * t * c2.y + t * t * t * p1.y
+  };
+}
+
+/** Converte os comandos de um PATH em subcaminhos de pontos locais. */
+function parsePathSubpaths(commands: unknown): Pt[][] {
+  const subpaths: Pt[][] = [];
+  if (!Array.isArray(commands)) return subpaths;
+  let current: Pt[] = [];
+  const pushCurrent = () => {
+    if (current.length > 1) subpaths.push(current);
+    current = [];
+  };
+  for (const raw of commands) {
+    if (!Array.isArray(raw)) continue;
+    const code = Number(raw[0]);
+    if (code === 0) {
+      pushCurrent();
+      current = [{ x: Number(raw[1]) || 0, y: Number(raw[2]) || 0 }];
+    } else if (code === 1) {
+      if (!current.length) current = [{ x: 0, y: 0 }];
+      current.push({ x: Number(raw[1]) || 0, y: Number(raw[2]) || 0 });
+    } else if (code === 2) {
+      const prev = current[current.length - 1] || { x: 0, y: 0 };
+      const cp = { x: Number(raw[1]) || 0, y: Number(raw[2]) || 0 };
+      const end = { x: Number(raw[3]) || 0, y: Number(raw[4]) || 0 };
+      for (let i = 1; i <= 8; i++) current.push(quadPoint(prev, cp, end, i / 8));
+    } else if (code === 3) {
+      // ConicCommand: aproximado como curva quadrática (peso ignorado).
+      const prev = current[current.length - 1] || { x: 0, y: 0 };
+      const cp = { x: Number(raw[1]) || 0, y: Number(raw[2]) || 0 };
+      const end = { x: Number(raw[3]) || 0, y: Number(raw[4]) || 0 };
+      for (let i = 1; i <= 8; i++) current.push(quadPoint(prev, cp, end, i / 8));
+    } else if (code === 4) {
+      const prev = current[current.length - 1] || { x: 0, y: 0 };
+      const c1 = { x: Number(raw[1]) || 0, y: Number(raw[2]) || 0 };
+      const c2 = { x: Number(raw[3]) || 0, y: Number(raw[4]) || 0 };
+      const end = { x: Number(raw[5]) || 0, y: Number(raw[6]) || 0 };
+      for (let i = 1; i <= 10; i++) current.push(cubicPoint(prev, c1, c2, end, i / 10));
+    } else if (code === 5) {
+      pushCurrent();
+    }
+  }
+  pushCurrent();
+  return subpaths;
+}
+
+function pointInSubpaths(subpaths: Pt[][], point: Pt): boolean {
+  let inside = false;
+  for (const poly of subpaths) {
+    if (poly.length < 3) continue;
+    let hit = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i].x;
+      const yi = poly[i].y;
+      const xj = poly[j].x;
+      const yj = poly[j].y;
+      if (((yi > point.y) !== (yj > point.y)) && (point.x < ((xj - xi) * (point.y - yi)) / (yj - yi) + xi)) hit = !hit;
+    }
+    if (hit) inside = !inside;
+  }
+  return inside;
+}
+
+function distanceToSegment(point: Pt, a: Pt, b: Pt): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq <= 1e-9) return Math.hypot(point.x - a.x, point.y - a.y);
+  const t = clamp(((point.x - a.x) * dx + (point.y - a.y) * dy) / lenSq, 0, 1);
+  return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy));
+}
+
+function nearSubpaths(subpaths: Pt[][], point: Pt, tolerance: number): boolean {
+  for (const poly of subpaths) {
+    for (let i = 1; i < poly.length; i++) {
+      if (distanceToSegment(point, poly[i - 1], poly[i]) <= tolerance) return true;
+    }
+    if (poly.length === 1 && Math.hypot(point.x - poly[0].x, point.y - poly[0].y) <= tolerance) return true;
+  }
+  return false;
+}
+
+function buildTerrainZone(item: Item): TerrainZone | null {
+  const meta = item.metadata?.[TERRAIN_KEY] as Partial<TerrainMeta> | undefined;
+  if (!meta || meta.terrain !== true) return null;
+  const level: ZoneLevel = meta.level === "very-difficult" ? "very-difficult" : "difficult";
+  const factor = level === "very-difficult" ? 0.5 : 2 / 3;
+  const style = ((item as unknown as { style?: Record<string, unknown> }).style) || {};
+  const strokeWidth = Math.max(0, Number(style.strokeWidth) || 0);
+  const tolerance = strokeWidth / 2 + 4;
+  const name = String(item.name || "Área").slice(0, 80);
+
+  if (item.type === "SHAPE") {
+    const shape = item as unknown as { width?: number; height?: number; shapeType?: string; position: Vector2 };
+    const width = Math.max(1, Number(shape.width) || 1);
+    const height = Math.max(1, Number(shape.height) || 1);
+    const halfW = width / 2;
+    const halfH = height / 2;
+    const shapeType = String(shape.shapeType || "RECTANGLE");
+    return {
+      id: item.id,
+      name,
+      level,
+      factor,
+      contains: (world: Pt) => {
+        const local = toLocalPoint(item, world);
+        if (shapeType === "RECTANGLE") return Math.abs(local.x) <= halfW + tolerance && Math.abs(local.y) <= halfH + tolerance;
+        if (shapeType === "CIRCLE") {
+          const nx = local.x / (halfW + tolerance);
+          const ny = local.y / (halfH + tolerance);
+          return nx * nx + ny * ny <= 1;
+        }
+        // Triângulo e hexágono: elipse inscrita no retângulo (aproximação segura).
+        const nx = local.x / (halfW + tolerance);
+        const ny = local.y / (halfH + tolerance);
+        return nx * nx + ny * ny <= 1;
+      }
+    };
+  }
+
+  if (item.type === "LINE") {
+    const line = item as unknown as { startPosition?: Pt; endPosition?: Pt };
+    const start = line.startPosition || { x: 0, y: 0 };
+    const end = line.endPosition || { x: 0, y: 0 };
+    return {
+      id: item.id,
+      name,
+      level,
+      factor,
+      contains: (world: Pt) => {
+        const local = toLocalPoint(item, world);
+        return distanceToSegment(local, start, end) <= tolerance;
+      }
+    };
+  }
+
+  let subpaths: Pt[][] = [];
+  if (item.type === "PATH") {
+    subpaths = parsePathSubpaths((item as unknown as { commands?: unknown }).commands);
+  } else if (item.type === "CURVE") {
+    const points = (item as unknown as { points?: Pt[] }).points;
+    if (Array.isArray(points) && points.length > 1) {
+      subpaths = [points.map(point => ({ x: Number(point.x) || 0, y: Number(point.y) || 0 }))];
+    }
+  }
+  if (!subpaths.length) return null;
+
+  return {
+    id: item.id,
+    name,
+    level,
+    factor,
+    contains: (world: Pt) => {
+      const local = toLocalPoint(item, world);
+      return pointInSubpaths(subpaths, local) || nearSubpaths(subpaths, local, tolerance);
+    }
+  };
+}
+
+function buildTerrainZones(items: Item[]): TerrainZone[] {
+  const zones: TerrainZone[] = [];
+  for (const item of items) {
+    try {
+      const zone = buildTerrainZone(item);
+      if (zone) zones.push(zone);
+    } catch {
+      /* ignora formas inválidas */
+    }
+  }
+  return zones;
+}
+
+/* ---------------------------------------------------------
+   CÁLCULO DA ROTA
+--------------------------------------------------------- */
+interface RouteAnalysis {
+  distanceKm: number;
+  terrainKm: { normal: number; difficult: number; veryDifficult: number };
+  weightedDays: number;
+  zones: Array<{ id: string; name: string; level: ZoneLevel; km: number }>;
+}
+
+function analyzeRoute(
+  start: Pt,
+  end: Pt,
+  distanceKm: number,
+  baseTerrain: TerrainLevel,
+  pace: TravelPace,
+  zones: TerrainZone[]
+): RouteAnalysis {
+  const normalKm = { normal: 0, difficult: 0, veryDifficult: 0 };
+  if (!(distanceKm > 0)) {
+    return { distanceKm: 0, terrainKm: normalKm, weightedDays: 0, zones: [] };
+  }
+  const samples = 240;
+  const baseLevel: TerrainLevel = baseTerrain;
+  const baseFactor = TERRAIN_FACTOR[baseLevel];
+  let normal = 0;
+  let difficult = 0;
+  let very = 0;
+  const zoneHits = new Map<string, number>();
+  const zoneById = new Map<string, TerrainZone>();
+  for (const zone of zones) zoneById.set(zone.id, zone);
+
+  // pré-filtra por caixa delimitadora ampla para desempenho
+  const minX = Math.min(start.x, end.x);
+  const maxX = Math.max(start.x, end.x);
+  const minY = Math.min(start.y, end.y);
+  const maxY = Math.max(start.y, end.y);
+  const span = Math.max(maxX - minX, maxY - minY);
+  const pad = Math.max(span * 0.5, 64);
+
+  for (let i = 0; i < samples; i++) {
+    const t = (i + 0.5) / samples;
+    const point = { x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t };
+    let factor = baseFactor;
+    let level: TerrainLevel = baseLevel;
+    let winner: TerrainZone | null = null;
+    for (const zone of zones) {
+      if (point.x < minX - pad || point.x > maxX + pad || point.y < minY - pad || point.y > maxY + pad) continue;
+      if (zone.factor >= factor) continue;
+      if (zone.contains(point)) {
+        factor = zone.factor;
+        level = zone.level;
+        winner = zone;
+      }
+    }
+    if (winner) zoneHits.set(winner.id, (zoneHits.get(winner.id) || 0) + 1);
+    if (level === "normal") normal++;
+    else if (level === "difficult") difficult++;
+    else very++;
+  }
+  const share = distanceKm / samples;
+  const terrainKm = {
+    normal: normal * share,
+    difficult: difficult * share,
+    veryDifficult: very * share
+  };
+  const paceKm = PACE_KM[pace];
+  const weightedDays = (terrainKm.normal / (paceKm * 1)) + (terrainKm.difficult / (paceKm * (2 / 3))) + (terrainKm.veryDifficult / (paceKm * 0.5));
+  const zoneResult: Array<{ id: string; name: string; level: ZoneLevel; km: number }> = [];
+  for (const [id, hits] of zoneHits) {
+    const zone = zoneById.get(id);
+    if (!zone) continue;
+    zoneResult.push({ id, name: zone.name, level: zone.level, km: hits * share });
+  }
+  zoneResult.sort((a, b) => b.km - a.km);
+  return { distanceKm, terrainKm, weightedDays, zones: zoneResult };
+}
+
+function formatDurationDays(days: number, hoursPerDay: number): string {
+  if (!Number.isFinite(days) || days <= 0) return "0 h";
+  const whole = Math.floor(days + 1e-9);
+  let hours = Math.round((days - whole) * hoursPerDay);
+  let totalWhole = whole;
+  if (hours >= hoursPerDay) { totalWhole += 1; hours = 0; }
+  const parts: string[] = [];
+  if (totalWhole > 0) parts.push(`${totalWhole} ${totalWhole === 1 ? "dia" : "dias"}`);
+  if (hours > 0) parts.push(`${hours} h`);
+  if (!parts.length) return "menos de 1 h";
+  return parts.join(" e ");
+}
+
+/* ---------------------------------------------------------
+   RISCOS DE VIAGEM
+--------------------------------------------------------- */
+const RISKY_FESTIVALS: Record<string, { detail: string; severity: Severity }> = {
+  "Dia da Reminiscência": { detail: "Período temido em que os mortos retornam; viajar é ainda mais perigoso.", severity: "danger" },
+  "A Queda das Luzes": { detail: "Três dias de estrelas cadentes: a magia atinge o seu auge e fica instável.", severity: "warn" },
+  "Sombras Inquietas": { detail: "Noite de céu avermelhado em que as sombras se desprendem das pessoas.", severity: "danger" },
+  "Ventos Sussurrantes": { detail: "Três dias de ventos fortes e rituais; navegação e marcha ficam mais difíceis.", severity: "info" }
+};
+
+function festivalIsDue(description: string, year: number): boolean {
+  const text = description.toLowerCase();
+  if (text.includes("década") || text.includes("decada")) return ((year % 10) + 10) % 10 === 0;
+  if (text.includes("cinco anos") || text.includes("5 anos")) return ((year % 5) + 5) % 5 === 0;
+  return true;
+}
+
+function buildRisks(params: {
+  enabled: boolean;
+  chance: number;
+  days: number;
+  distanceKm: number;
+  terrainKm: { normal: number; difficult: number; veryDifficult: number };
+  pace: TravelPace;
+  baseTerrain: TerrainLevel;
+  config: CalendarConfig;
+  date: CampaignDate;
+}): RulerPayload["risks"] {
+  const chance = clamp(Math.round(params.chance), 0, 100);
+  const totalChecks = params.distanceKm > 0.0001 ? Math.max(1, Math.ceil(params.days - 1e-9)) : 0;
+  const checks = Math.min(totalChecks, 120);
+  const factors: Array<{ title: string; detail: string; severity: Severity }> = [];
+  const checkDays: Array<{ day: number; label: string }> = [];
+  if (params.distanceKm <= 0.0001) {
+    return { enabled: params.enabled, factors, checks: 0, chance, expected: 0, days: [] };
+  }
+  if (params.terrainKm.veryDifficult > 0.01) {
+    factors.push({
+      title: "Terreno muito difícil",
+      detail: `${fmtKm(params.terrainKm.veryDifficult)} km em travessia exigente (pântanos, montanhas, florestas densas ou ruínas): quase sempre há testes de Sobrevivência, com risco de fadiga, dano e perda de recursos.`,
+      severity: "danger"
+    });
+  }
+  if (params.terrainKm.difficult > 0.01) {
+    factors.push({
+      title: "Terreno difícil",
+      detail: `${fmtKm(params.terrainKm.difficult)} km em terreno que reduz o deslocamento a 2/3: a marcha rende menos e o grupo se desgasta mais.`,
+      severity: "warn"
+    });
+  }
+  if (params.pace === "forced") {
+    factors.push({
+      title: "Passo forçado",
+      detail: "Ritmo de até 32 km/dia: após cada trecho prolongado, os viajantes fazem testes para evitar fadiga; Eixos, campos de batalha e clima extremo aumentam a dificuldade.",
+      severity: "warn"
+    });
+  }
+  const dayCount = Math.min(Math.max(1, Math.ceil(params.days - 1e-9)), 90);
+  const picoHits = new Map<string, { count: number; firstDay: number; description: string }>();
+  const festivalHits = new Map<string, { count: number; firstDay: number; detail: string; severity: Severity }>();
+  for (let d = 0; d < dayCount; d++) {
+    const dayDate = shiftCalendarDate(params.config, params.date, d * params.config.hoursPerDay * 60);
+    const pico = getPico(params.config, dayDate);
+    if (pico) {
+      const hit = picoHits.get(pico.name);
+      if (hit) hit.count++;
+      else picoHits.set(pico.name, { count: 1, firstDay: d + 1, description: pico.description });
+    }
+    for (const festival of getFestivalsOn(params.config, dayDate)) {
+      if (!festivalIsDue(festival.description, dayDate.year)) continue;
+      const risk = RISKY_FESTIVALS[festival.name];
+      if (!risk) continue;
+      const hit = festivalHits.get(festival.name);
+      if (hit) hit.count++;
+      else festivalHits.set(festival.name, { count: 1, firstDay: d + 1, detail: risk.detail, severity: risk.severity });
+    }
+  }
+  for (const [name, hit] of picoHits) {
+    factors.push({
+      title: `${name} — ${hit.count} ${hit.count === 1 ? "dia" : "dias"} da viagem (a partir do dia ${hit.firstDay})`,
+      detail: hit.description,
+      severity: "danger"
+    });
+  }
+  for (const [name, hit] of festivalHits) {
+    factors.push({
+      title: `${name} — ${hit.count} ${hit.count === 1 ? "dia" : "dias"} da viagem (a partir do dia ${hit.firstDay})`,
+      detail: hit.detail,
+      severity: hit.severity
+    });
+  }
+  const expected = (chance / 100) * params.days;
+  if (params.enabled) {
+    const capNote = totalChecks > checks ? ` Testes limitados aos primeiros ${checks} dias.` : "";
+    factors.push({
+      title: "Encontros e imprevistos",
+      detail: `${fmtPercent(chance)} de chance por dia de viagem: ${checks} ${checks === 1 ? "teste" : "testes"} de d100 (≈ ${expected.toFixed(1).replace(".", ",")} ${expected === 1 ? "evento esperado" : "eventos esperados"}).${capNote}`,
+      severity: chance >= 50 ? "danger" : chance > 0 ? "warn" : "info"
+    });
+  }
+  for (let d = 0; d < checks; d++) {
+    const dayDate = shiftCalendarDate(params.config, params.date, d * params.config.hoursPerDay * 60);
+    const formatted = formatDate(params.config, dayDate);
+    checkDays.push({ day: d + 1, label: `${formatted.weekday ? formatted.weekday + ", " : ""}${formatted.date} · ${formatted.yearLabel}` });
+  }
+  return { enabled: params.enabled, factors, checks, chance, expected, days: checkDays };
+}
+
+function fmtSignedKm(value: number): string {
+  if (!Number.isFinite(value)) return "—";
+  const abs = Math.abs(value);
+  if (abs < 0.05) return "0 km";
+  const text = `${fmtKm(abs)} km`;
+  return value > 0 ? `${text} a mais` : `${text} a menos`;
+}
+
+/* ---------------------------------------------------------
+   ESTADO DO SERVIDOR (PÁGINA RAIZ)
+--------------------------------------------------------- */
+interface MeasureState {
+  start: Pt;
+  end: Pt;
+  measuring: boolean;
+}
+
+interface TripLike {
+  id?: string;
+  origin?: string;
+  destination?: string;
+  totalKm?: number;
+  coveredKm?: number;
+  pace?: TravelPace;
+  terrain?: TerrainLevel;
+  status?: string;
+}
+
+let rulerRole: "GM" | "PLAYER" = "PLAYER";
+let rulerSettings: RulerSettings = { ...DEFAULT_SETTINGS };
+let rulerMeasure: MeasureState | null = null;
+let rulerActive = false;
+let rulerPopoverWanted = false;
+let rulerToolAnchorElementId: string | undefined;
+let lastRulerPayload: RulerPayload | null = null;
+let recomputeSeq = 0;
+let recomputeTimer: number | null = null;
+let previewTimer: number | null = null;
+let previewLineReady = false;
+let previewLabelReady = false;
+let previewLineIdCache = "";
+let previewLabelIdCache = "";
+let previewOwnerId = "";
+let lastTerrainPresence = false;
+
+function previewLineId(): string {
+  if (!previewOwnerId) previewOwnerId = OBR.player.id || "player";
+  previewLineIdCache = `${EXT_ID}/ruler-line-${previewOwnerId}`;
+  return previewLineIdCache;
+}
+function previewLabelId(): string {
+  if (!previewOwnerId) previewOwnerId = OBR.player.id || "player";
+  previewLabelIdCache = `${EXT_ID}/ruler-label-${previewOwnerId}`;
+  return previewLabelIdCache;
+}
+
+async function readGridInfo(): Promise<{ ok: boolean; metersPerUnit: number; label: string; error: string }> {
+  try {
+    const scale = await OBR.scene.grid.getScale();
+    const multiplier = Number(scale?.parsed?.multiplier) || 0;
+    const unitRaw = String(scale?.parsed?.unit || "").trim();
+    const unit = unitRaw.toLowerCase().replace(/\s+/g, "");
+    const factor = UNIT_FACTORS[unit];
+    const rawLabel = String(scale?.raw || `${multiplier || "?"} ${unitRaw}`.trim());
+    if (!multiplier || factor === undefined) {
+      return {
+        ok: false,
+        metersPerUnit: 0,
+        label: rawLabel,
+        error: `A escala da grade (${rawLabel || "não definida"}) não pôde ser convertida em km. Ajuste a escala da cena para metros ou pés (ex.: 1,5 m ou 5 pés).`
+      };
+    }
+    const metersPerUnit = multiplier * factor;
+    return {
+      ok: true,
+      metersPerUnit,
+      label: `${rawLabel} → 1 unidade da grade = ${metersPerUnit.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} m`,
+      error: ""
+    };
+  } catch {
+    return { ok: false, metersPerUnit: 0, label: "—", error: "Não foi possível ler a escala da grade da cena." };
+  }
+}
+
+function buildTripPayload(trip: TripLike | null, distanceKm: number): RulerPayload["trip"] {
+  if (!trip) return null;
+  const totalKm = Math.max(0, Number(trip.totalKm) || 0);
+  const coveredKm = Math.min(totalKm, Math.max(0, Number(trip.coveredKm) || 0));
+  const remainingKm = Math.max(0, totalKm - coveredKm);
+  return {
+    name: `${trip.origin || "Origem"} → ${trip.destination || "Destino"}`,
+    remainingKm,
+    totalKm,
+    coveredKm,
+    diffKm: distanceKm - remainingKm,
+    statusLabel: trip.status === "paused" ? "Pausada" : "Em andamento"
+  };
+}
+
+async function computeRulerPayload(): Promise<RulerPayload> {
+  const isGM = rulerRole === "GM";
+  let config: CalendarConfig = DEFAULT_CONFIG;
+  let date: CampaignDate = { ...DEFAULT_DATE };
+  try {
+    const calendar = await loadCalendarForRuler();
+    config = calendar.config;
+    date = calendar.date;
+  } catch {
+    /* usa o calendário Onairad padrão se os metadados da sala ainda não estiverem disponíveis */
+  }
+  const startFormatted = formatDate(config, date);
+
+  let meta: Record<string, unknown> = {};
+  try { meta = await OBR.room.getMetadata(); } catch { meta = {}; }
+  const settings = normalizeSettings(meta[SETTINGS_KEY]);
+  rulerSettings = settings;
+  const travelRaw = meta[TRAVEL_KEY] as { trips?: TripLike[] } | undefined;
+  const trips = Array.isArray(travelRaw?.trips) ? travelRaw!.trips! : [];
+  const activeTrip = trips.find(trip => trip && trip.status !== "completed" && Number(trip.totalKm) > 0 && Number(trip.coveredKm) < Number(trip.totalKm)) || null;
+
+  let pace: TravelPace = settings.pace;
+  let baseTerrain: TerrainLevel = settings.terrain;
+  let paceSource = "Ritmo do grupo definido pelo Mestre";
+  if (activeTrip) {
+    const tripPace: TravelPace = activeTrip.pace === "slow" || activeTrip.pace === "forced" ? activeTrip.pace : "normal";
+    const tripTerrain: TerrainLevel = activeTrip.terrain === "difficult" || activeTrip.terrain === "very-difficult" ? activeTrip.terrain : "normal";
+    if (settings.followTrip) {
+      pace = tripPace;
+      baseTerrain = tripTerrain;
+      paceSource = "Ritmo e terreno da expedição ativa";
+    } else {
+      paceSource = "Ritmo escolhido pelo Mestre (ignorando a expedição ativa)";
+    }
+  }
+
+  const grid = await readGridInfo();
+  const base: RulerPayload = {
+    active: rulerActive,
+    measuring: rulerMeasure?.measuring === true,
+    hasMeasurement: false,
+    distanceKm: 0,
+    gridLabel: grid.label,
+    gridError: grid.error,
+    settings,
+    isGM,
+    startDateFull: startFormatted.full,
+    startDateShort: `${startFormatted.date} · ${startFormatted.yearLabel} · ${startFormatted.time}`,
+    pace,
+    paceKmDay: PACE_KM[pace] * TERRAIN_FACTOR[baseTerrain],
+    paceLabel: PACE_LABEL[pace],
+    terrain: baseTerrain,
+    terrainLabel: TERRAIN_LABEL[baseTerrain],
+    paceSource,
+    days: 0,
+    durationLabel: "—",
+    arrivalLabel: "—",
+    arrivalShort: "—",
+    terrainKm: { normal: 0, difficult: 0, veryDifficult: 0 },
+    zones: [],
+    trip: buildTripPayload(activeTrip, 0),
+    risks: { enabled: settings.risksEnabled, factors: [], checks: 0, chance: settings.riskChance, expected: 0, days: [] },
+    updatedAt: Date.now()
+  };
+
+  if (!grid.ok || !rulerMeasure) return base;
+
+  let gridDistance = 0;
+  try {
+    gridDistance = Number(await OBR.scene.grid.getDistance(rulerMeasure.start, rulerMeasure.end)) || 0;
+  } catch {
+    gridDistance = 0;
+  }
+  const distanceKm = Math.max(0, gridDistance * grid.metersPerUnit) / 1000;
+  if (!(distanceKm > 0.00001)) {
+    return { ...base, hasMeasurement: true, trip: buildTripPayload(activeTrip, 0), updatedAt: Date.now() };
+  }
+
+  let zoneItems: Item[] = [];
+  try {
+    if (await OBR.scene.isReady()) {
+      zoneItems = await OBR.scene.items.getItems(item => Boolean(item.metadata?.[TERRAIN_KEY]));
+    }
+  } catch {
+    zoneItems = [];
+  }
+  const zones = buildTerrainZones(zoneItems);
+  const analysis = analyzeRoute(rulerMeasure.start, rulerMeasure.end, distanceKm, baseTerrain, pace, zones);
+  const days = analysis.weightedDays;
+  const arrival = shiftCalendarDate(config, date, days * config.hoursPerDay * 60);
+  const arrivalFormatted = formatDate(config, arrival);
+  const risks = buildRisks({
+    enabled: settings.risksEnabled,
+    chance: settings.riskChance,
+    days,
+    distanceKm,
+    terrainKm: analysis.terrainKm,
+    pace,
+    baseTerrain,
+    config,
+    date
+  });
+
+  return {
+    ...base,
+    hasMeasurement: true,
+    distanceKm,
+    paceKmDay: PACE_KM[pace] * TERRAIN_FACTOR[baseTerrain],
+    days,
+    durationLabel: formatDurationDays(days, config.hoursPerDay),
+    arrivalLabel: arrivalFormatted.full,
+    arrivalShort: `${arrivalFormatted.date} · ${arrivalFormatted.yearLabel} · ${arrivalFormatted.time}`,
+    terrainKm: analysis.terrainKm,
+    zones: analysis.zones,
+    trip: buildTripPayload(activeTrip, distanceKm),
+    risks,
+    updatedAt: Date.now()
+  };
+}
+
+async function sendRulerPayload(): Promise<void> {
+  if (!lastRulerPayload) return;
+  try {
+    await OBR.broadcast.sendMessage(MEASURE_CHANNEL, lastRulerPayload, { destination: "LOCAL" });
+  } catch {
+    /* sem popover aberto ou broadcast indisponível */
+  }
+}
+
+async function runRulerRecompute(): Promise<void> {
+  const seq = ++recomputeSeq;
+  let payload: RulerPayload;
+  try {
+    payload = await computeRulerPayload();
+  } catch (error) {
+    console.error("[Cicatrizes] Erro ao calcular a régua:", error);
+    return;
+  }
+  if (seq !== recomputeSeq) return;
+  lastRulerPayload = payload;
+  await sendRulerPayload();
+  schedulePreviewSync(true);
+}
+
+function scheduleRulerRecompute(delay = 70): void {
+  if (recomputeTimer !== null) window.clearTimeout(recomputeTimer);
+  recomputeTimer = window.setTimeout(() => {
+    recomputeTimer = null;
+    void runRulerRecompute();
+  }, delay);
+}
+
+/* ---------------------------------------------------------
+   PRÉVIA VISUAL NO MAPA (linha + rótulo)
+--------------------------------------------------------- */
+async function removeRulerPreview(): Promise<void> {
+  previewLineReady = false;
+  previewLabelReady = false;
+  try {
+    if (await OBR.scene.isReady()) {
+      await OBR.scene.items.deleteItems([previewLineId(), previewLabelId()]);
+    }
+  } catch {
+    /* ignora */
+  }
+}
+
+async function syncRulerPreview(): Promise<void> {
+  if (!rulerMeasure) {
+    await removeRulerPreview();
+    return;
+  }
+  try {
+    if (!(await OBR.scene.isReady())) return;
+    const start = rulerMeasure.start;
+    const end = rulerMeasure.end;
+    const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+    const payload = lastRulerPayload;
+    let text = "…";
+    if (payload?.hasMeasurement && payload.distanceKm > 0.00001) {
+      text = payload.days > 0 ? `${fmtKm(payload.distanceKm)} km · ${payload.durationLabel}` : `${fmtKm(payload.distanceKm)} km`;
+    } else if (payload?.gridError) {
+      text = "Configurar escala da grade";
+    }
+    const lineId = previewLineId();
+    const labelId = previewLabelId();
+    const marker = { [PREVIEW_KEY]: { owner: previewOwnerId || OBR.player.id || "player", updatedAt: Date.now() } };
+    if (!previewLineReady) {
+      const line = buildLine()
+        .id(lineId)
+        .name("Régua de Viagem — linha")
+        .layer("DRAWING")
+        .position({ x: 0, y: 0 })
+        .startPosition(start)
+        .endPosition(end)
+        .strokeColor("#f0b45a")
+        .strokeOpacity(0.95)
+        .strokeWidth(4)
+        .strokeDash([18, 12])
+        .locked(true)
+        .disableHit(true)
+        .metadata(marker)
+        .build();
+      try {
+        await OBR.scene.items.deleteItems([lineId]);
+      } catch { /* item ainda não existe */ }
+      await OBR.scene.items.addItems([line]);
+      previewLineReady = true;
+    } else {
+      await OBR.scene.items.updateItems([lineId], (drafts) => {
+        for (const draft of drafts) {
+          const lineDraft = draft as unknown as { startPosition?: Pt; endPosition?: Pt };
+          lineDraft.startPosition = { ...start };
+          lineDraft.endPosition = { ...end };
+        }
+      });
+    }
+    if (!previewLabelReady) {
+      const label = buildLabel()
+        .id(labelId)
+        .name("Régua de Viagem — rótulo")
+        .layer("TEXT")
+        .position({ x: mid.x, y: mid.y - 26 })
+        .plainText(text)
+        .fontFamily("Inter")
+        .fontSize(22)
+        .fontWeight(700)
+        .fillColor("#ffe1ab")
+        .backgroundColor("#1b120c")
+        .backgroundOpacity(0.92)
+        .cornerRadius(8)
+        .padding(8)
+        .pointerDirection("DOWN")
+        .pointerWidth(10)
+        .pointerHeight(10)
+        .locked(true)
+        .disableHit(true)
+        .metadata(marker)
+        .build();
+      try {
+        await OBR.scene.items.deleteItems([labelId]);
+      } catch { /* item ainda não existe */ }
+      await OBR.scene.items.addItems([label]);
+      previewLabelReady = true;
+    } else {
+      await OBR.scene.items.updateItems([labelId], (drafts) => {
+        for (const draft of drafts) {
+          const labelDraft = draft as unknown as { position: Pt; text?: { plainText: string } };
+          labelDraft.position = { x: mid.x, y: mid.y - 26 };
+          if (labelDraft.text) labelDraft.text.plainText = text;
+        }
+      });
+    }
+  } catch (error) {
+    previewLineReady = false;
+    previewLabelReady = false;
+    console.error("[Cicatrizes] Não foi possível desenhar a prévia da régua:", error);
+  }
+}
+
+function schedulePreviewSync(immediate = false): void {
+  if (previewTimer !== null) window.clearTimeout(previewTimer);
+  previewTimer = window.setTimeout(() => {
+    previewTimer = null;
+    void syncRulerPreview();
+  }, immediate ? 20 : 60);
+}
+
+/* ---------------------------------------------------------
+   MEDIÇÃO E FERRAMENTA
+--------------------------------------------------------- */
+function beginMeasurement(point: Vector2): void {
+  rulerActive = true;
+  rulerMeasure = { start: { x: point.x, y: point.y }, end: { x: point.x, y: point.y }, measuring: true };
+  previewLineReady = false;
+  previewLabelReady = false;
+  void syncRulerPreview();
+  void runRulerRecompute();
+}
+
+function moveMeasurement(point: Vector2): void {
+  if (!rulerMeasure) return;
+  rulerMeasure.end = { x: point.x, y: point.y };
+  schedulePreviewSync(false);
+  scheduleRulerRecompute(80);
+}
+
+function finishMeasurement(point: Vector2): void {
+  if (!rulerMeasure) return;
+  rulerMeasure.end = { x: point.x, y: point.y };
+  rulerMeasure.measuring = false;
+  schedulePreviewSync(true);
+  void runRulerRecompute();
+}
+
+async function clearMeasurement(): Promise<void> {
+  rulerMeasure = null;
+  await removeRulerPreview();
+  await runRulerRecompute();
+}
+
+async function openRulerPopover(): Promise<void> {
+  const url = new URL("./ruler.html", window.location.href);
+  const popover: Popover = { id: POPOVER_ID, url: url.toString(), width: 390, height: 760 };
+  if (rulerToolAnchorElementId) {
+    popover.anchorElementId = rulerToolAnchorElementId;
+    popover.anchorOrigin = { horizontal: "RIGHT", vertical: "TOP" };
+    popover.transformOrigin = { horizontal: "LEFT", vertical: "TOP" };
+  } else {
+    popover.anchorReference = "POSITION";
+    popover.anchorPosition = { left: 380, top: 90 };
+    popover.anchorOrigin = { horizontal: "LEFT", vertical: "TOP" };
+    popover.transformOrigin = { horizontal: "LEFT", vertical: "TOP" };
+  }
+  try {
+    await OBR.popover.open(popover);
+    rulerPopoverWanted = true;
+  } catch (error) {
+    console.error("[Cicatrizes] Não foi possível abrir o painel da régua:", error);
+  }
+}
+
+async function registerRulerTool(): Promise<void> {
+  const iconUrl = new URL("./icon.svg", window.location.href).href;
+  await OBR.tool.create({
+    id: TOOL_ID,
+    icons: [{ icon: iconUrl, label: "Régua de Viagem (km)" }],
+    defaultMode: MODE_ID,
+    onClick: (_context, elementId) => {
+      rulerToolAnchorElementId = elementId;
+      rulerActive = true;
+      void openRulerPopover();
+      void runRulerRecompute();
+      return true;
+    }
+  });
+  await OBR.tool.createMode({
+    id: MODE_ID,
+    icons: [{ icon: iconUrl, label: "Medir rota na régua", filter: { activeTools: [TOOL_ID] } }],
+    cursors: [{ cursor: "crosshair", filter: { activeTools: [TOOL_ID] } }],
+    preventDrag: { activeTools: [TOOL_ID] },
+    onActivate: () => {
+      rulerActive = true;
+      void openRulerPopover();
+      void runRulerRecompute();
+    },
+    onDeactivate: () => {
+      rulerActive = false;
+      if (rulerMeasure) rulerMeasure.measuring = false;
+      void removeRulerPreview();
+      void runRulerRecompute();
+    },
+    onToolDown: (_context, event) => { rulerActive = true; beginMeasurement(event.pointerPosition); },
+    onToolMove: (_context, event) => { if (rulerMeasure?.measuring) moveMeasurement(event.pointerPosition); },
+    onToolUp: (_context, event) => { if (rulerMeasure?.measuring) finishMeasurement(event.pointerPosition); },
+    onToolDragStart: (_context, event) => { rulerActive = true; beginMeasurement(event.pointerPosition); },
+    onToolDragMove: (_context, event) => { if (rulerMeasure?.measuring) moveMeasurement(event.pointerPosition); },
+    onToolDragEnd: (_context, event) => { if (rulerMeasure?.measuring) finishMeasurement(event.pointerPosition); },
+    onToolDragCancel: () => {
+      if (rulerMeasure?.measuring) {
+        rulerMeasure.measuring = false;
+        void runRulerRecompute();
+      }
+    }
+  });
+  OBR.tool.onToolChange((id) => {
+    if (id !== TOOL_ID && rulerActive) {
+      rulerActive = false;
+      if (rulerMeasure) rulerMeasure.measuring = false;
+      void removeRulerPreview();
+      void runRulerRecompute();
+    }
+  });
+}
+
+/* ---------------------------------------------------------
+   TERRENO DIFÍCIL EM FORMAS DO PINCEL
+--------------------------------------------------------- */
+type TerrainAction = "difficult" | "very-difficult" | "remove";
+
+async function applyTerrainAction(item: Item, action: TerrainAction): Promise<void> {
+  try {
+    await OBR.scene.items.updateItems([item.id], (drafts) => {
+      for (const draft of drafts) {
+        const metadata = draft.metadata as Record<string, unknown>;
+        const existing = metadata[TERRAIN_KEY] as TerrainMeta | undefined;
+        const style = (draft as unknown as { style?: Record<string, unknown> }).style;
+        if (action === "remove") {
+          if (style && existing?.originalStyle) {
+            const original = existing.originalStyle;
+            if (typeof original.fillColor === "string") style.fillColor = original.fillColor;
+            if (typeof original.fillOpacity === "number") style.fillOpacity = original.fillOpacity;
+          }
+          delete metadata[TERRAIN_KEY];
+          continue;
+        }
+        let originalStyle = existing?.originalStyle;
+        if (!originalStyle && style) {
+          originalStyle = {};
+          if (typeof style.fillColor === "string") originalStyle.fillColor = style.fillColor;
+          if (typeof style.fillOpacity === "number") originalStyle.fillOpacity = style.fillOpacity;
+        }
+        if (style) {
+          style.fillColor = action === "difficult" ? "#d98a2b" : "#c0452f";
+          style.fillOpacity = action === "difficult" ? 0.22 : 0.34;
+        }
+        const meta: TerrainMeta = {
+          terrain: true,
+          level: action,
+          factor: action === "difficult" ? 2 / 3 : 1 / 2,
+          label: action === "difficult" ? "Terreno difícil (×2/3)" : "Terreno muito difícil (×1/2)",
+          ...(originalStyle ? { originalStyle } : {}),
+          updatedAt: Date.now()
+        };
+        metadata[TERRAIN_KEY] = meta;
+      }
+    });
+    if (rulerMeasure) scheduleRulerRecompute(90);
+    else void runRulerRecompute();
+    void OBR.notification.show(
+      action === "remove"
+        ? "Terreno difícil removido da forma."
+        : action === "difficult"
+          ? "Forma marcada como terreno difícil (×2/3)."
+          : "Forma marcada como terreno muito difícil (×1/2).",
+      "SUCCESS"
+    );
+  } catch (error) {
+    console.error("[Cicatrizes] Erro ao marcar terreno difícil:", error);
+    void OBR.notification.show("Não foi possível editar a forma. Verifique se ela está desbloqueada e se você tem permissão de edição na cena.", "ERROR");
+  }
+}
+
+async function registerTerrainContextMenus(): Promise<void> {
+  const iconUrl = new URL("./icon.svg", window.location.href).href;
+  const shapeTypes = [
+    { key: "type", value: "PATH" },
+    { key: "type", value: "SHAPE" },
+    { key: "type", value: "CURVE" }
+  ];
+  const base = { roles: ["GM" as const], max: 1, some: shapeTypes };
+  const level = (value: string) => ({ key: ["metadata", TERRAIN_KEY, "level"], value });
+  const unmarked = { key: ["metadata", TERRAIN_KEY], value: undefined };
+
+  const register = async (
+    id: string,
+    icons: Array<{ icon: string; label: string; filter: Record<string, unknown> }>,
+    action: TerrainAction
+  ) => {
+    await OBR.contextMenu.create({
+      id: `${EXT_ID}/${id}`,
+      icons: icons as Parameters<typeof OBR.contextMenu.create>[0]["icons"],
+      onClick: (context) => {
+        const item = context.items[0];
+        if (!item) return;
+        void applyTerrainAction(item, action);
+      }
+    });
+  };
+
+  await register("terrain-set-difficult", [
+    { icon: iconUrl, label: "Terreno difícil (×2/3)", filter: { ...base, every: [unmarked] } },
+    { icon: iconUrl, label: "Terreno difícil (×2/3)", filter: { ...base, every: [level("very-difficult")] } }
+  ], "difficult");
+
+  await register("terrain-set-very-difficult", [
+    { icon: iconUrl, label: "Terreno muito difícil (×1/2)", filter: { ...base, every: [unmarked] } },
+    { icon: iconUrl, label: "Terreno muito difícil (×1/2)", filter: { ...base, every: [level("difficult")] } }
+  ], "very-difficult");
+
+  await register("terrain-remove", [
+    { icon: iconUrl, label: "Remover terreno difícil", filter: { ...base, every: [level("difficult")] } },
+    { icon: iconUrl, label: "Remover terreno difícil", filter: { ...base, every: [level("very-difficult")] } }
+  ], "remove");
+}
+
+async function cleanupStaleRulerPreview(): Promise<void> {
+  try {
+    if (!(await OBR.scene.isReady())) return;
+    const owner = OBR.player.id || "player";
+    const items = await OBR.scene.items.getItems(item => {
+      const preview = item.metadata?.[PREVIEW_KEY] as { owner?: string } | undefined;
+      return preview?.owner === owner;
+    });
+    if (items.length) await OBR.scene.items.deleteItems(items.map(item => item.id));
+  } catch {
+    /* ignora */
+  }
+}
+
+export function initTravelRuler(options: { register?: boolean } = {}): void {
+  if (!OBR.isAvailable) return;
+  if (options.register === false) return;
+  OBR.onReady(async () => {
+    try {
+      rulerRole = await OBR.player.getRole();
+      await cleanupStaleRulerPreview();
+      await registerRulerTool();
+      await registerTerrainContextMenus();
+      OBR.broadcast.onMessage(READY_CHANNEL, () => {
+        if (lastRulerPayload) void sendRulerPayload();
+        else void runRulerRecompute();
+      });
+      OBR.broadcast.onMessage(COMMAND_CHANNEL, (event) => {
+        const cmd = (event.data as { cmd?: string } | null)?.cmd;
+        if (cmd === "clear") void clearMeasurement();
+        else if (cmd === "activate") void OBR.tool.activateTool(TOOL_ID).catch(() => {});
+        else if (cmd === "refresh") scheduleRulerRecompute(0);
+      });
+      OBR.room.onMetadataChange(() => {
+        if (lastRulerPayload || rulerMeasure || rulerPopoverWanted) scheduleRulerRecompute(90);
+      });
+      OBR.scene.items.onChange((items) => {
+        const hasTerrain = items.some(item => Boolean(item.metadata?.[TERRAIN_KEY]));
+        if (hasTerrain !== lastTerrainPresence) {
+          lastTerrainPresence = hasTerrain;
+          if (rulerMeasure) scheduleRulerRecompute(120);
+        }
+        if (rulerMeasure && previewLineReady) {
+          const lineId = previewLineId();
+          if (!items.some(item => item.id === lineId) && !rulerMeasure.measuring) {
+            previewLineReady = false;
+            previewLabelReady = false;
+            schedulePreviewSync(true);
+          }
+        }
+      });
+      OBR.scene.onReadyChange((ready) => {
+        if (ready && (rulerMeasure || rulerPopoverWanted)) scheduleRulerRecompute(120);
+      });
+      void runRulerRecompute();
+    } catch (error) {
+      console.error("[Cicatrizes] Falha ao registrar a Régua de Viagem:", error);
+    }
+  });
+}
+
+/* ---------------------------------------------------------
+   PAINEL (POPOVER ruler.html)
+--------------------------------------------------------- */
+const RISK_EVENTS: Array<{ title: string; detail: string; severity: Severity }> = [
+  { title: "Encontro hostil", detail: "Criaturas ou patrulha inimiga cruza o caminho. Role iniciativa ou tente negociar.", severity: "danger" },
+  { title: "Clima severo", detail: "Chuva, vento, calor ou frio extremo atrasa o grupo em 1d4 horas e exige teste de Sobrevivência.", severity: "warn" },
+  { title: "Terreno bloqueado", detail: "Ponte caída, deslizamento ou pântano obriga a um desvio: +1d4 km ou perda de tempo.", severity: "warn" },
+  { title: "Fadiga e suprimentos", detail: "Provisões ou água em falta: teste de Vigor ou ganhe 1 nível de fome, sede ou exaustão.", severity: "warn" },
+  { title: "Acidente de viagem", detail: "Montaria, carroça ou equipamento sofre dano; teste de perícia adequada para evitar a perda.", severity: "info" },
+  { title: "Sinais e pistas", detail: "Vestígios, ruínas ou viajantes trazem informação útil — ou uma nova ameaça à frente.", severity: "info" }
+];
+
+interface RiskRollResult {
+  day: number;
+  label: string;
+  roll: number;
+  hit: boolean;
+  event: { title: string; detail: string; severity: Severity } | null;
+}
+
+const panelEsc = (value: unknown) => String(value ?? "").replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]!));
+const byIdPanel = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
+
+let panelPayload: RulerPayload | null = null;
+let panelRole: "GM" | "PLAYER" = "PLAYER";
+let panelLocalSettings: RulerSettings | null = null;
+let panelRiskRoll: { signature: string; results: RiskRollResult[] } | null = null;
+
+function panelEffectiveSettings(): RulerSettings | null {
+  if (!panelPayload) return panelLocalSettings;
+  if (panelLocalSettings && panelLocalSettings.updatedAt > panelPayload.settings.updatedAt) return panelLocalSettings;
+  return panelPayload.settings;
+}
+
+function riskSignature(payload: RulerPayload): string {
+  return [payload.risks.enabled, payload.risks.chance, payload.risks.checks, Math.round(payload.distanceKm * 100), payload.arrivalShort].join("|");
+}
+
+function rollD100Value(): number {
+  const buffer = new Uint32Array(1);
+  crypto.getRandomValues(buffer);
+  return 1 + (buffer[0] % 100);
+}
+
+function renderRiskResults(): void {
+  const container = byIdPanel("ruler-risk-results");
+  if (!container) return;
+  const roll = panelRiskRoll;
+  if (!roll) {
+    container.hidden = true;
+    container.innerHTML = "";
+    return;
+  }
+  const hits = roll.results.filter(entry => entry.hit);
+  const rows = roll.results.map(entry => {
+    if (entry.hit && entry.event) {
+      return `<div class="ruler-risk-result is-hit"><strong>Dia ${entry.day} (${panelEsc(entry.label)}) — d100 ${entry.roll}: ${panelEsc(entry.event.title)}</strong><br>${panelEsc(entry.event.detail)}</div>`;
+    }
+    return `<div class="ruler-risk-result is-safe">Dia ${entry.day} (${panelEsc(entry.label)}) — d100 ${entry.roll} · sem evento</div>`;
+  }).join("");
+  const summary = hits.length
+    ? `${hits.length} ${hits.length === 1 ? "evento sorteado" : "eventos sorteados"} em ${roll.results.length} ${roll.results.length === 1 ? "dia testado" : "dias testados"}.`
+    : `Nenhum evento sorteado em ${roll.results.length} ${roll.results.length === 1 ? "dia testado" : "dias testados"}.`;
+  container.innerHTML = `<div class="ruler-risk-result"><strong>${panelEsc(summary)}</strong></div>${rows}`;
+  container.hidden = false;
+}
+
+function renderPanel(): void {
+  const payload = panelPayload;
+  const isGM = panelRole === "GM" || payload?.isGM === true;
+  const settings = panelEffectiveSettings();
+
+  const sub = byIdPanel("ruler-sub");
+  if (sub) {
+    if (payload?.active) sub.textContent = payload.measuring ? "Medindo… solte para concluir." : "Arraste no mapa para medir outra rota.";
+    else sub.textContent = "Selecione a ferramenta Régua de Viagem na barra e arraste no mapa.";
+  }
+  const stamp = byIdPanel("ruler-tool-state");
+  if (stamp) {
+    stamp.textContent = payload?.active ? "ATIVA" : "INATIVA";
+    stamp.classList.toggle("is-inactive", !payload?.active);
+  }
+
+  const kmEl = byIdPanel("ruler-km");
+  if (kmEl) kmEl.textContent = payload?.hasMeasurement ? fmtKm(payload.distanceKm, 2) : "—";
+  const gridNote = byIdPanel("ruler-grid-note");
+  if (gridNote) gridNote.textContent = payload ? `Escala da grade: ${payload.gridLabel}` : "Escala da grade: verificando…";
+  const errorEl = byIdPanel("ruler-error");
+  if (errorEl) {
+    const message = payload?.gridError || "";
+    errorEl.textContent = message;
+    errorEl.hidden = !message;
+  }
+
+  const durationEl = byIdPanel("ruler-duration");
+  if (durationEl) durationEl.textContent = payload?.hasMeasurement ? payload.durationLabel : "—";
+  const arrivalEl = byIdPanel("ruler-arrival");
+  if (arrivalEl) {
+    arrivalEl.textContent = payload?.hasMeasurement ? payload.arrivalShort : "—";
+    arrivalEl.title = payload?.hasMeasurement ? payload.arrivalLabel : "";
+  }
+  const paceLine = byIdPanel("ruler-pace-line");
+  if (paceLine) {
+    paceLine.innerHTML = payload
+      ? `Ritmo do grupo: <strong>${panelEsc(payload.paceLabel)} · ${panelEsc(fmtKm(payload.paceKmDay))} km/dia</strong> — terreno base ${panelEsc(payload.terrainLabel)}. <br><small>${panelEsc(payload.paceSource)}</small>`
+      : "Ritmo do grupo: —";
+  }
+  const departureLine = byIdPanel("ruler-departure-line");
+  if (departureLine) {
+    departureLine.textContent = payload ? `Partida: ${payload.startDateShort}` : "Partida: —";
+    departureLine.title = payload?.startDateFull || "";
+  }
+
+  const tripBody = byIdPanel("ruler-trip-body");
+  if (tripBody) {
+    if (!payload) {
+      tripBody.innerHTML = `<p class="ruler-hint">Aguardando dados da sala…</p>`;
+    } else {
+      const rows: string[] = [];
+      if (payload.trip) {
+        const trip = payload.trip;
+        rows.push(`<div class="ruler-trip-row"><span>Expedição ativa (${panelEsc(trip.statusLabel)})</span><strong>${panelEsc(trip.name)}</strong></div>`);
+        rows.push(`<div class="ruler-trip-row"><span>Restante da expedição</span><strong>${panelEsc(fmtKm(trip.remainingKm))} km de ${panelEsc(fmtKm(trip.totalKm))} km</strong></div>`);
+        rows.push(`<div class="ruler-trip-row"><span>Distância medida na régua</span><strong>${payload.hasMeasurement ? `${panelEsc(fmtKm(payload.distanceKm))} km` : "—"}</strong></div>`);
+        if (payload.hasMeasurement) {
+          const diffClass = trip.diffKm > 0.05 ? "is-positive" : trip.diffKm < -0.05 ? "is-negative" : "";
+          rows.push(`<div class="ruler-trip-row ${diffClass}"><span>Comparação com o restante</span><strong>${panelEsc(fmtSignedKm(trip.diffKm))}</strong></div>`);
+        }
+      } else {
+        rows.push(`<p class="ruler-hint">Nenhuma expedição ativa no calendário de viagens. A comparação usa o ritmo diário do grupo.</p>`);
+      }
+      rows.push(`<div class="ruler-trip-row"><span>Km do grupo por dia</span><strong>${panelEsc(fmtKm(payload.paceKmDay))} km/dia</strong></div>`);
+      tripBody.innerHTML = rows.join("");
+    }
+  }
+
+  const barsEl = byIdPanel("ruler-terrain-bars");
+  if (barsEl && payload) {
+    const km = payload.terrainKm;
+    const total = km.normal + km.difficult + km.veryDifficult;
+    const pct = (value: number) => (total > 0 ? Math.round((value / total) * 100) : 0);
+    const rows: Array<{ cls: string; label: string; value: number }> = [
+      { cls: "normal", label: "Normal", value: km.normal },
+      { cls: "difficult", label: "Difícil ×2/3", value: km.difficult },
+      { cls: "very", label: "Muito difícil ×1/2", value: km.veryDifficult }
+    ];
+    barsEl.innerHTML = rows.map(row => `<div class="ruler-bar-row"><span>${panelEsc(row.label)}</span><div class="ruler-bar-track"><div class="ruler-bar-fill ${row.cls}" style="width:${pct(row.value)}%"></div></div><strong>${panelEsc(fmtKm(row.value))} km · ${pct(row.value)}%</strong></div>`).join("");
+  }
+  const zoneList = byIdPanel("ruler-zone-list");
+  if (zoneList && payload) {
+    zoneList.innerHTML = payload.zones.length
+      ? payload.zones.map(zone => `<span class="ruler-zone-chip"><strong>${panelEsc(zone.name)}</strong> · ${panelEsc(fmtKm(zone.km))} km · ${zone.level === "very-difficult" ? "muito difícil" : "difícil"}</span>`).join("")
+      : (payload.hasMeasurement ? `<span class="ruler-hint">A rota não atravessa nenhuma área de terreno difícil marcada.</span>` : "");
+  }
+
+  const risksCard = byIdPanel("ruler-risks-card");
+  const risksBadge = byIdPanel("ruler-risks-badge");
+  const risksOff = byIdPanel("ruler-risks-off");
+  const risksBody = byIdPanel("ruler-risks-body");
+  const risksEnabled = payload?.risks.enabled === true;
+  if (risksCard) risksCard.hidden = !isGM && !risksEnabled;
+  if (risksBadge) {
+    risksBadge.textContent = risksEnabled ? "ATIVADOS" : "DESATIVADOS";
+    risksBadge.classList.toggle("is-on", risksEnabled);
+  }
+  if (risksOff) {
+    risksOff.hidden = risksEnabled;
+    risksOff.textContent = isGM
+      ? "Riscos desativados para o grupo. Ative em “Opções do Mestre” para que apareçam na régua."
+      : "O Mestre ainda não ativou os riscos de viagem para o grupo.";
+  }
+  if (risksBody) risksBody.hidden = !risksEnabled;
+  const factorsEl = byIdPanel("ruler-risk-factors");
+  if (factorsEl) {
+    if (!risksEnabled || !payload) {
+      factorsEl.innerHTML = "";
+    } else if (!payload.hasMeasurement) {
+      factorsEl.innerHTML = `<p class="ruler-hint">Arraste a régua no mapa para calcular os riscos da rota.</p>`;
+    } else if (!payload.risks.factors.length) {
+      factorsEl.innerHTML = `<p class="ruler-hint">Nenhum risco adicional identificado para esta rota.</p>`;
+    } else {
+      factorsEl.innerHTML = payload.risks.factors.map(factor => `<div class="ruler-risk is-${factor.severity}"><strong>${panelEsc(factor.title)}</strong><small>${panelEsc(factor.detail)}</small></div>`).join("");
+    }
+  }
+  const checksEl = byIdPanel("ruler-risk-checks");
+  const rollBtn = byIdPanel<HTMLButtonElement>("ruler-roll-risks");
+  if (checksEl) {
+    if (!risksEnabled || !payload) {
+      checksEl.textContent = "";
+    } else if (!payload.hasMeasurement || payload.risks.checks <= 0) {
+      checksEl.textContent = "Sem distância medida para testar riscos.";
+    } else {
+      const expected = payload.risks.expected.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+      checksEl.textContent = `Testes de risco: ${payload.risks.checks} (d100 ≤ ${payload.risks.chance} por dia; ≈ ${expected} ${payload.risks.expected === 1 ? "evento esperado" : "eventos esperados"}).`;
+    }
+  }
+  if (rollBtn) rollBtn.disabled = !risksEnabled || !payload?.hasMeasurement || (payload?.risks.checks || 0) <= 0;
+  renderRiskResults();
+
+  const gmCard = byIdPanel("ruler-gm-card");
+  if (gmCard) gmCard.hidden = !isGM;
+  if (isGM && settings) {
+    const risksInput = byIdPanel<HTMLInputElement>("ruler-set-risks");
+    const chanceInput = byIdPanel<HTMLInputElement>("ruler-set-chance");
+    const paceInput = byIdPanel<HTMLSelectElement>("ruler-set-pace");
+    const terrainInput = byIdPanel<HTMLSelectElement>("ruler-set-terrain");
+    const followInput = byIdPanel<HTMLInputElement>("ruler-set-followtrip");
+    if (risksInput && document.activeElement !== risksInput) risksInput.checked = settings.risksEnabled;
+    if (chanceInput && document.activeElement !== chanceInput) chanceInput.value = String(settings.riskChance);
+    if (paceInput && document.activeElement !== paceInput) paceInput.value = settings.pace;
+    if (terrainInput && document.activeElement !== terrainInput) terrainInput.value = settings.terrain;
+    if (followInput && document.activeElement !== followInput) followInput.checked = settings.followTrip;
+    const followingTrip = settings.followTrip && Boolean(payload?.trip);
+    if (paceInput) paceInput.disabled = followingTrip;
+    if (terrainInput) terrainInput.disabled = followingTrip;
+    const statusEl = byIdPanel("ruler-settings-status");
+    if (statusEl && !statusEl.dataset.busy) {
+      statusEl.textContent = followingTrip
+        ? "Ritmo e terreno seguem a expedição ativa; desative a opção abaixo para escolher manualmente."
+        : "As opções são salvas para toda a sala.";
+    }
+  }
+
+  const activateBtn = byIdPanel<HTMLButtonElement>("ruler-activate");
+  if (activateBtn) {
+    activateBtn.disabled = payload?.active === true;
+    activateBtn.textContent = payload?.active ? "Régua ativa" : "Ativar régua";
+  }
+  const clearBtn = byIdPanel<HTMLButtonElement>("ruler-clear");
+  if (clearBtn) clearBtn.disabled = !payload?.hasMeasurement && !payload?.measuring;
+}
+
+async function savePanelSettings(patch: Partial<RulerSettings>): Promise<void> {
+  const status = byIdPanel("ruler-settings-status");
+  if (status) { status.dataset.busy = "1"; status.textContent = "Salvando…"; }
+  try {
+    const meta = await OBR.room.getMetadata();
+    const current = normalizeSettings(meta[SETTINGS_KEY]);
+    const next: RulerSettings = { ...current, ...patch, updatedAt: Date.now() };
+    panelLocalSettings = next;
+    await OBR.room.setMetadata({ [SETTINGS_KEY]: next });
+    renderPanel();
+    if (status) status.textContent = next.risksEnabled ? "Opções salvas. Riscos ativados para o grupo." : "Opções salvas. Riscos desativados.";
+  } catch (error) {
+    console.error("[Cicatrizes] Não foi possível salvar as opções da régua:", error);
+    if (status) status.textContent = "Não foi possível salvar as opções.";
+  } finally {
+    if (status) delete status.dataset.busy;
+  }
+}
+
+function sendPanelCommand(cmd: string): void {
+  void OBR.broadcast.sendMessage(COMMAND_CHANNEL, { cmd }, { destination: "LOCAL" }).catch(() => {});
+}
+
+function rollPanelRisks(): void {
+  const payload = panelPayload;
+  if (!payload || !payload.risks.enabled || payload.risks.checks <= 0) return;
+  const days = payload.risks.days.length
+    ? payload.risks.days
+    : Array.from({ length: payload.risks.checks }, (_, index) => ({ day: index + 1, label: `Dia ${index + 1}` }));
+  const results: RiskRollResult[] = days.map(entry => {
+    const roll = rollD100Value();
+    const hit = roll <= payload.risks.chance;
+    const event = hit ? RISK_EVENTS[Math.floor(Math.random() * RISK_EVENTS.length)] : null;
+    return { day: entry.day, label: entry.label, roll, hit, event };
+  });
+  panelRiskRoll = { signature: riskSignature(payload), results };
+  renderRiskResults();
+}
+
+export function initRulerWindow(): void {
+  if (!OBR.isAvailable) return;
+  OBR.onReady(async () => {
+    try {
+      panelRole = await OBR.player.getRole();
+    } catch {
+      panelRole = "PLAYER";
+    }
+    OBR.broadcast.onMessage(MEASURE_CHANNEL, (event) => {
+      const payload = event.data as RulerPayload | null;
+      if (!payload || typeof payload !== "object" || typeof payload.updatedAt !== "number") return;
+      panelPayload = payload;
+      if (panelLocalSettings && payload.settings.updatedAt >= panelLocalSettings.updatedAt) panelLocalSettings = null;
+      if (panelRiskRoll && panelRiskRoll.signature !== riskSignature(payload)) {
+        panelRiskRoll = null;
+      }
+      renderPanel();
+    });
+    const ask = () => {
+      void OBR.broadcast.sendMessage(READY_CHANNEL, { from: "ruler-panel", at: Date.now() }, { destination: "LOCAL" }).catch(() => {});
+    };
+    ask();
+    for (const delay of [120, 400, 900, 1800, 3200]) window.setTimeout(ask, delay);
+
+    byIdPanel("ruler-activate")?.addEventListener("click", () => sendPanelCommand("activate"));
+    byIdPanel("ruler-clear")?.addEventListener("click", () => {
+      panelRiskRoll = null;
+      sendPanelCommand("clear");
+    });
+    byIdPanel("ruler-roll-risks")?.addEventListener("click", () => rollPanelRisks());
+
+    byIdPanel<HTMLInputElement>("ruler-set-risks")?.addEventListener("change", (event) => {
+      void savePanelSettings({ risksEnabled: (event.target as HTMLInputElement).checked });
+    });
+    byIdPanel<HTMLInputElement>("ruler-set-chance")?.addEventListener("change", (event) => {
+      const value = clamp(Math.round(Number((event.target as HTMLInputElement).value) || 0), 0, 100);
+      (event.target as HTMLInputElement).value = String(value);
+      void savePanelSettings({ riskChance: value });
+    });
+    byIdPanel<HTMLSelectElement>("ruler-set-pace")?.addEventListener("change", (event) => {
+      const value = (event.target as HTMLSelectElement).value;
+      const pace: TravelPace = value === "slow" || value === "forced" ? value : "normal";
+      void savePanelSettings({ pace });
+    });
+    byIdPanel<HTMLSelectElement>("ruler-set-terrain")?.addEventListener("change", (event) => {
+      const value = (event.target as HTMLSelectElement).value;
+      const terrain: TerrainLevel = value === "difficult" || value === "very-difficult" ? value : "normal";
+      void savePanelSettings({ terrain });
+    });
+    byIdPanel<HTMLInputElement>("ruler-set-followtrip")?.addEventListener("change", (event) => {
+      void savePanelSettings({ followTrip: (event.target as HTMLInputElement).checked });
+    });
+    // primeira pintura com o que já existe na sala
+    try {
+      const meta = await OBR.room.getMetadata();
+      panelLocalSettings = normalizeSettings(meta[SETTINGS_KEY]);
+    } catch { /* ignora */ }
+    renderPanel();
+  });
+}
+
+

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Cicatrizes — Régua de Viagem</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./ruler.css?v=0.18.0" />
+</head>
+<body>
+  <main class="ruler-shell" id="ruler-shell">
+    <header class="ruler-header">
+      <div>
+        <p class="ruler-eyebrow">RÉGUA DE VIAGEM</p>
+        <h1>Distância &amp; Tempo</h1>
+        <p class="ruler-sub" id="ruler-sub">Arraste no mapa para medir a rota.</p>
+      </div>
+      <span class="ruler-stamp" id="ruler-tool-state">ATIVA</span>
+    </header>
+
+    <section class="ruler-card ruler-result" id="ruler-result">
+      <div class="ruler-distance"><strong id="ruler-km">—</strong><span>km no mapa</span></div>
+      <p class="ruler-hint" id="ruler-grid-note">Escala da grade: verificando…</p>
+      <div id="ruler-error" class="ruler-alert" hidden></div>
+    </section>
+
+    <section class="ruler-card" id="ruler-time-card">
+      <h2>Tempo necessário</h2>
+      <div class="ruler-grid-2">
+        <div class="ruler-stat"><small>TEMPO DE VIAGEM</small><strong id="ruler-duration">—</strong></div>
+        <div class="ruler-stat"><small>CHEGADA PREVISTA</small><strong id="ruler-arrival">—</strong></div>
+      </div>
+      <p class="ruler-line" id="ruler-pace-line">—</p>
+      <p class="ruler-line" id="ruler-departure-line">—</p>
+    </section>
+
+    <section class="ruler-card" id="ruler-trip-card">
+      <h2>Comparação com o grupo</h2>
+      <div id="ruler-trip-body" class="ruler-trip-body">—</div>
+    </section>
+
+    <section class="ruler-card" id="ruler-terrain-card">
+      <h2>Terreno da rota</h2>
+      <div class="ruler-bars" id="ruler-terrain-bars"></div>
+      <div class="ruler-zone-list" id="ruler-zone-list"></div>
+      <p class="ruler-hint">Áreas de terreno difícil são criadas pelo Mestre clicando com o botão direito em uma forma desenhada com o pincel e escolhendo <em>Terreno difícil</em>.</p>
+    </section>
+
+    <section class="ruler-card" id="ruler-risks-card">
+      <div class="ruler-card-head">
+        <h2>Possíveis riscos</h2>
+        <span class="ruler-badge" id="ruler-risks-badge">DESATIVADOS</span>
+      </div>
+      <p class="ruler-hint" id="ruler-risks-off">O Mestre ainda não ativou os riscos de viagem para o grupo.</p>
+      <div id="ruler-risks-body" hidden>
+        <div id="ruler-risk-factors" class="ruler-risk-factors"></div>
+        <div class="ruler-risk-roll">
+          <p class="ruler-hint" id="ruler-risk-checks">—</p>
+          <button type="button" id="ruler-roll-risks" class="ruler-btn ruler-btn-amber">Rolar riscos (d100)</button>
+          <div id="ruler-risk-results" class="ruler-risk-results" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="ruler-card ruler-gm-card" id="ruler-gm-card" hidden>
+      <div class="ruler-card-head">
+        <h2>Opções do Mestre</h2>
+        <span class="ruler-badge">GM</span>
+      </div>
+      <label class="ruler-toggle">
+        <input type="checkbox" id="ruler-set-risks" />
+        <span>Ativar riscos de viagem (visível para os jogadores)</span>
+      </label>
+      <div class="ruler-field-row">
+        <label>CHANCE DE RISCO POR DIA (%)
+          <input type="number" id="ruler-set-chance" min="0" max="100" step="5" />
+        </label>
+        <label>RITMO DO GRUPO
+          <select id="ruler-set-pace">
+            <option value="slow">Lento — 16 km/dia</option>
+            <option value="normal">Normal — 24 km/dia</option>
+            <option value="forced">Forçado — 32 km/dia</option>
+          </select>
+        </label>
+        <label>TERRENO BASE
+          <select id="ruler-set-terrain">
+            <option value="normal">Normal — 100%</option>
+            <option value="difficult">Difícil — ×2/3</option>
+            <option value="very-difficult">Muito difícil — ×1/2</option>
+          </select>
+        </label>
+      </div>
+      <label class="ruler-toggle">
+        <input type="checkbox" id="ruler-set-followtrip" />
+        <span>Seguir ritmo e terreno da expedição ativa (quando houver)</span>
+      </label>
+      <p class="ruler-hint" id="ruler-settings-status">As opções são salvas para toda a sala.</p>
+    </section>
+
+    <footer class="ruler-footer">
+      <button type="button" id="ruler-activate" class="ruler-btn">Ativar régua</button>
+      <button type="button" id="ruler-clear" class="ruler-btn ruler-btn-dark">Limpar medição</button>
+    </footer>
+    <p class="ruler-footnote">A régua usa a escala e o tipo de medição da grade do mapa. O tempo considera o ritmo do grupo (16 / 24 / 32 km por dia) e os terrenos atravessados.</p>
+  </main>
+  <script type="module">
+    import { initRulerWindow } from "./ruler.ts";
+    initRulerWindow();
+  </script>
+</body>
+</html>
