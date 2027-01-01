@@ -11,6 +11,29 @@ import { initMinionWizard, normalizeMinionEntry, getMaterialLabel } from "./mini
 import { getUnlockedMagicGuides, renderMagicGuideDetails, type MagicGuideKind } from "./magic-guides";
 import { buildPrintableSheetHtml } from "./print-sheet";
 import {
+  ALL_EVENT_COUNT,
+  ALL_HAZARD_COUNT,
+  BIOMES,
+  DIFFICULTY_TIERS,
+  EVENT_CATEGORIES,
+  EVENT_CATEGORY_LABEL,
+  EVENT_TONE_LABEL,
+  HAZARD_CATEGORIES,
+  HAZARD_CATEGORY_LABEL,
+  generateEncounter,
+  generateEvent,
+  generateEventSequence,
+  generateHazard,
+  type BiomeId,
+  type DifficultyTier,
+  type EncounterResult,
+  type EventCategory,
+  type EventResult,
+  type GenerateEncounterInput,
+  type HazardCategory,
+  type HazardResult
+} from "./gm-generators";
+import {
   CatalogItem,
   FEAT_CATALOG,
   FEAT_CATEGORIES,
@@ -211,6 +234,17 @@ const ENEMY_PRESET_OPTIONS = [
   ["tita-abissal","Titã Abissal"]
 ] as const;
 let dynamicBestiaryOptions: Array<[string, string]> = [];
+let bestiaryCatalogLoaded = false;
+let bestiaryCatalogLoading = false;
+let gmLastEncounter: EncounterResult | null = null;
+let gmEncounterBiome: BiomeId | "aleatorio" = "aleatorio";
+let gmEncounterDifficulty: DifficultyTier | "sorteio" = "sorteio";
+let gmLastHazard: HazardResult | null = null;
+let gpHazardEnv: BiomeId | "qualquer" = "qualquer";
+let gmHazardCategory: HazardCategory | "todos" = "todos";
+let gmEventEnv: BiomeId | "qualquer" = "qualquer";
+let gmEventCategory: EventCategory | "todos" = "todos";
+let gmEventHistory: EventResult[] = [];
 type EnemyCatalogDocument = { schemaVersion: number; source?: string; portraitImage?: string; imageSearchUrl?: string; enemy: EnemyPreset; character?: CicatrizesCharacter; savedAt?: string };
 type BestiaryOption = { id: string; name: string; creatureType: string; category: string; calamity: string };
 let staticBestiaryEntries: EnemyCatalogDocument[] = [];
@@ -342,7 +376,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const requestedTab = new URLSearchParams(window.location.search).get("tab");
   if (requestedTab === "bestiary") document.body.classList.add("bestiary-window-mode");
-  if (requestedTab === "mesa" || requestedTab === "grupo" || requestedTab === "meus-personagens" || requestedTab === "bestiary") {
+  if (requestedTab === "mesa" || requestedTab === "mestre" || requestedTab === "grupo" || requestedTab === "meus-personagens" || requestedTab === "bestiary") {
     currentTab = requestedTab;
     document.body.classList.toggle("group-window-mode", requestedTab === "grupo");
     document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((button) => {
@@ -1200,42 +1234,141 @@ async function recordAudit(
   }
 }
 
-/* Leva cada jogador ao próprio personagem ao carregar/reentrar na sala.
-   A operação altera somente o viewport local; não sincroniza a câmera dos demais. */
-async function focusPlayerCharacterOnJoin(): Promise<void> {
-  if (playerRole !== "PLAYER") return;
+/* Foco de câmera (v0.20.0)
+   A transformação do viewport do Owlbear é: tela = mundo × escala + posição.
+   Para centralizar um ponto do mundo (x, y), a nova posição é
+   (-x × escala + largura/2, -y × escala + altura/2). A fórmula anterior somava
+   coordenadas de mundo com a posição do viewport, o que fazia a câmera "voar"
+   para longe do token. A operação altera só o viewport local. */
+async function animateViewportToWorldPoint(point: { x: number; y: number }): Promise<void> {
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
+  const [scaleRaw, widthRaw, heightRaw] = await Promise.all([
+    OBR.viewport.getScale().catch(() => 1),
+    OBR.viewport.getWidth().catch(() => 0),
+    OBR.viewport.getHeight().catch(() => 0)
+  ]);
+  const scale = Number(scaleRaw) > 0 ? Number(scaleRaw) : 1;
+  let width = Number(widthRaw);
+  let height = Number(heightRaw);
+  if (!width || !height) {
+    // Fallback raro (API de dimensões indisponível): usa o tamanho da janela local.
+    width = consoleWindowSize().width;
+    height = consoleWindowSize().height;
+  }
+  if (!width || !height) return;
+  const position = {
+    x: -point.x * scale + width / 2,
+    y: -point.y * scale + height / 2
+  };
+  try {
+    await OBR.viewport.animateTo({ position, scale });
+  } catch {
+    // Em versões que não suportam animateTo, aplica direto.
+    await OBR.viewport.setPosition(position);
+  }
+}
+
+function consoleWindowSize(): { width: number; height: number } {
+  const width = typeof window !== "undefined" && Number(window.innerWidth) > 0 ? Number(window.innerWidth) : 1920;
+  const height = typeof window !== "undefined" && Number(window.innerHeight) > 0 ? Number(window.innerHeight) : 1080;
+  return { width, height };
+}
+
+async function getMapCenterWorldPoint(): Promise<{ x: number; y: number }> {
+  try {
+    let maps = await OBR.scene.items.getItems(item => item.layer === "MAP");
+    if (!maps.length) maps = await OBR.scene.items.getItems();
+    if (maps.length) {
+      const bounds = await OBR.scene.items.getItemBounds(maps.map(item => item.id));
+      if (bounds?.center && Number.isFinite(bounds.center.x) && Number.isFinite(bounds.center.y)) {
+        return { x: bounds.center.x, y: bounds.center.y };
+      }
+    }
+  } catch {
+    // sem cena ou sem itens
+  }
+  return { x: 0, y: 0 };
+}
+
+async function focusViewportOnToken(tokenId?: string | null, options: { fallbackToMapCenter?: boolean } = {}): Promise<boolean> {
   try {
     const ready = await OBR.scene.isReady();
-    if (!ready) return;
-    const tokens = await OBR.scene.items.getItems(item => item.layer === "CHARACTER");
-    const eligible = tokens.filter(token => {
-      const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-      const grants = Array.isArray(token.metadata[EDIT_ACCESS_KEY])
-        ? token.metadata[EDIT_ACCESS_KEY] as string[]
-        : [];
-      return Boolean(sheet && sheet.characterType === "PLAYER"
-        && canAccessCharacterSheet(sheet, token.createdUserId, grants));
-    });
-    if (!eligible.length) return;
-
-    // A ficha principal definida pelo Mestre tem prioridade; depois, o token
-    // criado pelo próprio jogador; por último, uma ficha cujo campo JOGADOR
-    // corresponde ao nome dele ou que recebeu acesso explícito.
-    const assignedId = primarySheetAssignments[playerId] || "";
-    const chosen = eligible.find(token => token.id === assignedId)
-      || eligible.find(token => token.createdUserId === playerId)
-      || eligible[0];
-    // OBR.viewport.setPosition recebe o deslocamento do viewport, não
-    // a coordenada do centro da tela. A origem correta é o canto superior esquerdo.
-    const currentPosition = await OBR.viewport.getPosition();
-    const viewportTopLeft = await OBR.viewport.inverseTransformPoint({ x: 0, y: 0 });
-    await OBR.viewport.setPosition({
-      x: chosen.position.x - (viewportTopLeft.x + currentPosition.x),
-      y: chosen.position.y - (viewportTopLeft.y + currentPosition.y)
-    });
-    console.info("[Cicatrizes] Visão posicionada no personagem do jogador:", chosen.name);
+    if (!ready) return false;
+    if (tokenId) {
+      const items = await OBR.scene.items.getItems(item => item.id === tokenId && item.layer === "CHARACTER");
+      const token = items[0];
+      if (token) {
+        await animateViewportToWorldPoint(token.position);
+        return true;
+      }
+    }
+    if (options.fallbackToMapCenter !== false) {
+      const center = await getMapCenterWorldPoint();
+      await animateViewportToWorldPoint(center);
+    }
+    return false;
   } catch (error) {
-    console.warn("[Cicatrizes] Não foi possível focar o personagem do jogador:", error);
+    console.warn("[Cicatrizes] Não foi possível focar o token no mapa:", error);
+    return false;
+  }
+}
+
+async function focusInitialViewOnOpen(): Promise<void> {
+  try {
+    const ready = await OBR.scene.isReady();
+    if (!ready) {
+      // Se a cena carregar depois, tenta uma única vez.
+      let retried = false;
+      const unsubscribe = OBR.scene.onReadyChange((isReady) => {
+        if (!isReady || retried) return;
+        retried = true;
+        unsubscribe?.();
+        void focusInitialViewOnOpen();
+      });
+      return;
+    }
+    if (playerRole === "PLAYER") {
+      const tokens = await OBR.scene.items.getItems(item => item.layer === "CHARACTER");
+      const eligible = tokens.filter(token => {
+        const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+        const grants = Array.isArray(token.metadata[EDIT_ACCESS_KEY])
+          ? token.metadata[EDIT_ACCESS_KEY] as string[]
+          : [];
+        return Boolean(sheet && sheet.characterType === "PLAYER"
+          && canAccessCharacterSheet(sheet, token.createdUserId, grants));
+      });
+      // A ficha principal definida pelo Mestre tem prioridade; depois, o token
+      // criado pelo próprio jogador; por último, uma ficha autorizada.
+      const assignedId = primarySheetAssignments[playerId] || "";
+      const chosen = eligible.find(token => token.id === assignedId)
+        || eligible.find(token => token.createdUserId === playerId)
+        || eligible[0];
+      if (chosen) {
+        await animateViewportToWorldPoint(chosen.position);
+        console.info("[Cicatrizes] Visão posicionada no personagem do jogador:", chosen.name);
+        return;
+      }
+    } else {
+      // Mestre: prioriza o token selecionado no momento em que abre o painel.
+      try {
+        const selection = await OBR.player.getSelection();
+        const selectedId = selection && selection.length === 1 ? selection[0] : "";
+        if (selectedId) {
+          const items = await OBR.scene.items.getItems(item => item.id === selectedId && item.layer === "CHARACTER");
+          if (items[0]) {
+            await animateViewportToWorldPoint(items[0].position);
+            return;
+          }
+        }
+      } catch {
+        // ignora seleção indisponível
+      }
+    }
+    // Sem token acessível: abre no centro do mapa.
+    const center = await getMapCenterWorldPoint();
+    await animateViewportToWorldPoint(center);
+  } catch (error) {
+    console.warn("[Cicatrizes] Não foi possível posicionar a visão inicial:", error);
   }
 }
 
@@ -1301,7 +1434,7 @@ function initOwlbearSDK() {
       const joinRoomMetadata = await OBR.room.getMetadata();
       primarySheetAssignments = (joinRoomMetadata[ROOM_PRIMARY_SHEETS_KEY] || {}) as Record<string,string>;
       updateGmButtonVisibility();
-      await focusPlayerCharacterOnJoin();
+      if (!IS_AUXILIARY_WINDOW) await focusInitialViewOnOpen();
       if (currentTab === "mesa" || currentTab === "mestre" || currentTab === "bestiary") renderTabContent();
     } catch {
       // fallback
@@ -1328,7 +1461,7 @@ function initOwlbearSDK() {
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.19.0", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.20.0", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -1462,6 +1595,7 @@ function initOwlbearSDK() {
             showSimpleToast("Acesso negado", "Você não tem permissão para abrir a ficha deste token. Apenas o Mestre, o proprietário ou jogadores autorizados podem acessá-la.");
             return;
           }
+          void focusViewportOnToken(token.id);
           const sheetUrl = new URL("./index.html", window.location.href);
           sheetUrl.searchParams.set("tokenId", token.id);
           sheetUrl.searchParams.set("tab", "base");
@@ -1626,6 +1760,80 @@ function initOwlbearSDK() {
           const windowId = `${EXT_ID}/chest-window/${prop.id}/${crypto.randomUUID()}`;
           url.searchParams.set("windowId", windowId);
           await OBR.modal.open({ id: windowId, url: url.toString(), width: 760, height: 820 });
+        }
+      });
+      // Transforma um token de personagem em baú (saque) com os itens e moedas que carregava.
+      await OBR.contextMenu.create({
+        id: `${EXT_ID}/loot-context-menu`,
+        icons: [{
+          icon: iconUrl,
+          label: "Transformar em saque (baú)",
+          filter: { roles: ["GM"], max: 1, every: [{ key: "layer", value: "CHARACTER" }] }
+        }],
+        async onClick(context) {
+          if (playerRole !== "GM") return;
+          const token = context.items.find(item => item.layer === "CHARACTER");
+          if (!token) return;
+          const rawSheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+          const sheet = rawSheet ? hydrateCharacter(rawSheet) : null;
+          const carried = Array.isArray(sheet?.items) ? sheet!.items : [];
+          const chestItems = carried
+            .filter(entry => entry && typeof entry.name === "string" && entry.name.trim())
+            .map(entry => {
+              const template = JSON.parse(JSON.stringify(entry)) as Partial<ItemEntry>;
+              delete template.id;
+              return {
+                id: crypto.randomUUID(),
+                name: entry.name.trim().slice(0, 120),
+                qty: Math.max(1, Math.floor(Number(entry.qty) || 1)),
+                notes: String(entry.notes || "").slice(0, 400),
+                itemData: template
+              };
+            });
+          const rawCoins = sheet?.coins as Partial<Record<"pl" | "po" | "pp" | "pc", number>> | undefined;
+          const coins = {
+            pl: Math.max(0, Math.floor(Number(rawCoins?.pl) || 0)),
+            po: Math.max(0, Math.floor(Number(rawCoins?.po) || 0)),
+            pp: Math.max(0, Math.floor(Number(rawCoins?.pp) || 0)),
+            pc: Math.max(0, Math.floor(Number(rawCoins?.pc) || 0))
+          };
+          const characterName = String(sheet?.name || token.name || "Token").trim();
+          const chest = {
+            itemId: token.id,
+            name: token.name || characterName || "Saque",
+            description: sheet ? `Saque deixado por ${characterName}${sheet.race ? ` (${sheet.race})` : ""}.` : "Saque convertido de um token.",
+            items: chestItems,
+            coins,
+            locked: false,
+            updatedAt: Date.now()
+          };
+          try {
+            await OBR.scene.items.updateItems([token.id], drafts => {
+              for (const draft of drafts) {
+                draft.layer = "PROP";
+                draft.metadata[CHEST_META_KEY] = true;
+                draft.metadata[CHEST_DATA_KEY] = chest;
+                delete draft.metadata[TOKEN_META_KEY];
+                delete draft.metadata[COMBAT_META_KEY];
+                delete draft.metadata[EDIT_ACCESS_KEY];
+              }
+            });
+            await refreshSceneTokens();
+            const itemCount = chestItems.reduce((sum, entry) => sum + entry.qty, 0);
+            const coinTotal = coins.pl + coins.po + coins.pp + coins.pc;
+            showSimpleToast(
+              "Token transformado em saque",
+              `${characterName} agora é um baú com ${chestItems.length} ${chestItems.length === 1 ? "tipo de item" : "tipos de item"}${itemCount ? ` (${itemCount} unidades)` : ""}${coinTotal ? ` e ${coinTotal} moedas` : ""}.`
+            );
+            const url = new URL("./chest.html", window.location.href);
+            url.searchParams.set("itemId", token.id);
+            const windowId = `${EXT_ID}/chest-window/${token.id}/${crypto.randomUUID()}`;
+            url.searchParams.set("windowId", windowId);
+            await OBR.modal.open({ id: windowId, url: url.toString(), width: 760, height: 820 });
+          } catch (error) {
+            console.error("[Cicatrizes] Não foi possível transformar o token em saque:", error);
+            showSimpleToast("Falha ao transformar", "Não foi possível converter o token em baú. Verifique as permissões da cena.");
+          }
         }
       });
       await OBR.contextMenu.create({
@@ -2293,6 +2501,7 @@ async function activateTokenFromContext(tokenId: string) {
 
     activeTokenId = token.id;
     character = hydrateCharacter(sheet);
+    void focusViewportOnToken(token.id);
     await refreshSceneTokens();
     // refreshSceneTokens preserva activeTokenId e atualiza os seletores.
     renderAll();
@@ -3486,6 +3695,7 @@ function bindTopbarEvents() {
     }
     activeTokenId = val;
     if (found) {
+      void focusViewportOnToken(found.id);
       if (found.sheet) {
         character = hydrateCharacter(found.sheet);
       } else {
@@ -9326,6 +9536,7 @@ function parseHpAdjustment(expression: string): { delta: number; formula: string
 }
 
 function renderTabMesa(): string {
+  if (playerRole === "GM" && !bestiaryCatalogLoaded && !bestiaryCatalogLoading) void loadDynamicBestiaryOptions();
   const activeGroup = combatTurnState.groups[combatTurnState.groupIndex] || [];
   const rows = sceneTokens.filter(t => t.inBattle && t.hasSheet && t.sheet).map(t => {
     const s=t.sheet!;
@@ -9362,7 +9573,8 @@ function renderTabMesa(): string {
     <div style="display:flex;gap:8px;margin-bottom:10px"><input id="free-dice-expr" type="text" value="1d8+2" placeholder="Ex: 2d6+3, 1d10, 1d100"/><input id="free-dice-label" type="text" value="Rolagem Livre" placeholder="Descrição"/><button id="btn-roll-free" type="button" class="btn btn-amber">Rolar</button></div>
     <div style="display:flex;flex-wrap:wrap;gap:6px">${["1d4","1d6","1d8","1d10","1d12","2d6","1d100"].map(d=>`<button type="button" class="mini-d100" data-quick-dice="${d}">${d}</button>`).join("")}</div></section>
     <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">HISTÓRICO DE ROLAGENS DA SALA</h2><p class="section-sub">Últimas 25 rolagens sincronizadas entre participantes.</p></div>${playerRole === "GM" ? '<button id="btn-clear-log" type="button" class="btn btn-dark">Limpar Histórico</button>' : ""}</div>
-    ${logRows ? `<div class="derived-list">${logRows}</div>` : renderEmptyState({ icon: "🎲", title: "Nenhuma rolagem registrada", description: "As rolagens desta sessão aparecerão aqui automaticamente.", className: "empty-state-compact" })}</section>`;
+    ${logRows ? `<div class="derived-list">${logRows}</div>` : renderEmptyState({ icon: "🎲", title: "Nenhuma rolagem registrada", description: "As rolagens desta sessão aparecerão aqui automaticamente.", className: "empty-state-compact" })}</section>
+    ${playerRole === "GM" ? renderGmGeneratorSections() : ""}`;
 }
 
 
@@ -9878,10 +10090,14 @@ function refreshBestiarySelect(): void {
   void showBestiarySelection();
 }
 
-async function loadDynamicBestiaryOptions() {
+async function loadDynamicBestiaryOptions(force = false) {
   const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
   const select = document.getElementById("gm-enemy-preset") as HTMLSelectElement | null;
-  if (!select) return;
+  if (bestiaryCatalogLoading) return;
+  if (bestiaryCatalogLoaded && !force && !select) {
+    return;
+  }
+  bestiaryCatalogLoading = true;
   try {
     const staticResponse = await fetch(import.meta.env.BASE_URL + "fichas/inimigos/catalogo-extra.json", { cache: "no-cache" });
     if (staticResponse.ok) {
@@ -9907,7 +10123,10 @@ async function loadDynamicBestiaryOptions() {
       console.warn("[Cicatrizes] Não foi possível atualizar fichas personalizadas do GitHub:", error);
     }
   }
-  refreshBestiarySelect();
+  bestiaryCatalogLoaded = true;
+  bestiaryCatalogLoading = false;
+  if (select) refreshBestiarySelect();
+  else if ((currentTab === "mestre" || currentTab === "mesa") && playerRole === "GM") renderTabContent();
 }
 
 async function saveSelectedTokenToBestiary() {
@@ -10127,8 +10346,96 @@ async function updateTraumaTreatment(tokenId: string, treatmentId: string, updat
   await refreshSceneTokens();
 }
 
+function renderGmEncounterResult(result: EncounterResult | null): string {
+  if (!result) {
+    const total = getBestiaryOptions().length;
+    return `<div class="gm-gen-empty">Escolha o bioma e a dificuldade (ou deixe em sorteio) e clique em <strong>Sortear combate</strong>. ${total} criaturas disponíveis no bestiário${bestiaryCatalogLoading ? " (carregando catálogo ampliado…)" : ""}.</div>`;
+  }
+  const enemies = result.enemies.map(enemy => `<div class="gm-gen-enemy">
+    <div class="gm-gen-enemy-main"><strong>${escapeHtml(enemy.name)}</strong> <span class="gm-gen-count">×${enemy.count}</span><span class="gm-gen-role">${escapeHtml(enemy.role)}</span></div>
+    <small>${escapeHtml(enemy.note)}</small>
+    ${enemy.bestiaryId ? `<button type="button" class="btn btn-dark gm-gen-mini" data-gen-open-bestiary="${escapeHtml(enemy.bestiaryId)}">Abrir no bestiário</button>` : ""}
+  </div>`).join("");
+  return `<div class="gm-gen-result">
+    <div class="gm-gen-result-head"><div><span class="gm-gen-tag">${escapeHtml(result.biomeName)}</span><span class="gm-gen-tag is-difficulty">${escapeHtml(result.difficultyName)} · d100 ${result.difficultyRoll}</span><h3>${escapeHtml(result.title)}</h3></div><span class="gm-gen-badge">${escapeHtml(result.budgetLabel)}</span></div>
+    <p class="gm-gen-summary">${escapeHtml(result.summary)}</p>
+    <div class="gm-gen-block"><h4>INIMIGOS</h4>${enemies || "<p class=\"section-sub\">Nenhum inimigo sorteado.</p>"}</div>
+    <div class="gm-gen-details">
+      <div><h4>OBJETIVO</h4><p>${escapeHtml(result.objective)}</p></div>
+      <div><h4>TERRENO</h4><p>${escapeHtml(result.terrain)}</p></div>
+      <div><h4>TÁTICAS</h4><p>${escapeHtml(result.tactics)}</p></div>
+      <div><h4>COMPLICAÇÃO</h4><p>${escapeHtml(result.complication)}</p></div>
+      <div><h4>RECOMPENSA</h4><p>${escapeHtml(result.reward)}</p></div>
+    </div>
+  </div>`;
+}
+
+function renderGmHazardResult(result: HazardResult | null): string {
+  if (!result) return `<div class="gm-gen-empty">Sorteie um perigo geral (clima, terreno, armadilha, sobrenatural, viagem, descanso, recursos, cidade, ruínas ou doença). ${ALL_HAZARD_COUNT} perigos na tabela.</div>`;
+  const severityLabel = result.severity === "danger" ? "Perigo" : result.severity === "warn" ? "Atenção" : "Detalhe";
+  return `<div class="gm-gen-result gm-gen-hazard is-${escapeHtml(result.severity)}">
+    <div class="gm-gen-result-head"><div><span class="gm-gen-tag">${escapeHtml(HAZARD_CATEGORY_LABEL[result.category])}</span><span class="gm-gen-tag is-difficulty">${escapeHtml(result.environmentLabel)}</span><h3>${escapeHtml(result.name)}</h3></div><span class="gm-gen-badge is-${escapeHtml(result.severity)}">${severityLabel}</span></div>
+    <p class="gm-gen-summary">${escapeHtml(result.description)}</p>
+    <div class="gm-gen-details">
+      <div><h4>GATILHO</h4><p>${escapeHtml(result.trigger)}</p></div>
+      <div><h4>TESTE</h4><p>${escapeHtml(result.test)}</p></div>
+      <div><h4>CONSEQUÊNCIA</h4><p>${escapeHtml(result.consequence)}</p></div>
+    </div>
+  </div>`;
+}
+
+function renderGmGeneratorSections(): string {
+  const biomeOptions = BIOMES.map(biome => `<option value="${escapeHtml(biome.id)}" ${gmEncounterBiome === biome.id ? "selected" : ""}>${escapeHtml(biome.icon + " " + biome.name)}</option>`).join("");
+  const encounterEnvOptions = `<option value="aleatorio" ${gmEncounterBiome === "aleatorio" ? "selected" : ""}>🎲 Aleatório (qualquer bioma)</option>${biomeOptions}`;
+  const difficultyOptions = `<option value="sorteio" ${gmEncounterDifficulty === "sorteio" ? "selected" : ""}>🎲 Sortear dificuldade (d100)</option>` + DIFFICULTY_TIERS.map(tier => `<option value="${escapeHtml(tier.id)}" ${gmEncounterDifficulty === tier.id ? "selected" : ""}>${escapeHtml(tier.name)} — ${escapeHtml(tier.description)}</option>`).join("");
+  const hazardEnvOptions = `<option value="qualquer" ${gpHazardEnv === "qualquer" ? "selected" : ""}>Qualquer ambiente</option>` + BIOMES.map(biome => `<option value="${escapeHtml(biome.id)}" ${gpHazardEnv === biome.id ? "selected" : ""}>${escapeHtml(biome.icon + " " + biome.name)}</option>`).join("");
+  const hazardCatOptions = HAZARD_CATEGORIES.map(category => `<option value="${escapeHtml(category.id)}" ${gmHazardCategory === category.id ? "selected" : ""}>${escapeHtml(category.name)}</option>`).join("");
+  const eventEnvOptions = `<option value="qualquer" ${gmEventEnv === "qualquer" ? "selected" : ""}>Qualquer ambiente</option>` + BIOMES.map(biome => `<option value="${escapeHtml(biome.id)}" ${gmEventEnv === biome.id ? "selected" : ""}>${escapeHtml(biome.icon + " " + biome.name)}</option>`).join("");
+  const eventCatOptions = EVENT_CATEGORIES.map(category => `<option value="${escapeHtml(category.id)}" ${gmEventCategory === category.id ? "selected" : ""}>${escapeHtml(category.name)}</option>`).join("");
+  const eventHistory = gmEventHistory.length
+    ? gmEventHistory.slice(0, 10).map((event, index) => `<div class="gm-gen-event ${index === 0 ? "is-latest" : ""}">
+        <div class="gm-gen-event-head"><span class="gm-gen-tag">${escapeHtml(EVENT_CATEGORY_LABEL[event.category])}</span><span class="gm-gen-tone is-${escapeHtml(event.tone)}">${escapeHtml(EVENT_TONE_LABEL[event.tone])}</span><small>${escapeHtml(event.environmentLabel)}</small></div>
+        <strong>${escapeHtml(event.title)}</strong>
+        <p>${escapeHtml(event.description)}</p>
+        <p class="gm-gen-hook"><em>Gancho:</em> ${escapeHtml(event.hook)}</p>
+      </div>`).join("")
+    : `<div class="gm-gen-empty">Nenhum evento sorteado ainda. ${ALL_EVENT_COUNT} eventos variados na tabela — de encontros sociais e comércio a maravilhas, presságios, festas, acidentes e mistérios.</div>`;
+  return `<section class="panel-card gm-gen-card" style="border-color:var(--border-gold)">
+    <div class="panel-header"><div><h2 class="section-title">GERADOR DE COMBATES</h2><p class="section-sub">Encontros por bioma com dificuldade sorteada em d100 (ou escolhida manualmente), usando as criaturas do bestiário.</p></div><span class="gm-gen-badge">d100</span></div>
+    <div class="gm-gen-controls">
+      <label class="field-group"><span>BIOMA</span><select id="gm-gen-biome">${encounterEnvOptions}</select></label>
+      <label class="field-group"><span>DIFICULDADE</span><select id="gm-gen-difficulty">${difficultyOptions}</select></label>
+      <button id="btn-gm-roll-encounter" type="button" class="btn btn-amber">Sortear combate</button>
+    </div>
+    ${renderGmEncounterResult(gmLastEncounter)}
+  </section>
+  <section class="panel-card gm-gen-card" style="border-color:var(--border-gold)">
+    <div class="panel-header"><div><h2 class="section-title">PERIGOS GERAIS</h2><p class="section-sub">Clima, terreno, armadilhas, sobrenatural, viagem, descanso, recursos, cidade, ruínas e doenças — com gatilho, teste e consequência.</p></div><span class="gm-gen-badge">${ALL_HAZARD_COUNT} perigos</span></div>
+    <div class="gm-gen-controls">
+      <label class="field-group"><span>AMBIENTE</span><select id="gm-gen-hazard-env">${hazardEnvOptions}</select></label>
+      <label class="field-group"><span>CATEGORIA</span><select id="gm-gen-hazard-category">${hazardCatOptions}</select></label>
+      <button id="btn-gm-roll-hazard" type="button" class="btn btn-amber">Sortear perigo</button>
+    </div>
+    ${renderGmHazardResult(gmLastHazard)}
+  </section>
+  <section class="panel-card gm-gen-card" style="border-color:var(--border-gold)">
+    <div class="panel-header"><div><h2 class="section-title">EVENTOS ALEATÓRIOS</h2><p class="section-sub">Eventos variados para estradas, cidades, masmorras e acampamentos: nada de só combate. Sorteie um ou vários e mantenha um histórico na sessão.</p></div><span class="gm-gen-badge">${ALL_EVENT_COUNT} eventos</span></div>
+    <div class="gm-gen-controls">
+      <label class="field-group"><span>AMBIENTE</span><select id="gm-gen-event-env">${eventEnvOptions}</select></label>
+      <label class="field-group"><span>CATEGORIA</span><select id="gm-gen-event-category">${eventCatOptions}</select></label>
+      <div class="gm-gen-button-row">
+        <button id="btn-gm-roll-event" type="button" class="btn btn-amber">Sortear evento</button>
+        <button id="btn-gm-roll-events-3" type="button" class="btn btn-dark">Sortear 3</button>
+        <button id="btn-gm-clear-events" type="button" class="btn btn-dark" ${gmEventHistory.length ? "" : "disabled"}>Limpar histórico</button>
+      </div>
+    </div>
+    <div class="gm-gen-events">${eventHistory}</div>
+  </section>`;
+}
+
 function renderTabMestre(): string {
   if (obrReady && playerRole!=="GM") return '<section class="panel-card"><p class="section-sub">Acesso exclusivo do Mestre.</p></section>';
+  if (!bestiaryCatalogLoaded && !bestiaryCatalogLoading) void loadDynamicBestiaryOptions();
   const auditRows=auditLog.map(a=>{
     const verb=a.actionType==="ADD"?"ADICIONOU":a.actionType==="REMOVE"?"REMOVEU":"ALTEROU";
   return `<div class="audit-entry ${a.actionType==="ADD"?"audit-add":a.actionType==="REMOVE"?"audit-del":"audit-mod"}"><div class="audit-top"><span>[${a.timestamp}] ${escapeHtml(a.actor)} (${escapeHtml(a.characterName)}) — ${verb} em ${escapeHtml(a.section)}</span></div><div class="audit-detail">${escapeHtml(a.detail)}</div></div>`;
@@ -10163,6 +10470,7 @@ function renderTabMestre(): string {
       <div class="derived-list">${sceneTokens.flatMap(t=>(t.treatments||[]).map(tr=>'<div class="derived-row"><div style="flex:1"><strong>'+escapeHtml(t.name)+' — '+escapeHtml(tr.name)+'</strong><small class="derived-formula">'+tr.daysElapsed+'/'+tr.daysRequired+' dias · '+tr.successes+' sucesso(s) em Medicina · '+(tr.active?'Em tratamento':'Encerrado')+'</small></div><button type="button" class="btn btn-dark" data-trauma-day="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">+1 dia</button><button type="button" class="btn btn-dark" data-trauma-success="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">Registrar sucesso</button><button type="button" class="btn btn-dark" data-trauma-finish="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">Encerrar</button></div>')).join("") || '<p class="section-sub">Nenhum tratamento registrado.</p>'}</div>
       <p class="section-sub">A CD e a quantidade de sucessos necessários não estão claramente definidas no manual. O painel registra dias e sucessos confirmados pelo Mestre; não remove automaticamente efeitos permanentes nem altera atributos-base.</p>
     </section>
+    ${renderGmGeneratorSections()}
     `;
 }
 
@@ -10225,6 +10533,75 @@ function bindTabMestreEvents() {
   document.querySelectorAll<HTMLInputElement>("[data-show-hp-bar]").forEach(el=>el.addEventListener("change",()=>void saveGmSheetSetting(el.dataset.showHpBar!,{showHpBar:el.checked},`Barra de vida ${el.checked?"ativada":"desativada"}.`)));
   document.querySelectorAll<HTMLInputElement>("[data-hide-hp-bar]").forEach(el=>el.addEventListener("change",()=>void saveGmSheetSetting(el.dataset.hideHpBar!,{hideHpBarForPlayers:el.checked},`Barra ocultada dos jogadores: ${el.checked?"sim":"não"}.`)));
   document.getElementById("btn-clear-audit")?.addEventListener("click",async()=>{auditLog=[];saveLocalAudit([]);if(obrReady)await OBR.room.setMetadata({[ROOM_AUDIT_KEY]:[]}).catch(()=>{});renderTabContent();});
+
+  bindGmGeneratorEvents();
+}
+
+function bindGmGeneratorEvents() {
+  if (playerRole !== "GM") return;
+  // Geradores do Mestre (v0.20.0): combate por bioma, perigos e eventos aleatórios.
+  const genBiome = document.getElementById("gm-gen-biome") as HTMLSelectElement | null;
+  const genDifficulty = document.getElementById("gm-gen-difficulty") as HTMLSelectElement | null;
+  genBiome?.addEventListener("change", () => { gmEncounterBiome = (genBiome.value || "aleatorio") as BiomeId | "aleatorio"; });
+  genDifficulty?.addEventListener("change", () => { gmEncounterDifficulty = (genDifficulty.value || "sorteio") as DifficultyTier | "sorteio"; });
+  document.getElementById("btn-gm-roll-encounter")?.addEventListener("click", () => {
+    if (genBiome) gmEncounterBiome = (genBiome.value || "aleatorio") as BiomeId | "aleatorio";
+    if (genDifficulty) gmEncounterDifficulty = (genDifficulty.value || "sorteio") as DifficultyTier | "sorteio";
+    const input: GenerateEncounterInput = { biome: gmEncounterBiome, difficulty: gmEncounterDifficulty, bestiary: getBestiaryOptions() };
+    gmLastEncounter = generateEncounter(input);
+    renderTabContent();
+  });
+
+  const hazardEnv = document.getElementById("gm-gen-hazard-env") as HTMLSelectElement | null;
+  const hazardCategory = document.getElementById("gm-gen-hazard-category") as HTMLSelectElement | null;
+  hazardEnv?.addEventListener("change", () => { gpHazardEnv = (hazardEnv.value || "qualquer") as BiomeId | "qualquer"; });
+  hazardCategory?.addEventListener("change", () => { gmHazardCategory = (hazardCategory.value || "todos") as HazardCategory | "todos"; });
+  document.getElementById("btn-gm-roll-hazard")?.addEventListener("click", () => {
+    if (hazardEnv) gpHazardEnv = (hazardEnv.value || "qualquer") as BiomeId | "qualquer";
+    if (hazardCategory) gmHazardCategory = (hazardCategory.value || "todos") as HazardCategory | "todos";
+    gmLastHazard = generateHazard({ environment: gpHazardEnv, category: gmHazardCategory });
+    renderTabContent();
+  });
+
+  const eventEnv = document.getElementById("gm-gen-event-env") as HTMLSelectElement | null;
+  const eventCategory = document.getElementById("gm-gen-event-category") as HTMLSelectElement | null;
+  eventEnv?.addEventListener("change", () => { gmEventEnv = (eventEnv.value || "qualquer") as BiomeId | "qualquer"; });
+  eventCategory?.addEventListener("change", () => { gmEventCategory = (eventCategory.value || "todos") as EventCategory | "todos"; });
+  document.getElementById("btn-gm-roll-event")?.addEventListener("click", () => {
+    if (eventEnv) gmEventEnv = (eventEnv.value || "qualquer") as BiomeId | "qualquer";
+    if (eventCategory) gmEventCategory = (eventCategory.value || "todos") as EventCategory | "todos";
+    const usedIds = gmEventHistory.slice(0, 30).map(entry => entry.id);
+    const next = generateEvent({ environment: gmEventEnv, category: gmEventCategory, excludeIds: usedIds });
+    gmEventHistory = [next, ...gmEventHistory].slice(0, 30);
+    renderTabContent();
+  });
+  document.getElementById("btn-gm-roll-events-3")?.addEventListener("click", () => {
+    if (eventEnv) gmEventEnv = (eventEnv.value || "qualquer") as BiomeId | "qualquer";
+    if (eventCategory) gmEventCategory = (eventCategory.value || "todos") as EventCategory | "todos";
+    const usedIds = gmEventHistory.slice(0, 30).map(entry => entry.id);
+    const sequence = generateEventSequence(3, { environment: gmEventEnv, category: gmEventCategory, excludeIds: usedIds });
+    gmEventHistory = [...sequence, ...gmEventHistory].slice(0, 30);
+    renderTabContent();
+  });
+  document.getElementById("btn-gm-clear-events")?.addEventListener("click", () => {
+    gmEventHistory = [];
+    renderTabContent();
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-gen-open-bestiary]").forEach(button => button.addEventListener("click", () => {
+    const bestiaryId = button.dataset.genOpenBestiary || "";
+    if (!bestiaryId) return;
+    currentTab = "bestiary";
+    document.querySelectorAll(".tab-btn").forEach(tabButton => tabButton.classList.toggle("active", (tabButton as HTMLElement).dataset.tab === "bestiary"));
+    renderTabContent();
+    void loadDynamicBestiaryOptions().then(() => {
+      const select = document.getElementById("gm-enemy-preset") as HTMLSelectElement | null;
+      if (!select) return;
+      if (Array.from(select.options).some(option => option.value === bestiaryId)) {
+        select.value = bestiaryId;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+  }));
 }
 
 function bindTabMesaEvents() {
@@ -10283,9 +10660,11 @@ function bindTabMesaEvents() {
   document.querySelectorAll<HTMLElement>("[data-open-party-token]").forEach(btn=>btn.addEventListener("click",()=>{
     const found=sceneTokens.find(t=>t.id===btn.dataset.openPartyToken);if(!found?.sheet)return;
     activeTokenId=found.id;character=hydrateCharacter(found.sheet);currentTab="base";
+    void focusViewportOnToken(found.id);
     document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",(b as HTMLElement).dataset.tab==="base"));renderAll();
   }));
   document.getElementById("btn-clear-log")?.addEventListener("click",async()=>{if(playerRole!=="GM")return;rollLog=[];updateLogBadge();renderTabContent();if(obrReady)await OBR.room.setMetadata({[ROOM_LOG_KEY]:[]}).catch(()=>{});});
+  if (playerRole === "GM") bindGmGeneratorEvents();
 }
 
 

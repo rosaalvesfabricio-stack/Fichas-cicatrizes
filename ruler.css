@@ -434,3 +434,85 @@ body { min-height: 100vh; }
   .ruler-grid-2 { grid-template-columns: 1fr; }
   .ruler-bar-row { grid-template-columns: 78px 1fr auto; }
 }
+
+/* v0.20.0 — ritmos personalizados */
+.ruler-paces-manager {
+  margin-top: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.16);
+}
+.ruler-paces-manager > summary {
+  cursor: pointer;
+  font: 700 0.72rem var(--sans);
+  color: var(--gold);
+  letter-spacing: 0.03em;
+}
+.ruler-pace-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-top: 8px;
+}
+.ruler-pace-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font: 700 0.58rem var(--sans);
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.ruler-pace-form label.is-wide { grid-column: 1 / -1; }
+.ruler-pace-form input,
+.ruler-pace-form select {
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-input);
+  color: var(--text);
+  font: 0.72rem var(--sans);
+}
+.ruler-pace-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.ruler-pace-actions .ruler-btn { flex: 1; margin-top: 0; }
+.ruler-pace-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.ruler-pace-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+}
+.ruler-pace-row > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ruler-pace-row strong { font: 700 0.74rem var(--sans); color: var(--text); }
+.ruler-pace-row small { font: 0.64rem var(--sans); color: var(--muted); line-height: 1.35; }
+.ruler-mini-btn {
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-input);
+  color: var(--text);
+  font: 700 0.62rem var(--sans);
+  cursor: pointer;
+}
+.ruler-mini-btn.is-danger { color: #ff9b86; border-color: rgba(255, 120, 90, 0.45); }

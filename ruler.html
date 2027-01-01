@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./ruler.css?v=0.19.0" />
+  <link rel="stylesheet" href="./ruler.css?v=0.20.0" />
 </head>
 <body>
   <main class="ruler-shell" id="ruler-shell">
@@ -33,6 +33,7 @@
         <div class="ruler-stat"><small>CHEGADA PREVISTA</small><strong id="ruler-arrival">—</strong></div>
       </div>
       <p class="ruler-line" id="ruler-pace-line">—</p>
+      <p class="ruler-hint" id="ruler-player-pace-hint">O ritmo e o terreno são definidos pelo Mestre; jogadores podem medir rotas e comparar distâncias livremente.</p>
       <p class="ruler-line" id="ruler-departure-line">—</p>
     </section>
 
@@ -97,13 +98,36 @@
         <span>Seguir ritmo e terreno da expedição ativa (quando houver)</span>
       </label>
       <p class="ruler-hint" id="ruler-settings-status">As opções são salvas para toda a sala.</p>
+
+      <details class="ruler-paces-manager" id="ruler-paces-manager">
+        <summary>Ritmos personalizados (veículos e condições especiais)</summary>
+        <p class="ruler-hint">Crie e edite ritmos próprios além de Lento/Normal/Forçado. Ex.: cavalo 48 km/dia, carroça 20 km/dia, marcha sob chuva 16 km/dia.</p>
+        <div class="ruler-pace-form">
+          <label>NOME<input id="ruler-pace-name" maxlength="60" placeholder="Ex.: Carroça pesada" /></label>
+          <label>CATEGORIA
+            <select id="ruler-pace-category">
+              <option value="vehicle">Veículo / montaria</option>
+              <option value="condition">Condição especial</option>
+              <option value="general">Ritmo do grupo</option>
+            </select>
+          </label>
+          <label>KM / DIA<input id="ruler-pace-km" type="number" min="0.1" max="9999" step="0.1" value="24" /></label>
+          <label class="is-wide">DESCRIÇÃO<input id="ruler-pace-desc" maxlength="240" placeholder="Opcional: detalhes da condição ou veículo" /></label>
+        </div>
+        <div class="ruler-pace-actions">
+          <button type="button" id="ruler-pace-save" class="ruler-btn ruler-btn-amber">＋ Adicionar ritmo</button>
+          <button type="button" id="ruler-pace-cancel" class="ruler-btn ruler-btn-dark" hidden>Cancelar edição</button>
+        </div>
+        <div id="ruler-pace-list" class="ruler-pace-list"></div>
+        <p class="ruler-hint" id="ruler-pace-status" role="status"></p>
+      </details>
     </section>
 
     <footer class="ruler-footer">
       <button type="button" id="ruler-activate" class="ruler-btn">Ativar régua</button>
       <button type="button" id="ruler-clear" class="ruler-btn ruler-btn-dark">Limpar medição</button>
     </footer>
-    <p class="ruler-footnote">A Régua de Viagem funciona como um modo da ferramenta de medida (régua) nativa do Owlbear: clique para marcar vários pontos (zigzag), duplo clique ou Enter conclui, Backspace desfaz o último ponto e Esc cancela. A distância usa a escala e o tipo de medição da grade; o tempo considera o ritmo do grupo (16 / 24 / 32 km por dia) e os terrenos atravessados.</p>
+    <p class="ruler-footnote">A Régua de Viagem funciona como um modo da ferramenta de medida (régua) nativa do Owlbear: clique para marcar vários pontos (zigzag), duplo clique ou Enter conclui, Backspace desfaz o último ponto e Esc cancela. A distância usa a escala e o tipo de medição da grade; o tempo considera o ritmo do grupo (16 / 24 / 32 km por dia ou ritmos personalizados) e os terrenos atravessados. Disponível para o Mestre e para os jogadores.</p>
   </main>
   <script type="module">
     import { initRulerWindow } from "./ruler.ts";

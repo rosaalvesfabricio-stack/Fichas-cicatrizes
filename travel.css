@@ -907,3 +907,61 @@ button.primary:hover:not(:disabled),
   .cal-grid-day { min-height: 48px; padding: 4px; }
   .cal-grid-tag { display: none; }
 }
+
+/* v0.20.0 — ritmos personalizados e calculadora de viagem */
+.travel-planner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.travel-planner-actions button { flex: 1 1 160px; }
+.travel-calc-result {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line, rgba(255,255,255,0.14));
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.2);
+}
+.travel-calc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+.travel-calc-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.035);
+}
+.travel-calc-grid small { font-size: 0.6rem; letter-spacing: 0.08em; opacity: 0.7; font-weight: 700; }
+.travel-calc-grid strong { font-size: 0.86rem; }
+.travel-calc-note, .travel-calc-empty { margin: 8px 0 0; font-size: 0.72rem; opacity: 0.78; line-height: 1.45; }
+.travel-pace-form label.is-wide { grid-column: 1 / -1; }
+.travel-pace-list { display: grid; gap: 8px; margin-top: 10px; }
+.travel-pace-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+}
+.travel-pace-row > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.travel-pace-row strong { font-size: 0.8rem; }
+.travel-pace-row small { font-size: 0.68rem; opacity: 0.75; line-height: 1.35; }
+.travel-mini-btn {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+  font: 700 0.66rem var(--sans, inherit);
+  cursor: pointer;
+}
+.travel-mini-btn.is-danger { color: #ff9b86; border-color: rgba(255, 120, 90, 0.45); }

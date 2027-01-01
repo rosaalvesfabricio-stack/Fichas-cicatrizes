@@ -6906,3 +6906,141 @@ body.force-mobile .app-shell .mobile-menu-toggle {
   .minion-action-grid { grid-template-columns: 1fr; }
   .minion-trait-grid { grid-template-columns: 1fr; }
 }
+
+/* =========================================================
+   v0.20.0 — Geradores do Mestre (combates, perigos e eventos)
+========================================================= */
+.gm-gen-card { display: grid; gap: 12px; }
+.gm-gen-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.gm-gen-controls .field-group { display: grid; gap: 4px; min-width: 0; }
+.gm-gen-controls select {
+  height: 36px;
+  padding: 0 9px;
+  border: 1px solid var(--border-subtle, rgba(255,255,255,0.14));
+  border-radius: 8px;
+  background: var(--bg-card, #1b1410);
+  color: var(--text-main, #f3e6d0);
+  font: 0.78rem var(--sans, inherit);
+  min-width: 0;
+}
+.gm-gen-controls .btn { min-height: 36px; }
+.gm-gen-button-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.gm-gen-button-row .btn { flex: 1 1 120px; }
+.gm-gen-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 9px;
+  border: 1px solid var(--border-gold, rgba(212, 160, 80, 0.45));
+  border-radius: 999px;
+  font: 700 0.62rem var(--sans, inherit);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold, #e0b062);
+  background: rgba(0, 0, 0, 0.22);
+  white-space: nowrap;
+}
+.gm-gen-badge.is-danger { color: #ff9c84; border-color: rgba(255, 120, 90, 0.55); }
+.gm-gen-badge.is-warn { color: #ffd27a; border-color: rgba(255, 196, 92, 0.55); }
+.gm-gen-badge.is-info { color: #b7d7ff; border-color: rgba(140, 190, 255, 0.45); }
+.gm-gen-empty {
+  padding: 12px;
+  border: 1px dashed var(--border-subtle, rgba(255,255,255,0.16));
+  border-radius: 10px;
+  color: var(--text-muted, #b8a78f);
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+.gm-gen-result {
+  display: grid;
+  gap: 11px;
+  padding: 13px;
+  border: 1px solid var(--border-gold, rgba(212, 160, 80, 0.35));
+  border-radius: 12px;
+  background: linear-gradient(160deg, rgba(255, 190, 100, 0.055), rgba(0, 0, 0, 0.22));
+}
+.gm-gen-result-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.gm-gen-result-head > div { display: grid; gap: 5px; min-width: 0; }
+.gm-gen-result-head h3 { margin: 2px 0 0; font: 700 1.02rem var(--font-display, var(--sans, inherit)); color: var(--text-main, #f3e6d0); line-height: 1.25; }
+.gm-gen-tag {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 205, 120, 0.12);
+  border: 1px solid rgba(255, 205, 120, 0.28);
+  color: #f0c57d;
+  font: 700 0.6rem var(--sans, inherit);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.gm-gen-tag.is-difficulty { background: rgba(140, 190, 255, 0.09); border-color: rgba(140, 190, 255, 0.25); color: #b9d5ff; }
+.gm-gen-summary { margin: 0; font-size: 0.78rem; line-height: 1.5; color: var(--text-main, #f3e6d0); }
+.gm-gen-block h4, .gm-gen-details h4 { margin: 0 0 4px; font: 800 0.6rem var(--sans, inherit); letter-spacing: 0.1em; color: var(--gold, #e0b062); }
+.gm-gen-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 9px; }
+.gm-gen-details > div {
+  padding: 9px 10px;
+  border: 1px solid var(--border-subtle, rgba(255,255,255,0.12));
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.18);
+}
+.gm-gen-details p { margin: 0; font-size: 0.74rem; line-height: 1.5; color: var(--text-muted, #c8b8a0); }
+.gm-gen-enemy {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle, rgba(255,255,255,0.12));
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.025);
+}
+.gm-gen-enemy + .gm-gen-enemy { margin-top: 6px; }
+.gm-gen-enemy-main { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.gm-gen-enemy-main strong { font: 700 0.84rem var(--sans, inherit); color: var(--text-main, #f3e6d0); }
+.gm-gen-enemy small { grid-column: 1 / -1; font-size: 0.68rem; color: var(--text-muted, #b8a78f); line-height: 1.4; }
+.gm-gen-count {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 160, 90, 0.18);
+  color: #ffcf9a;
+  font: 800 0.68rem var(--sans, inherit);
+}
+.gm-gen-role {
+  padding: 1px 7px;
+  border: 1px solid rgba(255, 205, 120, 0.28);
+  border-radius: 999px;
+  color: #efc98c;
+  font: 700 0.6rem var(--sans, inherit);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.gm-gen-mini { padding: 5px 9px; font-size: 0.66rem; }
+.gm-gen-events { display: grid; gap: 8px; }
+.gm-gen-event {
+  display: grid;
+  gap: 4px;
+  padding: 10px 11px;
+  border: 1px solid var(--border-subtle, rgba(255,255,255,0.12));
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+}
+.gm-gen-event.is-latest { border-color: var(--border-gold, rgba(212, 160, 80, 0.45)); background: linear-gradient(160deg, rgba(255, 190, 100, 0.07), rgba(0, 0, 0, 0.18)); }
+.gm-gen-event-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gm-gen-event-head small { color: var(--text-muted, #b8a78f); font-size: 0.66rem; }
+.gm-gen-event strong { font: 700 0.86rem var(--sans, inherit); color: var(--text-main, #f3e6d0); }
+.gm-gen-event p { margin: 0; font-size: 0.75rem; line-height: 1.45; color: var(--text-muted, #cbbba3); }
+.gm-gen-event .gm-gen-hook { color: var(--text-main, #e9dcc7); }
+.gm-gen-tone { padding: 1px 7px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18); font: 700 0.58rem var(--sans, inherit); letter-spacing: 0.05em; text-transform: uppercase; color: #d7c8b3; }
+.gm-gen-tone.is-leve { color: #a9e2a0; border-color: rgba(140, 220, 130, 0.35); }
+.gm-gen-tone.is-sombrio { color: #ff9f8a; border-color: rgba(255, 120, 90, 0.4); }
+.gm-gen-tone.is-estranho { color: #cbb2ff; border-color: rgba(170, 130, 255, 0.4); }
+.gm-gen-hazard.is-warn { border-color: rgba(255, 196, 92, 0.5); }
+.gm-gen-hazard.is-danger { border-color: rgba(255, 110, 90, 0.55); }
+.gm-gen-hazard.is-info { border-color: rgba(140, 190, 255, 0.35); }

@@ -11,6 +11,20 @@ import {
   type CalendarConfig,
   type CampaignDate
 } from "./travel-calendar";
+import {
+  PACES_KEY,
+  PACE_CATEGORY_LABEL,
+  PACE_CATEGORY_ORDER,
+  allPaceOptions,
+  customPacesForStorage,
+  findPace,
+  normalizeCustomPaces,
+  normalizePaceId,
+  upsertCustomPace,
+  type CustomPace,
+  type PaceCategory,
+  type PaceOption
+} from "./travel-paces";
 
 /**
  * Régua de Viagem (v0.18.0)
@@ -35,7 +49,8 @@ const MEASURE_CHANNEL = `${EXT_ID}/ruler-measure`;
 const READY_CHANNEL = `${EXT_ID}/ruler-ready`;
 const COMMAND_CHANNEL = `${EXT_ID}/ruler-command`;
 
-type TravelPace = "slow" | "normal" | "forced";
+/** Id de ritmo: os três do livro (slow/normal/forced) ou um ritmo personalizado. */
+type TravelPace = string;
 type TerrainLevel = "normal" | "difficult" | "very-difficult";
 type ZoneLevel = "difficult" | "very-difficult";
 type Severity = "info" | "warn" | "danger";
@@ -59,6 +74,8 @@ export interface RulerPayload {
   gridLabel: string;
   gridError: string;
   settings: RulerSettings;
+  /** Ritmos disponíveis: base do livro + personalizados da sala. */
+  paces?: PaceOption[];
   isGM: boolean;
   startDateFull: string;
   startDateShort: string;
@@ -111,8 +128,8 @@ const DEFAULT_SETTINGS: RulerSettings = {
   updatedAt: 0
 };
 
-const PACE_KM: Record<TravelPace, number> = { slow: 16, normal: 24, forced: 32 };
-const PACE_LABEL: Record<TravelPace, string> = { slow: "Lento", normal: "Normal", forced: "Forçado" };
+const PACE_KM: Record<string, number> = { slow: 16, normal: 24, forced: 32 };
+const PACE_LABEL: Record<string, string> = { slow: "Lento", normal: "Normal", forced: "Forçado" };
 const TERRAIN_FACTOR: Record<TerrainLevel, number> = { normal: 1, difficult: 2 / 3, "very-difficult": 1 / 2 };
 const TERRAIN_LABEL: Record<TerrainLevel, string> = {
   normal: "Normal (100%)",
@@ -138,7 +155,10 @@ const fmtPercent = (value: number) => `${Math.round(clamp(value, 0, 100))}%`;
 
 function normalizeSettings(raw: unknown): RulerSettings {
   const value = (raw && typeof raw === "object" ? raw : {}) as Partial<RulerSettings>;
-  const pace: TravelPace = value.pace === "slow" || value.pace === "forced" ? value.pace : "normal";
+  const rawPace = typeof value.pace === "string" ? value.pace.trim() : "";
+  const pace: TravelPace = rawPace === "slow" || rawPace === "normal" || rawPace === "forced" || /^custom_[A-Za-z0-9_-]{1,80}$/.test(rawPace)
+    ? rawPace
+    : "normal";
   const terrain: TerrainLevel = value.terrain === "difficult" || value.terrain === "very-difficult" ? value.terrain : "normal";
   const chanceRaw = Number(value.riskChance);
   return {
@@ -311,7 +331,7 @@ function buildTerrainZone(item: Item): TerrainZone | null {
     };
   }
 
-  if (item.type === "LINE") {
+  if (item.type === "LINE" || item.type === "WALL") {
     const line = item as unknown as { startPosition?: Pt; endPosition?: Pt };
     const start = line.startPosition || { x: 0, y: 0 };
     const end = line.endPosition || { x: 0, y: 0 };
@@ -383,7 +403,7 @@ function analyzeRoutePolyline(
   points: Pt[],
   segmentKms: number[],
   baseTerrain: TerrainLevel,
-  pace: TravelPace,
+  pace: TravelPace | number,
   zones: TerrainZone[]
 ): RouteAnalysis {
   const terrainKm = { normal: 0, difficult: 0, veryDifficult: 0 };
@@ -451,7 +471,9 @@ function analyzeRoutePolyline(
     }
   }
 
-  const paceKm = PACE_KM[pace];
+  const paceKm = typeof pace === "number" && Number.isFinite(pace) && pace > 0
+    ? pace
+    : (PACE_KM[String(pace)] || 24);
   const weightedDays = (terrainKm.normal / (paceKm * 1)) + (terrainKm.difficult / (paceKm * (2 / 3))) + (terrainKm.veryDifficult / (paceKm * 0.5));
   const zoneResult: Array<{ id: string; name: string; level: ZoneLevel; km: number }> = [];
   for (const [id, km] of zoneHits) {
@@ -471,7 +493,7 @@ function analyzeRoute(
   pace: TravelPace,
   zones: TerrainZone[]
 ): RouteAnalysis {
-  return analyzeRoutePolyline([start, end], [distanceKm], baseTerrain, pace, zones);
+  return analyzeRoutePolyline([start, end], [distanceKm], baseTerrain, typeof pace === "number" ? pace : (PACE_KM[String(pace)] || 24), zones);
 }
 
 function formatDurationDays(days: number, hoursPerDay: number): string {
@@ -511,6 +533,7 @@ function buildRisks(params: {
   distanceKm: number;
   terrainKm: { normal: number; difficult: number; veryDifficult: number };
   pace: TravelPace;
+  paceKm?: number;
   baseTerrain: TerrainLevel;
   config: CalendarConfig;
   date: CampaignDate;
@@ -537,10 +560,10 @@ function buildRisks(params: {
       severity: "warn"
     });
   }
-  if (params.pace === "forced") {
+  if (params.pace === "forced" || (params.paceKm || 0) >= 32) {
     factors.push({
       title: "Passo forçado",
-      detail: "Ritmo de até 32 km/dia: após cada trecho prolongado, os viajantes fazem testes para evitar fadiga; Eixos, campos de batalha e clima extremo aumentam a dificuldade.",
+      detail: "Ritmo de 32 km/dia ou mais: após cada trecho prolongado, os viajantes fazem testes para evitar fadiga; Eixos, campos de batalha e clima extremo aumentam a dificuldade.",
       severity: "warn"
     });
   }
@@ -634,15 +657,24 @@ let recomputeTimer: number | null = null;
 let previewTimer: number | null = null;
 let previewLineReady = false;
 let previewLabelReady = false;
+let previewUnderlayReady = false;
 let previewLineIdCache = "";
 let previewLabelIdCache = "";
 let previewOwnerId = "";
 let lastTerrainPresence = false;
+let previewRaf: number | null = null;
+interface GridInfo { ok: boolean; metersPerUnit: number; label: string; error: string; }
+let gridCache: { info: GridInfo; at: number } | null = null;
+let zonesCache: { items: Item[]; at: number } | null = null;
 
 function previewLineId(): string {
   if (!previewOwnerId) previewOwnerId = OBR.player.id || "player";
   previewLineIdCache = `${EXT_ID}/ruler-line-${previewOwnerId}`;
   return previewLineIdCache;
+}
+function previewUnderlayId(): string {
+  if (!previewOwnerId) previewOwnerId = OBR.player.id || "player";
+  return `${EXT_ID}/ruler-underlay-${previewOwnerId}`;
 }
 function previewLabelId(): string {
   if (!previewOwnerId) previewOwnerId = OBR.player.id || "player";
@@ -650,7 +682,9 @@ function previewLabelId(): string {
   return previewLabelIdCache;
 }
 
-async function readGridInfo(): Promise<{ ok: boolean; metersPerUnit: number; label: string; error: string }> {
+async function readGridInfo(useCache = false): Promise<GridInfo> {
+  if (useCache && gridCache && Date.now() - gridCache.at < 900) return gridCache.info;
+  let info: GridInfo;
   try {
     const scale = await OBR.scene.grid.getScale();
     const multiplier = Number(scale?.parsed?.multiplier) || 0;
@@ -659,23 +693,26 @@ async function readGridInfo(): Promise<{ ok: boolean; metersPerUnit: number; lab
     const factor = UNIT_FACTORS[unit];
     const rawLabel = String(scale?.raw || `${multiplier || "?"} ${unitRaw}`.trim());
     if (!multiplier || factor === undefined) {
-      return {
+      info = {
         ok: false,
         metersPerUnit: 0,
         label: rawLabel,
         error: `A escala da grade (${rawLabel || "não definida"}) não pôde ser convertida em km. Ajuste a escala da cena para metros ou pés (ex.: 1,5 m ou 5 pés).`
       };
+    } else {
+      const metersPerUnit = multiplier * factor;
+      info = {
+        ok: true,
+        metersPerUnit,
+        label: `${rawLabel} → 1 unidade da grade = ${metersPerUnit.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} m`,
+        error: ""
+      };
     }
-    const metersPerUnit = multiplier * factor;
-    return {
-      ok: true,
-      metersPerUnit,
-      label: `${rawLabel} → 1 unidade da grade = ${metersPerUnit.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} m`,
-      error: ""
-    };
   } catch {
-    return { ok: false, metersPerUnit: 0, label: "—", error: "Não foi possível ler a escala da grade da cena." };
+    info = { ok: false, metersPerUnit: 0, label: "—", error: "Não foi possível ler a escala da grade da cena." };
   }
+  gridCache = { info, at: Date.now() };
+  return info;
 }
 
 function buildTripPayload(trip: TripLike | null, distanceKm: number): RulerPayload["trip"] {
@@ -710,40 +747,46 @@ async function computeRulerPayload(): Promise<RulerPayload> {
   try { meta = await OBR.room.getMetadata(); } catch { meta = {}; }
   const settings = normalizeSettings(meta[SETTINGS_KEY]);
   rulerSettings = settings;
+  const customPaces = normalizeCustomPaces(meta[PACES_KEY]);
+  const availablePaces = allPaceOptions(customPaces);
   const travelRaw = meta[TRAVEL_KEY] as { trips?: TripLike[] } | undefined;
   const trips = Array.isArray(travelRaw?.trips) ? travelRaw!.trips! : [];
   const activeTrip = trips.find(trip => trip && trip.status !== "completed" && Number(trip.totalKm) > 0 && Number(trip.coveredKm) < Number(trip.totalKm)) || null;
 
-  let pace: TravelPace = settings.pace;
+  let paceId: string = normalizePaceId(settings.pace, customPaces);
   let baseTerrain: TerrainLevel = settings.terrain;
   let paceSource = "Ritmo do grupo definido pelo Mestre";
   if (activeTrip) {
-    const tripPace: TravelPace = activeTrip.pace === "slow" || activeTrip.pace === "forced" ? activeTrip.pace : "normal";
+    const tripPace = normalizePaceId(activeTrip.pace, customPaces);
     const tripTerrain: TerrainLevel = activeTrip.terrain === "difficult" || activeTrip.terrain === "very-difficult" ? activeTrip.terrain : "normal";
     if (settings.followTrip) {
-      pace = tripPace;
+      paceId = tripPace;
       baseTerrain = tripTerrain;
       paceSource = "Ritmo e terreno da expedição ativa";
     } else {
       paceSource = "Ritmo escolhido pelo Mestre (ignorando a expedição ativa)";
     }
   }
+  const paceOption = findPace(paceId, customPaces);
+  const paceKm = paceOption.kmPerDay;
+  const measuringNow = rulerMeasure?.measuring === true;
 
-  const grid = await readGridInfo();
+  const grid = await readGridInfo(measuringNow);
   const base: RulerPayload = {
     active: rulerActive,
-    measuring: rulerMeasure?.measuring === true,
+    measuring: measuringNow,
     hasMeasurement: false,
     distanceKm: 0,
     gridLabel: grid.label,
     gridError: grid.error,
-    settings,
+    settings: { ...settings, pace: paceId },
+    paces: availablePaces,
     isGM,
     startDateFull: startFormatted.full,
     startDateShort: `${startFormatted.date} · ${startFormatted.yearLabel} · ${startFormatted.time}`,
-    pace,
-    paceKmDay: PACE_KM[pace] * TERRAIN_FACTOR[baseTerrain],
-    paceLabel: PACE_LABEL[pace],
+    pace: paceId,
+    paceKmDay: paceKm * TERRAIN_FACTOR[baseTerrain],
+    paceLabel: paceOption.name,
     terrain: baseTerrain,
     terrainLabel: TERRAIN_LABEL[baseTerrain],
     paceSource,
@@ -764,15 +807,19 @@ async function computeRulerPayload(): Promise<RulerPayload> {
 
   // Soma a distância de cada segmento pela grade da cena (respeita o tipo de
   // medição da cena: Chebyshev, Euclidiana etc.) para suportar rotas em zigzag.
+  // As consultas rodam em paralelo para manter a prévia fluida durante o arraste.
+  const segmentPairs: Array<[Pt, Pt]> = [];
+  for (let i = 1; i < measurePoints.length; i++) segmentPairs.push([measurePoints[i - 1], measurePoints[i]]);
+  const gridDistances = await Promise.all(segmentPairs.map(async ([a, b]) => {
+    try {
+      return Number(await OBR.scene.grid.getDistance(a, b)) || 0;
+    } catch {
+      return 0;
+    }
+  }));
   const segmentKms: number[] = [];
   let distanceKm = 0;
-  for (let i = 1; i < measurePoints.length; i++) {
-    let gridDistance = 0;
-    try {
-      gridDistance = Number(await OBR.scene.grid.getDistance(measurePoints[i - 1], measurePoints[i])) || 0;
-    } catch {
-      gridDistance = 0;
-    }
+  for (const gridDistance of gridDistances) {
     const segmentKm = Math.max(0, gridDistance * grid.metersPerUnit) / 1000;
     segmentKms.push(segmentKm);
     distanceKm += segmentKm;
@@ -783,14 +830,17 @@ async function computeRulerPayload(): Promise<RulerPayload> {
 
   let zoneItems: Item[] = [];
   try {
-    if (await OBR.scene.isReady()) {
+    if (measuringNow && zonesCache && Date.now() - zonesCache.at < 350) {
+      zoneItems = zonesCache.items;
+    } else if (await OBR.scene.isReady()) {
       zoneItems = await OBR.scene.items.getItems(item => Boolean(item.metadata?.[TERRAIN_KEY]));
+      zonesCache = { items: zoneItems, at: Date.now() };
     }
   } catch {
     zoneItems = [];
   }
   const zones = buildTerrainZones(zoneItems);
-  const analysis = analyzeRoutePolyline(measurePoints, segmentKms, baseTerrain, pace, zones);
+  const analysis = analyzeRoutePolyline(measurePoints, segmentKms, baseTerrain, paceKm, zones);
   const days = analysis.weightedDays;
   const arrival = shiftCalendarDate(config, date, days * config.hoursPerDay * 60);
   const arrivalFormatted = formatDate(config, arrival);
@@ -800,7 +850,8 @@ async function computeRulerPayload(): Promise<RulerPayload> {
     days,
     distanceKm,
     terrainKm: analysis.terrainKm,
-    pace,
+    pace: paceId,
+    paceKm,
     baseTerrain,
     config,
     date
@@ -811,7 +862,7 @@ async function computeRulerPayload(): Promise<RulerPayload> {
     hasMeasurement: true,
     pointCount: measurePoints.length,
     distanceKm,
-    paceKmDay: PACE_KM[pace] * TERRAIN_FACTOR[baseTerrain],
+    paceKmDay: paceKm * TERRAIN_FACTOR[baseTerrain],
     days,
     durationLabel: formatDurationDays(days, config.hoursPerDay),
     arrivalLabel: arrivalFormatted.full,
@@ -896,8 +947,11 @@ function activeMeasurePoints(): Pt[] {
 async function removeRulerPreview(): Promise<void> {
   previewLineReady = false;
   previewLabelReady = false;
-  const ids = [previewLineId(), previewLabelId(), ...previewDotIds];
+  previewUnderlayReady = false;
+  const ids = [previewUnderlayId(), previewLineId(), previewLabelId(), ...previewDotIds];
   previewDotIds = [];
+  if (previewTimer !== null) { window.clearTimeout(previewTimer); previewTimer = null; }
+  if (previewRaf !== null) { window.cancelAnimationFrame(previewRaf); previewRaf = null; }
   try {
     if (await OBR.scene.isReady()) {
       await OBR.scene.items.deleteItems(ids);
@@ -905,6 +959,26 @@ async function removeRulerPreview(): Promise<void> {
   } catch {
     /* ignora */
   }
+}
+
+function buildPreviewCurve(id: string, name: string, points: Pt[], marker: Record<string, unknown>, underlay: boolean): Item {
+  return buildCurve()
+    .id(id)
+    .name(name)
+    .layer("RULER")
+    .position({ x: 0, y: 0 })
+    .points(points)
+    .tension(0)
+    .closed(false)
+    .strokeColor(underlay ? "#140b05" : "#ffc45c")
+    .strokeOpacity(underlay ? 0.72 : 1)
+    .strokeWidth(underlay ? 12 : 6)
+    .strokeDash(underlay ? [] : [24, 13])
+    .fillOpacity(0)
+    .locked(true)
+    .disableHit(true)
+    .metadata(marker)
+    .build();
 }
 
 async function syncRulerPreview(): Promise<void> {
@@ -918,7 +992,7 @@ async function syncRulerPreview(): Promise<void> {
     const all = activeMeasurePoints();
     const lastPoint = all[all.length - 1];
     const prevPoint = all.length > 1 ? all[all.length - 2] : lastPoint;
-    const anchor = { x: (prevPoint.x + lastPoint.x) / 2, y: (prevPoint.y + lastPoint.y) / 2 - 26 };
+    const anchor = { x: (prevPoint.x + lastPoint.x) / 2, y: (prevPoint.y + lastPoint.y) / 2 - 34 };
     const payload = lastRulerPayload;
     let text = "…";
     if (payload?.hasMeasurement && payload.distanceKm > 0.00001) {
@@ -927,85 +1001,64 @@ async function syncRulerPreview(): Promise<void> {
       text = "Configurar escala da grade";
     }
     const lineId = previewLineId();
+    const underlayId = previewUnderlayId();
     const labelId = previewLabelId();
     const marker = { [PREVIEW_KEY]: { owner: previewOwnerId || (previewOwnerId = OBR.player.id || "player"), updatedAt: Date.now() } };
     const curvePoints: Pt[] = all.length >= 2
       ? all.map(point => ({ x: point.x, y: point.y }))
       : [{ x: all[0].x, y: all[0].y }, { x: all[0].x, y: all[0].y }];
-    if (!previewLineReady) {
-      const line = buildCurve()
-        .id(lineId)
-        .name("Régua de Viagem — rota")
-        .layer("RULER")
-        .position({ x: 0, y: 0 })
-        .points(curvePoints)
-        .tension(0)
-        .closed(false)
-        .strokeColor("#f0b45a")
-        .strokeOpacity(0.95)
-        .strokeWidth(4)
-        .strokeDash([18, 12])
-        .fillOpacity(0)
-        .locked(true)
-        .disableHit(true)
-        .metadata(marker)
-        .build();
-      try {
-        await OBR.scene.items.deleteItems([lineId]);
-      } catch { /* item ainda não existe */ }
-      await OBR.scene.items.addItems([line]);
-      previewLineReady = true;
-    } else {
-      await OBR.scene.items.updateItems([lineId], (drafts) => {
-        for (const draft of drafts) {
-          const curveDraft = draft as unknown as { points?: Pt[] };
-          curveDraft.points = curvePoints;
-        }
-      });
+
+    // Cria os itens visuais uma única vez; a partir daí tudo é atualizado em
+    // um único lote (updateItems) por frame, evitando atraso e piscadas.
+    const toCreate: Item[] = [];
+    if (!previewUnderlayReady) {
+      toCreate.push(buildPreviewCurve(underlayId, "Régua de Viagem — contorno", curvePoints, marker, true));
+      previewUnderlayReady = true;
     }
+    if (!previewLineReady) {
+      toCreate.push(buildPreviewCurve(lineId, "Régua de Viagem — rota", curvePoints, marker, false));
+      previewLineReady = true;
+    }
+    if (toCreate.length) {
+      try { await OBR.scene.items.deleteItems(toCreate.map(item => item.id)); } catch { /* ainda não existe */ }
+      await OBR.scene.items.addItems(toCreate);
+    }
+
     // Pontos de controle (clicáveis no modo multipontos)
     const neededDotIds = committed.map((_, index) => dotId(index));
-    if (previewDotIds.length !== neededDotIds.length) {
+    if (previewDotIds.length > neededDotIds.length) {
       const obsolete = previewDotIds.slice(neededDotIds.length);
-      if (obsolete.length) {
-        try { await OBR.scene.items.deleteItems(obsolete); } catch { /* ignora */ }
-      }
+      try { await OBR.scene.items.deleteItems(obsolete); } catch { /* ignora */ }
+      previewDotIds = previewDotIds.slice(0, neededDotIds.length);
+    }
+    if (previewDotIds.length < neededDotIds.length) {
       const missingIds = neededDotIds.slice(previewDotIds.length);
-      if (missingIds.length) {
-        const missing = missingIds.map((id, offset) => {
-          const index = previewDotIds.length + offset;
-          return buildShape()
-            .id(id)
-            .name("Régua de Viagem — ponto")
-            .layer("RULER")
-            .shapeType("CIRCLE")
-            .width(12)
-            .height(12)
-            .position({ x: committed[index].x, y: committed[index].y })
-            .fillColor("#ffe1ab")
-            .fillOpacity(1)
-            .strokeColor("#1b120c")
-            .strokeOpacity(1)
-            .strokeWidth(2)
-            .locked(true)
-            .disableHit(true)
-            .metadata(marker)
-            .build();
-        });
-        try { await OBR.scene.items.deleteItems(missingIds); } catch { /* ignora */ }
-        await OBR.scene.items.addItems(missing);
-      }
-      previewDotIds = neededDotIds;
-    }
-    if (previewDotIds.length) {
-      const ids = previewDotIds.slice();
-      await OBR.scene.items.updateItems(ids, (drafts) => {
-        for (const draft of drafts) {
-          const index = ids.indexOf(draft.id);
-          if (index >= 0 && committed[index]) draft.position = { x: committed[index].x, y: committed[index].y };
-        }
+      const missing = missingIds.map((id, offset) => {
+        const index = previewDotIds.length + offset;
+        const pt = committed[index] || committed[committed.length - 1];
+        return buildShape()
+          .id(id)
+          .name("Régua de Viagem — ponto")
+          .layer("RULER")
+          .shapeType("CIRCLE")
+          .width(18)
+          .height(18)
+          .position({ x: pt.x, y: pt.y })
+          .fillColor("#fff3db")
+          .fillOpacity(1)
+          .strokeColor("#2a1606")
+          .strokeOpacity(1)
+          .strokeWidth(3)
+          .locked(true)
+          .disableHit(true)
+          .metadata(marker)
+          .build();
       });
+      try { await OBR.scene.items.deleteItems(missing.map(item => item.id)); } catch { /* ignora */ }
+      await OBR.scene.items.addItems(missing);
+      previewDotIds = neededDotIds.slice();
     }
+
     if (!previewLabelReady) {
       const label = buildLabel()
         .id(labelId)
@@ -1014,48 +1067,72 @@ async function syncRulerPreview(): Promise<void> {
         .position(anchor)
         .plainText(text)
         .fontFamily("Inter")
-        .fontSize(22)
-        .fontWeight(700)
-        .fillColor("#ffe1ab")
-        .backgroundColor("#1b120c")
-        .backgroundOpacity(0.92)
-        .cornerRadius(8)
-        .padding(8)
+        .fontSize(26)
+        .fontWeight(800)
+        .fillColor("#ffe6b0")
+        .backgroundColor("#120a05")
+        .backgroundOpacity(0.96)
+        .cornerRadius(10)
+        .padding(11)
         .pointerDirection("DOWN")
-        .pointerWidth(10)
-        .pointerHeight(10)
+        .pointerWidth(12)
+        .pointerHeight(12)
         .locked(true)
         .disableHit(true)
         .metadata(marker)
         .build();
-      try {
-        await OBR.scene.items.deleteItems([labelId]);
-      } catch { /* item ainda não existe */ }
+      try { await OBR.scene.items.deleteItems([labelId]); } catch { /* ainda não existe */ }
       await OBR.scene.items.addItems([label]);
       previewLabelReady = true;
-    } else {
-      await OBR.scene.items.updateItems([labelId], (drafts) => {
-        for (const draft of drafts) {
+    }
+
+    const dotPositions = new Map<string, Pt>();
+    previewDotIds.forEach((id, index) => {
+      const pt = committed[index];
+      if (pt) dotPositions.set(id, { x: pt.x, y: pt.y });
+    });
+    const batchIds = [underlayId, lineId, labelId, ...previewDotIds];
+    await OBR.scene.items.updateItems(batchIds, (drafts) => {
+      for (const draft of drafts) {
+        if (draft.id === underlayId || draft.id === lineId) {
+          (draft as unknown as { points?: Pt[] }).points = curvePoints.map(point => ({ x: point.x, y: point.y }));
+        } else if (draft.id === labelId) {
           const labelDraft = draft as unknown as { position: Pt; text?: { plainText: string } };
           labelDraft.position = anchor;
           if (labelDraft.text) labelDraft.text.plainText = text;
+        } else {
+          const pt = dotPositions.get(draft.id);
+          if (pt) draft.position = pt;
         }
-      });
-    }
+      }
+    });
   } catch (error) {
     previewLineReady = false;
     previewLabelReady = false;
+    previewUnderlayReady = false;
     previewDotIds = [];
     console.error("[Cicatrizes] Não foi possível desenhar a prévia da régua:", error);
   }
 }
 
 function schedulePreviewSync(immediate = false): void {
-  if (previewTimer !== null) window.clearTimeout(previewTimer);
+  if (previewRaf !== null) return;
+  if (previewTimer !== null) {
+    if (!immediate) return;
+    window.clearTimeout(previewTimer);
+    previewTimer = null;
+  }
+  if (immediate) {
+    previewRaf = window.requestAnimationFrame(() => {
+      previewRaf = null;
+      void syncRulerPreview();
+    });
+    return;
+  }
   previewTimer = window.setTimeout(() => {
     previewTimer = null;
     void syncRulerPreview();
-  }, immediate ? 20 : 60);
+  }, 16);
 }
 
 /* ---------------------------------------------------------
@@ -1197,7 +1274,7 @@ async function registerRulerTool(): Promise<void> {
       if (!rulerMeasure?.measuring || draggingMeasure) return;
       pointerWorld = { x: event.pointerPosition.x, y: event.pointerPosition.y };
       schedulePreviewSync(false);
-      scheduleRulerRecompute(70);
+      scheduleRulerRecompute(36);
     },
     onToolDragStart: async (_context, event) => {
       rulerActive = true;
@@ -1210,7 +1287,7 @@ async function registerRulerTool(): Promise<void> {
       if (!rulerMeasure?.measuring) return;
       pointerWorld = { x: event.pointerPosition.x, y: event.pointerPosition.y };
       schedulePreviewSync(false);
-      scheduleRulerRecompute(70);
+      scheduleRulerRecompute(36);
     },
     onToolDragEnd: async (_context, event) => {
       if (!rulerMeasure?.measuring) { draggingMeasure = false; return; }
@@ -1309,45 +1386,59 @@ async function applyTerrainAction(item: Item, action: TerrainAction): Promise<vo
 
 async function registerTerrainContextMenus(): Promise<void> {
   const iconUrl = new URL("./icon.svg", window.location.href).href;
-  const shapeTypes = [
-    { key: "type", value: "PATH" },
-    { key: "type", value: "SHAPE" },
-    { key: "type", value: "CURVE" }
-  ];
-  const base = { roles: ["GM" as const], max: 1, some: shapeTypes };
-  const level = (value: string) => ({ key: ["metadata", TERRAIN_KEY, "level"], value });
-  const unmarked = { key: ["metadata", TERRAIN_KEY], value: undefined };
-
-  const register = async (
-    id: string,
-    icons: Array<{ icon: string; label: string; filter: Record<string, unknown> }>,
-    action: TerrainAction
-  ) => {
-    await OBR.contextMenu.create({
-      id: `${EXT_ID}/${id}`,
-      icons: icons as Parameters<typeof OBR.contextMenu.create>[0]["icons"],
-      onClick: (context) => {
-        const item = context.items[0];
-        if (!item) return;
-        void applyTerrainAction(item, action);
+  const shapeTypes = ["CURVE", "SHAPE", "PATH", "LINE", "WALL"];
+  const levelPath = ["metadata", TERRAIN_KEY, "level"];
+  // Cada forma recebe menus próprios com filtros simples (um único `every` com
+  // tipo + nível). Evita `some`/`value: undefined`, que em algumas versões do
+  // Owlbear impedem o botão de aparecer no menu de contexto.
+  for (const type of shapeTypes) {
+    const slug = type.toLowerCase();
+    const typeFilter = { key: "type", value: type };
+    const notLevel = (value: string) => ({ key: levelPath, value, operator: "!=" });
+    const isLevel = (value: string) => ({ key: levelPath, value });
+    const base = { roles: ["GM" as const], max: 1 };
+    const menus: Array<{ suffix: string; icons: Array<{ icon: string; label: string; filter: Record<string, unknown> }>; action: TerrainAction }> = [
+      {
+        suffix: "terrain-set-difficult",
+        action: "difficult",
+        icons: [
+          { icon: iconUrl, label: "Terreno difícil (×2/3)", filter: { ...base, every: [typeFilter, isLevel("difficult")] } },
+          { icon: iconUrl, label: "Terreno difícil (×2/3)", filter: { ...base, every: [typeFilter, notLevel("difficult")] } }
+        ]
+      },
+      {
+        suffix: "terrain-set-very-difficult",
+        action: "very-difficult",
+        icons: [
+          { icon: iconUrl, label: "Terreno muito difícil (×1/2)", filter: { ...base, every: [typeFilter, isLevel("very-difficult")] } },
+          { icon: iconUrl, label: "Terreno muito difícil (×1/2)", filter: { ...base, every: [typeFilter, notLevel("very-difficult")] } }
+        ]
+      },
+      {
+        suffix: "terrain-remove",
+        action: "remove",
+        icons: [
+          { icon: iconUrl, label: "Remover terreno difícil", filter: { ...base, every: [typeFilter, isLevel("difficult")] } },
+          { icon: iconUrl, label: "Remover terreno difícil", filter: { ...base, every: [typeFilter, isLevel("very-difficult")] } }
+        ]
       }
-    });
-  };
-
-  await register("terrain-set-difficult", [
-    { icon: iconUrl, label: "Terreno difícil (×2/3)", filter: { ...base, every: [unmarked] } },
-    { icon: iconUrl, label: "Terreno difícil (×2/3)", filter: { ...base, every: [level("very-difficult")] } }
-  ], "difficult");
-
-  await register("terrain-set-very-difficult", [
-    { icon: iconUrl, label: "Terreno muito difícil (×1/2)", filter: { ...base, every: [unmarked] } },
-    { icon: iconUrl, label: "Terreno muito difícil (×1/2)", filter: { ...base, every: [level("difficult")] } }
-  ], "very-difficult");
-
-  await register("terrain-remove", [
-    { icon: iconUrl, label: "Remover terreno difícil", filter: { ...base, every: [level("difficult")] } },
-    { icon: iconUrl, label: "Remover terreno difícil", filter: { ...base, every: [level("very-difficult")] } }
-  ], "remove");
+    ];
+    for (const menu of menus) {
+      try {
+        await OBR.contextMenu.create({
+          id: `${EXT_ID}/${menu.suffix}-${slug}`,
+          icons: menu.icons as Parameters<typeof OBR.contextMenu.create>[0]["icons"],
+          onClick: (context) => {
+            const item = context.items[0];
+            if (!item) return;
+            void applyTerrainAction(item, menu.action);
+          }
+        });
+      } catch (error) {
+        console.error(`[Cicatrizes] Não foi possível registrar o menu de terreno (${menu.suffix}-${slug}):`, error);
+      }
+    }
+  }
 }
 
 async function cleanupStaleRulerPreview(): Promise<void> {
@@ -1387,9 +1478,11 @@ export function initTravelRuler(options: { register?: boolean } = {}): void {
         if (lastRulerPayload || rulerMeasure || rulerPopoverWanted) scheduleRulerRecompute(90);
       });
       OBR.scene.items.onChange((items) => {
+        if (rulerMeasure && !rulerMeasure.measuring) zonesCache = null;
         const hasTerrain = items.some(item => Boolean(item.metadata?.[TERRAIN_KEY]));
         if (hasTerrain !== lastTerrainPresence) {
           lastTerrainPresence = hasTerrain;
+          zonesCache = null;
           if (rulerMeasure) scheduleRulerRecompute(120);
         }
         if (rulerMeasure && previewLineReady) {
@@ -1438,6 +1531,119 @@ let panelPayload: RulerPayload | null = null;
 let panelRole: "GM" | "PLAYER" = "PLAYER";
 let panelLocalSettings: RulerSettings | null = null;
 let panelRiskRoll: { signature: string; results: RiskRollResult[] } | null = null;
+let panelCustomPaces: CustomPace[] = [];
+let editingPaceId: string | null = null;
+
+function paceOptionsMarkup(paces: PaceOption[], selected: string): string {
+  const selectedId = paces.some(option => option.id === selected) ? selected : "normal";
+  const groups = PACE_CATEGORY_ORDER.map(category => {
+    const list = paces.filter(option => option.category === category);
+    if (!list.length) return "";
+    return `<optgroup label="${panelEsc(PACE_CATEGORY_LABEL[category])}">${list.map(option =>
+      `<option value="${panelEsc(option.id)}" ${option.id === selectedId ? "selected" : ""}>${panelEsc(option.name)} — ${panelEsc(fmtKm(option.kmPerDay))} km/dia</option>`
+    ).join("")}</optgroup>`;
+  }).join("");
+  return groups;
+}
+
+function renderPanelPaces(): void {
+  const list = byIdPanel("ruler-pace-list");
+  if (!list) return;
+  list.innerHTML = panelCustomPaces.length
+    ? panelCustomPaces.map(entry => `<div class="ruler-pace-row" data-pace-row="${panelEsc(entry.id)}">
+        <div><strong>${panelEsc(entry.name)}</strong><small>${panelEsc(PACE_CATEGORY_LABEL[entry.category])} · ${panelEsc(fmtKm(entry.kmPerDay))} km/dia${entry.description ? ` · ${panelEsc(entry.description)}` : ""}</small></div>
+        <button type="button" class="ruler-mini-btn" data-pace-edit="${panelEsc(entry.id)}">Editar</button>
+        <button type="button" class="ruler-mini-btn is-danger" data-pace-delete="${panelEsc(entry.id)}">Excluir</button>
+      </div>`).join("")
+    : `<p class="ruler-hint">Nenhum ritmo personalizado cadastrado. Use o formulário acima para criar ritmos de veículos ou condições especiais.</p>`;
+  list.querySelectorAll<HTMLButtonElement>("[data-pace-edit]").forEach(button => button.addEventListener("click", () => {
+    const entry = panelCustomPaces.find(item => item.id === button.dataset.paceEdit);
+    if (!entry) return;
+    editingPaceId = entry.id;
+    const name = byIdPanel<HTMLInputElement>("ruler-pace-name");
+    const category = byIdPanel<HTMLSelectElement>("ruler-pace-category");
+    const km = byIdPanel<HTMLInputElement>("ruler-pace-km");
+    const desc = byIdPanel<HTMLInputElement>("ruler-pace-desc");
+    const save = byIdPanel<HTMLButtonElement>("ruler-pace-save");
+    const cancel = byIdPanel<HTMLButtonElement>("ruler-pace-cancel");
+    if (name) name.value = entry.name;
+    if (category) category.value = entry.category;
+    if (km) km.value = String(entry.kmPerDay);
+    if (desc) desc.value = entry.description;
+    if (save) save.textContent = "Salvar alterações";
+    if (cancel) cancel.hidden = false;
+    name?.focus();
+  }));
+  list.querySelectorAll<HTMLButtonElement>("[data-pace-delete]").forEach(button => button.addEventListener("click", () => {
+    void deletePanelPace(button.dataset.paceDelete || "");
+  }));
+}
+
+function resetPanelPaceForm(): void {
+  editingPaceId = null;
+  const name = byIdPanel<HTMLInputElement>("ruler-pace-name");
+  const category = byIdPanel<HTMLSelectElement>("ruler-pace-category");
+  const km = byIdPanel<HTMLInputElement>("ruler-pace-km");
+  const desc = byIdPanel<HTMLInputElement>("ruler-pace-desc");
+  const save = byIdPanel<HTMLButtonElement>("ruler-pace-save");
+  const cancel = byIdPanel<HTMLButtonElement>("ruler-pace-cancel");
+  if (name) name.value = "";
+  if (category) category.value = "vehicle";
+  if (km) km.value = "24";
+  if (desc) desc.value = "";
+  if (save) save.textContent = "＋ Adicionar ritmo";
+  if (cancel) cancel.hidden = true;
+}
+
+async function savePanelPace(): Promise<void> {
+  if (panelRole !== "GM") return;
+  const status = byIdPanel("ruler-pace-status");
+  const name = (byIdPanel<HTMLInputElement>("ruler-pace-name")?.value || "").trim();
+  const categoryRaw = byIdPanel<HTMLSelectElement>("ruler-pace-category")?.value || "vehicle";
+  const category: PaceCategory = categoryRaw === "vehicle" || categoryRaw === "condition" || categoryRaw === "general" ? categoryRaw : "condition";
+  const km = Number(byIdPanel<HTMLInputElement>("ruler-pace-km")?.value || 0);
+  const description = (byIdPanel<HTMLInputElement>("ruler-pace-desc")?.value || "").trim();
+  if (!name) { if (status) status.textContent = "Informe o nome do ritmo."; return; }
+  if (!Number.isFinite(km) || km <= 0) { if (status) status.textContent = "Informe uma distância diária maior que zero (km/dia)."; return; }
+  const next = upsertCustomPace(panelCustomPaces, { id: editingPaceId || undefined, name, kmPerDay: km, category, description });
+  const stored = customPacesForStorage(next);
+  try {
+    if (status) status.textContent = "Salvando ritmo…";
+    await OBR.room.setMetadata({ [PACES_KEY]: stored });
+    const verify = await OBR.room.getMetadata();
+    const saved = normalizeCustomPaces(verify[PACES_KEY]);
+    if (!saved.some(entry => entry.name.toLocaleLowerCase("pt-BR") === name.toLocaleLowerCase("pt-BR") && Math.abs(entry.kmPerDay - Math.round(km * 10) / 10) < 0.001)) {
+      throw new Error("A sala não confirmou o ritmo personalizado.");
+    }
+    panelCustomPaces = saved;
+    resetPanelPaceForm();
+    renderPanel();
+    sendPanelCommand("refresh");
+    if (status) status.textContent = `Ritmo "${name}" salvo (${fmtKm(km)} km/dia).`;
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao salvar ritmo personalizado:", error);
+    if (status) status.textContent = "Não foi possível salvar o ritmo. Verifique se você é o Mestre.";
+  }
+}
+
+async function deletePanelPace(id: string): Promise<void> {
+  if (panelRole !== "GM" || !id) return;
+  const status = byIdPanel("ruler-pace-status");
+  const next = panelCustomPaces.filter(entry => entry.id !== id);
+  try {
+    await OBR.room.setMetadata({ [PACES_KEY]: customPacesForStorage(next) });
+    panelCustomPaces = next;
+    if (editingPaceId === id) resetPanelPaceForm();
+    const currentSettings = normalizeSettings((await OBR.room.getMetadata())[SETTINGS_KEY]);
+    if (currentSettings.pace === id) await savePanelSettings({ pace: "normal" });
+    renderPanel();
+    sendPanelCommand("refresh");
+    if (status) status.textContent = "Ritmo personalizado removido.";
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao remover ritmo personalizado:", error);
+    if (status) status.textContent = "Não foi possível remover o ritmo.";
+  }
+}
 
 function panelEffectiveSettings(): RulerSettings | null {
   if (!panelPayload) return panelLocalSettings;
@@ -1520,6 +1726,8 @@ function renderPanel(): void {
     arrivalEl.textContent = payload?.hasMeasurement ? payload.arrivalShort : "—";
     arrivalEl.title = payload?.hasMeasurement ? payload.arrivalLabel : "";
   }
+  const playerPaceHint = byIdPanel("ruler-player-pace-hint");
+  if (playerPaceHint) playerPaceHint.hidden = isGM;
   const paceLine = byIdPanel("ruler-pace-line");
   if (paceLine) {
     paceLine.innerHTML = payload
@@ -1628,7 +1836,15 @@ function renderPanel(): void {
     const followInput = byIdPanel<HTMLInputElement>("ruler-set-followtrip");
     if (risksInput && document.activeElement !== risksInput) risksInput.checked = settings.risksEnabled;
     if (chanceInput && document.activeElement !== chanceInput) chanceInput.value = String(settings.riskChance);
-    if (paceInput && document.activeElement !== paceInput) paceInput.value = settings.pace;
+    if (paceInput) {
+      const available = allPaceOptions(panelCustomPaces);
+      const signature = JSON.stringify(available.map(option => [option.id, option.name, option.kmPerDay, option.category])) + "|" + (payload?.pace || settings.pace);
+      if (paceInput.dataset.paceSignature !== signature) {
+        paceInput.innerHTML = paceOptionsMarkup(available, payload?.pace || settings.pace);
+        paceInput.dataset.paceSignature = signature;
+      }
+      if (document.activeElement !== paceInput) paceInput.value = payload?.pace || settings.pace;
+    }
     if (terrainInput && document.activeElement !== terrainInput) terrainInput.value = settings.terrain;
     if (followInput && document.activeElement !== followInput) followInput.checked = settings.followTrip;
     const followingTrip = settings.followTrip && Boolean(payload?.trip);
@@ -1640,6 +1856,7 @@ function renderPanel(): void {
         ? "Ritmo e terreno seguem a expedição ativa; desative a opção abaixo para escolher manualmente."
         : "As opções são salvas para toda a sala.";
     }
+    renderPanelPaces();
   }
 
   const activateBtn = byIdPanel<HTMLButtonElement>("ruler-activate");
@@ -1702,6 +1919,9 @@ export function initRulerWindow(): void {
       const payload = event.data as RulerPayload | null;
       if (!payload || typeof payload !== "object" || typeof payload.updatedAt !== "number") return;
       panelPayload = payload;
+      if (Array.isArray(payload.paces)) {
+        panelCustomPaces = normalizeCustomPaces(payload.paces.filter(option => !option.builtin).map(option => ({ id: option.id, name: option.name, kmPerDay: option.kmPerDay, category: option.category, description: option.description })));
+      }
       if (panelLocalSettings && payload.settings.updatedAt >= panelLocalSettings.updatedAt) panelLocalSettings = null;
       if (panelRiskRoll && panelRiskRoll.signature !== riskSignature(payload)) {
         panelRiskRoll = null;
@@ -1731,8 +1951,7 @@ export function initRulerWindow(): void {
     });
     byIdPanel<HTMLSelectElement>("ruler-set-pace")?.addEventListener("change", (event) => {
       const value = (event.target as HTMLSelectElement).value;
-      const pace: TravelPace = value === "slow" || value === "forced" ? value : "normal";
-      void savePanelSettings({ pace });
+      void savePanelSettings({ pace: normalizePaceId(value, panelCustomPaces) });
     });
     byIdPanel<HTMLSelectElement>("ruler-set-terrain")?.addEventListener("change", (event) => {
       const value = (event.target as HTMLSelectElement).value;
@@ -1742,10 +1961,17 @@ export function initRulerWindow(): void {
     byIdPanel<HTMLInputElement>("ruler-set-followtrip")?.addEventListener("change", (event) => {
       void savePanelSettings({ followTrip: (event.target as HTMLInputElement).checked });
     });
+    byIdPanel<HTMLButtonElement>("ruler-pace-save")?.addEventListener("click", () => void savePanelPace());
+    byIdPanel<HTMLButtonElement>("ruler-pace-cancel")?.addEventListener("click", () => {
+      resetPanelPaceForm();
+      const status = byIdPanel("ruler-pace-status");
+      if (status) status.textContent = "";
+    });
     // primeira pintura com o que já existe na sala
     try {
       const meta = await OBR.room.getMetadata();
       panelLocalSettings = normalizeSettings(meta[SETTINGS_KEY]);
+      panelCustomPaces = normalizeCustomPaces(meta[PACES_KEY]);
     } catch { /* ignora */ }
     renderPanel();
   });

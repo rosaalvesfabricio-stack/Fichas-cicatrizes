@@ -1,8 +1,23 @@
 import OBR from "@owlbear-rodeo/sdk";
+import {
+  PACES_KEY,
+  PACE_CATEGORY_LABEL,
+  PACE_CATEGORY_ORDER,
+  allPaceOptions,
+  customPacesForStorage,
+  findPace,
+  normalizeCustomPaces,
+  normalizePaceId,
+  upsertCustomPace,
+  type CustomPace,
+  type PaceCategory,
+  type PaceOption
+} from "./travel-paces";
 
 const EXT_ID = "com.rosaalvesfabricio.cicatrizes";
 const ROOM_TRAVEL_KEY = `${EXT_ID}/travel-state`;
 const ROOM_CALENDAR_KEY = `${EXT_ID}/calendar-state`;
+const RULER_COMMAND_CHANNEL = `${EXT_ID}/ruler-command`;
 const MENU_ID = `${EXT_ID}/mount-travel-menu`;
 const WINDOW_ID = `${EXT_ID}/travel-calendar-window`;
 
@@ -22,7 +37,7 @@ export type CalendarConfig = {
   festivals: CalendarFestival[];
 };
 export type CampaignDate = { year: number; month: number; day: number; hour: number; minute: number; dayIndex: number };
-type TravelPace = "slow" | "normal" | "forced";
+type TravelPace = string;
 type Terrain = "normal" | "difficult" | "very-difficult";
 type TripSegment = { id: string; date: string; hours: number; distanceKm: number; cost: number; note: string };
 type Trip = {
@@ -117,9 +132,13 @@ export const DEFAULT_CONFIG: CalendarConfig = {
 export const DEFAULT_DATE: CampaignDate = { year: 418, month: 0, day: 1, hour: 8, minute: 0, dayIndex: 0 };
 let cachedCalendar: { config: CalendarConfig; date: CampaignDate } | null = null;
 let cachedTravel: RoomTravelState = { trips: [] };
+let cachedPaces: CustomPace[] = [];
 let calendarGridView: { year: number; month: number } | null = null;
 let currentRole: "GM" | "PLAYER" = "PLAYER";
 let calendarWindowBound = false;
+let editingTravelPaceId: string | null = null;
+let currentWindowTokenId: string | null = null;
+let currentWindowTokenName = "";
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 const safeNumber = (value: unknown, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
@@ -373,9 +392,9 @@ function upcomingFestivals(config: CalendarConfig, date: CampaignDate, limit = 4
   });
   return unique.slice(0, limit);
 }
-function paceDistance(pace: TravelPace) { return pace === "slow" ? 16 : pace === "forced" ? 32 : 24; }
+function paceDistance(pace: TravelPace, paces: CustomPace[] = cachedPaces) { return findPace(pace, paces).kmPerDay; }
 function terrainFactor(terrain: Terrain) { return terrain === "difficult" ? 2 / 3 : terrain === "very-difficult" ? 1 / 2 : 1; }
-function tripDailyDistance(trip: Pick<Trip, "pace" | "terrain">) { return paceDistance(trip.pace) * terrainFactor(trip.terrain); }
+function tripDailyDistance(trip: Pick<Trip, "pace" | "terrain">, paces: CustomPace[] = cachedPaces) { return paceDistance(trip.pace, paces) * terrainFactor(trip.terrain); }
 function tripDailyCost(trip: Pick<Trip, "travelers" | "costPerTravelerDay" | "mountCostPerDay" | "otherCostPerDay">) {
   return Math.max(0, trip.travelers * trip.costPerTravelerDay + trip.mountCostPerDay + trip.otherCostPerDay);
 }
@@ -406,8 +425,9 @@ async function readRoom() {
     : { ...DEFAULT_DATE };
   const rawTravel = metadata[ROOM_TRAVEL_KEY] as any;
   cachedCalendar = { config, date };
+  cachedPaces = normalizeCustomPaces(metadata[PACES_KEY]);
   cachedTravel = rawTravel && Array.isArray(rawTravel.trips) ? rawTravel as RoomTravelState : { trips: [] };
-  return { config, date, travel: cachedTravel };
+  return { config, date, travel: cachedTravel, paces: cachedPaces };
 }
 async function saveCalendar(config: CalendarConfig, date: CampaignDate) {
   const safeDate = normalizeDate(date, config);
@@ -465,8 +485,8 @@ export function initTravelCalendar(options: { registerContextMenus?: boolean } =
           id: MENU_ID,
           icons: [
             {
-              icon, label: "Planejar viagem com esta montaria",
-              filter: { roles: ["GM"], every: [{ key: "layer", value: "MOUNT" }] }
+              icon, label: "Planejar viagem / calcular com esta montaria",
+              filter: { every: [{ key: "layer", value: "MOUNT" }] }
             }
           ],
           onClick: async context => {
@@ -761,6 +781,169 @@ function fillEditorDefaults(config: CalendarConfig) {
   renderMonthsEditor(config);
   syncEditorDateSelectsFromInputs();
 }
+function populateTripPaceSelect(selected?: string) {
+  const select = byId<HTMLSelectElement>("trip-pace");
+  if (!select) return;
+  const desired = normalizePaceId(selected ?? select.value, cachedPaces);
+  const options = allPaceOptions(cachedPaces);
+  select.innerHTML = PACE_CATEGORY_ORDER.map(category => {
+    const list = options.filter(option => option.category === category);
+    if (!list.length) return "";
+    return `<optgroup label="${escapeHtml(PACE_CATEGORY_LABEL[category])}">${list.map(option =>
+      `<option value="${escapeHtml(option.id)}" ${option.id === desired ? "selected" : ""}>${escapeHtml(option.name)} — ${escapeHtml(option.kmPerDay.toLocaleString("pt-BR"))} km/dia</option>`
+    ).join("")}</optgroup>`;
+  }).join("");
+  select.value = desired;
+}
+
+function renderTravelPaces() {
+  const list = byId("travel-pace-list");
+  if (!list) return;
+  list.innerHTML = cachedPaces.length
+    ? cachedPaces.map(entry => `<div class="travel-pace-row" data-travel-pace-row="${escapeHtml(entry.id)}">
+        <div><strong>${escapeHtml(entry.name)}</strong><small>${escapeHtml(PACE_CATEGORY_LABEL[entry.category])} · ${escapeHtml(entry.kmPerDay.toLocaleString("pt-BR"))} km/dia${entry.description ? ` · ${escapeHtml(entry.description)}` : ""}</small></div>
+        <button type="button" class="travel-mini-btn" data-travel-pace-edit="${escapeHtml(entry.id)}">Editar</button>
+        <button type="button" class="travel-mini-btn is-danger" data-travel-pace-delete="${escapeHtml(entry.id)}">Excluir</button>
+      </div>`).join("")
+    : `<p class="travel-muted">Nenhum ritmo personalizado cadastrado. Crie ritmos para veículos (montarias, carroças, barcos) ou condições especiais.</p>`;
+  list.querySelectorAll<HTMLButtonElement>("[data-travel-pace-edit]").forEach(button => button.addEventListener("click", () => {
+    const entry = cachedPaces.find(item => item.id === button.dataset.travelPaceEdit);
+    if (!entry) return;
+    editingTravelPaceId = entry.id;
+    const name = byId<HTMLInputElement>("travel-pace-name");
+    const category = byId<HTMLSelectElement>("travel-pace-category");
+    const km = byId<HTMLInputElement>("travel-pace-km");
+    const desc = byId<HTMLInputElement>("travel-pace-desc");
+    const save = byId<HTMLButtonElement>("travel-pace-save");
+    const cancel = byId<HTMLButtonElement>("travel-pace-cancel");
+    if (name) name.value = entry.name;
+    if (category) category.value = entry.category;
+    if (km) km.value = String(entry.kmPerDay);
+    if (desc) desc.value = entry.description;
+    if (save) save.textContent = "Salvar alterações";
+    if (cancel) cancel.hidden = false;
+    name?.focus();
+  }));
+  list.querySelectorAll<HTMLButtonElement>("[data-travel-pace-delete]").forEach(button => button.addEventListener("click", () => {
+    void deleteTravelPace(button.dataset.travelPaceDelete || "");
+  }));
+}
+
+function resetTravelPaceForm() {
+  editingTravelPaceId = null;
+  const name = byId<HTMLInputElement>("travel-pace-name");
+  const category = byId<HTMLSelectElement>("travel-pace-category");
+  const km = byId<HTMLInputElement>("travel-pace-km");
+  const desc = byId<HTMLInputElement>("travel-pace-desc");
+  const save = byId<HTMLButtonElement>("travel-pace-save");
+  const cancel = byId<HTMLButtonElement>("travel-pace-cancel");
+  if (name) name.value = "";
+  if (category) category.value = "vehicle";
+  if (km) km.value = "24";
+  if (desc) desc.value = "";
+  if (save) save.textContent = "＋ Adicionar ritmo";
+  if (cancel) cancel.hidden = true;
+}
+
+async function saveTravelPace() {
+  if (currentRole !== "GM") { setStatus("Somente o Mestre pode alterar os ritmos personalizados."); return; }
+  const status = byId("travel-pace-status");
+  const name = (byId<HTMLInputElement>("travel-pace-name")?.value || "").trim();
+  const categoryRaw = byId<HTMLSelectElement>("travel-pace-category")?.value || "vehicle";
+  const category: PaceCategory = categoryRaw === "vehicle" || categoryRaw === "condition" || categoryRaw === "general" ? categoryRaw : "condition";
+  const km = Number(byId<HTMLInputElement>("travel-pace-km")?.value || 0);
+  const description = (byId<HTMLInputElement>("travel-pace-desc")?.value || "").trim();
+  if (!name) { if (status) status.textContent = "Informe o nome do ritmo."; return; }
+  if (!Number.isFinite(km) || km <= 0) { if (status) status.textContent = "Informe uma distância diária maior que zero (km/dia)."; return; }
+  const next = upsertCustomPace(cachedPaces, { id: editingTravelPaceId || undefined, name, kmPerDay: km, category, description });
+  const stored = customPacesForStorage(next);
+  try {
+    if (status) status.textContent = "Salvando ritmo…";
+    await OBR.room.setMetadata({ [PACES_KEY]: stored });
+    const verify = await OBR.room.getMetadata();
+    const saved = normalizeCustomPaces(verify[PACES_KEY]);
+    if (!saved.some(entry => entry.name.toLocaleLowerCase("pt-BR") === name.toLocaleLowerCase("pt-BR") && Math.abs(entry.kmPerDay - Math.round(km * 10) / 10) < 0.001)) {
+      throw new Error("A sala não confirmou o ritmo personalizado.");
+    }
+    cachedPaces = saved;
+    resetTravelPaceForm();
+    populateTripPaceSelect();
+    renderTravelPaces();
+    calculateTripPreview();
+    if (status) status.textContent = `Ritmo "${name}" salvo (${km.toLocaleString("pt-BR")} km/dia).`;
+    setStatus(`Ritmo personalizado "${name}" disponível para toda a sala.`);
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao salvar ritmo personalizado:", error);
+    if (status) status.textContent = "Não foi possível salvar o ritmo. Verifique se você é o Mestre.";
+  }
+}
+
+async function deleteTravelPace(id: string) {
+  if (currentRole !== "GM" || !id) return;
+  const status = byId("travel-pace-status");
+  const next = cachedPaces.filter(entry => entry.id !== id);
+  try {
+    await OBR.room.setMetadata({ [PACES_KEY]: customPacesForStorage(next) });
+    cachedPaces = normalizeCustomPaces((await OBR.room.getMetadata())[PACES_KEY]);
+    if (editingTravelPaceId === id) resetTravelPaceForm();
+    populateTripPaceSelect();
+    renderTravelPaces();
+    calculateTripPreview();
+    if (status) status.textContent = "Ritmo personalizado removido.";
+    setStatus("Ritmo personalizado removido da sala.");
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao remover ritmo personalizado:", error);
+    if (status) status.textContent = "Não foi possível remover o ritmo.";
+  }
+}
+
+function calculateTripPreview(): boolean {
+  const distanceInput = byId<HTMLInputElement>("trip-distance");
+  const output = byId("travel-calc-result");
+  const totalKm = Math.max(0, safeNumber(distanceInput?.value, 0));
+  const paceId = normalizePaceId(byId<HTMLSelectElement>("trip-pace")?.value, cachedPaces);
+  const pace = findPace(paceId, cachedPaces);
+  const terrainRaw = byId<HTMLSelectElement>("trip-terrain")?.value || "normal";
+  const terrain: Terrain = terrainRaw === "difficult" || terrainRaw === "very-difficult" ? terrainRaw : "normal";
+  const dailyKm = Math.max(0.01, pace.kmPerDay * terrainFactor(terrain));
+  const travelers = Math.max(1, Math.floor(safeNumber(byId<HTMLInputElement>("trip-travelers")?.value, 1)));
+  const costPerTravelerDay = Math.max(0, safeNumber(byId<HTMLInputElement>("trip-person-cost")?.value, 0));
+  const mountCostPerDay = Math.max(0, safeNumber(byId<HTMLInputElement>("trip-mount-cost")?.value, 0));
+  const otherCostPerDay = Math.max(0, safeNumber(byId<HTMLInputElement>("trip-other-cost")?.value, 0));
+  const costPerDay = travelers * costPerTravelerDay + mountCostPerDay + otherCostPerDay;
+  if (!totalKm) {
+    if (output) {
+      output.innerHTML = `<p class="travel-calc-empty">Informe a distância total para calcular a viagem.</p>`;
+      output.hidden = false;
+    }
+    return false;
+  }
+  const daysExact = totalKm / dailyKm;
+  const fullDays = Math.max(1, Math.ceil(daysExact - 1e-9));
+  const totalCost = daysExact * costPerDay;
+  let arrivalLabel = "Calendário indisponível";
+  if (cachedCalendar) {
+    const arrival = advanceDate(cachedCalendar.config, cachedCalendar.date, daysExact * cachedCalendar.config.hoursPerDay * cachedCalendar.config.minutesPerHour);
+    const formatted = formatDate(cachedCalendar.config, arrival);
+    arrivalLabel = `${formatted.weekday ? formatted.weekday + ", " : ""}${formatted.date} · ${formatted.yearLabel} às ${formatted.time}`;
+  }
+  const terrainLabel = terrain === "very-difficult" ? "Muito difícil (×1/2)" : terrain === "difficult" ? "Difícil (×2/3)" : "Normal (100%)";
+  if (output) {
+    output.hidden = false;
+    output.innerHTML = `<div class="travel-calc-grid">
+      <div><small>DISTÂNCIA</small><strong>${escapeHtml(totalKm.toLocaleString("pt-BR", { maximumFractionDigits: 2 }))} km</strong></div>
+      <div><small>RITMO</small><strong>${escapeHtml(pace.name)} · ${escapeHtml(pace.kmPerDay.toLocaleString("pt-BR"))} km/dia</strong></div>
+      <div><small>TERRENO</small><strong>${escapeHtml(terrainLabel)}</strong></div>
+      <div><small>AVANÇO DIÁRIO</small><strong>${escapeHtml(dailyKm.toLocaleString("pt-BR", { maximumFractionDigits: 2 }))} km/dia</strong></div>
+      <div><small>TEMPO ESTIMADO</small><strong>${escapeHtml(fullDays === 1 ? "1 dia" : `${fullDays} dias`)}</strong></div>
+      <div><small>CHEGADA PREVISTA</small><strong>${escapeHtml(arrivalLabel)}</strong></div>
+      <div><small>CUSTO POR DIA</small><strong>${escapeHtml(costPerDay.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }))} PO</strong></div>
+      <div><small>CUSTO TOTAL ESTIMADO</small><strong>${escapeHtml(totalCost.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }))} PO</strong></div>
+    </div><p class="travel-calc-note">Cálculo local: ${currentRole === "GM" ? "use “Iniciar expedição” para registrar a viagem na sala." : "peça ao Mestre para registrar a expedição oficial; você já pode usar este resultado para planejar o trajeto."}</p>`;
+  }
+  return true;
+}
+
 function bindWindowEvents(tokenId: string | null, tokenName: string) {
   const windowId = new URLSearchParams(window.location.search).get("windowId") || WINDOW_ID;
   byId<HTMLButtonElement>("travel-close")?.addEventListener("click", () => void OBR.modal.close(windowId));
@@ -839,7 +1022,7 @@ function bindWindowEvents(tokenId: string | null, tokenName: string) {
     const origin = (byId<HTMLInputElement>("trip-origin")?.value || "").trim();
     const destination = (byId<HTMLInputElement>("trip-destination")?.value || "").trim();
     if (!totalKm || !origin || !destination) { setStatus("Preencha origem, destino e distância válida."); return; }
-    const pace = (byId<HTMLSelectElement>("trip-pace")?.value || "normal") as TravelPace;
+    const pace = normalizePaceId(byId<HTMLSelectElement>("trip-pace")?.value, cachedPaces);
     const terrain = (byId<HTMLSelectElement>("trip-terrain")?.value || "normal") as Terrain;
     const trip: Trip = { id: crypto.randomUUID(), tokenId, mountName: tokenName, origin, destination, totalKm, coveredKm: 0, pace, terrain, hoursPerSegment: Math.max(1, Math.min(24, safeNumber(byId<HTMLInputElement>("trip-hours")?.value, 8))), travelers: Math.max(1, Math.floor(safeNumber(byId<HTMLInputElement>("trip-travelers")?.value, 1))), costPerTravelerDay: Math.max(0, safeNumber(byId<HTMLInputElement>("trip-person-cost")?.value)), mountCostPerDay: Math.max(0, safeNumber(byId<HTMLInputElement>("trip-mount-cost")?.value)), otherCostPerDay: Math.max(0, safeNumber(byId<HTMLInputElement>("trip-other-cost")?.value)), segments: [], status: "active", createdAt: Date.now(), updatedAt: Date.now() };
     cachedTravel.trips.push(trip); await saveTravel(cachedTravel); renderTripList(); setStatus(`Viagem criada. Deslocamento estimado: ${tripDailyDistance(trip).toFixed(1)} km por trecho diário; custo: ${tripDailyCost(trip).toFixed(2)} PO por dia.`);
@@ -853,7 +1036,30 @@ function bindWindowEvents(tokenId: string | null, tokenName: string) {
     byId("calendar-advance-hours")?.closest("label")?.setAttribute("hidden", "");
     byId("travel-create")?.setAttribute("hidden", "");
     byId("calendar-gm-stamp")?.setAttribute("hidden", "");
+    byId("travel-paces-card")?.setAttribute("hidden", "");
+    byId("travel-planner-stamp")?.setAttribute("hidden", "");
   }
+  populateTripPaceSelect();
+  renderTravelPaces();
+  byId<HTMLButtonElement>("travel-calc")?.addEventListener("click", () => {
+    if (calculateTripPreview()) setStatus("Cálculo atualizado (estimativa local, sem gravar viagem).");
+  });
+  byId<HTMLButtonElement>("travel-pace-save")?.addEventListener("click", () => void saveTravelPace());
+  byId<HTMLButtonElement>("travel-pace-cancel")?.addEventListener("click", () => {
+    resetTravelPaceForm();
+    const status = byId("travel-pace-status");
+    if (status) status.textContent = "";
+  });
+  byId<HTMLButtonElement>("travel-open-ruler")?.addEventListener("click", async () => {
+    try {
+      await OBR.broadcast.sendMessage(RULER_COMMAND_CHANNEL, { cmd: "activate" }, { destination: "LOCAL" });
+      setStatus("Ativando a Régua de Viagem no mapa…");
+      const windowId = new URLSearchParams(window.location.search).get("windowId") || WINDOW_ID;
+      await OBR.modal.close(windowId).catch(() => {});
+    } catch {
+      setStatus("Não foi possível acionar a régua agora. Abra a ferramenta de medida e escolha o modo Régua de Viagem.");
+    }
+  });
 }
 export function initTravelWindow() {
   if (!OBR.isAvailable || calendarWindowBound) return;
@@ -864,6 +1070,8 @@ export function initTravelWindow() {
       const params = new URLSearchParams(window.location.search);
       const tokenId = params.get("tokenId");
       const tokenName = params.get("tokenName") || "Montaria";
+      currentWindowTokenId = tokenId;
+      currentWindowTokenName = tokenName;
       const state = await readRoom();
       renderWindowHeader(state.config, state.date);
       bindWindowEvents(tokenId, tokenName);
@@ -873,10 +1081,28 @@ export function initTravelWindow() {
         const title = byId("travel-token-title"); if (title) title.textContent = tokenName;
       }
       if (currentRole !== "GM") byId("travel-gm-only")?.setAttribute("hidden", "");
+      const openCalc = byId<HTMLButtonElement>("travel-open-calc");
+      if (openCalc) {
+        if (params.has("calendar")) {
+          openCalc.hidden = false;
+          openCalc.addEventListener("click", async () => {
+            const calcWindowId = `${WINDOW_ID}/${crypto.randomUUID()}`;
+            const calcUrl = new URL("./travel.html", window.location.href);
+            calcUrl.searchParams.set("windowId", calcWindowId);
+            await OBR.modal.open({ id: calcWindowId, url: calcUrl.toString(), width: 960, height: 860 });
+          });
+        } else {
+          openCalc.hidden = true;
+        }
+      }
+      calculateTripPreview();
       renderTripList();
       OBR.room.onMetadataChange(() => {
         void readRoom().then(next => {
           renderWindowHeader(next.config, next.date);
+          populateTripPaceSelect();
+          renderTravelPaces();
+          calculateTripPreview();
           renderTripList();
         }).catch(() => {});
       });
