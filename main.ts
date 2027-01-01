@@ -90,6 +90,21 @@ const EXTENSION_INSTANCE_ID = `${Date.now()}_${Math.random().toString(36).slice(
 const STORAGE_THEME = "cicatrizes_sheet_theme";
 const STORAGE_COMPACT_MODE = "cicatrizes_sheet_compact_mode";
 
+// Popovers e janelas auxiliares (ficha do token, Mesa, Meus Personagens,
+// mecanismos, bestiário) reutilizam esta mesma página. Elas podem ler a sala
+// pelo SDK, mas NÃO devem registrar ferramentas nem menus de contexto: esses
+// registros pertencem à página raiz da extensão (a Action), que continua viva
+// quando um popover fecha. Se uma janela auxiliar sobrescrever esses registros,
+// ao ser fechada (inclusive por clique fora) os botões da extensão no Owlbear
+// ficam apontando para um iframe destruído e param de responder aos cliques.
+const PAGE_QUERY = new URLSearchParams(window.location.search);
+const IS_AUXILIARY_WINDOW = PAGE_QUERY.has("tokenId")
+  || PAGE_QUERY.has("windowId")
+  || PAGE_QUERY.has("propId")
+  || PAGE_QUERY.has("tab")
+  || PAGE_QUERY.get("hpEditor") === "1"
+  || PAGE_QUERY.get("attackEditor") === "1";
+
 type TabId =
   | "base"
   | "combate"
@@ -306,7 +321,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initTableTools();
   renderAll();
   initOwlbearSDK();
-  initTravelCalendar();
+  initTravelCalendar({ registerContextMenus: !IS_AUXILIARY_WINDOW });
 });
 
 /* =========================================================
@@ -968,37 +983,39 @@ function initOwlbearSDK() {
     const groupsTab = document.querySelector<HTMLButtonElement>('[data-tab="grupo"]');
     if (groupsTab) groupsTab.hidden = false;
 
-    // Ao fechar a ficha pelo botão lateral (inclusive por clique fora),
-    // encerra popovers auxiliares da extensão. Sem isso, um iframe auxiliar
-    // pode continuar sobre a mesa e interceptar cliques nas ferramentas do Owlbear.
-    OBR.action.onOpenChange((isOpen) => {
-      if (isOpen) return;
-      const popoverIds = [
-        HP_EDITOR_POPOVER_ID,
-        `${EXT_ID}/attack-popover`,
-        `${EXT_ID}/mesa-popover`,
-        `${EXT_ID}/my-characters-popover`
-      ];
-      for (const popoverId of popoverIds) {
-        void OBR.popover.close(popoverId).catch(() => {
-          // Ignora popovers que já foram fechados pelo próprio Owlbear.
-        });
-      }
-    });
+    if (!IS_AUXILIARY_WINDOW) {
+      // Ao fechar a ficha pelo botão lateral (inclusive por clique fora),
+      // encerra popovers auxiliares da extensão. Sem isso, um iframe auxiliar
+      // pode continuar sobre a mesa e interceptar cliques nas ferramentas do Owlbear.
+      OBR.action.onOpenChange((isOpen) => {
+        if (isOpen) return;
+        const popoverIds = [
+          HP_EDITOR_POPOVER_ID,
+          `${EXT_ID}/attack-popover`,
+          `${EXT_ID}/mesa-popover`,
+          `${EXT_ID}/my-characters-popover`
+        ];
+        for (const popoverId of popoverIds) {
+          void OBR.popover.close(popoverId).catch(() => {
+            // Ignora popovers que já foram fechados pelo próprio Owlbear.
+          });
+        }
+      });
 
-    // manifest.json define limites máximos; a Action API ajusta o tamanho
-    // efetivo do popover aberto. Aplicar aqui evita depender do tamanho padrão
-    // escolhido pelo Owlbear ao carregar a extensão.
-    try {
-      await OBR.action.setWidth(1600);
-      await OBR.action.setHeight(1400);
-      const [actualWidth, actualHeight] = await Promise.all([
-        OBR.action.getWidth(),
-        OBR.action.getHeight()
-      ]);
-      console.info("[Cicatrizes] Dimensões do painel:", actualWidth, "x", actualHeight);
-    } catch (error) {
-      console.warn("[Cicatrizes] Não foi possível ajustar o tamanho do painel:", error);
+      // manifest.json define limites máximos; a Action API ajusta o tamanho
+      // efetivo do popover aberto. Aplicar aqui evita depender do tamanho padrão
+      // escolhido pelo Owlbear ao carregar a extensão.
+      try {
+        await OBR.action.setWidth(1600);
+        await OBR.action.setHeight(1400);
+        const [actualWidth, actualHeight] = await Promise.all([
+          OBR.action.getWidth(),
+          OBR.action.getHeight()
+        ]);
+        console.info("[Cicatrizes] Dimensões do painel:", actualWidth, "x", actualHeight);
+      } catch (error) {
+        console.warn("[Cicatrizes] Não foi possível ajustar o tamanho do painel:", error);
+      }
     }
 
     const pill = document.getElementById("obr-status-pill");
@@ -1040,307 +1057,317 @@ function initOwlbearSDK() {
     OBR.party.onChange(() => void refreshRoomPlayers());
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
-    const iconUrl = new URL("./icon.svg?v=0.9.65", window.location.href).href;
+    if (!IS_AUXILIARY_WINDOW) {
+      const iconUrl = new URL("./icon.svg?v=0.12.1", window.location.href).href;
 
-    // Atalho da Mesa permanece separado da navegação da ficha.
-    // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
-    const openedParams = new URLSearchParams(window.location.search);
-    const openedTab = openedParams.get("tab");
-    if (openedTab !== "mesa" && openedTab !== "meus-personagens" && openedTab !== "bestiary") {
-      await OBR.tool.create({
-        id: `${EXT_ID}/mesa-shortcut`,
-        icons: [{ icon: iconUrl, label: "Abrir Mesa Cicatrizes" }],
-        onClick(_context, elementId) {
-          const mesaUrl = new URL("./index.html", window.location.href);
-          mesaUrl.searchParams.set("tab", "mesa");
-          void OBR.popover.open({
-            id: `${EXT_ID}/mesa-popover`,
-            url: mesaUrl.toString(),
-            width: 1600,
-            height: 1400,
-            anchorElementId: elementId,
-            anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
-            transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
-          });
-          return false;
-        }
-      });
-    }
-
-    // Janela independente do bestiário, disponível somente para o Mestre.
-    if (playerRole === "GM" && openedTab !== "bestiary") {
-      await OBR.tool.create({
-        id: `${EXT_ID}/bestiary-shortcut`,
-        icons: [{ icon: iconUrl, label: "Mestre & Bestiário" }],
-        onClick(_context, elementId) {
-          const windowId = `${EXT_ID}/bestiary-modal/${crypto.randomUUID()}`;
-          const url = new URL("./index.html", window.location.href);
-          url.searchParams.set("tab", "bestiary");
-          url.searchParams.set("windowId", windowId);
-          void OBR.modal.open({
-            id: windowId,
-            url: url.toString(),
-            width: 1420,
-            height: 900
-          }).catch(error => console.error("[Cicatrizes] Não foi possível abrir outra janela do Mestre:", error));
-          return false;
-        }
-      });
-    }
-
-    // Biblioteca pessoal dos jogadores: botão próprio na barra de ferramentas,
-    // ao lado do acesso principal à ficha. O GM não recebe este atalho.
-    if (playerRole !== "GM" && openedTab !== "meus-personagens" && openedTab !== "bestiary") {
-      await OBR.tool.create({
-        id: `${EXT_ID}/my-characters-shortcut`,
-        icons: [{ icon: iconUrl, label: "Meus Personagens" }],
-        onClick(_context, elementId) {
-          const charactersUrl = new URL("./index.html", window.location.href);
-          charactersUrl.searchParams.set("tab", "meus-personagens");
-          void OBR.popover.open({
-            id: `${EXT_ID}/my-characters-popover`,
-            url: charactersUrl.toString(),
-            width: 1300,
-            height: 1100,
-            anchorElementId: elementId,
-            anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
-            transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
-          });
-          return false;
-        }
-      });
-    }
-
-    // Um único comando de batalha alterna o estado do token selecionado.
-    // Mantê-lo separado do menu de ficha evita callbacks concorrentes.
-    await OBR.contextMenu.create({
-      id: `${EXT_ID}/battle-context-menu`,
-      icons: [
-        {
-          icon: iconUrl,
-          label: "Iniciar combate",
-          filter: {
-            roles: ["GM"],
-            every: [
-              { key: "layer", value: "CHARACTER" },
-              { key: ["metadata", COMBAT_META_KEY], value: undefined }
-            ]
+      // Atalho da Mesa permanece separado da navegação da ficha.
+      // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
+      const openedParams = new URLSearchParams(window.location.search);
+      const openedTab = openedParams.get("tab");
+      if (openedTab !== "mesa" && openedTab !== "meus-personagens" && openedTab !== "bestiary") {
+        await OBR.tool.create({
+          id: `${EXT_ID}/mesa-shortcut`,
+          icons: [{ icon: iconUrl, label: "Abrir Mesa Cicatrizes" }],
+          onClick(_context, elementId) {
+            const mesaUrl = new URL("./index.html", window.location.href);
+            mesaUrl.searchParams.set("tab", "mesa");
+            const popoverId = `${EXT_ID}/mesa-popover`;
+            mesaUrl.searchParams.set("popoverId", popoverId);
+            void OBR.popover.open({
+              id: popoverId,
+              url: mesaUrl.toString(),
+              width: 1600,
+              height: 1400,
+              anchorElementId: elementId,
+              anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+              transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
+            });
+            return false;
           }
-        },
-        {
+        });
+      }
+
+      // Janela independente do bestiário, disponível somente para o Mestre.
+      if (playerRole === "GM" && openedTab !== "bestiary") {
+        await OBR.tool.create({
+          id: `${EXT_ID}/bestiary-shortcut`,
+          icons: [{ icon: iconUrl, label: "Mestre & Bestiário" }],
+          onClick(_context, elementId) {
+            const windowId = `${EXT_ID}/bestiary-modal/${crypto.randomUUID()}`;
+            const url = new URL("./index.html", window.location.href);
+            url.searchParams.set("tab", "bestiary");
+            url.searchParams.set("windowId", windowId);
+            void OBR.modal.open({
+              id: windowId,
+              url: url.toString(),
+              width: 1420,
+              height: 900
+            }).catch(error => console.error("[Cicatrizes] Não foi possível abrir outra janela do Mestre:", error));
+            return false;
+          }
+        });
+      }
+
+      // Biblioteca pessoal dos jogadores: botão próprio na barra de ferramentas,
+      // ao lado do acesso principal à ficha. O GM não recebe este atalho.
+      if (playerRole !== "GM" && openedTab !== "meus-personagens" && openedTab !== "bestiary") {
+        await OBR.tool.create({
+          id: `${EXT_ID}/my-characters-shortcut`,
+          icons: [{ icon: iconUrl, label: "Meus Personagens" }],
+          onClick(_context, elementId) {
+            const charactersUrl = new URL("./index.html", window.location.href);
+            charactersUrl.searchParams.set("tab", "meus-personagens");
+            const popoverId = `${EXT_ID}/my-characters-popover`;
+            charactersUrl.searchParams.set("popoverId", popoverId);
+            void OBR.popover.open({
+              id: popoverId,
+              url: charactersUrl.toString(),
+              width: 1300,
+              height: 1100,
+              anchorElementId: elementId,
+              anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+              transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
+            });
+            return false;
+          }
+        });
+      }
+
+      // Um único comando de batalha alterna o estado do token selecionado.
+      // Mantê-lo separado do menu de ficha evita callbacks concorrentes.
+      await OBR.contextMenu.create({
+        id: `${EXT_ID}/battle-context-menu`,
+        icons: [
+          {
+            icon: iconUrl,
+            label: "Iniciar combate",
+            filter: {
+              roles: ["GM"],
+              every: [
+                { key: "layer", value: "CHARACTER" },
+                { key: ["metadata", COMBAT_META_KEY], value: undefined }
+              ]
+            }
+          },
+          {
+            icon: iconUrl,
+            label: "Sair do combate",
+            filter: {
+              roles: ["GM"],
+              every: [{ key: "layer", value: "CHARACTER" }]
+            }
+          }
+        ],
+        async onClick(context) {
+          if (playerRole !== "GM" || context.items.length === 0) return;
+          const allInBattle = context.items.every(item => item.metadata[COMBAT_META_KEY] !== undefined);
+          await OBR.scene.items.updateItems(context.items, items => {
+            for (const item of items) {
+              if (allInBattle) delete item.metadata[COMBAT_META_KEY];
+              else item.metadata[COMBAT_META_KEY] = { addedAt: Date.now() };
+            }
+          });
+          await refreshSceneTokens();
+        }
+      });
+
+      // Abre a ficha do token diretamente pelo menu de contexto.
+      // A permissão é revalidada no momento do clique para impedir acesso a NPCs
+      // ou personagens de outros jogadores após alterações de propriedade.
+      await OBR.contextMenu.create({
+        id: `${EXT_ID}/open-sheet-context-menu`,
+        icons: [{
           icon: iconUrl,
-          label: "Sair do combate",
+          label: "Abrir ficha Cicatrizes",
+          filter: { max: 1, every: [{ key: "layer", value: "CHARACTER" }] }
+        }],
+        async onClick(context) {
+          const token = context.items.find(item => item.layer === "CHARACTER");
+          if (!token) return;
+          const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+          const grants = Array.isArray(token.metadata[EDIT_ACCESS_KEY])
+            ? token.metadata[EDIT_ACCESS_KEY] as string[]
+            : [];
+          if (!sheet || !canAccessCharacterSheet(sheet, token.createdUserId, grants)) {
+            showSimpleToast("Acesso negado", "Você não tem permissão para abrir a ficha deste token. Apenas o Mestre, o proprietário ou jogadores autorizados podem acessá-la.");
+            return;
+          }
+          const sheetUrl = new URL("./index.html", window.location.href);
+          sheetUrl.searchParams.set("tokenId", token.id);
+          sheetUrl.searchParams.set("tab", "base");
+          const popoverId = `${EXT_ID}/token-sheet-popover`;
+          sheetUrl.searchParams.set("popoverId", popoverId);
+          await OBR.popover.open({
+            id: popoverId,
+            url: sheetUrl.toString(),
+            width: 1500,
+            height: 1350,
+            anchorElementId: token.id,
+            anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+            transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
+          });
+        }
+      });
+
+      // Controles de HP vinculados diretamente ao token selecionado.
+      await OBR.contextMenu.create({
+        id: `${EXT_ID}/hp-bar-context-menu`,
+        icons: [
+          {
+            icon: iconUrl,
+            label: "Mostrar barra de vida",
+            filter: { roles: ["GM"], every: [
+              { key: "layer", value: "CHARACTER" },
+              { key: ["metadata", TOKEN_META_KEY, "showHpBar"], value: undefined }
+            ] }
+          },
+          {
+            icon: iconUrl,
+            label: "Mostrar barra de vida",
+            filter: { every: [
+              { key: "layer", value: "CHARACTER" },
+              { key: ["metadata", TOKEN_META_KEY, "showHpBar"], value: false }
+            ] }
+          },
+          {
+            icon: iconUrl,
+            label: "Ocultar barra de vida",
+            filter: { every: [
+              { key: "layer", value: "CHARACTER" },
+              { key: ["metadata", TOKEN_META_KEY, "showHpBar"], value: true }
+            ] }
+          }
+        ],
+        async onClick(context) {
+          if (playerRole !== "GM" || context.items.length === 0) return;
+          const allVisible = context.items.every(item => {
+            const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+            return sheet?.showHpBar === true;
+          });
+          await OBR.scene.items.updateItems(context.items, items => {
+            for (const item of items) {
+              const raw = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+              if (!raw) continue;
+              const updated = hydrateCharacter(raw);
+              updated.showHpBar = !allVisible;
+              item.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(updated));
+            }
+          });
+          await syncAllHpBars();
+          await refreshSceneTokens();
+        }
+      });
+
+      await OBR.contextMenu.create({
+        id: `${EXT_ID}/hp-edit-context-menu`,
+        icons: [{
+          icon: iconUrl,
+          label: "Editar HP",
           filter: {
-            roles: ["GM"],
+            max: 1,
             every: [{ key: "layer", value: "CHARACTER" }]
           }
-        }
-      ],
-      async onClick(context) {
-        if (playerRole !== "GM" || context.items.length === 0) return;
-        const allInBattle = context.items.every(item => item.metadata[COMBAT_META_KEY] !== undefined);
-        await OBR.scene.items.updateItems(context.items, items => {
-          for (const item of items) {
-            if (allInBattle) delete item.metadata[COMBAT_META_KEY];
-            else item.metadata[COMBAT_META_KEY] = { addedAt: Date.now() };
+        }],
+        async onClick(context) {
+          const token = context.items.find(item => item.layer === "CHARACTER");
+          if (!token) return;
+          const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+          if (!sheet) { showSimpleToast("Ficha ausente", "Este token não possui ficha Cicatrizes."); return; }
+          if (playerRole !== "GM" && !canAccessCharacterSheet(sheet, token.createdUserId, Array.isArray(token.metadata[EDIT_ACCESS_KEY]) ? token.metadata[EDIT_ACCESS_KEY] as string[] : [])) {
+            showSimpleToast("Acesso negado", "Você só pode editar o HP do seu próprio personagem. NPCs e personagens de outros jogadores são exclusivos do Mestre.");
+            return;
           }
-        });
-        await refreshSceneTokens();
-      }
-    });
-
-    // Abre a ficha do token diretamente pelo menu de contexto.
-    // A permissão é revalidada no momento do clique para impedir acesso a NPCs
-    // ou personagens de outros jogadores após alterações de propriedade.
-    await OBR.contextMenu.create({
-      id: `${EXT_ID}/open-sheet-context-menu`,
-      icons: [{
-        icon: iconUrl,
-        label: "Abrir ficha Cicatrizes",
-        filter: { max: 1, every: [{ key: "layer", value: "CHARACTER" }] }
-      }],
-      async onClick(context) {
-        const token = context.items.find(item => item.layer === "CHARACTER");
-        if (!token) return;
-        const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-        const grants = Array.isArray(token.metadata[EDIT_ACCESS_KEY])
-          ? token.metadata[EDIT_ACCESS_KEY] as string[]
-          : [];
-        if (!sheet || !canAccessCharacterSheet(sheet, token.createdUserId, grants)) {
-          showSimpleToast("Acesso negado", "Você não tem permissão para abrir a ficha deste token. Apenas o Mestre, o proprietário ou jogadores autorizados podem acessá-la.");
-          return;
-        }
-        const sheetUrl = new URL("./index.html", window.location.href);
-        sheetUrl.searchParams.set("tokenId", token.id);
-        sheetUrl.searchParams.set("tab", "base");
-        await OBR.popover.open({
-          id: `${EXT_ID}/token-sheet-popover`,
-          url: sheetUrl.toString(),
-          width: 1500,
-          height: 1350,
-          anchorElementId: token.id,
-          anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
-          transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
-        });
-      }
-    });
-
-    // Controles de HP vinculados diretamente ao token selecionado.
-    await OBR.contextMenu.create({
-      id: `${EXT_ID}/hp-bar-context-menu`,
-      icons: [
-        {
-          icon: iconUrl,
-          label: "Mostrar barra de vida",
-          filter: { roles: ["GM"], every: [
-            { key: "layer", value: "CHARACTER" },
-            { key: ["metadata", TOKEN_META_KEY, "showHpBar"], value: undefined }
-          ] }
-        },
-        {
-          icon: iconUrl,
-          label: "Mostrar barra de vida",
-          filter: { every: [
-            { key: "layer", value: "CHARACTER" },
-            { key: ["metadata", TOKEN_META_KEY, "showHpBar"], value: false }
-          ] }
-        },
-        {
-          icon: iconUrl,
-          label: "Ocultar barra de vida",
-          filter: { every: [
-            { key: "layer", value: "CHARACTER" },
-            { key: ["metadata", TOKEN_META_KEY, "showHpBar"], value: true }
-          ] }
-        }
-      ],
-      async onClick(context) {
-        if (playerRole !== "GM" || context.items.length === 0) return;
-        const allVisible = context.items.every(item => {
-          const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-          return sheet?.showHpBar === true;
-        });
-        await OBR.scene.items.updateItems(context.items, items => {
-          for (const item of items) {
-            const raw = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-            if (!raw) continue;
-            const updated = hydrateCharacter(raw);
-            updated.showHpBar = !allVisible;
-            item.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(updated));
-          }
-        });
-        await syncAllHpBars();
-        await refreshSceneTokens();
-      }
-    });
-
-    await OBR.contextMenu.create({
-      id: `${EXT_ID}/hp-edit-context-menu`,
-      icons: [{
-        icon: iconUrl,
-        label: "Editar HP",
-        filter: {
-          max: 1,
-          every: [{ key: "layer", value: "CHARACTER" }]
-        }
-      }],
-      async onClick(context) {
-        const token = context.items.find(item => item.layer === "CHARACTER");
-        if (!token) return;
-        const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-        if (!sheet) { showSimpleToast("Ficha ausente", "Este token não possui ficha Cicatrizes."); return; }
-        if (playerRole !== "GM" && !canAccessCharacterSheet(sheet, token.createdUserId, Array.isArray(token.metadata[EDIT_ACCESS_KEY]) ? token.metadata[EDIT_ACCESS_KEY] as string[] : [])) {
-          showSimpleToast("Acesso negado", "Você só pode editar o HP do seu próprio personagem. NPCs e personagens de outros jogadores são exclusivos do Mestre.");
-          return;
-        }
-        const editorUrl = new URL("./index.html", window.location.href);
-        editorUrl.searchParams.set("hpEditor", "1");
-        editorUrl.searchParams.set("tokenId", token.id);
-        await OBR.popover.open({
-          id: HP_EDITOR_POPOVER_ID,
-          url: editorUrl.toString(),
-          width: 290,
-          height: 190,
-          anchorElementId: token.id,
-          anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
-          transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
-        });
-      }
-    });
-
-    // O acesso VER SERVIÇOS é liberado pelo marcador persistente no próprio token mercador.
-    await OBR.contextMenu.create({
-      id: `${EXT_ID}/merchant-context-menu`,
-      icons: [
-        { icon: iconUrl, label: "CRIAR MERCADOR", filter: { roles: ["GM"], max: 1, every: [{ key: "layer", value: "CHARACTER" }, { key: ["metadata", TOKEN_META_KEY, "characterType"], value: "NPC" }, { key: ["metadata", `${EXT_ID}/merchant-enabled`], value: undefined }] } },
-        { icon: iconUrl, label: "VER SERVIÇOS", filter: { max: 1, every: [{ key: "layer", value: "CHARACTER" }, { key: ["metadata", `${EXT_ID}/merchant-enabled`], value: true }] } }
-      ],
-      async onClick(context) {
-        const token = context.items.find(item => item.layer === "CHARACTER");
-        if (!token) return;
-        const isMerchant = token.metadata[`${EXT_ID}/merchant-enabled`] === true;
-        if (playerRole !== "GM" && !isMerchant) return;
-        if (!isMerchant && playerRole === "GM") {
-          await OBR.scene.items.updateItems([token.id], items => {
-            for (const item of items) item.metadata[`${EXT_ID}/merchant-enabled`] = true;
+          const editorUrl = new URL("./index.html", window.location.href);
+          editorUrl.searchParams.set("hpEditor", "1");
+          editorUrl.searchParams.set("tokenId", token.id);
+          await OBR.popover.open({
+            id: HP_EDITOR_POPOVER_ID,
+            url: editorUrl.toString(),
+            width: 290,
+            height: 190,
+            anchorElementId: token.id,
+            anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+            transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
           });
         }
-        const url = new URL("./merchant.html", window.location.href);
-        url.searchParams.set("tokenId", token.id);
-        const windowId = `${EXT_ID}/merchant-modal/${crypto.randomUUID()}`;
-        url.searchParams.set("windowId", windowId);
-        await OBR.modal.open({ id: windowId, url: url.toString(), width: 820, height: 820 });
-      }
-    });
+      });
 
-    // PROPs: o próprio token oferece acesso ao editor de mecanismos e ao conteúdo de baús.
-    await OBR.contextMenu.create({
-      id: `${EXT_ID}/prop-mechanism-context-menu`,
-      icons: [{ icon: iconUrl, label: "Abrir mecanismo / armadilha", filter: { roles: ["GM"], max: 1, every: [{ key: "layer", value: "PROP" }] } }],
-      async onClick(context) {
-        const prop = context.items.find(item => item.layer === "PROP");
-        if (!prop || playerRole !== "GM") return;
-        const url = new URL("./index.html", window.location.href);
-        url.searchParams.set("tab", "mechanismos");
-        url.searchParams.set("propId", prop.id);
-        await OBR.popover.open({ id: `${EXT_ID}/mechanism-popover/${prop.id}/${crypto.randomUUID()}`, url: url.toString(), width: 1050, height: 1000, anchorElementId: prop.id, anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" }, transformOrigin: { horizontal: "CENTER", vertical: "TOP" } });
-      }
-    });
-
-    await OBR.contextMenu.create({
-      id: `${EXT_ID}/prop-chest-context-menu`,
-      icons: [{ icon: iconUrl, label: "Abrir / configurar baú", filter: { max: 1, every: [{ key: "layer", value: "PROP" }] } }],
-      async onClick(context) {
-        const prop = context.items.find(item => item.layer === "PROP");
-        if (!prop) return;
-        const isChest = prop.metadata[CHEST_META_KEY] === true;
-        if (!isChest && playerRole !== "GM") return;
-        if (!isChest) await OBR.scene.items.updateItems([prop.id], drafts => { for (const draft of drafts) { draft.metadata[CHEST_META_KEY] = true; draft.metadata[CHEST_DATA_KEY] = { itemId: prop.id, name: prop.name || "Baú", description: "", items: [], updatedAt: Date.now() }; } });
-        const url = new URL("./chest.html", window.location.href);
-        url.searchParams.set("itemId", prop.id);
-        const windowId = `${EXT_ID}/chest-window/${prop.id}/${crypto.randomUUID()}`;
-        url.searchParams.set("windowId", windowId);
-        await OBR.modal.open({ id: windowId, url: url.toString(), width: 760, height: 820 });
-      }
-    });
-    await OBR.contextMenu.create({
-      id: `${EXT_ID}/attack-context-menu`,
-      icons: [{ icon: iconUrl, label: "ATACAR", filter: { max: 1, every: [{ key: "layer", value: "CHARACTER" }] } }],
-      async onClick(context) {
-        const token = context.items.find(item => item.layer === "CHARACTER");
-        if (!token) return;
-        const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-        if (!sheet) { showSimpleToast("Ficha ausente", "Este token ainda não possui uma ficha Cicatrizes."); return; }
-        if (playerRole !== "GM" && !canAccessCharacterSheet(sheet, token.createdUserId, Array.isArray(token.metadata[EDIT_ACCESS_KEY]) ? token.metadata[EDIT_ACCESS_KEY] as string[] : [])) {
-          showSimpleToast("Acesso negado", "Você só pode usar os ataques do token vinculado a você."); return;
+      // O acesso VER SERVIÇOS é liberado pelo marcador persistente no próprio token mercador.
+      await OBR.contextMenu.create({
+        id: `${EXT_ID}/merchant-context-menu`,
+        icons: [
+          { icon: iconUrl, label: "CRIAR MERCADOR", filter: { roles: ["GM"], max: 1, every: [{ key: "layer", value: "CHARACTER" }, { key: ["metadata", TOKEN_META_KEY, "characterType"], value: "NPC" }, { key: ["metadata", `${EXT_ID}/merchant-enabled`], value: undefined }] } },
+          { icon: iconUrl, label: "VER SERVIÇOS", filter: { max: 1, every: [{ key: "layer", value: "CHARACTER" }, { key: ["metadata", `${EXT_ID}/merchant-enabled`], value: true }] } }
+        ],
+        async onClick(context) {
+          const token = context.items.find(item => item.layer === "CHARACTER");
+          if (!token) return;
+          const isMerchant = token.metadata[`${EXT_ID}/merchant-enabled`] === true;
+          if (playerRole !== "GM" && !isMerchant) return;
+          if (!isMerchant && playerRole === "GM") {
+            await OBR.scene.items.updateItems([token.id], items => {
+              for (const item of items) item.metadata[`${EXT_ID}/merchant-enabled`] = true;
+            });
+          }
+          const url = new URL("./merchant.html", window.location.href);
+          url.searchParams.set("tokenId", token.id);
+          const windowId = `${EXT_ID}/merchant-modal/${crypto.randomUUID()}`;
+          url.searchParams.set("windowId", windowId);
+          await OBR.modal.open({ id: windowId, url: url.toString(), width: 820, height: 820 });
         }
-        const attackUrl = new URL("./index.html", window.location.href);
-        attackUrl.searchParams.set("attackEditor", "1"); attackUrl.searchParams.set("tokenId", token.id);
-        await OBR.popover.open({ id: `${EXT_ID}/attack-popover`, url: attackUrl.toString(), width: 440, height: 680,
-          anchorElementId: token.id, anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
-          transformOrigin: { horizontal: "CENTER", vertical: "TOP" } });
-      }
-    });
+      });
+
+      // PROPs: o próprio token oferece acesso ao editor de mecanismos e ao conteúdo de baús.
+      await OBR.contextMenu.create({
+        id: `${EXT_ID}/prop-mechanism-context-menu`,
+        icons: [{ icon: iconUrl, label: "Abrir mecanismo / armadilha", filter: { roles: ["GM"], max: 1, every: [{ key: "layer", value: "PROP" }] } }],
+        async onClick(context) {
+          const prop = context.items.find(item => item.layer === "PROP");
+          if (!prop || playerRole !== "GM") return;
+          const url = new URL("./index.html", window.location.href);
+          url.searchParams.set("tab", "mechanismos");
+          url.searchParams.set("propId", prop.id);
+          const popoverId = `${EXT_ID}/mechanism-popover/${prop.id}/${crypto.randomUUID()}`;
+          url.searchParams.set("popoverId", popoverId);
+          await OBR.popover.open({ id: popoverId, url: url.toString(), width: 1050, height: 1000, anchorElementId: prop.id, anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" }, transformOrigin: { horizontal: "CENTER", vertical: "TOP" } });
+        }
+      });
+
+      await OBR.contextMenu.create({
+        id: `${EXT_ID}/prop-chest-context-menu`,
+        icons: [{ icon: iconUrl, label: "Abrir / configurar baú", filter: { max: 1, every: [{ key: "layer", value: "PROP" }] } }],
+        async onClick(context) {
+          const prop = context.items.find(item => item.layer === "PROP");
+          if (!prop) return;
+          const isChest = prop.metadata[CHEST_META_KEY] === true;
+          if (!isChest && playerRole !== "GM") return;
+          if (!isChest) await OBR.scene.items.updateItems([prop.id], drafts => { for (const draft of drafts) { draft.metadata[CHEST_META_KEY] = true; draft.metadata[CHEST_DATA_KEY] = { itemId: prop.id, name: prop.name || "Baú", description: "", items: [], updatedAt: Date.now() }; } });
+          const url = new URL("./chest.html", window.location.href);
+          url.searchParams.set("itemId", prop.id);
+          const windowId = `${EXT_ID}/chest-window/${prop.id}/${crypto.randomUUID()}`;
+          url.searchParams.set("windowId", windowId);
+          await OBR.modal.open({ id: windowId, url: url.toString(), width: 760, height: 820 });
+        }
+      });
+      await OBR.contextMenu.create({
+        id: `${EXT_ID}/attack-context-menu`,
+        icons: [{ icon: iconUrl, label: "ATACAR", filter: { max: 1, every: [{ key: "layer", value: "CHARACTER" }] } }],
+        async onClick(context) {
+          const token = context.items.find(item => item.layer === "CHARACTER");
+          if (!token) return;
+          const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+          if (!sheet) { showSimpleToast("Ficha ausente", "Este token ainda não possui uma ficha Cicatrizes."); return; }
+          if (playerRole !== "GM" && !canAccessCharacterSheet(sheet, token.createdUserId, Array.isArray(token.metadata[EDIT_ACCESS_KEY]) ? token.metadata[EDIT_ACCESS_KEY] as string[] : [])) {
+            showSimpleToast("Acesso negado", "Você só pode usar os ataques do token vinculado a você."); return;
+          }
+          const attackUrl = new URL("./index.html", window.location.href);
+          attackUrl.searchParams.set("attackEditor", "1"); attackUrl.searchParams.set("tokenId", token.id);
+          await OBR.popover.open({ id: `${EXT_ID}/attack-popover`, url: attackUrl.toString(), width: 440, height: 680,
+            anchorElementId: token.id, anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+            transformOrigin: { horizontal: "CENTER", vertical: "TOP" } });
+        }
+      });
+    } // fim dos registros globais (somente na página raiz da Action)
 
     const params = new URLSearchParams(window.location.search);
     const paramToken = params.get("tokenId");
@@ -2674,7 +2701,15 @@ function bindTopbarEvents() {
   const bestiaryKeyInput = document.getElementById("bestiary-upload-key") as HTMLInputElement | null;
   document.getElementById("btn-close-sheet")?.addEventListener("click", () => {
     if (!obrReady) return;
-    const requestedTab = new URLSearchParams(window.location.search).get("tab");
+    // Janelas abertas por popover (ficha do token, Mesa, Meus Personagens,
+    // mecanismos) carregam o próprio popoverId e devem fechar a si mesmas,
+    // não a Action principal da extensão.
+    const ownPopoverId = PAGE_QUERY.get("popoverId");
+    if (ownPopoverId) {
+      void OBR.popover.close(ownPopoverId);
+      return;
+    }
+    const requestedTab = PAGE_QUERY.get("tab");
     if (requestedTab === "meus-personagens") {
       void OBR.popover.close(`${EXT_ID}/my-characters-popover`);
       return;
