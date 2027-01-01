@@ -1296,7 +1296,7 @@ function initOwlbearSDK() {
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.16.0", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.17.0", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -6012,12 +6012,13 @@ function renderPowerCatalogBox(params: {
 
 function renderArcaneDetails(mg: MagicEntry): string {
   const fields: Array<[keyof MagicEntry, string]> = [
-    ["magicClass", "ESCOLA / CATEGORIA"], ["circle", "CÍRCULO / GRAU"],
-    ["castingTime", "TEMPO DE CONJURAÇÃO"], ["preparationTime", "TEMPO DE PREPARAÇÃO / MEMORIZAÇÃO"],
-    ["range", "ALCANCE"], ["area", "ÁREA / RAIO / VOLUME"], ["duration", "DURAÇÃO"], ["targets", "ALVOS / QUANTIDADE DE ALVOS"],
-    ["sigils", "SIGILOS (QUANTIDADE / TIPOS)"], ["runes", "RUNAS (QUANTIDADE / SEQUÊNCIA)"], ["elements", "ELEMENTOS"], ["damage", "DANO / FÓRMULA / TIPO DE DANO"],
-    ["difficulty", "DIFICULDADE"], ["resistance", "RESISTÊNCIA / TESTE OPOSITOR"], ["components", "COMPONENTES / MATERIAIS"], ["gestures", "GESTOS / MOVIMENTOS"],
-    ["words", "PALAVRAS / IDIOMA / ALFABETO"], ["maintenance", "MANUTENÇÃO / SUSTENTAÇÃO"], ["requirements", "REQUISITOS / CONDIÇÕES"], ["limitations", "LIMITES / RESTRIÇÕES"],
+    ["alphabet", "ALFABETO RÚNICO"], ["path", "CAMINHO(S)"],
+    ["castingTime", "TEMPO DE CONJURAÇÃO"], ["preparationTime", "TEMPO DE MEMORIZAÇÃO"],
+    ["range", "DISTÂNCIA"], ["area", "ÁREA / ESCALA"], ["duration", "DURAÇÃO"], ["targets", "ALVOS / QUANTIDADE DE ALVOS"],
+    ["sigils", "SIGILOS (CAMINHO / NÍVEL / QUANTIDADE)"], ["runes", "RUNAS (QUANTIDADE / SEQUÊNCIA)"], ["elements", "ELEMENTOS (CAMINHO / NÍVEL / PENALIDADE)"],
+    ["ppd", "PPD TOTAL"], ["damage", "DANO / TIPO DE DANO"], ["difficulty", "DIFICULDADE"], ["successChance", "CHANCE ESTIMADA DE CONCLUSÃO"],
+    ["resistance", "RESISTÊNCIA / TESTE OPOSITOR"], ["components", "COMPONENTES / MATERIAIS"],
+    ["requirements", "REQUISITOS / CONDIÇÕES"], ["limitations", "LIMITES / RESTRIÇÕES"],
     ["source", "FONTE / REFERÊNCIA NO LIVRO"]
   ];
   const controls = fields.map(([field, label]) =>
@@ -6027,6 +6028,9 @@ function renderArcaneDetails(mg: MagicEntry): string {
   return '<details class="arcane-details" open style="margin-top:12px;">' +
     '<summary class="section-title" style="cursor:pointer;">DETALHES COMPLETOS DA FÓRMULA ARCANA</summary>' +
     '<div class="grid-4" style="margin-top:12px;">' + controls +
+    '<div class="field-group" style="grid-column:1/-1;"><label>CÁLCULO DE PPD E DANO (RUNAS / SIGILOS / TEMPO / ALVOS / TURNOS / AUMENTAR)</label>' +
+    '<textarea rows="4" data-mg-field="ppdDetails" data-mg-id="' + mg.id + '" placeholder="Detalhamento do PPD, ajustes de Aumentar, múltiplos alvos e dano contínuo...">' +
+    escapeHtml(mg.ppdDetails || "") + '</textarea></div>' +
     '<div class="field-group" style="grid-column:1/-1;"><label>FÓRMULA / ESTRUTURA RÚNICA COMPLETA</label>' +
     '<textarea rows="3" data-mg-field="formula" data-mg-id="' + mg.id + '" placeholder="Registre a composição ou sequência exata da fórmula...">' +
     escapeHtml(mg.formula || "") + '</textarea></div>' +
@@ -6057,7 +6061,7 @@ function renderPowerListCards(
             </select>
           </div>
           <div class="field-group">
-            <label>CUSTO / SIGILOS / GRAÇA / EE</label>
+            <label>CUSTO / FÓRMULAS / GRAÇA / EE</label>
             <div style="display:flex; gap:6px;">
               <input type="text" data-mg-field="cost" data-mg-id="${mg.id}" value="${escapeHtml(mg.cost)}" />
               <button type="button" class="btn-danger-mini" data-del-mg="${mg.id}">✕</button>
@@ -6108,8 +6112,8 @@ function renderTabMagia(): string {
 
   const cat = renderPowerCatalogBox({
     traditions: ["Arcana"],
-    title: "Fórmulas arcanas do livro",
-    subtitle: "Filtre por círculo ou grimório, pesquise pelo efeito e adicione a fórmula ao grimório da ficha.",
+    title: "Fórmulas arcanas de referência",
+    subtitle: "Pesquise pelo efeito, confira a fórmula e adicione ao grimório da ficha.",
     icon: "✦",
     rootId: "magic-catalog-picker",
     searchId: "mg-cat-search",
@@ -6120,7 +6124,7 @@ function renderTabMagia(): string {
     groupFilter: magicCatalogGroup,
     selectedId: selectedMagicCatalogId,
     addLabel: "+ Adicionar ao grimório",
-    addHint: "A fórmula entra com custo em Sigilos e efeito já preenchidos.",
+    addHint: "A fórmula entra com custo em fórmulas e efeito já preenchidos.",
     emptyMessage: "Nenhuma fórmula arcana encontrada para essa pesquisa."
   });
   selectedMagicCatalogId = cat.resolvedSelectedId;
@@ -6167,7 +6171,7 @@ function renderTabMagia(): string {
       <div class="panel-header">
         <div>
           <h2 class="section-title">GRIMÓRIO DE FÓRMULAS ARCANAS</h2>
-          <p class="section-sub">Pesquise fórmulas existentes no livro ou registre criações próprias — use o assistente de fórmula para montar sigilos, runas e parâmetros.</p>
+          <p class="section-sub">Pesquise fórmulas de referência ou registre criações próprias — use o assistente de fórmula para escolher alfabeto, caminho, sigilos, runas, tempo e parâmetros.</p>
         </div>
         <div class="panel-actions">
           <button type="button" class="btn btn-amber" data-open-arcane-wizard>✦ Assistente de Fórmula</button>
@@ -6238,11 +6242,11 @@ function bindTabMagiaEvents() {
 
   document.getElementById("btn-add-mg-manual")?.addEventListener("click", () => {
     character.magics.push({
-      id: `mg_${Date.now()}`, name: "", type: "Arcana", cost: "2 Sigilos", effect: "",
-      magicClass: "", circle: "", castingTime: "", preparationTime: "", range: "", area: "",
-      duration: "", targets: "", sigils: "", runes: "", elements: "", damage: "",
-      difficulty: "", resistance: "", components: "", gestures: "", words: "",
-      maintenance: "", requirements: "", limitations: "", formula: "", notes: "", source: ""
+      id: `mg_${Date.now()}`, name: "", type: "Arcana", cost: "Fórmula arcana", effect: "",
+      alphabet: "", path: "", castingTime: "", preparationTime: "", range: "", area: "",
+      duration: "", targets: "", sigils: "", runes: "", elements: "", ppd: "", ppdDetails: "", damage: "",
+      difficulty: "", successChance: "", resistance: "", components: "",
+      requirements: "", limitations: "", formula: "", notes: "", source: ""
     });
     renderTabContent();
     scheduleSave();

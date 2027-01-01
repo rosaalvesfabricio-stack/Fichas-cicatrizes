@@ -107,8 +107,8 @@ export interface MagicEntry {
   ritualAffinity?: number;
   ritualNotes?: string;
   // Campos opcionais para cadastro detalhado de fórmulas arcanas.
-  magicClass?: string;
-  circle?: string;
+  alphabet?: string;
+  path?: string;
   castingTime?: string;
   preparationTime?: string;
   range?: string;
@@ -118,13 +118,13 @@ export interface MagicEntry {
   sigils?: string;
   runes?: string;
   elements?: string;
+  ppd?: string;
+  ppdDetails?: string;
   damage?: string;
   difficulty?: string;
+  successChance?: string;
   resistance?: string;
   components?: string;
-  gestures?: string;
-  words?: string;
-  maintenance?: string;
   requirements?: string;
   limitations?: string;
   formula?: string;
