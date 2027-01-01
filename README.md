@@ -2,6 +2,18 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.17.0 — Magia arcana sem escolas/círculos, alfabetos canônicos e cálculo completo de fórmulas
+
+- **Magias arcanas sem escola nem círculos**: o assistente e a ficha deixaram de classificar fórmulas por escola ou círculo. O que define a fórmula é o **alfabeto rúnico**, o **caminho/elemento** de cada sigilo, as runas, o tempo de conjuração e os parâmetros de efeito.
+- **Alfabetos rúnicos selecionáveis**: **Ocidental Antigo** (−40 de dificuldade; até 2 sigilos por runa, máximo 3 sigilos e 3 runas), **Novo Arcano** (metade do tempo de escrita/memorização; até 3 sigilos por runa e 4 runas) e **Tradicional** (sem penalidade extra; até 3 sigilos por runa e 6 runas). O assistente aplica os limites e avisa quando a fórmula excede o alfabeto escolhido.
+- **Caminhos, sigilos e níveis**: abas **Orgânico**, **Mineral** e **Elemental** com os elementos do livro, cada um com **nível de 1 a 5** e a porcentagem retirada da chance de sucesso (−40%, −50%, −65%, −80% e −90%), além de sigilo personalizado com caminho e nível.
+- **Apenas 4 runas**: **Moldar**, **Mover**, **Aumentar** e **Diminuir**, com efeitos progressivos por quantidade (escala de Aumentar/Diminuir, escala de Moldar e velocidades de Mover).
+- **Dificuldade, chance e PPD canônicos**: elemento principal com a maior penalidade, adicionais do mesmo Caminho pela metade arredondada para múltiplo de 5, de outro Caminho integrais, repetição do mesmo elemento a −5 por sigilo extra, penalidade por quantidade de runas (0/−15/−30/−50/−70/−90), bônus do alfabeto e tempo adicional (+20/+50/+80/+120/+200). A chance de conclusão é `Arcano + dificuldade final` entre 0% e 100%. O PPD total soma as tabelas de runas, tempo e sigilos.
+- **Dano e ajustes de PPD**: o PPD por alvo/turno define a faixa da tabela de Dano por PPD Total; cada runa de **Aumentar** desloca uma faixa para baixo (cumulativo; a área dos sigilos não reduz PPD), múltiplos alvos dividem o PPD arredondando para baixo e dano contínuo divide o PPD pelos turnos máximos de sustentação.
+- **Tempo, distância, área e duração do livro**: tempo mínimo de **5 s** + tempo adicional separado; distância **Toque** por padrão ou 9/18/36/72/144/288+ m por turno com runas de Mover; área/escala por sigilos ampliada pelas runas; duração **Indefinida** ou em **turnos**. Removidos os campos de gestos, palavras/alfabeto e manutenção/sustentação.
+- **Custo em fórmulas e memorização**: custo por runas e sigilos (ex.: 18 sigilos + 6 runas = 890 fórmulas) e memorização a 1 fórmula/minuto, reduzida à metade no Novo Arcano.
+- **Ficha, catálogo e guia arcano atualizados**: o registro da fórmula e a fórmula manual usam os novos campos (alfabeto, caminho, PPD, chance de conclusão, cálculo de PPD etc.); as fórmulas de referência do catálogo perderam círculo/escola e passaram a usar custo em fórmulas; o guia da Magia Arcana foi reescrito com as regras canônicas.
+
 ## Versão 0.16.0 — Guias de magia, assistente arcano, pactos reorganizados e salvamento sem token
 
 - **Guias de magia estruturados**: as abas **Magia**, **Milagres** e **Pactos** ganharam um guia em painel colapsável com cartões curtos (quem pode conjurar, anatomia da fórmula, círculo/dificuldade/PPD, grimório e foco; fé/Graça, divindade, domínios, proibições, votos e tabu; patronos, afinidade, limite de rituais, pagamentos e efeitos escalonados). No **assistente de criação**, um passo dinâmico **Guias de Magia** aparece somente quando os feitos escolhidos liberam essas tradições (por exemplo, *Iniciado no Arcano* / *Arcano Menor*, *Servo dos Pactos* / *Servo do Pacto* ou *Iniciado dos Milagres*) e a revisão lista os guias desbloqueados.

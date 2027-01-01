@@ -48,7 +48,7 @@ const GUIDE_META: Record<
     title: "Guia da Magia Arcana",
     short: "Magia Arcana",
     icon: "✦",
-    subtitle: "Sigilos, runas, círculos, dificuldade, grimório e preparação.",
+    subtitle: "Alfabetos, caminhos, sigilos, runas, PPD, dificuldade e grimório.",
     unlockFeatIds: ["ft_init_iniciado_arcano", "ft_arc_arcano_menor"],
     unlockPattern: /iniciado no arcano|arcano menor|conjurar magias arcanas/i
   },
@@ -154,28 +154,52 @@ function buildArcanaCards(): GuideCard[] {
       `
     },
     {
+      icon: "🔤",
+      title: "Alfabetos rúnicos",
+      body: `
+        <p>Magias arcanas <strong>não têm escola nem círculo</strong>: a fórmula é escrita em um dos alfabetos rúnicos conhecidos pelo personagem.</p>
+        <ul class="guide-list">
+          <li><strong>Ocidental Antigo:</strong> −40 de dificuldade; até 2 sigilos por runa (máximo de 3 sigilos no feitiço) e até 3 runas.</li>
+          <li><strong>Novo Arcano:</strong> metade do tempo comum de escrita/memorização; até 3 sigilos por runa e até 4 runas.</li>
+          <li><strong>Tradicional:</strong> sem penalidade extra; até 3 sigilos por runa e até 6 runas.</li>
+        </ul>
+      `
+    },
+    {
       icon: "🧩",
       title: "Anatomia de uma fórmula",
       body: `
-        <p>Toda fórmula arcana é escrita combinando <strong>sigilos</strong> (o elemento ou a matéria) e <strong>runas</strong> (a ação ou transformação).</p>
+        <p>Toda fórmula arcana combina <strong>sigilos</strong> (o elemento ou a matéria) e <strong>runas</strong> (a ação ou transformação).</p>
         <div class="guide-formula-grid">
-          <div class="guide-formula-chip"><strong>Sigilos</strong><span>fogo, ar, ferro, pele, carne, sangue, ossos, som…</span></div>
-          <div class="guide-formula-chip"><strong>Runas</strong><span>Mover, Moldar, Aumentar, Criar, Proteger…</span></div>
+          <div class="guide-formula-chip"><strong>Sigilos</strong><span>elementos dos Caminhos Orgânico, Mineral e Elemental, cada um com nível de 1 a 5.</span></div>
+          <div class="guide-formula-chip"><strong>Runas</strong><span>apenas 4: Moldar, Mover, Aumentar e Diminuir.</span></div>
         </div>
-        <p class="guide-examples"><strong>Exemplos do Grimório Mundano:</strong> Raio de Fogo = 1 sigilo de fogo + 1 runa de Mover; Voo curto = 1 sigilo de ar + 3 runas de Mover; Criar morto-vivo = 1 sigilo de ossos + 1 sigilo de carne + 1 runa de Mover + 1 runa de Moldar.</p>
+        <p class="guide-examples"><strong>Exemplos:</strong> Raio de Fogo = 1 sigilo de Fogo (Elemental, nível 3) + 1 runa de Mover; Voo curto = 1 sigilo de Ar (Elemental, nível 2) + 3 runas de Mover; Criar morto-vivo = 1 sigilo de Ossos (Orgânico, nível 3) + 1 sigilo de Carne (Orgânico, nível 2) + 1 runa de Mover + 1 runa de Moldar.</p>
         <p>No campo <strong>Fórmula / estrutura rúnica</strong> da ficha fica o registro completo da composição, com quantidade e sequência.</p>
       `
     },
     {
       icon: "📐",
-      title: "Círculo, dificuldade e PPD",
+      title: "Dificuldade, chance e PPD",
       body: `
         <ul class="guide-list">
-          <li><strong>Círculo / escola:</strong> classificação da fórmula (Evocação, Abjuração, Piromancia, Ilusão etc.) e grau de complexidade.</li>
-          <li><strong>Dificuldade:</strong> modificador aplicado ao teste de conjuração com <strong>Arcano</strong>; fórmulas mais complexas têm dificuldades mais severas (ex.: −40, −65, −105, −240).</li>
-          <li><strong>PPD:</strong> valor de potência/dano indicado no livro, quando a fórmula causa dano ou cura (ex.: 5, 13, 162).</li>
-          <li><strong>Tempo, alcance, área e duração:</strong> ficam registrados nos campos da fórmula e devem ser combinados com o Mestre.</li>
-          <li>Feitos como <strong>Caminho Preferencial</strong> (−10) e <strong>Estudo Focado</strong> (−10 ao memorizar) ajustam a dificuldade final.</li>
+          <li><strong>Níveis dos sigilos:</strong> cada nível retira uma porcentagem da chance de sucesso — nível 1 (${"-40"}%), 2 (${"-50"}%), 3 (${"-65"}%), 4 (${"-80"}%) e 5 (${"-90"}%).</li>
+          <li><strong>Dificuldade:</strong> usa a penalidade do elemento principal (maior penalidade); elementos adicionais do mesmo Caminho valem metade (arredondada para múltiplo de 5) e de outro Caminho valem integral; repetir o mesmo elemento custa −5 por sigilo extra. Somam-se a penalidade por quantidade de runas (0, −15, −30, −50, −70, −90), o bônus do alfabeto e o tempo adicional (até +200).</li>
+          <li><strong>Chance de conclusão:</strong> Arcano total + dificuldade final, limitada entre 0% e 100%.</li>
+          <li><strong>PPD total:</strong> runas (2, 5, 10, 20, 40, 80) + tempo de conjuração (5 s = 2; 1 min = 6; 10 min = 13; 1 h = 24; 1 dia = 40; 1 semana = 62) + sigilos (1 = 1 até 13 ou mais = 80).</li>
+          <li><strong>Dano:</strong> o PPD por alvo/turno define a faixa na tabela de Dano por PPD Total. Cada runa de <strong>Aumentar</strong> desloca a faixa uma casa para baixo; múltiplos alvos dividem o PPD (arredondando para baixo); dano contínuo divide o PPD pelos turnos máximos de sustentação.</li>
+        </ul>
+      `
+    },
+    {
+      icon: "📏",
+      title: "Tempo, distância, área e duração",
+      body: `
+        <ul class="guide-list">
+          <li><strong>Tempo de conjuração:</strong> mínimo de 5 segundos (1 turno). O tempo adicional (1 min, 10 min, 1 h, 1 dia ou 1 semana) aumenta o PPD e reduz a dificuldade em +20, +50, +80, +120 ou +200.</li>
+          <li><strong>Distância:</strong> sem a runa Mover, a origem é sempre <strong>Toque</strong>. Com N runas de Mover: 9, 18, 36, 72, 144 ou 288+ metros por turno.</li>
+          <li><strong>Área / escala:</strong> 1 sigilo = tamanho de uma pessoa; 2 = carroça até quarto completo; 3 = casa inteira; runas seguintes dobram a escala anterior. <strong>Aumentar</strong> amplia a escala (1ª +0,5x, depois 1,5x → 3,5x → 7,5x → 15,5x → 31,5x) e <strong>Diminuir</strong> reduz (−0,25x, −0,125x…).</li>
+          <li><strong>Duração:</strong> Aumentar, Diminuir e Moldar são permanentes em elementos estáveis; Mover mantém a ordem até completar ou falhar. A ficha aceita duração <strong>Indefinida</strong> ou em <strong>turnos</strong>.</li>
         </ul>
       `
     },
@@ -185,6 +209,7 @@ function buildArcanaCards(): GuideCard[] {
       body: `
         <ul class="guide-list">
           <li><strong>Fórmulas memorizadas:</strong> limite = <strong>EDU + bônus</strong> (mostrado no topo da aba Magia; ajuste o bônus em “Bônus fórmulas memorizadas”). Retenção Básica dá +10; Caderno Mental passa o bônus a +25; Reserva Mnemônica a +50.</li>
+          <li><strong>Custo em fórmulas:</strong> runas (1 = 15, 2 = 30, 3 = 60, 4 = 110, 5 = 200, 6 = 350) + sigilos (1 = 10, 2 = 20, 3 = 35, 4 = 55, 5 = 85 e +35 por sigilo adicional). A memorização leva 1 fórmula por minuto; o alfabeto Novo Arcano reduz o tempo pela metade.</li>
           <li><strong>Grimório:</strong> guarda as fórmulas escritas. O grimório encadernado é um foco arcano e o símbolo sagrado é foco divino.</li>
           <li><strong>Estado de foco:</strong> liberado pelos feitos de acesso arcanos; usado para conjurar e sustentar fórmulas.</li>
           <li><strong>Cópia e estudo:</strong> exigem alfabeto conhecido; feitos como Leitura Rápida de Grimório, Copista Rúnico e Alfabetização Expandida aceleram ou ampliam isso.</li>
@@ -197,11 +222,11 @@ function buildArcanaCards(): GuideCard[] {
       body: `
         <ol class="guide-steps">
           <li>Abra a aba <strong>Magia</strong> e confira Sigilos disponíveis/máximos e o limite de fórmulas.</li>
-          <li>Use o <strong>catálogo</strong> para adicionar fórmulas prontas ou o <strong>assistente de fórmula</strong> para montar uma criação própria (sigilos + runas + parâmetros).</li>
-          <li>Revise a composição com o Mestre e ajuste dificuldade, PPD, alcance, área e duração.</li>
+          <li>Use o <strong>assistente de fórmula</strong> para montar a criação (alfabeto, caminho e sigilos, runas, efeito, tempo e ajustes) ou adicione uma fórmula manual.</li>
+          <li>Revise a composição com o Mestre e ajuste dificuldade, chance, PPD, distância, área e duração.</li>
           <li>No grimório, o cartão da fórmula guarda todos os campos; use <strong>Testar Arcano</strong> para conjurar.</li>
         </ol>
-        <p class="guide-note">O assistente sugere uma dificuldade e um PPD iniciais a partir da quantidade de sigilos e runas; os valores finais são editáveis e devem ser validados pelo Mestre.</p>
+        <p class="guide-note">O assistente calcula dificuldade, chance de conclusão, PPD, dano e custo em fórmulas pelas tabelas do livro; os valores podem ser ajustados manualmente pelo Mestre.</p>
       `
     }
   ];

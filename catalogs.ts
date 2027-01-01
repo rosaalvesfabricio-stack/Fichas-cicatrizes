@@ -5743,33 +5743,33 @@ const LEGACY_POWER_CATALOG: CatalogPower[] = [
     id: "pw_dardo_eter",
     name: "Dardo de Éter",
     tradition: "Arcana",
-    tierOrDomain: "1º Círculo • Evocação",
-    cost: "2 Sigilos",
-    effect: "Alcance 18m. Teste de Arcano: causa 1d8 + bônus INT de dano arcano."
+    tierOrDomain: "Elemental • Nível 4",
+    cost: "25 fórmulas",
+    effect: "1 sigilo de Energias exóticas + 1 runa de Mover. Alcance 9 m; PPD total 5 (dano 2d4) e teste de Arcano."
   },
   {
     id: "pw_escudo_runico",
     name: "Égide Rúnica",
     tradition: "Arcana",
-    tierOrDomain: "1º Círculo • Abjuração",
-    cost: "2 Sigilos (Reação)",
-    effect: "Concede +4 Defesa ou +2 RD contra um ataque iminente."
+    tierOrDomain: "Mineral • Nível 1",
+    cost: "25 fórmulas",
+    effect: "1 sigilo de Pedra + 1 runa de Moldar. Concede +4 Defesa ou +2 RD contra um ataque iminente."
   },
   {
     id: "pw_chama_carmesim",
     name: "Lança de Fogo Carmesim",
     tradition: "Arcana",
-    tierOrDomain: "2º Círculo • Piromancia",
-    cost: "4 Sigilos",
-    effect: "Linha de 12m: 2d6 de dano ígneo e aplica Queimado 1 em falha de Esquiva."
+    tierOrDomain: "Elemental • Nível 3",
+    cost: "25 fórmulas",
+    effect: "1 sigilo de Fogo + 1 runa de Mover. Linha de 9 m: dano por PPD (2d4) e aplica Queimado 1 em falha de Esquiva."
   },
   {
     id: "pw_nevoa_obscura",
     name: "Véu de Névoa Espessa",
     tradition: "Arcana",
-    tierOrDomain: "1º Círculo • Ilusão / Conjuração",
-    cost: "3 Sigilos",
-    effect: "Cria esfera de 6m de raio de visibilidade nula por 3 rodadas."
+    tierOrDomain: "Elemental • Nível 2",
+    cost: "35 fórmulas",
+    effect: "1 sigilo de Água + 1 sigilo de Ar + 1 runa de Moldar. Cria esfera de 6 m de raio de visibilidade nula por 3 turnos."
   },
 
   // MILAGRES & FÉ

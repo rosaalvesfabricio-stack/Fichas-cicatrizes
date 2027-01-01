@@ -6032,6 +6032,373 @@ body.force-mobile .app-shell .mobile-menu-toggle {
   word-break: break-word;
 }
 
+/* v0.17.0 — alfabetos, caminhos, runas e cálculo arcano */
+.app-shell .arcane-alphabet-card,
+.app-shell .arcane-custom-box,
+.app-shell .arcane-note-card,
+.app-shell .arcane-metric-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-card);
+}
+
+.app-shell .arcane-alphabet-card p,
+.app-shell .arcane-custom-box p,
+.app-shell .arcane-note-card p { margin: 0; font-size: 0.76rem; line-height: 1.45; }
+
+.app-shell .arcane-alphabet-card {
+  border-color: color-mix(in srgb, var(--gold-bright) 35%, var(--border-subtle));
+}
+
+.app-shell .arcane-alphabet-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  color: var(--gold-bright);
+}
+
+.app-shell .arcane-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-gold);
+  background: color-mix(in srgb, var(--gold-bright) 12%, var(--bg-input));
+  color: var(--gold-bright);
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.app-shell .arcane-path-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.app-shell .arcane-path-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.76rem;
+  cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+
+.app-shell .arcane-path-tab:hover { border-color: var(--gold-bright); color: var(--gold-bright); }
+
+.app-shell .arcane-path-tab.active {
+  border-color: var(--gold-bright);
+  background: color-mix(in srgb, var(--gold-bright) 14%, var(--bg-input));
+  color: var(--gold-bright);
+}
+
+.app-shell .arcane-path-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-card) 90%, transparent);
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.app-shell .arcane-level-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.app-shell .arcane-level-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.app-shell .arcane-level-title {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold-muted);
+}
+
+.app-shell .arcane-level-penalty {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--val-red);
+}
+
+.app-shell .arcane-selected-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.app-shell .arcane-selected-chip {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--bg-input);
+  font-size: 0.72rem;
+  color: var(--text-main);
+}
+
+.app-shell .arcane-selected-chip strong { color: var(--gold-bright); }
+.app-shell .arcane-selected-chip small { color: var(--text-muted); font-size: 0.66rem; }
+
+.app-shell .arcane-custom-box {
+  border-style: dashed;
+  border-color: var(--border-gold);
+}
+
+.app-shell .arcane-custom-box h4,
+.app-shell .arcane-metric-card h4 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.05em;
+  color: var(--gold-bright);
+}
+
+.app-shell .arcane-custom-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.app-shell .arcane-custom-grid .btn { align-self: end; }
+
+.app-shell .arcane-rune-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px;
+}
+
+.app-shell .arcane-rune-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-card);
+}
+
+.app-shell .arcane-rune-card.is-active {
+  border-color: var(--gold-bright);
+  background: color-mix(in srgb, var(--gold-bright) 8%, var(--bg-card));
+}
+
+.app-shell .arcane-rune-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.app-shell .arcane-rune-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.app-shell .arcane-rune-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  border: 1px solid var(--border-gold);
+  background: color-mix(in srgb, var(--gold-bright) 12%, var(--bg-input));
+  color: var(--gold-bright);
+}
+
+.app-shell .arcane-rune-desc { margin: 0; font-size: 0.74rem; color: var(--text-muted); line-height: 1.4; }
+
+.app-shell .arcane-rune-effect,
+.app-shell .arcane-rune-next {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--bg-input);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.app-shell .arcane-rune-effect strong { color: var(--text-main); font-size: 0.76rem; }
+.app-shell .arcane-rune-next { border: 1px dashed var(--border-subtle); }
+
+.app-shell .arcane-derived-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.app-shell .arcane-derived-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--gold-bright) 35%, var(--border-subtle));
+  border-radius: 10px;
+  background: var(--bg-input);
+}
+
+.app-shell .arcane-derived-card span {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--gold-muted);
+}
+
+.app-shell .arcane-derived-card strong { font-size: 0.9rem; color: var(--gold-bright); }
+.app-shell .arcane-derived-card p { margin: 0; font-size: 0.72rem; color: var(--text-muted); line-height: 1.4; }
+
+.app-shell .arcane-inline-group {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.app-shell .arcane-inline-group select { flex: 1 1 auto; min-width: 0; }
+.app-shell .arcane-inline-group input[type="number"] { width: 92px; flex: 0 0 auto; }
+
+.app-shell .arcane-check-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.app-shell .arcane-check {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 0.76rem;
+  color: var(--text-main);
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.app-shell .arcane-check input[type="checkbox"] { margin-top: 2px; flex: 0 0 auto; }
+
+.app-shell .arcane-tuning-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 8px;
+  align-items: start;
+}
+
+.app-shell .arcane-metric-wide { grid-column: 1 / -1; }
+
+.app-shell .arcane-breakdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.app-shell .arcane-breakdown-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-input);
+  font-size: 0.74rem;
+}
+
+.app-shell .arcane-breakdown-row > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.app-shell .arcane-breakdown-row small { color: var(--text-muted); font-size: 0.68rem; line-height: 1.35; }
+.app-shell .arcane-breakdown-row > span { flex: 0 0 auto; font-weight: 700; color: var(--gold-bright); white-space: nowrap; }
+
+.app-shell .arcane-breakdown-lines { gap: 4px; }
+
+.app-shell .arcane-breakdown-line {
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--bg-input);
+  font-size: 0.74rem;
+  color: var(--text-main);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.app-shell .arcane-result-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-gold);
+  background: color-mix(in srgb, var(--gold-bright) 9%, var(--bg-input));
+  font-size: 0.78rem;
+  color: var(--text-main);
+}
+
+.app-shell .arcane-result-row strong { color: var(--gold-bright); white-space: nowrap; }
+
+.app-shell .arcane-result-chance { border-color: color-mix(in srgb, var(--val-green) 45%, var(--border-subtle)); }
+.app-shell .arcane-result-chance strong { color: var(--val-green); }
+
+.app-shell .arcane-note-card {
+  border-left: 3px solid var(--gold-bright);
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.app-shell .arcane-note-card strong { color: var(--gold-bright); font-size: 0.78rem; }
+.app-shell .arcane-note-card ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.app-shell .arcane-note-card li { line-height: 1.45; }
+
+.app-shell .arcane-calculation-details {
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-input);
+  padding: 8px 10px;
+}
+
+.app-shell .arcane-calculation-details summary {
+  cursor: pointer;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--gold-muted);
+}
+
+.app-shell .arcane-calculation-details h5 {
+  margin: 8px 0 4px;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gold-muted);
+}
+
+.app-shell .arcane-calculation-details .arcane-breakdown-list { margin-top: 8px; }
+
 /* ---------- Aba Pactos reorganizada ---------- */
 .app-shell .pact-header-card { display: flex; flex-direction: column; gap: 8px; }
 
@@ -6424,8 +6791,18 @@ body.force-mobile .app-shell .mobile-menu-toggle {
   .app-shell .panel-actions > .btn { flex: 1 1 auto; justify-content: center; }
   .app-shell .guide-card-grid { grid-template-columns: 1fr; }
   .app-shell .arcane-form-grid,
-  .app-shell .arcane-comp-grid { grid-template-columns: 1fr; }
-  .app-shell .arcane-custom-row .btn { width: 100%; }
+  .app-shell .arcane-comp-grid,
+  .app-shell .arcane-custom-grid,
+  .app-shell .arcane-rune-grid,
+  .app-shell .arcane-derived-grid,
+  .app-shell .arcane-tuning-grid { grid-template-columns: 1fr; }
+  .app-shell .arcane-custom-row .btn,
+  .app-shell .arcane-custom-grid .btn { width: 100%; }
+  .app-shell .arcane-path-tabs { display: grid; grid-template-columns: 1fr; }
+  .app-shell .arcane-path-tab { justify-content: flex-start; }
+  .app-shell .arcane-path-count { margin-left: auto; }
+  .app-shell .arcane-derived-card strong,
+  .app-shell .arcane-review-row dd { overflow-wrap: anywhere; }
   .app-shell .pact-kpi { flex: 1 1 42%; }
   .app-shell .pact-section-tabs { display: grid; grid-template-columns: 1fr; }
   .app-shell .pact-section-tab { justify-content: flex-start; }
