@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./ruler.css?v=0.22.0" />
+  <link rel="stylesheet" href="./ruler.css?v=0.22.1" />
 </head>
 <body>
   <main class="ruler-shell" id="ruler-shell">
@@ -17,7 +17,10 @@
         <h1>Distância &amp; Tempo</h1>
         <p class="ruler-sub" id="ruler-sub">Abra a ferramenta de medida (régua) e escolha o modo Régua de Viagem. Clique para adicionar pontos; ✅ conclui, 🗑 cancela.</p>
       </div>
-      <span class="ruler-stamp" id="ruler-tool-state">ATIVA</span>
+      <div class="ruler-header-side">
+        <span class="ruler-stamp" id="ruler-tool-state">ATIVA</span>
+        <button type="button" id="ruler-close" class="ruler-close" aria-label="Fechar painel" hidden>✕</button>
+      </div>
     </header>
 
     <section class="ruler-card ruler-result" id="ruler-result">

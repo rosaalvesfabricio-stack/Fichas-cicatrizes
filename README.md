@@ -2,6 +2,13 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.22.1 — Régua desenhada em tempo real a partir do clique e painel de viagem no token de montaria
+
+- **Régua desenha desde o primeiro clique e segue o mouse em tempo real**: a geometria da prévia (linha tracejada, contorno, pontos clicados e rótulo) agora é atualizada de forma **síncrona** a cada clique e a cada movimento do mouse, exatamente como na Bendy Ruler — sem `requestAnimationFrame`/debounce nem espera pelo cálculo de distância. O primeiro clique já mostra o ponto marcado; ao mover o mouse, a linha parte do ponto clicado até o cursor na hora; cada novo clique fixa o ponto e o segmento seguinte; os pontos clicados ficam visíveis o tempo todo (marcadores maiores: raio 12, contorno escuro e preenchimento claro). O ajuste à grade (`snapPosition`) e o cálculo de distância/tempo continuam em segundo plano, atualizando o rótulo e o painel logo em seguida, sem travar o desenho. Ao concluir (✅, duplo clique, Enter ou arrastar), a rota é persistida imediatamente no `scene.items` com `PATH`, círculos `CONIC` e `LABEL`; o recálculo posterior só atualiza o rótulo no lugar.
+- **Clique na régua não abre mais a tela de viagem**: ativar o modo ou clicar no mapa não abre automaticamente o painel/popover da Régua de Viagem — só desenha a régua. O painel continua acessível pelo botão **Ativar régua** dentro dele ou pelo token.
+- **Painel de viagem no token de montaria**: tokens na camada `MOUNT` ganharam o menu de contexto **Painel de viagem (Régua de Viagem)**, que abre o painel completo (distância, tempo, terreno, riscos e caravana) em um popover ancorado ao token, com botão de fechar. Os menus **Planejar viagem / calcular com esta montaria** (calculadora/calendário) e **Criar caravana** continuam iguais.
+- **Versão `0.22.1`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.22.0 — Régua corrigida no mapa (interação local estilo Bendy Ruler) e distâncias em metros
 
 - **Régua aparece e funciona de verdade no mapa**: a prévia da Régua de Viagem (linha tracejada, contorno, pontos e rótulo) foi reescrita com a API de interação do SDK (`OBR.interaction.startItemInteraction`), a mesma usada pela *Bendy Ruler* de referência. A rota é desenhada na camada `RULER` em tempo real enquanto o cursor se move, sem depender de gravações/leituras no `scene.items` a cada quadro; os itens são atualizados em um único lote por movimento e, ao concluir (✅, duplo clique, Enter ou arrastar), a rota final é persistida no `scene.items` com traçado `PATH`, pontos circulares e rótulo. A prévia é encerrada corretamente ao cancelar (🗑️/Esc), desfazer (Backspace) ou trocar de ferramenta, sem sobrar itens órfãos.

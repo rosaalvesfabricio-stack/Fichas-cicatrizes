@@ -729,10 +729,8 @@ let rulerToolAnchorElementId: string | undefined;
 let lastRulerPayload: RulerPayload | null = null;
 let recomputeSeq = 0;
 let recomputeTimer: number | null = null;
-let previewTimer: number | null = null;
 let previewOwnerId = "";
 let lastTerrainPresence = false;
-let previewRaf: number | null = null;
 interface GridInfo { ok: boolean; metersPerUnit: number; label: string; error: string; }
 let gridCache: { info: GridInfo; at: number } | null = null;
 let zonesCache: { items: Item[]; at: number } | null = null;
@@ -1418,7 +1416,8 @@ async function runRulerRecompute(): Promise<void> {
   if (seq !== recomputeSeq) return;
   lastRulerPayload = payload;
   await sendRulerPayload();
-  schedulePreviewSync(true);
+  if (rulerMeasure?.measuring) renderPreviewNow();
+  else if (persistedPreviewLineId) syncPersistedPreviewFromPayload();
 }
 
 function scheduleRulerRecompute(delay = 70): void {
@@ -1447,7 +1446,7 @@ function activeMeasurePoints(): Pt[] {
   const pts = rulerMeasure.points.slice();
   if (rulerMeasure.measuring && pointerWorld && pts.length) {
     const last = pts[pts.length - 1];
-    if (Math.hypot(pointerWorld.x - last.x, pointerWorld.y - last.y) > 0.5) {
+    if (!last || Math.hypot(pointerWorld.x - last.x, pointerWorld.y - last.y) > 0.5) {
       pts.push({ x: pointerWorld.x, y: pointerWorld.y });
     }
   }
@@ -1460,7 +1459,9 @@ function activeMeasurePoints(): Pt[] {
    interação do SDK (OBR.interaction.startItemInteraction), a
    mesma usada pela Bendy Ruler: aparece na hora para quem está
    medindo, sem idas e voltas ao scene.items a cada quadro.
-   Ao concluir, os itens finais são persistidos em scene.items.
+   A geometria é atualizada de forma síncrona a cada clique e a
+   cada movimento do mouse; só o cálculo de distância/tempo é
+   assíncrono. Ao concluir, os itens finais vão para scene.items.
 --------------------------------------------------------- */
 let pointerWorld: Pt | null = null;
 let draggingMeasure = false;
@@ -1470,8 +1471,9 @@ interface PreviewInteraction {
   stop: () => void;
 }
 let previewInteraction: PreviewInteraction | null = null;
+let previewStarting: Promise<void> | null = null;
+let previewGeneration = 0;
 let persistedPreviewLineId = "";
-let previewChain: Promise<void> = Promise.resolve();
 
 function newPreviewRouteKey(): string {
   try {
@@ -1516,8 +1518,8 @@ function buildPreviewBaseItems(): [Path, Path, Path, Label] {
     .id(ids.underlay)
     .name("Régua de Viagem — contorno")
     .strokeColor("#140b05")
-    .strokeOpacity(0.72)
-    .strokeWidth(12)
+    .strokeOpacity(0.78)
+    .strokeWidth(14)
     .strokeDash([])
     .build();
   const line = base()
@@ -1525,7 +1527,7 @@ function buildPreviewBaseItems(): [Path, Path, Path, Label] {
     .name("Régua de Viagem — rota")
     .strokeColor("#ffc45c")
     .strokeOpacity(1)
-    .strokeWidth(6)
+    .strokeWidth(7)
     .strokeDash([24, 13])
     .build();
   const markers = base()
@@ -1535,7 +1537,7 @@ function buildPreviewBaseItems(): [Path, Path, Path, Label] {
     .fillOpacity(1)
     .strokeColor("#2a1606")
     .strokeOpacity(1)
-    .strokeWidth(3)
+    .strokeWidth(4)
     .strokeDash([])
     .build();
   const label = buildLabel()
@@ -1575,7 +1577,7 @@ function applyPreviewVisuals(drafts: any[], committed: Pt[], all: Pt[], anchor: 
   if (line) line.commands = copyCommands();
   if (markers) {
     const markerCommands: PathCommand[] = [];
-    for (const point of committed) markerCommands.push(...circlePathCommands(point, 9));
+    for (const point of committed) markerCommands.push(...circlePathCommands(point, 12));
     if (!markerCommands.length) markerCommands.push([Command.MOVE, 0, 0]);
     markers.commands = markerCommands;
   }
@@ -1598,96 +1600,100 @@ function previewAnchor(all: Pt[]): Pt {
   const prevPoint = all.length > 1 ? all[all.length - 2] : lastPoint;
   return { x: (prevPoint.x + lastPoint.x) / 2, y: (prevPoint.y + lastPoint.y) / 2 - 34 };
 }
+function stopPreviewInteraction(): void {
+  const active = previewInteraction;
+  previewInteraction = null;
+  if (active) {
+    try { active.stop(); } catch { /* interação já encerrada */ }
+  }
+}
 async function ensurePreviewInteraction(): Promise<boolean> {
   if (previewInteraction) return true;
-  try {
-    if (!(await OBR.scene.isReady())) return false;
-  } catch {
-    return false;
+  if (previewStarting) {
+    await previewStarting;
+    return Boolean(previewInteraction);
   }
-  try {
-    const base = buildPreviewBaseItems();
-    const manager = await OBR.interaction.startItemInteraction(base);
-    const update = manager[0] as unknown as (mutate: (drafts: any) => void) => [Path, Path, Path, Label];
-    const stop = manager[1];
-    previewInteraction = {
-      update: (mutate) => update(mutate),
-      stop: () => { try { stop(); } catch { /* interação já encerrada */ } }
-    };
-    return true;
-  } catch (error) {
-    console.error("[Cicatrizes] Não foi possível iniciar a prévia da régua:", error);
-    previewInteraction = null;
-    return false;
-  }
-}
-function stopPreviewInteraction(): void {
-  if (previewInteraction) {
-    try { previewInteraction.stop(); } catch { /* ignora */ }
-  }
-  previewInteraction = null;
-}
-function enqueuePreview(work: () => Promise<void> | void): Promise<void> {
-  previewChain = previewChain.then(work).catch(() => { /* erro já registrado */ });
-  return previewChain;
-}
-function cancelPreviewTimers(): void {
-  if (previewTimer !== null) { window.clearTimeout(previewTimer); previewTimer = null; }
-  if (previewRaf !== null) { window.cancelAnimationFrame(previewRaf); previewRaf = null; }
-}
-async function removeRulerPreview(): Promise<void> {
-  cancelPreviewTimers();
-  await enqueuePreview(async () => {
-    stopPreviewInteraction();
-    persistedPreviewLineId = "";
-    const ids = [previewIds().underlay, previewIds().line, previewIds().markers, previewIds().label];
+  const generation = previewGeneration;
+  const start = (async () => {
     try {
-      if (await OBR.scene.isReady()) {
-        await OBR.scene.items.deleteItems(ids);
-        const owner = previewOwner();
-        const stale = await OBR.scene.items.getItems(item => {
-          const meta = item.metadata?.[PREVIEW_KEY] as { owner?: string } | undefined;
-          return meta?.owner === owner;
-        });
-        if (stale.length) await OBR.scene.items.deleteItems(stale.map(item => item.id));
+      if (!(await OBR.scene.isReady())) return;
+      if (generation !== previewGeneration || !rulerMeasure?.points.length) return;
+      const base = buildPreviewBaseItems();
+      const manager = await OBR.interaction.startItemInteraction(base);
+      if (generation !== previewGeneration || !rulerMeasure?.points.length) {
+        try { manager[1](); } catch { /* interaction cancelada */ }
+        return;
       }
-    } catch {
-      /* ignora */
+      const update = manager[0] as unknown as (mutate: (drafts: any) => void) => [Path, Path, Path, Label];
+      const stop = manager[1];
+      previewInteraction = {
+        update: (mutate) => update(mutate),
+        stop: () => { try { stop(); } catch { /* interação já encerrada */ } }
+      };
+      renderPreviewNow();
+    } catch (error) {
+      console.error("[Cicatrizes] Não foi possível iniciar a prévia da régua:", error);
+      previewInteraction = null;
     }
-  });
+  })();
+  previewStarting = start;
+  try { await start; } finally { if (previewStarting === start) previewStarting = null; }
+  return Boolean(previewInteraction);
 }
-async function syncRulerPreview(): Promise<void> {
-  if (!rulerMeasure || !rulerMeasure.points.length) {
-    stopPreviewInteraction();
-    return;
-  }
+
+/** Atualiza a prévia AGORA (síncrono): linha e pontos seguem o mouse em tempo real. */
+function renderPreviewNow(): void {
+  if (!rulerMeasure || !rulerMeasure.points.length) return;
   const committed = rulerMeasure.points.map(point => ({ x: point.x, y: point.y }));
   const all = activeMeasurePoints();
   const anchor = previewAnchor(all);
   const text = previewLabelText();
-  if (!rulerMeasure.measuring && persistedPreviewLineId) {
-    // Rota já fixada no mapa: atualiza no lugar (ex.: mudou ritmo/terreno).
-    const ids = previewIds();
+  if (previewInteraction) {
     try {
-      await OBR.scene.items.updateItems([ids.underlay, ids.line, ids.markers, ids.label], (drafts) => {
-        applyPreviewVisuals(drafts as unknown as unknown[], committed, committed, anchor, text);
-      });
-    } catch {
-      /* item ausente no momento (será refeito pelo onChange) */
+      previewInteraction.update(drafts => applyPreviewVisuals(drafts, committed, all, anchor, text));
+      return;
+    } catch (error) {
+      console.error("[Cicatrizes] Não foi possível atualizar a prévia da régua:", error);
+      stopPreviewInteraction();
     }
-    return;
   }
-  if (!rulerMeasure.measuring) return;
-  if (!(await ensurePreviewInteraction())) return;
-  if (!previewInteraction) return;
-  const live = previewInteraction;
-  try {
-    live.update((drafts) => applyPreviewVisuals(drafts, committed, all, anchor, text));
-  } catch (error) {
-    console.error("[Cicatrizes] Não foi possível atualizar a prévia da régua:", error);
-    stopPreviewInteraction();
+  if (!rulerMeasure.measuring && persistedPreviewLineId) {
+    void updatePersistedPreviewItems(committed, anchor, text);
   }
 }
+
+async function updatePersistedPreviewItems(committed: Pt[], anchor: Pt, text: string): Promise<void> {
+  const ids = previewIds();
+  try {
+    await OBR.scene.items.updateItems([ids.underlay, ids.line, ids.markers, ids.label], (drafts) => {
+      applyPreviewVisuals(drafts as unknown as unknown[], committed, committed, anchor, text);
+    });
+  } catch {
+    /* itens ainda não existem ou foram removidos; o onChange recria */
+  }
+}
+
+function syncPersistedPreviewFromPayload(): void {
+  if (!rulerMeasure || rulerMeasure.measuring || !persistedPreviewLineId) return;
+  const committed = rulerMeasure.points.map(point => ({ x: point.x, y: point.y }));
+  if (committed.length < 2) return;
+  void updatePersistedPreviewItems(committed, previewAnchor(committed), previewLabelText());
+}
+
+async function removePersistedPreviewItems(keepRouteKey = ""): Promise<void> {
+  try {
+    if (!(await OBR.scene.isReady())) return;
+    const owner = previewOwner();
+    const stale = await OBR.scene.items.getItems(item => {
+      const meta = item.metadata?.[PREVIEW_KEY] as { owner?: string; routeKey?: string } | undefined;
+      return meta?.owner === owner && (!keepRouteKey || meta.routeKey !== keepRouteKey);
+    });
+    if (stale.length) await OBR.scene.items.deleteItems(stale.map(item => item.id));
+  } catch {
+    /* ignora */
+  }
+}
+
 /** Persiste a rota concluída no scene.items (como a Bendy Ruler). */
 async function persistPreviewRouteNow(): Promise<void> {
   if (!rulerMeasure || rulerMeasure.points.length < 2) {
@@ -1697,16 +1703,14 @@ async function persistPreviewRouteNow(): Promise<void> {
   const committed = rulerMeasure.points.map(point => ({ x: point.x, y: point.y }));
   const anchor = previewAnchor(committed);
   const text = previewLabelText();
-  const hadInteraction = Boolean(previewInteraction);
-  if (!hadInteraction && rulerMeasure.measuring) {
-    // Ainda medindo: a prévia ao vivo cuida do desenho.
-    return;
-  }
-  if (!(await ensurePreviewInteraction())) return;
-  if (!previewInteraction) return;
+  const ids = previewIds();
   try {
-    const items = previewInteraction.update((drafts) => applyPreviewVisuals(drafts, committed, committed, anchor, text));
-    const ids = previewIds();
+    if (!previewInteraction) {
+      const ready = await ensurePreviewInteraction();
+      if (!ready || !previewInteraction) return;
+    }
+    const live = previewInteraction;
+    const items = live.update(drafts => applyPreviewVisuals(drafts, committed, committed, anchor, text));
     try { await OBR.scene.items.deleteItems([ids.underlay, ids.line, ids.markers, ids.label]); } catch { /* ainda não existe */ }
     await OBR.scene.items.addItems(items);
     persistedPreviewLineId = ids.line;
@@ -1716,30 +1720,10 @@ async function persistPreviewRouteNow(): Promise<void> {
   stopPreviewInteraction();
 }
 
-function schedulePreviewSync(immediate = false): void {
-  if (previewRaf !== null) return;
-  if (previewTimer !== null) {
-    if (!immediate) return;
-    window.clearTimeout(previewTimer);
-    previewTimer = null;
-  }
-  if (immediate) {
-    previewRaf = window.requestAnimationFrame(() => {
-      previewRaf = null;
-      void enqueuePreview(syncRulerPreview);
-    });
-    return;
-  }
-  previewTimer = window.setTimeout(() => {
-    previewTimer = null;
-    void enqueuePreview(syncRulerPreview);
-  }, 16);
-}
-
 /* ---------------------------------------------------------
    MEDIÇÃO MULTIPONTOS E MODO NA FERRAMENTA DE MEDIDA NATIVA
 --------------------------------------------------------- */
-async function startMeasurement(point: Vector2, free = false): Promise<void> {
+function startMeasurement(point: Vector2, free = false): void {
   rulerActive = true;
   caravanRouteBuildSeq++;
   if (caravanRouteState) {
@@ -1748,43 +1732,70 @@ async function startMeasurement(point: Vector2, free = false): Promise<void> {
   } else {
     lastCaravanNotice = "";
   }
-  await removeCaravanConfirmButton();
-  await removeRulerPreview();
+  void removeCaravanConfirmButton();
+  previewGeneration++;
+  stopPreviewInteraction();
+  persistedPreviewLineId = "";
   previewRouteKey = newPreviewRouteKey();
-  const snapped = await snapPoint(point, free);
-  rulerMeasure = { points: [snapped], measuring: true };
+  const generation = previewGeneration;
+  const raw: Pt = { x: Number(point.x) || 0, y: Number(point.y) || 0 };
+  rulerMeasure = { points: [raw], measuring: true };
   pointerWorld = null;
   draggingMeasure = false;
-  void syncMeasureButtons(snapped, true);
-  await enqueuePreview(syncRulerPreview);
+  void removePersistedPreviewItems(previewRouteKey);
+  void syncMeasureButtons(raw, true);
+  void ensurePreviewInteraction();
+  void snapPoint(raw, free).then(snapped => {
+    if (generation !== previewGeneration || !rulerMeasure?.measuring) return;
+    if (Math.hypot(snapped.x - raw.x, snapped.y - raw.y) < 0.01) return;
+    rulerMeasure.points[0] = snapped;
+    void syncMeasureButtons(snapped);
+    renderPreviewNow();
+    void runRulerRecompute();
+  });
   void runRulerRecompute();
 }
 
-async function addMeasurementPoint(point: Vector2, free = false): Promise<void> {
+function addMeasurementPoint(point: Vector2, free = false): void {
   if (!rulerMeasure || !rulerMeasure.measuring) return;
-  const snapped = await snapPoint(point, free);
+  const raw: Pt = { x: Number(point.x) || 0, y: Number(point.y) || 0 };
   const pts = rulerMeasure.points;
   const last = pts[pts.length - 1];
   // Clique repetido no mesmo ponto (ex.: segundo clique do duplo clique) é ignorado.
-  if (last && Math.hypot(snapped.x - last.x, snapped.y - last.y) < 0.75) return;
-  pts.push(snapped);
+  if (last && Math.hypot(raw.x - last.x, raw.y - last.y) < 0.75) return;
+  const index = pts.push(raw) - 1;
+  const generation = previewGeneration;
   pointerWorld = null;
-  void syncMeasureButtons(snapped);
-  schedulePreviewSync(true);
+  void syncMeasureButtons(raw);
+  renderPreviewNow();
+  void snapPoint(raw, free).then(snapped => {
+    if (generation !== previewGeneration || !rulerMeasure?.measuring || index >= rulerMeasure.points.length) return;
+    if (Math.hypot(snapped.x - raw.x, snapped.y - raw.y) < 0.01) return;
+    rulerMeasure.points[index] = snapped;
+    if (index === rulerMeasure.points.length - 1) {
+      void syncMeasureButtons(snapped);
+      renderPreviewNow();
+    }
+    void runRulerRecompute();
+  });
   void runRulerRecompute();
 }
 
-async function finishMeasurement(): Promise<void> {
+async function finalizeMeasurement(buildCaravanRoute: boolean): Promise<void> {
   if (!rulerMeasure || !rulerMeasure.measuring) return;
   if (rulerMeasure.points.length < 2) return;
   rulerMeasure.measuring = false;
   pointerWorld = null;
   draggingMeasure = false;
   void removeMeasureButtons();
-  await runRulerRecompute();
-  cancelPreviewTimers();
-  await enqueuePreview(persistPreviewRouteNow);
-  void beginCaravanRoute();
+  // Fixa a rota no mapa imediatamente (sem esperar o recálculo do rótulo).
+  await persistPreviewRouteNow();
+  void runRulerRecompute();
+  if (buildCaravanRoute) void beginCaravanRoute();
+}
+
+async function finishMeasurement(): Promise<void> {
+  await finalizeMeasurement(true);
 }
 
 async function undoMeasurementPoint(): Promise<void> {
@@ -1794,7 +1805,7 @@ async function undoMeasurementPoint(): Promise<void> {
     pointerWorld = null;
     const last = rulerMeasure.points[rulerMeasure.points.length - 1];
     if (last) void syncMeasureButtons(last);
-    schedulePreviewSync(true);
+    renderPreviewNow();
     await runRulerRecompute();
   } else {
     await clearMeasurement();
@@ -1805,43 +1816,16 @@ async function clearMeasurement(): Promise<void> {
   caravanRouteBuildSeq++;
   caravanRouteState = null;
   lastCaravanNotice = "";
+  previewGeneration++;
+  stopPreviewInteraction();
   rulerMeasure = null;
   pointerWorld = null;
   draggingMeasure = false;
+  persistedPreviewLineId = "";
   await removeMeasureButtons();
   await removeCaravanConfirmButton();
-  await removeRulerPreview();
+  await removePersistedPreviewItems("");
   await runRulerRecompute();
-}
-
-async function openRulerPopover(): Promise<void> {
-  const url = new URL("./ruler.html", window.location.href).toString();
-  const popover: Popover = {
-    id: POPOVER_ID,
-    url,
-    width: 390,
-    height: 760,
-    anchorReference: "POSITION",
-    anchorPosition: { left: 380, top: 90 },
-    anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
-    transformOrigin: { horizontal: "LEFT", vertical: "TOP" }
-  };
-  if (rulerToolAnchorElementId) {
-    popover.anchorElementId = rulerToolAnchorElementId;
-    delete popover.anchorReference;
-    delete popover.anchorPosition;
-    popover.anchorOrigin = { horizontal: "RIGHT", vertical: "TOP" };
-  }
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      await OBR.popover.open(popover);
-      rulerPopoverWanted = true;
-      return;
-    } catch (error) {
-      if (attempt === 1) console.error("[Cicatrizes] Não foi possível abrir o painel da régua:", error);
-      else await new Promise(resolve => window.setTimeout(resolve, 180));
-    }
-  }
 }
 
 /** Ativa a ferramenta de medida nativa e seleciona o modo Régua de Viagem. */
@@ -1873,9 +1857,8 @@ async function registerRulerTool(): Promise<void> {
     cursors: [{ cursor: "crosshair", filter: { activeTools: [MEASURE_TOOL_ID] } }],
     onActivate: () => {
       rulerActive = true;
-      void openRulerPopover();
       if (rulerMeasure && !rulerMeasure.measuring && !persistedPreviewLineId) {
-        void enqueuePreview(persistPreviewRouteNow);
+        void persistPreviewRouteNow();
       }
       void syncCaravanConfirmButton();
       void runRulerRecompute();
@@ -1889,84 +1872,83 @@ async function registerRulerTool(): Promise<void> {
       if (rulerMeasure) {
         if (rulerMeasure.measuring) {
           if (rulerMeasure.points.length < 2) {
-            rulerMeasure = null;
-            cancelPreviewTimers();
-            void enqueuePreview(() => { stopPreviewInteraction(); });
+            void clearMeasurement();
           } else {
-            rulerMeasure.measuring = false;
-            cancelPreviewTimers();
-            void enqueuePreview(persistPreviewRouteNow);
+            void finalizeMeasurement(false);
           }
         } else if (!persistedPreviewLineId) {
-          cancelPreviewTimers();
-          void enqueuePreview(persistPreviewRouteNow);
+          void persistPreviewRouteNow();
         }
       } else {
-        cancelPreviewTimers();
-        void enqueuePreview(() => { stopPreviewInteraction(); });
+        previewGeneration++;
+        stopPreviewInteraction();
       }
       void runRulerRecompute();
     },
-    onToolClick: async (_context, event) => {
+    onToolClick: (_context, event) => {
       const targetId = event.target?.id;
       if (targetId) {
         if (targetId === cancelButtonId()) {
-          if (rulerMeasure?.measuring) await clearMeasurement();
+          if (rulerMeasure?.measuring) void clearMeasurement();
           return false;
         }
         if (targetId === keepButtonId()) {
-          if (rulerMeasure?.measuring) finishMeasurement();
+          if (rulerMeasure?.measuring) void finishMeasurement();
           return false;
         }
         if (targetId === caravanConfirmButtonId()) {
-          await confirmCaravanLeg();
+          void confirmCaravanLeg();
           return false;
         }
       }
       rulerActive = true;
-      if (!rulerPopoverWanted) void openRulerPopover();
       if (!rulerMeasure || !rulerMeasure.measuring) {
-        await startMeasurement(event.pointerPosition, event.altKey);
+        startMeasurement(event.pointerPosition, event.altKey);
       } else {
-        await addMeasurementPoint(event.pointerPosition, event.altKey);
+        addMeasurementPoint(event.pointerPosition, event.altKey);
       }
       return false;
     },
     onToolDoubleClick: () => {
-      finishMeasurement();
+      void finishMeasurement();
       return false;
     },
     onToolMove: (_context, event) => {
       if (!rulerMeasure?.measuring || draggingMeasure) return;
       pointerWorld = { x: event.pointerPosition.x, y: event.pointerPosition.y };
-      schedulePreviewSync(false);
+      // Desenha a linha até o cursor imediatamente, sem esperar o cálculo.
+      renderPreviewNow();
       scheduleRulerRecompute(36);
     },
-    onToolDragStart: async (_context, event) => {
+    onToolDragStart: (_context, event) => {
       rulerActive = true;
-      await startMeasurement(event.pointerPosition, event.altKey);
+      startMeasurement(event.pointerPosition, event.altKey);
       draggingMeasure = true;
       pointerWorld = { x: event.pointerPosition.x, y: event.pointerPosition.y };
-      schedulePreviewSync(false);
+      renderPreviewNow();
     },
     onToolDragMove: (_context, event) => {
       if (!rulerMeasure?.measuring) return;
       pointerWorld = { x: event.pointerPosition.x, y: event.pointerPosition.y };
-      schedulePreviewSync(false);
+      renderPreviewNow();
       scheduleRulerRecompute(36);
     },
     onToolDragEnd: async (_context, event) => {
       if (!rulerMeasure?.measuring) { draggingMeasure = false; return; }
-      pointerWorld = { x: event.pointerPosition.x, y: event.pointerPosition.y };
-      const snapped = await snapPoint(event.pointerPosition, event.altKey);
+      const raw: Pt = { x: event.pointerPosition.x, y: event.pointerPosition.y };
+      pointerWorld = raw;
+      renderPreviewNow();
+      const snapped = await snapPoint(raw, event.altKey);
+      if (!rulerMeasure?.measuring) { draggingMeasure = false; return; }
       const pts = rulerMeasure.points;
       const last = pts[pts.length - 1];
       if (!last || Math.hypot(snapped.x - last.x, snapped.y - last.y) > 0.75) pts.push(snapped);
       draggingMeasure = false;
+      pointerWorld = null;
+      renderPreviewNow();
       if (pts.length >= 2) {
         await finishMeasurement();
       } else {
-        schedulePreviewSync(true);
         void runRulerRecompute();
       }
     },
@@ -1985,7 +1967,7 @@ async function registerRulerTool(): Promise<void> {
       if (event.key === "Escape") {
         void clearMeasurement();
       } else if (event.key === "Enter") {
-        finishMeasurement();
+        void finishMeasurement();
       } else if (event.key === "Backspace" || event.key === "Delete") {
         void undoMeasurementPoint();
       }
@@ -2174,7 +2156,7 @@ export function initTravelRuler(options: { register?: boolean } = {}): void {
           const lineId = persistedPreviewLineId;
           if (!items.some(item => item.id === lineId)) {
             persistedPreviewLineId = "";
-            void enqueuePreview(persistPreviewRouteNow);
+            void persistPreviewRouteNow();
           }
         }
       });
@@ -2686,6 +2668,20 @@ export function initRulerWindow(): void {
     };
     ask();
     for (const delay of [120, 400, 900, 1800, 3200]) window.setTimeout(ask, delay);
+
+    // Painel aberto a partir do token de montaria (popover) ou de uma janela
+    // modal: mostra o botão de fechar e encerra a própria janela ao clicar.
+    const panelParams = new URLSearchParams(window.location.search);
+    const panelPopoverId = panelParams.get("popoverId");
+    const panelWindowId = panelParams.get("windowId");
+    const closePanel = byIdPanel<HTMLButtonElement>("ruler-close");
+    if (closePanel && (panelPopoverId || panelWindowId)) {
+      closePanel.hidden = false;
+      closePanel.addEventListener("click", () => {
+        if (panelPopoverId) void OBR.popover.close(panelPopoverId).catch(() => {});
+        else if (panelWindowId) void OBR.modal.close(panelWindowId).catch(() => {});
+      });
+    }
 
     byIdPanel("ruler-activate")?.addEventListener("click", () => sendPanelCommand("activate"));
     byIdPanel("ruler-clear")?.addEventListener("click", () => {
