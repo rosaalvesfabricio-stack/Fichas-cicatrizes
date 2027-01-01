@@ -1058,7 +1058,7 @@ function initOwlbearSDK() {
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.12.1", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.12.2", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -1612,35 +1612,75 @@ async function syncConditionLabels(tokens: Item[]) {
   // Os rótulos são objetos compartilhados: somente o Mestre os cria/remove para evitar colisões entre clientes.
   if (!obrReady || playerRole !== "GM") return;
   const labels = await OBR.scene.items.getItems((item: Item) => Boolean(item.metadata[CONDITION_LABEL_META_KEY]));
-  const desired = new Map<string, { token: Item; condition: CombatCondition; index: number }>();
+  const desired = new Map<string, { signature: string; create: () => Item }>();
   for (const token of tokens) {
     if (token.layer !== "CHARACTER") continue;
     const conditions = Array.isArray(token.metadata[TOKEN_CONDITIONS_KEY]) ? token.metadata[TOKEN_CONDITIONS_KEY] as CombatCondition[] : [];
-    conditions.forEach((condition,index) => desired.set(token.id + "-cicatrizes-condition-" + condition.id, { token, condition, index }));
+    if (!conditions.length) continue;
+    const bounds = await OBR.scene.items.getItemBounds([token.id]);
+    const tokenSize = Math.max(1, Math.min(bounds.width || 100, bounds.height || 100));
+    // Selos compactos: só o símbolo da condição (e o número de turnos, quando
+    // temporária), proporcionais ao token e sem o texto do nome da condição.
+    const badgeHeight = Math.max(10, Math.min(22, tokenSize * 0.16));
+    const badgeGap = Math.max(1, badgeHeight * 0.12);
+    const badges = conditions.map(condition => {
+      const emoji = condition.emoji || "✦";
+      const timed = condition.remainingTurns !== null && condition.remainingTurns !== undefined;
+      const duration = timed ? String(condition.remainingTurns) : "";
+      const text = emoji + duration;
+      const width = badgeHeight * (timed ? 1.55 : 1);
+      return { condition, text, timed, width };
+    });
+    const rowWidth = badges.reduce((sum, badge) => sum + badge.width, 0) + badgeGap * Math.max(0, badges.length - 1);
+    const topY = bounds.min.y - badgeHeight - Math.max(1, badgeHeight * 0.15);
+    let cursorX = bounds.min.x + (bounds.width - rowWidth) / 2;
+    badges.forEach((badge) => {
+      const id = token.id + "-cicatrizes-condition-" + badge.condition.id;
+      const x = cursorX;
+      cursorX += badge.width + badgeGap;
+      // A assinatura ignora a posição absoluta do token (o rótulo é anexado a
+      // ele), mas muda se o texto, o número de turnos, a ordem ou o tamanho do
+      // token mudarem — assim o selo é recriado somente quando necessário.
+      const signature = [
+        badge.text,
+        badgeHeight.toFixed(1),
+        badge.width.toFixed(1),
+        (x - bounds.min.x).toFixed(1),
+        (topY - bounds.min.y).toFixed(1),
+        (bounds.width || 0).toFixed(1),
+        (bounds.height || 0).toFixed(1)
+      ].join("|");
+      desired.set(id, {
+        signature,
+        create: () => buildLabel().id(id).plainText(badge.text).fontFamily("Arial").fontSize(badgeHeight * 0.68).fontWeight(700)
+          .fillColor("#fff7ed").fillOpacity(1).backgroundColor("#43120f").backgroundOpacity(0.82)
+          .padding(0).cornerRadius(Math.max(3, badgeHeight * 0.3))
+          .width(badge.width).height(badgeHeight).textAlign("CENTER").textAlignVertical("MIDDLE")
+          .pointerWidth(0).pointerHeight(0).pointerDirection("UP")
+          .position({ x, y: topY })
+          .attachedTo(token.id).layer("TEXT").locked(true).disableHit(true)
+          // minViewScale/maxViewScale = 1 fazem o rótulo acompanhar o zoom do
+          // mapa (diminui junto com os tokens ao afastar a câmera), em vez de
+          // ficar do mesmo tamanho na tela e cobrir o mapa.
+          .minViewScale(1).maxViewScale(1)
+          .metadata({ [CONDITION_LABEL_META_KEY]: { tokenId: token.id, conditionId: badge.condition.id, labelText: badge.text, signature } })
+          .visible(token.visible).build()
+      });
+    });
   }
   const existing = new Map(labels.map(label => [label.id, label]));
   const obsolete = labels.filter(label => {
     const entry = desired.get(label.id);
     if (!entry) return true;
-    const data = label.metadata[CONDITION_LABEL_META_KEY] as { labelText?: string } | undefined;
-    const text = entry.condition.emoji + " " + entry.condition.name + (entry.condition.remainingTurns === null ? "" : " (" + entry.condition.remainingTurns + ")");
-    return data?.labelText !== text;
+    const data = label.metadata[CONDITION_LABEL_META_KEY] as { signature?: string } | undefined;
+    return data?.signature !== entry.signature;
   });
   if (obsolete.length) await OBR.scene.items.deleteItems(obsolete.map(label => label.id));
   const replacedIds = new Set(obsolete.map(label => label.id));
   const additions: Item[] = [];
   for (const [id, entry] of desired) {
     if (existing.has(id) && !replacedIds.has(id)) continue;
-    const bounds = await OBR.scene.items.getItemBounds([entry.token.id]);
-    const text = entry.condition.emoji + " " + entry.condition.name + (entry.condition.remainingTurns === null ? "" : " (" + entry.condition.remainingTurns + ")");
-    const label = buildLabel().id(id).plainText(text).fontFamily("Arial").fontSize(14).fontWeight(700)
-      .fillColor("#ffffff").fillOpacity(1).backgroundColor("#6f1d1b").backgroundOpacity(0.92).padding(4).cornerRadius(4)
-      .pointerHeight(0).pointerDirection("UP")
-      .position({ x: bounds.min.x, y: bounds.min.y - 18 - entry.index * 19 })
-      .attachedTo(entry.token.id).layer("TEXT").locked(true).disableHit(true)
-      .metadata({ [CONDITION_LABEL_META_KEY]: { tokenId: entry.token.id, conditionId: entry.condition.id, labelText: text } })
-      .visible(entry.token.visible).build();
-    additions.push(label);
+    additions.push(entry.create());
   }
   if (additions.length) await OBR.scene.items.addItems(additions);
 }
