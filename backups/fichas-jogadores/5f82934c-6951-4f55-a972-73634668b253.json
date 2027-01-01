@@ -58,7 +58,7 @@
       "chain": 0
     },
     "elementalEnergyCurrent": 0,
-    "elementalEnergyMax": 0,
+    "elementalEnergyMax": 15,
     "elementalStyle": "",
     "incarnateAxis": "",
     "incarnateCorruption": 0,
@@ -309,7 +309,21 @@
         "category": "Combate"
       }
     ],
-    "crafts": [],
+    "crafts": [
+      {
+        "id": "auto_item_it_1798828603741_zs2",
+        "name": "Manoplas",
+        "type": "Arma",
+        "attr": "DES",
+        "points": 0,
+        "bonus": 0,
+        "notes": "Contundente • Corpo a corpo • Leve • Contundente",
+        "attackSourceKey": "item:it_1798828603741_zs2",
+        "attackDamage": "1d4",
+        "attackMode": "normal",
+        "includeBD": false
+      }
+    ],
     "sessionMarks": {
       "skills": [],
       "crafts": [],
@@ -339,7 +353,28 @@
       "pp": 0,
       "pc": 0
     },
-    "items": [],
+    "items": [
+      {
+        "id": "it_1798828603741_zs2",
+        "name": "Manoplas",
+        "itemType": "Arma",
+        "qty": 1,
+        "weight": "—",
+        "charges": "—",
+        "notes": "HP da arma: 5. Família — Habilidade de Família — Aperto Mortal: Você recebe +5 no Acerto com Armas de Punho contra alvo agarrado, caído ou adjacente a parede, coluna, mobília pesada ou obstáculo grande. Habilidades individuais: Briga Fechada. +5 no Acerto enquanto estiver agarrando ou agarrado. Sequência Curta. Se acertar o primeiro golpe do turno, o segundo causa +1 de dano fixo.",
+        "equipped": false,
+        "damage": "1d4",
+        "damageType": "Contundente",
+        "range": "Corpo a corpo",
+        "weaponAttr": "DES",
+        "traits": [
+          "Leve",
+          "Contundente"
+        ],
+        "weaponConfigId": "manual_weapon_manoplas",
+        "weaponFamilyAbility": ""
+      }
+    ],
     "mount": {
       "name": "",
       "type": "",
@@ -364,5 +399,5 @@
     },
     "combatActionsCollapsed": false
   },
-  "savedAt": "2027-01-01T18:34:59.037Z"
+  "savedAt": "2027-01-01T18:36:59.497Z"
 }
