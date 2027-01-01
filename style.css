@@ -5389,3 +5389,225 @@ body.force-mobile .app-shell .mobile-menu-toggle {
   .app-shell .onboarding-footer { flex-direction: column; align-items: stretch; }
   .app-shell .onboarding-actions { margin-left: 0; justify-content: flex-end; }
 }
+
+/* =========================================================
+   v0.15.0 - ESTADOS VAZIOS UNIFICADOS & INTEGRAÇÕES
+   ========================================================= */
+
+/* Cartão único de estado vazio com ícone, frase curta e CTA */
+.app-shell .empty-state-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 18px 16px;
+  border: 1px dashed var(--border-gold);
+  border-radius: 14px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--amber-accent) 8%, var(--bg-card)), var(--bg-input));
+}
+
+.app-shell .empty-state-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border-gold);
+  background: color-mix(in srgb, var(--amber-accent) 14%, var(--bg-card));
+  color: var(--gold-bright);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.app-shell .empty-state-copy {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.app-shell .empty-state-copy strong {
+  font: 700 0.82rem var(--font-display);
+  letter-spacing: 0.03em;
+  color: var(--text-main);
+}
+
+.app-shell .empty-state-copy p {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.app-shell .empty-state-cta {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.app-shell .empty-state-compact {
+  padding: 12px;
+  gap: 10px;
+  border-radius: 12px;
+}
+
+.app-shell .empty-state-compact .empty-state-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  font-size: 1rem;
+}
+
+.app-shell .empty-state-compact .empty-state-copy strong {
+  font-size: 0.76rem;
+}
+
+.app-shell .empty-state-compact .empty-state-copy p {
+  font-size: 0.7rem;
+}
+
+/* Catálogo vazio: cartão único ocupando toda a largura do seletor */
+.app-shell .cat-picker-body.is-empty {
+  grid-template-columns: 1fr;
+}
+
+.app-shell .cat-empty.cat-empty-wide {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 28px 16px;
+  text-align: center;
+  border-style: dashed;
+  border-radius: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg-card) 88%, transparent), var(--bg-input));
+}
+
+.app-shell .cat-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--border-gold);
+  background: color-mix(in srgb, var(--amber-accent) 12%, var(--bg-card));
+  color: var(--gold-bright);
+}
+
+.app-shell .cat-empty.cat-empty-wide strong {
+  font: 700 0.86rem var(--font-display);
+  letter-spacing: 0.04em;
+  color: var(--text-main);
+}
+
+.app-shell .cat-empty.cat-empty-wide > span:not(.cat-empty-icon) {
+  max-width: 46ch;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.app-shell .cat-empty-clear {
+  margin-top: 4px;
+  min-height: 32px;
+  padding: 6px 12px;
+  font-size: 0.7rem;
+}
+
+/* Status do GitHub na topbar: compacto e clicável (abre Configurações) */
+.app-shell button.github-save-status {
+  appearance: none;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.app-shell button.github-save-status:hover {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+  transform: translateY(-1px);
+}
+
+.app-shell button.github-save-status:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+/* Bloco de backup no GitHub dentro do modal de Configurações */
+.app-shell #settings-modal .modal-card {
+  max-width: 560px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+.app-shell .settings-github-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-input));
+}
+
+.app-shell .settings-github-copy {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.app-shell .settings-github-title {
+  font: 700 0.7rem var(--font-display);
+  letter-spacing: 0.08em;
+  color: var(--gold-bright);
+}
+
+.app-shell .settings-github-copy .muted-desc {
+  margin: 0;
+  font-size: 0.68rem;
+  line-height: 1.45;
+}
+
+.app-shell .github-save-status-detail {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.app-shell .github-save-status-detail[data-state="dirty"] { color: #f0bd69; }
+.app-shell .github-save-status-detail[data-state="saving"] { color: #a9c8e8; }
+.app-shell .github-save-status-detail[data-state="saved"] { color: #77d69a; }
+.app-shell .github-save-status-detail[data-state="error"] { color: #ff8b80; }
+
+.app-shell .settings-github-box .btn-save-github {
+  flex: 0 0 auto;
+  min-height: 34px;
+}
+
+@media (max-width: 560px) {
+  .app-shell .empty-state-card {
+    padding: 14px 12px;
+    gap: 10px;
+  }
+
+  .app-shell .empty-state-cta {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .app-shell #settings-modal .modal-card {
+    max-height: calc(100vh - 24px);
+  }
+
+  .app-shell .settings-github-box .btn-save-github {
+    width: 100%;
+    justify-content: center;
+  }
+}
