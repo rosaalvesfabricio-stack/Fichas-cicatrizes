@@ -4914,3 +4914,478 @@ body.force-mobile .app-shell .mobile-menu-toggle {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* =========================================================
+   v0.14.0 — AJUDA, ATALHOS, GUIA RÁPIDO, DIÁLOGOS E ABAS
+   ========================================================= */
+
+/* Garante que o atributo hidden sempre vença botões com display customizado
+   (ex.: “Voltar” no guia rápido e botões restritos ao Mestre). */
+.app-shell [hidden] { display: none !important; }
+
+/* Resumo de atalhos na barra de controles */
+.app-shell .shortcut-summary {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px dashed color-mix(in srgb, var(--border-gold) 45%, transparent);
+  font-size: 0.66rem;
+  color: var(--text-muted);
+}
+
+.app-shell .shortcut-summary-title {
+  margin-right: 2px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold-muted);
+}
+
+.app-shell .shortcut-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 3px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-input) 80%, transparent);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.app-shell kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--border-gold) 70%, var(--border-subtle));
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, var(--button-dark), var(--bg-card));
+  color: var(--gold-bright);
+  font-family: var(--font-sans);
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* Botão de organizar abas dentro da barra */
+.app-shell .sheet-tabs .tab-organize-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1px dashed color-mix(in srgb, var(--border-gold) 55%, var(--border-subtle));
+  background: transparent;
+  color: var(--text-muted);
+  font: 700 0.78rem var(--font-sans);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.app-shell .sheet-tabs .tab-organize-btn:hover {
+  color: var(--gold-bright);
+  border-color: var(--gold-bright);
+  background: color-mix(in srgb, var(--bg-input) 80%, transparent);
+}
+
+/* KPI: rótulo padronizado de RD e linha inteira no mobile (2+2+1) */
+.app-shell .kpi-rd .kpi-label {
+  white-space: nowrap;
+  font-size: 0.55rem;
+  letter-spacing: 0.055em;
+}
+
+@media (max-width: 768px) {
+  body.force-mobile .app-shell .basic-column .kpi-rd {
+    grid-column: 1 / -1;
+  }
+
+  body.force-mobile .app-shell .basic-column .kpi-rd .kpi-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  body.force-mobile .app-shell .basic-column .kpi-rd .kpi-rd-input {
+    width: 72px;
+  }
+}
+
+/* Modais: larguras específicas */
+.app-shell .confirm-card { max-width: 440px; }
+.app-shell .help-card { max-width: 560px; max-height: 86vh; overflow-y: auto; }
+.app-shell .onboarding-card { max-width: 540px; }
+.app-shell .import-preview-card { max-width: 560px; }
+.app-shell .tabs-modal-card { max-width: 520px; }
+
+.app-shell .confirm-message {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: var(--text-main);
+  white-space: pre-line;
+}
+
+.app-shell .confirm-card .field-group { margin-top: 2px; }
+.app-shell .confirm-card .field-group[hidden] { display: none !important; }
+
+/* Ajuda: atalhos e glossário */
+.app-shell .help-section { display: grid; gap: 8px; }
+.app-shell .help-section + .help-section { margin-top: 4px; }
+
+.app-shell .help-section-title {
+  margin: 0;
+  font: 700 0.7rem var(--font-display);
+  letter-spacing: 0.1em;
+  color: var(--gold-bright);
+}
+
+.app-shell .help-shortcut-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.app-shell .help-shortcut-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-input));
+}
+
+.app-shell .help-shortcut-list kbd {
+  min-width: 26px;
+  height: 24px;
+  font-size: 0.74rem;
+  flex: 0 0 auto;
+}
+
+.app-shell .help-shortcut-list strong { display: block; font-size: 0.8rem; color: var(--text-main); }
+.app-shell .help-shortcut-list small { display: block; font-size: 0.68rem; color: var(--text-muted); }
+
+.app-shell .help-glossary {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.app-shell .help-glossary > div {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-input) 75%, transparent);
+}
+
+.app-shell .help-glossary dt {
+  font: 700 0.72rem var(--font-display);
+  letter-spacing: 0.04em;
+  color: var(--gold-bright);
+}
+
+.app-shell .help-glossary dd {
+  margin: 0;
+  font-size: 0.73rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* Guia rápido (onboarding) */
+.app-shell .onboarding-kicker {
+  margin: 0 0 4px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--gold-muted);
+}
+
+.app-shell .onboarding-body { min-height: 190px; }
+
+.app-shell .onboarding-illustration {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 12px;
+  border-radius: 18px;
+  border: 1px solid var(--border-gold);
+  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--gold-bright) 22%, var(--bg-card)), var(--bg-input));
+  font-size: 1.9rem;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+
+.app-shell .onboarding-body h3 {
+  margin: 0 0 6px;
+  font: 700 1.02rem var(--font-display);
+  letter-spacing: 0.03em;
+  color: var(--gold-bright);
+}
+
+.app-shell .onboarding-body p {
+  margin: 0 0 10px;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--text-main);
+}
+
+.app-shell .onboarding-body ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.app-shell .onboarding-body li {
+  position: relative;
+  padding-left: 18px;
+  font-size: 0.79rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.app-shell .onboarding-body li::before {
+  content: "◆";
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 0.6rem;
+  color: var(--gold-bright);
+}
+
+.app-shell .onboarding-body li strong { color: var(--text-main); }
+
+.app-shell .onboarding-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.app-shell .onboarding-dots { display: flex; gap: 6px; }
+
+.app-shell .onboarding-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border-subtle);
+  transition: width 0.15s ease, background 0.15s ease;
+}
+
+.app-shell .onboarding-dot.active {
+  width: 22px;
+  background: var(--gold-bright);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--gold-bright) 45%, transparent);
+}
+
+.app-shell .onboarding-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* Prévia de importação JSON */
+.app-shell .import-preview-body { display: grid; gap: 10px; }
+
+.app-shell .import-preview-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border-gold);
+  border-radius: 14px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--amber-accent) 14%, var(--bg-card)), var(--bg-card));
+}
+
+.app-shell .import-preview-avatar {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--border-gold);
+  background: var(--bg-input);
+  color: var(--gold-bright);
+  font: 800 1.3rem var(--font-display);
+}
+
+.app-shell .import-preview-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.app-shell .import-preview-name { margin: 0; font: 700 1.05rem var(--font-display); color: var(--gold-bright); }
+.app-shell .import-preview-sub { margin: 2px 0 0; font-size: 0.72rem; color: var(--text-muted); }
+
+.app-shell .import-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+
+.app-shell .import-preview-stat {
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-input);
+}
+
+.app-shell .import-preview-stat span {
+  display: block;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.app-shell .import-preview-stat strong {
+  display: block;
+  margin-top: 2px;
+  font: 700 0.86rem var(--font-display);
+  color: var(--text-main);
+}
+
+.app-shell .import-preview-warning {
+  padding: 9px 11px;
+  border-left: 3px solid var(--val-amber, #fbbf24);
+  border-radius: 0 10px 10px 0;
+  background: color-mix(in srgb, var(--val-amber, #fbbf24) 10%, transparent);
+  font-size: 0.73rem;
+  line-height: 1.5;
+  color: var(--text-main);
+}
+
+/* Personalizar abas */
+.app-shell .tabs-order-list { display: grid; gap: 7px; }
+
+.app-shell .tabs-order-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-input));
+}
+
+.app-shell .tabs-order-row.is-pinned {
+  border-color: var(--border-gold);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--amber-accent) 13%, var(--bg-card)), var(--bg-card));
+}
+
+.app-shell .tabs-order-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 0.68rem var(--font-display);
+  letter-spacing: 0.045em;
+  color: var(--text-main);
+}
+
+.app-shell .tabs-order-pin-tag {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border: 1px solid var(--border-gold);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gold-bright) 12%, transparent);
+  color: var(--gold-bright);
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.app-shell .tabs-order-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-input);
+  color: var(--text-main);
+  font-size: 0.8rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.app-shell .tabs-order-btn:hover:not(:disabled) {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+  transform: translateY(-1px);
+}
+
+.app-shell .tabs-order-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.app-shell .tabs-order-btn.is-pinned {
+  border-color: var(--gold-bright);
+  background: color-mix(in srgb, var(--amber-accent) 22%, var(--bg-input));
+  color: var(--gold-bright);
+}
+
+/* Indicador de aba fixada */
+.app-shell .tab-btn.is-pinned-tab::before {
+  content: "★";
+  margin-right: 5px;
+  font-size: 0.66rem;
+  color: var(--gold-bright);
+}
+
+.app-shell .tab-btn.active.is-pinned-tab::before { color: #fff; }
+
+/* No menu móvel (grade de 2 colunas), o grupo de ícones e o resumo de
+   atalhos ocupam a largura inteira e quebram linha sem se sobrepor. */
+@media (max-width: 768px) {
+  body.force-mobile .app-shell .topbar-actions > .icon-group,
+  body.force-mobile .app-shell .shortcut-summary {
+    grid-column: 1 / -1;
+  }
+
+  body.force-mobile .app-shell .topbar-actions > .icon-group {
+    flex-wrap: wrap;
+    padding-left: 0;
+    margin-left: 0;
+    border-left: 0;
+    padding-top: 8px;
+    border-top: 1px dashed color-mix(in srgb, var(--border-gold) 40%, transparent);
+  }
+
+  body.force-mobile .app-shell .shortcut-summary {
+    margin-top: 0;
+    padding-top: 8px;
+  }
+}
+
+@media (max-width: 560px) {
+  .app-shell .help-glossary > div { grid-template-columns: 1fr; gap: 2px; }
+  .app-shell .shortcut-summary { font-size: 0.62rem; }
+  .app-shell .onboarding-footer { flex-direction: column; align-items: stretch; }
+  .app-shell .onboarding-actions { margin-left: 0; justify-content: flex-end; }
+}

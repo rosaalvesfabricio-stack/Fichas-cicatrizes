@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <meta name="theme-color" content="#120d0a">
-  <link rel="stylesheet" href="./chest.css?v=0.13.1">
+  <link rel="stylesheet" href="./chest.css?v=0.14.0">
 </head>
 <body>
   <main class="chest-shell">
@@ -30,7 +30,7 @@
       <button id="chest-save" class="primary" type="button">Salvar baú</button>
     </section>
     <section class="panel">
-      <div class="panel-heading"><div><h2>Conteúdo disponível</h2><p>Os itens retirados deixam de estar disponíveis para os demais jogadores.</p></div><span class="stamp">TOKEN</span></div>
+      <div class="panel-heading"><div><h2>Conteúdo disponível</h2><p>Os itens retirados deixam de estar disponíveis para os demais jogadores.</p></div><div class="chest-tools"><label class="chest-sort-label">ORDENAR<select id="chest-sort" aria-label="Ordenar itens do baú"><option value="default">Padrão</option><option value="name">A–Z</option><option value="qty">Maior quantidade</option></select></label><span id="chest-count" class="stamp chest-count" aria-live="polite">0 itens</span></div></div>
       <div id="chest-items" class="item-list">Carregando…</div>
     </section>
     <p id="chest-status" role="status" class="status">Carregando dados do token…</p>

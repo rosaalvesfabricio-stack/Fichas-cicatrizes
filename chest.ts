@@ -16,6 +16,7 @@ let playerName = "";
 let chest: Chest | null = null;
 let editItems: ChestItem[] = [];
 let busy = false;
+let sortMode: "default" | "name" | "qty" = "default";
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 const esc = (value: unknown) => String(value ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]!));
 function status(message: string) { const node = el("chest-status"); if (node) node.textContent = message; }
@@ -51,7 +52,16 @@ function renderEditor() {
 function renderContents() {
   const root = el("chest-items");
   if (!root) return;
-  const items = chest?.items || [];
+  const allItems = chest?.items || [];
+  const totalUnits = allItems.reduce((sum, item) => sum + item.qty, 0);
+  const count = el("chest-count");
+  if (count) {
+    count.textContent = `${totalUnits} ${totalUnits === 1 ? "item" : "itens"}`;
+    count.title = `${allItems.length} entrada(s) no baú · ${totalUnits} unidade(s)`;
+  }
+  const items = [...allItems];
+  if (sortMode === "name") items.sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" }));
+  else if (sortMode === "qty") items.sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" }));
   root.innerHTML = items.length ? items.map(item => `<div class="item"><div><strong>${esc(item.name)} × ${item.qty}</strong><small>${esc(item.notes || "Sem descrição")}</small></div><button type="button" data-take="${esc(item.id)}" ${busy ? "disabled" : ""}>Coletar</button></div>`).join("") : "<p>Este baú está vazio.</p>";
   root.querySelectorAll<HTMLButtonElement>("[data-take]").forEach(button => button.addEventListener("click", () => void collectItem(button.dataset.take!)));
 }
@@ -169,6 +179,11 @@ async function init() {
       const catalogSelect = el<HTMLSelectElement>("item-catalog");
       if (catalogSelect) catalogSelect.innerHTML = `<option value="">Item personalizado…</option>` + ITEM_CATALOG.map(entry => `<option value="${esc(entry.id)}">[${esc(entry.itemType)}] ${esc(entry.name)}</option>`).join("");
       editItems = chest.items.map(item => ({ ...item }));
+      el<HTMLSelectElement>("chest-sort")?.addEventListener("change", event => {
+        const value = (event.target as HTMLSelectElement).value;
+        sortMode = value === "name" || value === "qty" ? value : "default";
+        renderContents();
+      });
       renderEditor();
       renderContents();
       el("chest-close")?.addEventListener("click", () => void OBR.modal.close(MODAL_ID));

@@ -338,6 +338,45 @@ button.primary:hover:not(:disabled),
   margin: 7px 0;
 }
 
+.travel-eta {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0 10px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--border-gold) 55%, var(--border-subtle));
+  border-left: 3px solid var(--gold-bright);
+  border-radius: 10px;
+  background: rgba(242, 184, 75, 0.06);
+}
+
+.travel-eta-label {
+  color: var(--gold-muted);
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.travel-eta strong {
+  color: var(--text-main);
+  font: 700 0.82rem var(--font-display);
+  letter-spacing: 0.02em;
+}
+
+.travel-eta small {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  line-height: 1.45;
+}
+
+.travel-eta.is-done {
+  border-left-color: var(--val-green);
+  background: rgba(74, 222, 128, 0.07);
+}
+
+.travel-eta.is-done .travel-eta-label { color: var(--val-green); }
+
 .travel-progress {
   height: 8px;
   overflow: hidden;

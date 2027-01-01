@@ -10,14 +10,15 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./style.css?v=0.13.1" />
+    <link rel="stylesheet" href="./style.css?v=0.14.0" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg?v=0.14.0" />
   </head>
   <body>
     <div id="app" class="app-shell">
       <!-- BARRA SUPERIOR -->
       <header id="topbar-controls" class="topbar">
         <div class="brand">
-          <div class="brand-emblem" aria-hidden="true"><img src="./icon.svg?v=0.13.1" alt="" /></div>
+          <div class="brand-emblem" aria-hidden="true"><img src="./icon.svg?v=0.14.0" alt="" /></div>
           <div class="brand-text">
             <div class="brand-title-row">
               <h1 class="brand-title">CICATRIZES</h1>
@@ -25,12 +26,13 @@
                 Modo Local
               </span>
             </div>
-            <p class="brand-sub">FICHA OFICIAL DO MERCENÁRIO — EXTENSÃO OWLBEAR RODEO v0.13.1</p>
+            <p class="brand-sub">FICHA OFICIAL DO MERCENÁRIO — EXTENSÃO OWLBEAR RODEO v0.14.0</p>
           </div>
         </div>
 
         <div class="topbar-actions">
-          <select id="theme-selector" class="btn-select" aria-label="Selecionar tema visual" title="Selecionar tema visual">
+          <select id="theme-selector" class="btn-select" aria-label="Selecionar tema visual desta ficha" title="Tema visual desta ficha (salvo por personagem)">
+            <option value="system">🖥 Seguir o sistema</option>
             <option value="ember">🔥 Brasa</option>
             <option value="forest">🌿 Floresta</option>
             <option value="steel">⚙ Aço</option>
@@ -74,8 +76,11 @@
             <button id="btn-print-sheet" class="btn-icon" type="button" title="Prévia de impressão / Salvar em PDF" aria-label="Imprimir ou salvar ficha em PDF">
               🖨
             </button>
-            <button id="btn-compact-mode" class="btn-icon" type="button" title="Alternar modo compacto" aria-label="Alternar modo compacto" aria-pressed="false">
+            <button id="btn-compact-mode" class="btn-icon" type="button" title="Alternar modo compacto (atalho: C)" aria-label="Alternar modo compacto" aria-pressed="false">
               ▦
+            </button>
+            <button id="btn-help" class="btn-icon" type="button" title="Ajuda, atalhos e guia rápido (atalho: ?)" aria-label="Abrir ajuda, atalhos e guia rápido">
+              ?
             </button>
             <button id="btn-settings" class="btn-icon" type="button" title="Configurações Discord & Backend" aria-label="Configurações Discord e backend">
               ⚙
@@ -89,6 +94,13 @@
               🎲
               <span id="log-badge" class="icon-badge">0</span>
             </button>
+          </div>
+          <div class="shortcut-summary" aria-label="Resumo dos atalhos de teclado">
+            <span class="shortcut-summary-title">Atalhos</span>
+            <span class="shortcut-chip"><kbd>R</kbd> Rolar 1d100</span>
+            <span class="shortcut-chip"><kbd>B</kbd> Bandeja</span>
+            <span class="shortcut-chip"><kbd>C</kbd> Modo compacto</span>
+            <span class="shortcut-chip"><kbd>?</kbd> Ajuda</span>
           </div>
         </div>
       </header>
@@ -202,7 +214,7 @@
             </svg>
           </div>
           <div class="kpi-main">
-            <span class="kpi-label">RD</span>
+            <span class="kpi-label" title="Redução de Dano (RD) — quanto o dano recebido é reduzido a cada golpe">REDUÇÃO DE DANO (RD)</span>
             <input id="kpi-rd-value" class="kpi-value kpi-rd-input" type="number" min="0" value="0" aria-label="Valor de redução de dano" />
           </div>
         </article>
@@ -213,17 +225,20 @@
         <section class="tab-column" aria-label="Outras áreas da ficha">
           <!-- NAVEGAÇÃO DAS ABAS -->
           <nav class="sheet-tabs" role="tablist" aria-label="Seções da ficha">
-            <button class="tab-btn active" data-tab="base" type="button">OFÍCIOS &amp; ARMAS</button>
             <button class="tab-btn" data-tab="combate" type="button">COMBATE &amp; CICATRIZES</button>
             <button class="tab-btn" data-tab="feitos" type="button">FEITOS &amp; MARCOS</button>
+            <button class="tab-btn active" data-tab="base" type="button">OFÍCIOS &amp; ARMAS</button>
             <button class="tab-btn" data-tab="magia" type="button">MAGIA ARCANA</button>
             <button class="tab-btn" data-tab="milagres" type="button">MILAGRES &amp; FÉ</button>
             <button class="tab-btn" data-tab="pactos" type="button">PACTOS &amp; USURPAÇÃO</button>
-            <button class="tab-btn" data-tab="encarnado" type="button">MEIO-ENCARNADO</button>
             <button class="tab-btn" data-tab="itens" type="button">INVENTÁRIO &amp; MONTARIA</button>
+            <button class="tab-btn" data-tab="encarnado" type="button">MEIO-ENCARNADO</button>
             <button class="tab-btn" data-tab="origem" type="button">ORIGEM &amp; NOTAS</button>
             <button class="tab-btn" data-tab="grupo" type="button">GRUPOS</button>
             <button class="tab-btn" data-tab="mesa" type="button">MESA</button>
+            <button class="tab-organize-btn" id="btn-organize-tabs" type="button" title="Personalizar abas desta ficha" aria-label="Personalizar ordem e favoritas das abas">
+              ✎
+            </button>
           </nav>
 
           <!-- CONTEÚDO PRINCIPAL DINÂMICO -->
@@ -364,6 +379,123 @@
             <button id="btn-save-backend" class="btn btn-amber" type="button">Salvar Endereço</button>
           </div>
           <p id="backend-test-result" class="muted-desc" style="margin-top: 8px;"></p>
+        </div>
+      </div>
+
+      <!-- CONFIRMAÇÃO ESTILIZADA (substitui window.confirm / window.prompt) -->
+      <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <div class="modal-card confirm-card">
+          <div class="modal-header">
+            <h2 id="confirm-title" class="section-title">CONFIRMAR</h2>
+            <button id="confirm-close" class="btn-icon" type="button" aria-label="Fechar">✕</button>
+          </div>
+          <p id="confirm-message" class="confirm-message"></p>
+          <label id="confirm-input-field" class="field-group" hidden>
+            <span id="confirm-input-label">VALOR</span>
+            <input id="confirm-input" type="text" autocomplete="off" maxlength="80" />
+          </label>
+          <div class="modal-actions">
+            <button id="confirm-cancel" class="btn btn-dark" type="button">Cancelar</button>
+            <button id="confirm-ok" class="btn btn-amber" type="button">Confirmar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- AJUDA: ATALHOS, GLOSSÁRIO E GUIA RÁPIDO -->
+      <div id="help-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+        <div class="modal-card help-card">
+          <div class="modal-header">
+            <div>
+              <h2 id="help-title" class="section-title">AJUDA &amp; ATALHOS</h2>
+              <p class="section-sub">Tudo o que você pode fazer mais rápido nesta ficha.</p>
+            </div>
+            <button id="btn-close-help" class="btn-icon" type="button" aria-label="Fechar ajuda">✕</button>
+          </div>
+          <section class="help-section">
+            <h3 class="help-section-title">ATALHOS DE TECLADO</h3>
+            <ul class="help-shortcut-list">
+              <li><kbd>R</kbd><span><strong>Rolar 1d100</strong><small>Rolagem livre registrada na mesa</small></span></li>
+              <li><kbd>B</kbd><span><strong>Bandeja de dados</strong><small>Abre ou fecha a bandeja (d4 a d100)</small></span></li>
+              <li><kbd>C</kbd><span><strong>Modo compacto</strong><small>Alterna o espaçamento da ficha</small></span></li>
+              <li><kbd>?</kbd><span><strong>Ajuda e atalhos</strong><small>Abre ou fecha esta janela</small></span></li>
+              <li><kbd>Esc</kbd><span><strong>Fechar janelas</strong><small>Fecha modais e menus abertos</small></span></li>
+            </ul>
+            <p class="muted-desc">Os atalhos ficam inativos enquanto você digita em campos de texto.</p>
+          </section>
+          <section class="help-section">
+            <h3 class="help-section-title">GLOSSÁRIO RÁPIDO</h3>
+            <dl class="help-glossary">
+              <div><dt>PV</dt><dd>Pontos de Vida — vida atual e máxima do personagem.</dd></div>
+              <div><dt>RD</dt><dd>Redução de Dano — quanto o dano recebido é reduzido a cada golpe.</dd></div>
+              <div><dt>FÉ (FE)</dt><dd>Atributo de fé; a Graça derivada é FÉ ÷ 4.</dd></div>
+              <div><dt>PO · PL · PP · PC</dt><dd>Peças de Ouro, Prata, Platina e Cobre.</dd></div>
+              <div><dt>Marcos</dt><dd>Experiência acumulada por tipo; viram Feitos e melhorias.</dd></div>
+              <div><dt>Graça &amp; Sigilos</dt><dd>Recursos de Milagres (Graça) e Magia Arcana (Sigilos).</dd></div>
+            </dl>
+          </section>
+          <div class="modal-actions">
+            <button id="btn-help-onboarding" class="btn btn-dark" type="button">Rever guia rápido</button>
+            <button id="btn-help-tabs" class="btn btn-dark" type="button">Personalizar abas</button>
+            <button id="btn-help-close-ok" class="btn btn-amber" type="button">Entendi</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- GUIA RÁPIDO (3 PASSOS) -->
+      <div id="onboarding-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+        <div class="modal-card onboarding-card">
+          <div class="modal-header">
+            <div>
+              <p class="onboarding-kicker">GUIA RÁPIDO · <span id="onboarding-step-label">1 de 3</span></p>
+              <h2 id="onboarding-title" class="section-title">BEM-VINDO À FICHA CICATRIZES</h2>
+            </div>
+            <button id="btn-onboarding-close" class="btn-icon" type="button" aria-label="Fechar guia rápido">✕</button>
+          </div>
+          <div id="onboarding-body" class="onboarding-body"></div>
+          <div class="onboarding-footer">
+            <div id="onboarding-dots" class="onboarding-dots" aria-hidden="true"></div>
+            <div class="onboarding-actions">
+              <button id="btn-onboarding-skip" class="btn btn-dark" type="button">Pular</button>
+              <button id="btn-onboarding-prev" class="btn btn-dark" type="button">Voltar</button>
+              <button id="btn-onboarding-next" class="btn btn-amber" type="button">Próximo →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PRÉVIA DE IMPORTAÇÃO JSON -->
+      <div id="import-preview-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="import-preview-title">
+        <div class="modal-card import-preview-card">
+          <div class="modal-header">
+            <div>
+              <h2 id="import-preview-title" class="section-title">CONFIRMAR IMPORTAÇÃO</h2>
+              <p class="section-sub">Confira os dados antes de substituir a ficha atual.</p>
+            </div>
+            <button id="btn-close-import-preview" class="btn-icon" type="button" aria-label="Fechar prévia de importação">✕</button>
+          </div>
+          <div id="import-preview-body" class="import-preview-body"></div>
+          <div class="modal-actions">
+            <button id="btn-import-cancel" class="btn btn-dark" type="button">Cancelar</button>
+            <button id="btn-import-confirm" class="btn btn-amber" type="button">Importar e substituir</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PERSONALIZAR ABAS (POR FICHA) -->
+      <div id="tabs-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tabs-modal-title">
+        <div class="modal-card tabs-modal-card">
+          <div class="modal-header">
+            <div>
+              <h2 id="tabs-modal-title" class="section-title">ABAS DESTA FICHA</h2>
+              <p class="section-sub">Fixe as mais usadas no início e ajuste a ordem com as setas. A preferência fica salva nesta ficha.</p>
+            </div>
+            <button id="btn-close-tabs-modal" class="btn-icon" type="button" aria-label="Fechar personalização das abas">✕</button>
+          </div>
+          <div id="tabs-order-list" class="tabs-order-list"></div>
+          <div class="modal-actions">
+            <button id="btn-tabs-reset" class="btn btn-dark" type="button">Restaurar padrão</button>
+            <button id="btn-tabs-done" class="btn btn-amber" type="button">Concluir</button>
+          </div>
         </div>
       </div>
     </div>

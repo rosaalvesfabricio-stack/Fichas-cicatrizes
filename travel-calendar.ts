@@ -95,6 +95,23 @@ function tripDailyDistance(trip: Pick<Trip,"pace"|"terrain">) { return paceDista
 function tripDailyCost(trip: Pick<Trip,"travelers"|"costPerTravelerDay"|"mountCostPerDay"|"otherCostPerDay">) {
   return Math.max(0, trip.travelers * trip.costPerTravelerDay + trip.mountCostPerDay + trip.otherCostPerDay);
 }
+function tripEta(trip: Trip, config: CalendarConfig, date: CampaignDate) {
+  if (trip.status === "completed" || trip.coveredKm >= trip.totalKm) {
+    return { done: true, label: "Viagem concluída", date: "Destino alcançado", detail: "Nenhum trecho restante." };
+  }
+  const remaining = Math.max(0, trip.totalKm - trip.coveredKm);
+  const daily = Math.max(0.01, tripDailyDistance(trip));
+  const days = Math.max(1, Math.ceil(remaining / daily));
+  const arrival = advanceDate(config, date, days * config.hoursPerDay * config.minutesPerHour);
+  const f = formatDate(config, arrival);
+  const weekday = f.weekday ? `${f.weekday}, ` : "";
+  return {
+    done: false,
+    label: trip.status === "paused" ? "Chegada prevista (se retomar)" : "Chegada prevista",
+    date: `${weekday}${f.date} · Ano ${f.year} às ${f.time}`,
+    detail: `${days} dia(s) de viagem · ${remaining.toFixed(1)} km restantes · ${daily.toFixed(1)} km/dia`
+  };
+}
 async function readRoom() {
   const metadata = await OBR.room.getMetadata();
   const rawCalendar = metadata[ROOM_CALENDAR_KEY] as any;
@@ -229,7 +246,9 @@ function renderTripList() {
   root.innerHTML = trips.length ? trips.map(trip => {
     const pct = trip.totalKm > 0 ? Math.min(100, trip.coveredKm / trip.totalKm * 100) : 0;
     const label = trip.status === "active" ? "Em andamento" : trip.status === "paused" ? "Pausada" : "Concluída";
-    return `<article class="travel-trip"><div class="travel-trip-head"><strong>${escapeHtml(trip.origin)} → ${escapeHtml(trip.destination)}</strong><span class="travel-state">${label}</span></div><small>${escapeHtml(trip.mountName)} · ${trip.coveredKm.toFixed(1)} / ${trip.totalKm.toFixed(1)} km · ${trip.segments.length} trecho(s)</small><div class="travel-progress"><i style="width:${pct}%"></i></div><div class="travel-trip-actions"><button data-trip-resume="${trip.id}" class="travel-button">Retomar</button><button data-trip-pause="${trip.id}" class="travel-button">Pausar</button><button data-trip-segment="${trip.id}" class="travel-button primary">Avançar trecho</button></div><details><summary>Histórico de trechos</summary>${trip.segments.map(segment=>`<p>${escapeHtml(segment.date)} · ${segment.distanceKm.toFixed(1)} km · ${segment.hours}h · ${segment.cost.toFixed(2)} PO ${segment.note ? "· "+escapeHtml(segment.note) : ""}</p>`).join("") || "<p>Nenhum trecho registrado.</p>"}</details></article>`;
+    const eta = cachedCalendar ? tripEta(trip, cachedCalendar.config, cachedCalendar.date) : null;
+    const etaHtml = eta ? `<div class="travel-eta${eta.done ? " is-done" : ""}"><span class="travel-eta-label">${escapeHtml(eta.label)}</span><strong>${escapeHtml(eta.date)}</strong><small>${escapeHtml(eta.detail)}</small></div>` : "";
+    return `<article class="travel-trip"><div class="travel-trip-head"><strong>${escapeHtml(trip.origin)} → ${escapeHtml(trip.destination)}</strong><span class="travel-state">${label}</span></div><small>${escapeHtml(trip.mountName)} · ${trip.coveredKm.toFixed(1)} / ${trip.totalKm.toFixed(1)} km · ${trip.segments.length} trecho(s)</small>${etaHtml}<div class="travel-progress"><i style="width:${pct}%"></i></div><div class="travel-trip-actions"><button data-trip-resume="${trip.id}" class="travel-button">Retomar</button><button data-trip-pause="${trip.id}" class="travel-button">Pausar</button><button data-trip-segment="${trip.id}" class="travel-button primary">Avançar trecho</button></div><details><summary>Histórico de trechos</summary>${trip.segments.map(segment=>`<p>${escapeHtml(segment.date)} · ${segment.distanceKm.toFixed(1)} km · ${segment.hours}h · ${segment.cost.toFixed(2)} PO ${segment.note ? "· "+escapeHtml(segment.note) : ""}</p>`).join("") || "<p>Nenhum trecho registrado.</p>"}</details></article>`;
   }).join("") : '<p class="travel-muted">Nenhuma viagem registrada nesta sala.</p>';
   root.querySelectorAll<HTMLButtonElement>("[data-trip-resume]").forEach(button=>button.addEventListener("click",()=>void changeTripStatus(button.dataset.tripResume!,"active")));
   root.querySelectorAll<HTMLButtonElement>("[data-trip-pause]").forEach(button=>button.addEventListener("click",()=>void changeTripStatus(button.dataset.tripPause!,"paused")));
