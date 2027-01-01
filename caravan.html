@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cicatrizes — Caravana do Grupo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta name="theme-color" content="#120d0a">
+  <link rel="stylesheet" href="./caravan.css?v=0.21.0">
+</head>
+<body>
+  <main class="chest-shell">
+    <header class="chest-header">
+      <div><p class="eyebrow">CICATRIZES · CARAVANA DO GRUPO</p><h1 id="caravan-title">CARAVANA</h1><p id="caravan-subtitle">Caixa e carga compartilhadas do grupo</p></div>
+      <div class="chest-header-side"><span id="caravan-role-badge" class="stamp chest-lock-badge" hidden>👁 Somente leitura</span><button id="caravan-close" class="close" type="button" aria-label="Fechar">×</button></div>
+    </header>
+
+    <section id="caravan-editor" class="panel" hidden>
+      <h2>Configurar caravana</h2>
+      <label>Nome da caravana<input id="caravan-name" maxlength="80" placeholder="Ex.: Caravana da Companhia"></label>
+      <label>Descrição<textarea id="caravan-description" rows="2" placeholder="Detalhes, carroças, animais, destino…"></textarea></label>
+      <label>Custo diário da caravana (PO)<input id="caravan-cost" type="number" min="0" step="0.1" value="0"></label>
+      <p class="hint">O custo diário é descontado automaticamente da caixa da caravana a cada parada confirmada na Régua de Viagem (quando não há uma expedição ativa deste token com custos próprios). Câmbio usado: 1 PL = 10 PO · 1 PO = 10 PP · 1 PP = 10 PC.</p>
+      <fieldset class="coin-fieldset">
+        <legend>DINHEIRO GUARDADO NA CARAVANA</legend>
+        <div class="coin-grid">
+          <label>PL ◆<input id="caravan-coin-pl" type="number" min="0" step="1" value="0"></label>
+          <label>PO ●<input id="caravan-coin-po" type="number" min="0" step="1" value="0"></label>
+          <label>PP ◐<input id="caravan-coin-pp" type="number" min="0" step="1" value="0"></label>
+          <label>PC ○<input id="caravan-coin-pc" type="number" min="0" step="1" value="0"></label>
+        </div>
+      </fieldset>
+      <div class="add-grid">
+        <label>CATÁLOGO DO INVENTÁRIO<select id="item-catalog"><option value="">Item personalizado…</option></select></label>
+        <label>Item personalizado<input id="item-name" maxlength="100" placeholder="Use se não estiver no catálogo"></label>
+        <label>Quantidade<input id="item-qty" type="number" min="1" max="999" value="1"></label>
+        <label>Observação<input id="item-notes" maxlength="240" placeholder="Descrição breve (opcional)"></label>
+        <button id="item-add" class="primary" type="button">Adicionar item</button>
+      </div>
+      <div class="import-grid">
+        <div class="import-row">
+          <label>IMPORTAR ITENS DO INVENTÁRIO DE UM PERSONAGEM<select id="import-token"><option value="">Selecione um personagem…</option></select></label>
+          <button id="import-character" type="button">Importar inventário</button>
+        </div>
+        <label>IMPORTAR LISTA EM LOTE (um por linha: <code>Nome; quantidade; observação</code> — ou JSON)
+          <textarea id="import-list" rows="3" placeholder="Ex.: Rações de viagem; 10; para a caravana&#10;Lampião; 2"></textarea>
+        </label>
+        <button id="import-list-btn" type="button">Importar lista</button>
+      </div>
+      <div id="caravan-edit-list" class="item-list"></div>
+      <button id="caravan-save" class="primary" type="button">Salvar caravana</button>
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading"><div><h2>Carga e caixa</h2><p id="caravan-panel-note">Itens e moedas guardados na caravana do grupo.</p></div><div class="chest-tools"><label class="chest-sort-label">ORDENAR<select id="caravan-sort" aria-label="Ordenar itens da caravana"><option value="default">Padrão</option><option value="name">A–Z</option><option value="qty">Maior quantidade</option></select></label><span id="caravan-count" class="stamp chest-count" aria-live="polite">0 itens</span></div></div>
+      <div id="caravan-wealth" class="caravan-wealth">Valor total: 0 PO</div>
+      <div id="caravan-coins" class="coin-list"></div>
+      <div id="caravan-items" class="item-list">Carregando…</div>
+    </section>
+
+    <p id="caravan-status" role="status" class="status">Carregando dados da caravana…</p>
+    <p class="footer-note">A caravana fica salva nos metadados do token de montaria. O Mestre configura itens e caixa; durante uma viagem confirmada na Régua de Viagem o custo é descontado automaticamente da caixa e o calendário avança pelo tempo do trajeto.</p>
+  </main>
+  <script type="module" src="./caravan.ts"></script>
+</body>
+</html>

@@ -11,7 +11,8 @@ export default defineConfig({
         travel: "travel.html",
         chest: "chest.html",
         merchant: "merchant.html",
-        ruler: "ruler.html"
+        ruler: "ruler.html",
+        caravan: "caravan.html"
       }
     }
   }

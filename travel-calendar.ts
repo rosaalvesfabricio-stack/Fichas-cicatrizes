@@ -467,6 +467,15 @@ async function openTripWindow(tokenId: string, tokenName: string) {
   url.searchParams.set("windowId", windowId);
   await OBR.modal.open({ id: windowId, url: url.toString(), width: 960, height: 860 });
 }
+/** Abre o menu do grupo (caravana) vinculado ao token de montaria. */
+async function openCaravanWindow(itemId: string, tokenName = "") {
+  const windowId = `${WINDOW_ID}/${crypto.randomUUID()}`;
+  const url = new URL("./caravan.html", window.location.href);
+  url.searchParams.set("itemId", itemId);
+  if (tokenName) url.searchParams.set("tokenName", tokenName);
+  url.searchParams.set("windowId", windowId);
+  await OBR.modal.open({ id: windowId, url: url.toString(), width: 960, height: 900 });
+}
 export function initTravelCalendar(options: { registerContextMenus?: boolean } = {}) {
   // Somente a página raiz da extensão pode registrar menus de contexto.
   // Popovers/modais auxiliares também exibem o calendário, mas se registrassem
@@ -495,6 +504,26 @@ export function initTravelCalendar(options: { registerContextMenus?: boolean } =
             await openTripWindow(item.id, item.name || "Montaria");
           }
         });
+        // v0.21.0: tokens de montaria recebem o botão "Criar caravana", que abre o
+        // menu do grupo (itens, moedas, descrição e custo diário da caravana).
+        try {
+          await OBR.contextMenu.create({
+            id: `${EXT_ID}/mount-caravan-menu`,
+            icons: [
+              {
+                icon, label: "Criar caravana",
+                filter: { every: [{ key: "layer", value: "MOUNT" }] }
+              }
+            ],
+            onClick: async context => {
+              const item = context.items[0];
+              if (!item) return;
+              await openCaravanWindow(item.id, item.name || "Montaria");
+            }
+          });
+        } catch (error) {
+          console.error("[Cicatrizes] Não foi possível registrar o menu Criar caravana:", error);
+        }
       }
       OBR.room.onMetadataChange(() => { void readRoom().then(renderCalendarStrip).catch(() => {}); });
     } catch (error) {
@@ -1125,4 +1154,23 @@ export async function loadCalendarForRuler(): Promise<{ config: CalendarConfig; 
 }
 export function shiftCalendarDate(config: CalendarConfig, date: CampaignDate, minutes: number): CampaignDate {
   return advanceDate(config, date, minutes);
+}
+
+/**
+ * Avança o calendário compartilhado da sala em `minutes` e grava em
+ * `calendar-state` (v0.21.0) — usado pela confirmação de paradas da caravana
+ * na régua para que cada trecho percorrido faça o dia passar na mesa.
+ */
+export async function advanceRoomCalendar(minutes: number): Promise<{ config: CalendarConfig; date: CampaignDate }> {
+  const loaded = await loadCalendarForRuler();
+  const safeMinutes = Math.max(0, Math.round(Number.isFinite(minutes) ? minutes : 0));
+  const nextDate = normalizeDate(advanceDate(loaded.config, loaded.date, safeMinutes), loaded.config);
+  if (OBR.isAvailable) {
+    await OBR.room.setMetadata({
+      [ROOM_CALENDAR_KEY]: { config: loaded.config, date: nextDate, updatedAt: Date.now() }
+    });
+  }
+  cachedCalendar = { config: loaded.config, date: nextDate };
+  try { renderCalendarStrip(); } catch { /* página sem faixa de calendário */ }
+  return { config: loaded.config, date: nextDate };
 }
