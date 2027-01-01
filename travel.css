@@ -787,3 +787,123 @@ button.primary:hover:not(:disabled),
     width: 100%;
   }
 }
+
+/* Calendário visual (grade mensal) */
+.cal-grid {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--border-gold) 60%, var(--border-subtle));
+  border-radius: 12px;
+  background: linear-gradient(160deg, rgba(26, 18, 12, 0.72), var(--bg-input));
+}
+.cal-grid:empty { display: none; }
+.cal-grid-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cal-grid-title {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  text-align: center;
+}
+.cal-grid-title strong {
+  color: var(--gold-bright);
+  font: 700 1.05rem var(--font-display);
+  letter-spacing: 0.04em;
+}
+.cal-grid-title span {
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.cal-grid-nav {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--border-gold);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--gold-bright);
+  font: 700 1rem var(--font-sans);
+  cursor: pointer;
+}
+.cal-grid-nav:hover { background: rgba(242, 184, 75, 0.12); }
+.cal-grid-today-btn { font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.cal-grid-weekdays,
+.cal-grid-days {
+  display: grid;
+  gap: 6px;
+}
+.cal-grid-weekday {
+  padding: 5px 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border-gold) 45%, transparent);
+  color: var(--text-muted);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cal-grid-blank { min-height: 58px; }
+.cal-grid-day {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-height: 58px;
+  min-width: 0;
+  padding: 5px 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.18);
+}
+.cal-grid-day.has-festival { border-color: color-mix(in srgb, var(--gold-bright) 60%, var(--border-subtle)); }
+.cal-grid-day.has-pico {
+  border-color: color-mix(in srgb, var(--val-red) 65%, var(--border-subtle));
+  background: rgba(248, 113, 113, 0.08);
+}
+.cal-grid-day.is-today {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 2px rgba(242, 184, 75, 0.22), 0 0 14px rgba(242, 184, 75, 0.16);
+  background: linear-gradient(150deg, rgba(242, 184, 75, 0.18), rgba(0, 0, 0, 0.2));
+}
+.cal-grid-num {
+  color: var(--text-main);
+  font: 700 0.82rem var(--font-display);
+}
+.cal-grid-day.is-today .cal-grid-num { color: var(--gold-bright); }
+.cal-grid-marks {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  display: inline-flex;
+  gap: 2px;
+  font-size: 0.6rem;
+  line-height: 1;
+}
+.cal-grid-tag {
+  color: var(--text-muted);
+  font-size: 0.54rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cal-grid-day.has-pico .cal-grid-tag { color: #fca5a5; }
+.cal-grid-day.has-festival .cal-grid-tag { color: var(--gold-bright); }
+@media (max-width: 640px) {
+  .cal-grid-weekday { font-size: 0.5rem; }
+  .cal-grid-day { min-height: 48px; padding: 4px; }
+  .cal-grid-tag { display: none; }
+}

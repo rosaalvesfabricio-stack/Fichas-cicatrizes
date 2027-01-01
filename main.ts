@@ -3,6 +3,7 @@ import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, getCon
 import { normalizeMechanism, rollMechanismTest, type MechanismConfig, type MechanismAction } from "./mechanisms";
 import { initTravelCalendar } from "./travel-calendar";
 import { initTravelRuler } from "./ruler";
+import { resolvePrimaryCharacterToken, tokensAreAdjacent } from "./proximity";
 import { initDiceTray } from "./dice-tray";
 import { initCreationWizard } from "./creation-wizard";
 import { initArcaneWizard } from "./arcane-wizard";
@@ -1327,7 +1328,7 @@ function initOwlbearSDK() {
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.18.0", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.19.0", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -1596,6 +1597,30 @@ function initOwlbearSDK() {
           const isChest = prop.metadata[CHEST_META_KEY] === true;
           if (!isChest && playerRole !== "GM") return;
           if (!isChest) await OBR.scene.items.updateItems([prop.id], drafts => { for (const draft of drafts) { draft.metadata[CHEST_META_KEY] = true; draft.metadata[CHEST_DATA_KEY] = { itemId: prop.id, name: prop.name || "Baú", description: "", items: [], updatedAt: Date.now() }; } });
+          // Jogadores só abrem baús com o token principal e quando ele está adjacente ao baú.
+          if (playerRole !== "GM") {
+            try {
+              const [latestRoom, characterTokens] = await Promise.all([
+                OBR.room.getMetadata(),
+                OBR.scene.items.getItems(item => item.layer === "CHARACTER")
+              ]);
+              const mapping = (latestRoom[ROOM_PRIMARY_SHEETS_KEY] || primarySheetAssignments || {}) as Record<string, string>;
+              const primaryToken = resolvePrimaryCharacterToken(characterTokens, mapping, playerId, playerName);
+              if (!primaryToken) {
+                showSimpleToast("Ficha principal necessária", "Peça ao Mestre para definir sua ficha principal antes de abrir baús.");
+                return;
+              }
+              const adjacent = await tokensAreAdjacent(primaryToken, prop);
+              if (!adjacent) {
+                showSimpleToast("Aproxime-se do baú", "Seu token principal precisa estar adjacente ao baú para abri-lo.");
+                return;
+              }
+            } catch (error) {
+              console.error("[Cicatrizes] Não foi possível validar a proximidade do baú:", error);
+              showSimpleToast("Não foi possível validar a distância", "Tente novamente com o token principal próximo ao baú.");
+              return;
+            }
+          }
           const url = new URL("./chest.html", window.location.href);
           url.searchParams.set("itemId", prop.id);
           const windowId = `${EXT_ID}/chest-window/${prop.id}/${crypto.randomUUID()}`;
@@ -6275,6 +6300,159 @@ function addMinionActionToCombat(minionId: string, actionId: string): boolean {
   return true;
 }
 
+function minionActionDescription(minion: MinionEntry, action: MinionActionEntry): string {
+  return [
+    `${minion.kind} "${minion.name}" - CCD ${minion.ccd} (${minion.bandLabel})`,
+    formatMinionActionKind(action),
+    action.damage ? `Dano ${action.damage}${action.damageType ? ` ${action.damageType}` : ""}` : "",
+    action.range ? `Alcance ${action.range}` : "",
+    `Vida ${minion.hpMax}${minion.rd ? ` · RD ${minion.rd}` : ""}`,
+    minion.traits.length ? `Traços: ${minion.traits.map((trait) => trait.name).join(", ")}` : "",
+    action.notes
+  ].filter(Boolean).join(" • ").slice(0, 1600);
+}
+
+/**
+ * Converte um Minion/Invoção (CCD) em uma ficha Cicatrizes importável.
+ * Mantém atributos, PV, RD, iniciativa, perícias, traços e ações — pronto para
+ * ser carregado em um token via "Importar JSON".
+ */
+function minionToCharacterSheet(minion: MinionEntry): CicatrizesCharacter {
+  const sheet = createBlankCharacter("Personalizada");
+  const minionName = String(minion.name || "Minion").trim() || "Minion";
+  const porteMode: "Pequeno" | "Médio" | "Grande" =
+    minion.size === "Pequeno" || minion.size === "Minúsculo" ? "Pequeno"
+      : minion.size === "Grande" || minion.size === "Imenso" ? "Grande" : "Médio";
+  const attrs = { ...sheet.attributes };
+  for (const key of Object.keys(attrs) as AttributeKey[]) {
+    attrs[key] = Math.max(0, Math.floor(Number(minion.attributes?.[key]) || 0));
+  }
+  attrs.FE = 0;
+  sheet.name = minionName;
+  sheet.player = "";
+  sheet.race = "Personalizada";
+  sheet.subrace = "";
+  sheet.characterType = "NPC";
+  sheet.origin = minion.source ? `${minion.kind} (CCD) · ${minion.source}` : `${minion.kind} (CCD)`;
+  sheet.attributes = attrs;
+  sheet.porteMode = porteMode;
+  sheet.armorRD = Math.max(0, Math.floor(Number(minion.rd) || 0));
+  sheet.rdDamageType = "Redução de dano do minion (CCD)";
+  sheet.initBonus = Math.max(0, Math.floor(Number(minion.initiativeBonus) || 0));
+  const divisor = porteMode === "Pequeno" ? 12 : porteMode === "Grande" ? 8 : 10;
+  const baseHp = Math.max(1, Math.floor((attrs.CON + attrs.TAM) / divisor));
+  const hpMax = Math.max(1, Math.floor(Number(minion.hpMax) || 1));
+  sheet.hpBonus = hpMax - baseHp;
+  sheet.hpCurrent = hpMax;
+  sheet.showHpBar = false;
+  sheet.hideHpBarForPlayers = true;
+  sheet.defBonus = 0;
+  sheet.armorDef = 0;
+  sheet.shieldDef = 0;
+  sheet.armorInitPenalty = 0;
+  sheet.armorMovePenalty = 0;
+  sheet.moveBonus = 0;
+
+  // Perícias: as 27 oficiais vão para "skills"; as demais vão para "crafts".
+  const officialSkills = sheet.skills.map((skill) => ({
+    ...skill,
+    points: 0,
+    tempBonus: 0
+  }));
+  const officialByName = new Map(officialSkills.map((skill) => [normalizeCatalogSearch(skill.name), skill]));
+  const crafts: CraftSkillEntry[] = [];
+  minion.skills.forEach((entry, index) => {
+    const name = String(entry.name || "").trim();
+    if (!name) return;
+    const target = Math.max(1, Math.min(100, Math.round(Number(entry.value) || 0)));
+    const official = officialByName.get(normalizeCatalogSearch(name));
+    if (official) {
+      const attrBonus = getAttributeBonus(attrs[official.attr]);
+      const neededIncrease = Math.max(0, target - official.base - attrBonus);
+      const points = getPointsSpentForIncrease(official.base, neededIncrease);
+      const afterAttribute = Math.max(official.base, official.base + neededIncrease + attrBonus);
+      official.points = points;
+      official.tempBonus = target - afterAttribute;
+    } else {
+      crafts.push({
+        id: `minion_skill_${minion.id}_${index}`,
+        name: name.slice(0, 60),
+        type: "Ofício",
+        attr: "",
+        points: getPointsSpentForIncrease(0, target),
+        bonus: 0,
+        notes: String(entry.notes || "Perícia do minion exportada da ficha de criação.").slice(0, 300)
+      });
+    }
+  });
+  sheet.skills = officialSkills;
+  sheet.crafts = crafts;
+
+  // Traços viram Feitos para consulta no token.
+  sheet.feats = minion.traits.map((trait, index) => ({
+    id: `minion_${minion.id}_trait_${index}`,
+    name: String(trait.name || `Traço ${index + 1}`).slice(0, 80),
+    category: "Traço de Minion",
+    prereq: minion.traits.length ? `${minion.kind} · CCD ${minion.ccd}${trait.difficulty ? ` · Dificuldade +${trait.difficulty}` : ""}` : minion.kind,
+    effect: String(trait.notes || `Traço de ${minionName}.`).slice(0, 500)
+  }));
+
+  // Ações viram Ações de Combate para rolagem no token.
+  sheet.combatActions = minion.actions.map((action, index) => {
+    const damageMatch = String(action.damage || "").match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)/i);
+    const rangeMatch = String(action.range || "").match(/(\d+(?:[,.]\d+)?)\s*m/i);
+    return {
+      id: `minion_${minion.id}_action_${index}`,
+      name: `${minionName} - ${action.name}`.slice(0, 120),
+      kind: action.kind === "Ataque" ? "Ataque" : "Magia",
+      skillValue: 50,
+      bonus: 0,
+      attacks: 1,
+      rollMode: "normal",
+      advantageCount: 0,
+      disadvantageCount: 0,
+      damageFormula: damageMatch ? damageMatch[1].replace(/\s/g, "") : "",
+      rangeMeters: rangeMatch ? Number(rangeMatch[1].replace(",", ".")) : 0,
+      damageType: String(action.damageType || "").slice(0, 40),
+      description: minionActionDescription(minion, action),
+      automatic: false
+    };
+  });
+
+  // Descrição e histórico da criação.
+  sheet.notes.concept = String(minion.concept || `${minion.kind} criado com CCD ${minion.ccd} (${minion.bandLabel}).`).slice(0, 1200);
+  const traitLines = minion.traits.map((trait) => `${trait.name}${trait.difficulty ? ` (+${trait.difficulty})` : ""}: ${trait.notes || ""}`.trim());
+  sheet.notes.backstory = [
+    `${minion.kind} "${minionName}" — CCD ${minion.ccd} (${minion.bandLabel})`,
+    minion.source ? `Fonte: ${minion.source}` : "",
+    `Runas: Moldar ${minion.runes?.moldar || 0}, Mover ${minion.runes?.mover || 0}, Aumentar ${minion.runes?.aumentar || 0}, Diminuir ${minion.runes?.diminuir || 0} · Sigilos: ${minion.sigils} · Tempo: ${minion.timeTier}`,
+    `Tamanho: ${minion.size} · Material: ${getMaterialLabel(minion.material)}`,
+    minion.ccdBreakdown || "",
+    minion.difficultyNotes || "",
+    traitLines.length ? `Traços:\n${traitLines.join("\n")}` : "",
+    minion.notes || ""
+  ].filter(Boolean).join("\n\n").slice(0, 6000);
+
+  return hydrateCharacter(sheet);
+}
+
+function exportMinionJson(minion: MinionEntry): void {
+  const sheet = minionToCharacterSheet(minion);
+  const blob = new Blob([JSON.stringify(sheet, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const baseName = (minion.name || "minion")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "minion";
+  const today = new Date();
+  const dateStamp = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  a.href = url;
+  a.download = `minion_${baseName}_${dateStamp}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showSimpleToast("Minion exportado", `Ficha de "${minion.name || "Minion"}" gerada em JSON. Use "Importar JSON" para adicioná-la a um token.`);
+}
+
 function renderMinionCard(minion: MinionEntry): string {
   const attrOrder: AttributeKey[] = ["FOR", "DES", "CON", "TAM", "INT", "EDU", "CAR", "FE"];
   const attrLabel = (key: AttributeKey) => (key === "FOR" ? "FOR" : key === "DES" ? "DES" : key === "CON" ? "CON" : key === "TAM" ? "TAM" : key === "INT" ? "INT" : key === "EDU" ? "EDU" : key === "CAR" ? "CAR" : "FÉ");
@@ -6322,6 +6500,7 @@ function renderMinionCard(minion: MinionEntry): string {
       <p>Controle: uma Ação Rápida controla 1 minion; a Ação Padrão controla todos. Atributos mentais limitados pelo conjurador (INT ${minion.mentalMax?.INT ?? 0}, EDU ${minion.mentalMax?.EDU ?? 0}, CAR ${minion.mentalMax?.CAR ?? 0}); Fé sempre 0.</p>
     </details>
     <div class="minion-card-actions">
+      <button type="button" class="mini-d100" data-export-minion="${escapeHtml(minion.id)}" title="Exportar a ficha deste minion em JSON para importar em um token">⇩ Exportar ficha (JSON)</button>
       <button type="button" class="mini-d100" data-edit-minion="${escapeHtml(minion.id)}">✎ Editar criação</button>
       <button type="button" class="btn-danger-mini" data-del-minion="${escapeHtml(minion.id)}">Remover</button>
     </div>
@@ -6505,6 +6684,12 @@ function bindTabMagiaEvents() {
 
   document.querySelectorAll<HTMLElement>("[data-open-minion-wizard]").forEach((button) => {
     button.addEventListener("click", () => minionWizard?.open());
+  });
+  document.querySelectorAll<HTMLElement>("[data-export-minion]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const minion = (character.minions || []).find((entry) => entry.id === button.dataset.exportMinion);
+      if (minion) exportMinionJson(minion);
+    });
   });
   document.querySelectorAll<HTMLElement>("[data-edit-minion]").forEach((button) => {
     button.addEventListener("click", () => {

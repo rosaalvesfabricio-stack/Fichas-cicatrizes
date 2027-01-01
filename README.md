@@ -2,6 +2,14 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.19.0 — Minion em JSON, calendário visual, ofertas editáveis com imagem, baús por proximidade e régua multipontos
+
+- **Exportar ficha do Minion**: cada card de minion/invoção na aba **Magia** ganhou o botão **⇩ Exportar ficha (JSON)**. Ele converte a criação (atributos, PV, RD, iniciativa, porte, perícias oficiais e não oficiais, traços como feitos e ações como ações de combate) em uma ficha Cicatrizes importável por **Importar JSON** para adicionar o minion a um token.
+- **Calendário visual**: ao abrir o calendário, além do resumo do dia atual, aparece uma grade mensal com os dias organizados em semanas, navegação de mês/ano e destaque para o dia atual, festivais e Picos. Os dias da semana foram renomeados para **Primeiro Sol** até **Sétimo Sol**, migrando automaticamente nomes antigos salvos.
+- **Mercador — editar ofertas e imagens**: o Mestre pode editar qualquer oferta já criada (nome, descrição, tipo, preço, moeda e categoria) em um painel inline e adicionar uma imagem por URL HTTPS ou upload comprimido automaticamente. A imagem aparece no card da oferta; ofertas já existentes continuam compatíveis.
+- **Baús por proximidade**: jogadores só abrem e coletam baús usando o **token principal** definido pelo Mestre e quando esse token está adjacente ao baú (até 1,5 célula de distância). O Mestre continua com acesso livre.
+- **Régua de Viagem na ferramenta de medida nativa**: a régua deixou de ser uma ferramenta própria e passou a ser um **modo da ferramenta de medida (régua) do Owlbear Rodeo**, com opção de **multipontos (zigzag)**: clique para adicionar pontos, duplo clique ou Enter conclui, Backspace/Delete desfaz o último ponto e Esc cancela. A distância é somada por trecho (pela escala e tipo de medição da grade), com terreno difícil, tempo, chegada e riscos calculados sobre a rota inteira; o botão **Ativar régua** seleciona a ferramenta de medida e o modo Régua de Viagem.
+
 ## Versão 0.18.0 — Minions, baús, calendário de Filly, mercador e régua de viagem
 
 - **Painéis preservados ao editar**: ao alterar um campo (inclusive na aba **Pactos**), a ficha não fecha nem recolhe mais os blocos `<details>` abertos da aba atual; o estado aberto/fechado de cada painel é restaurado apenas ao trocar de aba ou reabrir a ficha.

@@ -1,4 +1,4 @@
-import OBR, { buildLabel, buildLine } from "@owlbear-rodeo/sdk";
+import OBR, { buildCurve, buildLabel, buildShape } from "@owlbear-rodeo/sdk";
 import type { Item, Popover, Vector2 } from "@owlbear-rodeo/sdk";
 import {
   DEFAULT_CONFIG,
@@ -27,7 +27,9 @@ const SETTINGS_KEY = `${EXT_ID}/ruler-state`;
 const PREVIEW_KEY = `${EXT_ID}/ruler-preview`;
 const TRAVEL_KEY = `${EXT_ID}/travel-state`;
 const POPOVER_ID = `${EXT_ID}/ruler-popover`;
-const TOOL_ID = `${EXT_ID}/travel-ruler`;
+/** Ferramenta de medida nativa do Owlbear Rodeo (régua). */
+const MEASURE_TOOL_ID = "rodeo.owlbear.tool/measure";
+/** Modo da Régua de Viagem exibido dentro da ferramenta de medida nativa. */
 const MODE_ID = `${EXT_ID}/travel-ruler/measure`;
 const MEASURE_CHANNEL = `${EXT_ID}/ruler-measure`;
 const READY_CHANNEL = `${EXT_ID}/ruler-ready`;
@@ -51,6 +53,8 @@ export interface RulerPayload {
   active: boolean;
   measuring: boolean;
   hasMeasurement: boolean;
+  /** Quantidade de pontos do traço atual (2 = segmento simples; 3+ = rota multipontos). */
+  pointCount?: number;
   distanceKm: number;
   gridLabel: string;
   gridError: string;
@@ -369,6 +373,96 @@ interface RouteAnalysis {
   zones: Array<{ id: string; name: string; level: ZoneLevel; km: number }>;
 }
 
+/**
+ * Analisa a rota (linha reta ou polilinha multipontos) contra as áreas de
+ * terreno difícil. `segmentKms` traz a distância em km de cada segmento
+ * (medida pela grade da cena); a amostragem é distribuída entre os segmentos
+ * proporcionalmente ao km de cada um.
+ */
+function analyzeRoutePolyline(
+  points: Pt[],
+  segmentKms: number[],
+  baseTerrain: TerrainLevel,
+  pace: TravelPace,
+  zones: TerrainZone[]
+): RouteAnalysis {
+  const terrainKm = { normal: 0, difficult: 0, veryDifficult: 0 };
+  const segments: Array<{ a: Pt; b: Pt; km: number }> = [];
+  let distanceKm = 0;
+  for (let i = 1; i < points.length; i++) {
+    const km = Math.max(0, Number(segmentKms[i - 1]) || 0);
+    if (!(km > 0)) continue;
+    segments.push({ a: points[i - 1], b: points[i], km });
+    distanceKm += km;
+  }
+  if (!(distanceKm > 0)) {
+    return { distanceKm: 0, terrainKm, weightedDays: 0, zones: [] };
+  }
+  const baseLevel: TerrainLevel = baseTerrain;
+  const baseFactor = TERRAIN_FACTOR[baseLevel];
+  const totalSamples = 240;
+  const zoneHits = new Map<string, number>();
+  const zoneById = new Map<string, TerrainZone>();
+  for (const zone of zones) zoneById.set(zone.id, zone);
+  const single = segments.length === 1;
+
+  for (const segment of segments) {
+    const samples = single ? totalSamples : Math.max(4, Math.round(totalSamples * (segment.km / distanceKm)));
+    const share = segment.km / samples;
+    let normal = 0;
+    let difficult = 0;
+    let very = 0;
+    const localHits = new Map<string, number>();
+    // pré-filtra por caixa delimitadora ampla para desempenho
+    const minX = Math.min(segment.a.x, segment.b.x);
+    const maxX = Math.max(segment.a.x, segment.b.x);
+    const minY = Math.min(segment.a.y, segment.b.y);
+    const maxY = Math.max(segment.a.y, segment.b.y);
+    const span = Math.max(maxX - minX, maxY - minY);
+    const pad = Math.max(span * 0.5, 64);
+    for (let i = 0; i < samples; i++) {
+      const t = (i + 0.5) / samples;
+      const point = {
+        x: segment.a.x + (segment.b.x - segment.a.x) * t,
+        y: segment.a.y + (segment.b.y - segment.a.y) * t
+      };
+      let factor = baseFactor;
+      let level: TerrainLevel = baseLevel;
+      let winner: TerrainZone | null = null;
+      for (const zone of zones) {
+        if (point.x < minX - pad || point.x > maxX + pad || point.y < minY - pad || point.y > maxY + pad) continue;
+        if (zone.factor >= factor) continue;
+        if (zone.contains(point)) {
+          factor = zone.factor;
+          level = zone.level;
+          winner = zone;
+        }
+      }
+      if (winner) localHits.set(winner.id, (localHits.get(winner.id) || 0) + 1);
+      if (level === "normal") normal++;
+      else if (level === "difficult") difficult++;
+      else very++;
+    }
+    terrainKm.normal += normal * share;
+    terrainKm.difficult += difficult * share;
+    terrainKm.veryDifficult += very * share;
+    for (const [id, hits] of localHits) {
+      zoneHits.set(id, (zoneHits.get(id) || 0) + hits * share);
+    }
+  }
+
+  const paceKm = PACE_KM[pace];
+  const weightedDays = (terrainKm.normal / (paceKm * 1)) + (terrainKm.difficult / (paceKm * (2 / 3))) + (terrainKm.veryDifficult / (paceKm * 0.5));
+  const zoneResult: Array<{ id: string; name: string; level: ZoneLevel; km: number }> = [];
+  for (const [id, km] of zoneHits) {
+    const zone = zoneById.get(id);
+    if (!zone) continue;
+    zoneResult.push({ id, name: zone.name, level: zone.level, km });
+  }
+  zoneResult.sort((a, b) => b.km - a.km);
+  return { distanceKm, terrainKm, weightedDays, zones: zoneResult };
+}
+
 function analyzeRoute(
   start: Pt,
   end: Pt,
@@ -377,64 +471,7 @@ function analyzeRoute(
   pace: TravelPace,
   zones: TerrainZone[]
 ): RouteAnalysis {
-  const normalKm = { normal: 0, difficult: 0, veryDifficult: 0 };
-  if (!(distanceKm > 0)) {
-    return { distanceKm: 0, terrainKm: normalKm, weightedDays: 0, zones: [] };
-  }
-  const samples = 240;
-  const baseLevel: TerrainLevel = baseTerrain;
-  const baseFactor = TERRAIN_FACTOR[baseLevel];
-  let normal = 0;
-  let difficult = 0;
-  let very = 0;
-  const zoneHits = new Map<string, number>();
-  const zoneById = new Map<string, TerrainZone>();
-  for (const zone of zones) zoneById.set(zone.id, zone);
-
-  // pré-filtra por caixa delimitadora ampla para desempenho
-  const minX = Math.min(start.x, end.x);
-  const maxX = Math.max(start.x, end.x);
-  const minY = Math.min(start.y, end.y);
-  const maxY = Math.max(start.y, end.y);
-  const span = Math.max(maxX - minX, maxY - minY);
-  const pad = Math.max(span * 0.5, 64);
-
-  for (let i = 0; i < samples; i++) {
-    const t = (i + 0.5) / samples;
-    const point = { x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t };
-    let factor = baseFactor;
-    let level: TerrainLevel = baseLevel;
-    let winner: TerrainZone | null = null;
-    for (const zone of zones) {
-      if (point.x < minX - pad || point.x > maxX + pad || point.y < minY - pad || point.y > maxY + pad) continue;
-      if (zone.factor >= factor) continue;
-      if (zone.contains(point)) {
-        factor = zone.factor;
-        level = zone.level;
-        winner = zone;
-      }
-    }
-    if (winner) zoneHits.set(winner.id, (zoneHits.get(winner.id) || 0) + 1);
-    if (level === "normal") normal++;
-    else if (level === "difficult") difficult++;
-    else very++;
-  }
-  const share = distanceKm / samples;
-  const terrainKm = {
-    normal: normal * share,
-    difficult: difficult * share,
-    veryDifficult: very * share
-  };
-  const paceKm = PACE_KM[pace];
-  const weightedDays = (terrainKm.normal / (paceKm * 1)) + (terrainKm.difficult / (paceKm * (2 / 3))) + (terrainKm.veryDifficult / (paceKm * 0.5));
-  const zoneResult: Array<{ id: string; name: string; level: ZoneLevel; km: number }> = [];
-  for (const [id, hits] of zoneHits) {
-    const zone = zoneById.get(id);
-    if (!zone) continue;
-    zoneResult.push({ id, name: zone.name, level: zone.level, km: hits * share });
-  }
-  zoneResult.sort((a, b) => b.km - a.km);
-  return { distanceKm, terrainKm, weightedDays, zones: zoneResult };
+  return analyzeRoutePolyline([start, end], [distanceKm], baseTerrain, pace, zones);
 }
 
 function formatDurationDays(days: number, hoursPerDay: number): string {
@@ -570,8 +607,7 @@ function fmtSignedKm(value: number): string {
    ESTADO DO SERVIDOR (PÁGINA RAIZ)
 --------------------------------------------------------- */
 interface MeasureState {
-  start: Pt;
-  end: Pt;
+  points: Pt[];
   measuring: boolean;
 }
 
@@ -723,16 +759,26 @@ async function computeRulerPayload(): Promise<RulerPayload> {
   };
 
   if (!grid.ok || !rulerMeasure) return base;
+  const measurePoints = activeMeasurePoints().filter(point => Number.isFinite(point.x) && Number.isFinite(point.y));
+  if (measurePoints.length < 2) return { ...base, pointCount: measurePoints.length };
 
-  let gridDistance = 0;
-  try {
-    gridDistance = Number(await OBR.scene.grid.getDistance(rulerMeasure.start, rulerMeasure.end)) || 0;
-  } catch {
-    gridDistance = 0;
+  // Soma a distância de cada segmento pela grade da cena (respeita o tipo de
+  // medição da cena: Chebyshev, Euclidiana etc.) para suportar rotas em zigzag.
+  const segmentKms: number[] = [];
+  let distanceKm = 0;
+  for (let i = 1; i < measurePoints.length; i++) {
+    let gridDistance = 0;
+    try {
+      gridDistance = Number(await OBR.scene.grid.getDistance(measurePoints[i - 1], measurePoints[i])) || 0;
+    } catch {
+      gridDistance = 0;
+    }
+    const segmentKm = Math.max(0, gridDistance * grid.metersPerUnit) / 1000;
+    segmentKms.push(segmentKm);
+    distanceKm += segmentKm;
   }
-  const distanceKm = Math.max(0, gridDistance * grid.metersPerUnit) / 1000;
   if (!(distanceKm > 0.00001)) {
-    return { ...base, hasMeasurement: true, trip: buildTripPayload(activeTrip, 0), updatedAt: Date.now() };
+    return { ...base, hasMeasurement: true, pointCount: measurePoints.length, trip: buildTripPayload(activeTrip, 0), updatedAt: Date.now() };
   }
 
   let zoneItems: Item[] = [];
@@ -744,7 +790,7 @@ async function computeRulerPayload(): Promise<RulerPayload> {
     zoneItems = [];
   }
   const zones = buildTerrainZones(zoneItems);
-  const analysis = analyzeRoute(rulerMeasure.start, rulerMeasure.end, distanceKm, baseTerrain, pace, zones);
+  const analysis = analyzeRoutePolyline(measurePoints, segmentKms, baseTerrain, pace, zones);
   const days = analysis.weightedDays;
   const arrival = shiftCalendarDate(config, date, days * config.hoursPerDay * 60);
   const arrivalFormatted = formatDate(config, arrival);
@@ -763,6 +809,7 @@ async function computeRulerPayload(): Promise<RulerPayload> {
   return {
     ...base,
     hasMeasurement: true,
+    pointCount: measurePoints.length,
     distanceKm,
     paceKmDay: PACE_KM[pace] * TERRAIN_FACTOR[baseTerrain],
     days,
@@ -810,14 +857,50 @@ function scheduleRulerRecompute(delay = 70): void {
 }
 
 /* ---------------------------------------------------------
-   PRÉVIA VISUAL NO MAPA (linha + rótulo)
+   PRÉVIA VISUAL NO MAPA (polilinha + pontos + rótulo)
 --------------------------------------------------------- */
+let pointerWorld: Pt | null = null;
+let draggingMeasure = false;
+let previewDotIds: string[] = [];
+
+function dotId(index: number): string {
+  if (!previewOwnerId) previewOwnerId = OBR.player.id || "player";
+  return `${EXT_ID}/ruler-dot-${previewOwnerId}-${index}`;
+}
+
+async function snapPoint(point: Pt, free = false): Promise<Pt> {
+  const raw = { x: Number(point.x) || 0, y: Number(point.y) || 0 };
+  if (free) return raw;
+  try {
+    const snapped = await OBR.scene.grid.snapPosition(raw);
+    if (snapped && Number.isFinite(snapped.x) && Number.isFinite(snapped.y)) return { x: snapped.x, y: snapped.y };
+  } catch {
+    /* usa o ponto bruto se o snap não estiver disponível */
+  }
+  return raw;
+}
+
+/** Pontos usados na prévia: pontos confirmados + cursor (quando medindo). */
+function activeMeasurePoints(): Pt[] {
+  if (!rulerMeasure) return [];
+  const pts = rulerMeasure.points.slice();
+  if (rulerMeasure.measuring && pointerWorld && pts.length) {
+    const last = pts[pts.length - 1];
+    if (Math.hypot(pointerWorld.x - last.x, pointerWorld.y - last.y) > 0.5) {
+      pts.push({ x: pointerWorld.x, y: pointerWorld.y });
+    }
+  }
+  return pts;
+}
+
 async function removeRulerPreview(): Promise<void> {
   previewLineReady = false;
   previewLabelReady = false;
+  const ids = [previewLineId(), previewLabelId(), ...previewDotIds];
+  previewDotIds = [];
   try {
     if (await OBR.scene.isReady()) {
-      await OBR.scene.items.deleteItems([previewLineId(), previewLabelId()]);
+      await OBR.scene.items.deleteItems(ids);
     }
   } catch {
     /* ignora */
@@ -825,15 +908,17 @@ async function removeRulerPreview(): Promise<void> {
 }
 
 async function syncRulerPreview(): Promise<void> {
-  if (!rulerMeasure) {
+  if (!rulerMeasure || !rulerMeasure.points.length) {
     await removeRulerPreview();
     return;
   }
   try {
     if (!(await OBR.scene.isReady())) return;
-    const start = rulerMeasure.start;
-    const end = rulerMeasure.end;
-    const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+    const committed = rulerMeasure.points;
+    const all = activeMeasurePoints();
+    const lastPoint = all[all.length - 1];
+    const prevPoint = all.length > 1 ? all[all.length - 2] : lastPoint;
+    const anchor = { x: (prevPoint.x + lastPoint.x) / 2, y: (prevPoint.y + lastPoint.y) / 2 - 26 };
     const payload = lastRulerPayload;
     let text = "…";
     if (payload?.hasMeasurement && payload.distanceKm > 0.00001) {
@@ -843,19 +928,24 @@ async function syncRulerPreview(): Promise<void> {
     }
     const lineId = previewLineId();
     const labelId = previewLabelId();
-    const marker = { [PREVIEW_KEY]: { owner: previewOwnerId || OBR.player.id || "player", updatedAt: Date.now() } };
+    const marker = { [PREVIEW_KEY]: { owner: previewOwnerId || (previewOwnerId = OBR.player.id || "player"), updatedAt: Date.now() } };
+    const curvePoints: Pt[] = all.length >= 2
+      ? all.map(point => ({ x: point.x, y: point.y }))
+      : [{ x: all[0].x, y: all[0].y }, { x: all[0].x, y: all[0].y }];
     if (!previewLineReady) {
-      const line = buildLine()
+      const line = buildCurve()
         .id(lineId)
-        .name("Régua de Viagem — linha")
-        .layer("DRAWING")
+        .name("Régua de Viagem — rota")
+        .layer("RULER")
         .position({ x: 0, y: 0 })
-        .startPosition(start)
-        .endPosition(end)
+        .points(curvePoints)
+        .tension(0)
+        .closed(false)
         .strokeColor("#f0b45a")
         .strokeOpacity(0.95)
         .strokeWidth(4)
         .strokeDash([18, 12])
+        .fillOpacity(0)
         .locked(true)
         .disableHit(true)
         .metadata(marker)
@@ -868,9 +958,51 @@ async function syncRulerPreview(): Promise<void> {
     } else {
       await OBR.scene.items.updateItems([lineId], (drafts) => {
         for (const draft of drafts) {
-          const lineDraft = draft as unknown as { startPosition?: Pt; endPosition?: Pt };
-          lineDraft.startPosition = { ...start };
-          lineDraft.endPosition = { ...end };
+          const curveDraft = draft as unknown as { points?: Pt[] };
+          curveDraft.points = curvePoints;
+        }
+      });
+    }
+    // Pontos de controle (clicáveis no modo multipontos)
+    const neededDotIds = committed.map((_, index) => dotId(index));
+    if (previewDotIds.length !== neededDotIds.length) {
+      const obsolete = previewDotIds.slice(neededDotIds.length);
+      if (obsolete.length) {
+        try { await OBR.scene.items.deleteItems(obsolete); } catch { /* ignora */ }
+      }
+      const missingIds = neededDotIds.slice(previewDotIds.length);
+      if (missingIds.length) {
+        const missing = missingIds.map((id, offset) => {
+          const index = previewDotIds.length + offset;
+          return buildShape()
+            .id(id)
+            .name("Régua de Viagem — ponto")
+            .layer("RULER")
+            .shapeType("CIRCLE")
+            .width(12)
+            .height(12)
+            .position({ x: committed[index].x, y: committed[index].y })
+            .fillColor("#ffe1ab")
+            .fillOpacity(1)
+            .strokeColor("#1b120c")
+            .strokeOpacity(1)
+            .strokeWidth(2)
+            .locked(true)
+            .disableHit(true)
+            .metadata(marker)
+            .build();
+        });
+        try { await OBR.scene.items.deleteItems(missingIds); } catch { /* ignora */ }
+        await OBR.scene.items.addItems(missing);
+      }
+      previewDotIds = neededDotIds;
+    }
+    if (previewDotIds.length) {
+      const ids = previewDotIds.slice();
+      await OBR.scene.items.updateItems(ids, (drafts) => {
+        for (const draft of drafts) {
+          const index = ids.indexOf(draft.id);
+          if (index >= 0 && committed[index]) draft.position = { x: committed[index].x, y: committed[index].y };
         }
       });
     }
@@ -878,8 +1010,8 @@ async function syncRulerPreview(): Promise<void> {
       const label = buildLabel()
         .id(labelId)
         .name("Régua de Viagem — rótulo")
-        .layer("TEXT")
-        .position({ x: mid.x, y: mid.y - 26 })
+        .layer("RULER")
+        .position(anchor)
         .plainText(text)
         .fontFamily("Inter")
         .fontSize(22)
@@ -905,7 +1037,7 @@ async function syncRulerPreview(): Promise<void> {
       await OBR.scene.items.updateItems([labelId], (drafts) => {
         for (const draft of drafts) {
           const labelDraft = draft as unknown as { position: Pt; text?: { plainText: string } };
-          labelDraft.position = { x: mid.x, y: mid.y - 26 };
+          labelDraft.position = anchor;
           if (labelDraft.text) labelDraft.text.plainText = text;
         }
       });
@@ -913,6 +1045,7 @@ async function syncRulerPreview(): Promise<void> {
   } catch (error) {
     previewLineReady = false;
     previewLabelReady = false;
+    previewDotIds = [];
     console.error("[Cicatrizes] Não foi possível desenhar a prévia da régua:", error);
   }
 }
@@ -926,34 +1059,58 @@ function schedulePreviewSync(immediate = false): void {
 }
 
 /* ---------------------------------------------------------
-   MEDIÇÃO E FERRAMENTA
+   MEDIÇÃO MULTIPONTOS E MODO NA FERRAMENTA DE MEDIDA NATIVA
 --------------------------------------------------------- */
-function beginMeasurement(point: Vector2): void {
+async function startMeasurement(point: Vector2, free = false): Promise<void> {
   rulerActive = true;
-  rulerMeasure = { start: { x: point.x, y: point.y }, end: { x: point.x, y: point.y }, measuring: true };
-  previewLineReady = false;
-  previewLabelReady = false;
+  await removeRulerPreview();
+  const snapped = await snapPoint(point, free);
+  rulerMeasure = { points: [snapped], measuring: true };
+  pointerWorld = null;
+  draggingMeasure = false;
   void syncRulerPreview();
   void runRulerRecompute();
 }
 
-function moveMeasurement(point: Vector2): void {
-  if (!rulerMeasure) return;
-  rulerMeasure.end = { x: point.x, y: point.y };
-  schedulePreviewSync(false);
-  scheduleRulerRecompute(80);
-}
-
-function finishMeasurement(point: Vector2): void {
-  if (!rulerMeasure) return;
-  rulerMeasure.end = { x: point.x, y: point.y };
-  rulerMeasure.measuring = false;
+async function addMeasurementPoint(point: Vector2, free = false): Promise<void> {
+  if (!rulerMeasure || !rulerMeasure.measuring) return;
+  const snapped = await snapPoint(point, free);
+  const pts = rulerMeasure.points;
+  const last = pts[pts.length - 1];
+  // Clique repetido no mesmo ponto (ex.: segundo clique do duplo clique) é ignorado.
+  if (last && Math.hypot(snapped.x - last.x, snapped.y - last.y) < 0.75) return;
+  pts.push(snapped);
+  pointerWorld = null;
   schedulePreviewSync(true);
   void runRulerRecompute();
 }
 
+function finishMeasurement(): void {
+  if (!rulerMeasure || !rulerMeasure.measuring) return;
+  if (rulerMeasure.points.length < 2) return;
+  rulerMeasure.measuring = false;
+  pointerWorld = null;
+  draggingMeasure = false;
+  schedulePreviewSync(true);
+  void runRulerRecompute();
+}
+
+async function undoMeasurementPoint(): Promise<void> {
+  if (!rulerMeasure || !rulerMeasure.measuring) return;
+  if (rulerMeasure.points.length > 1) {
+    rulerMeasure.points.pop();
+    pointerWorld = null;
+    schedulePreviewSync(true);
+    await runRulerRecompute();
+  } else {
+    await clearMeasurement();
+  }
+}
+
 async function clearMeasurement(): Promise<void> {
   rulerMeasure = null;
+  pointerWorld = null;
+  draggingMeasure = false;
   await removeRulerPreview();
   await runRulerRecompute();
 }
@@ -979,55 +1136,115 @@ async function openRulerPopover(): Promise<void> {
   }
 }
 
+/** Ativa a ferramenta de medida nativa e seleciona o modo Régua de Viagem. */
+async function activateTravelMeasureMode(): Promise<void> {
+  try {
+    await OBR.tool.activateTool(MEASURE_TOOL_ID);
+  } catch (error) {
+    console.error("[Cicatrizes] Não foi possível ativar a ferramenta de medida nativa:", error);
+  }
+  try {
+    await OBR.tool.activateMode(MEASURE_TOOL_ID, MODE_ID);
+  } catch (error) {
+    console.error("[Cicatrizes] Não foi possível ativar o modo Régua de Viagem:", error);
+    await new Promise(resolve => window.setTimeout(resolve, 150));
+    try {
+      await OBR.tool.activateMode(MEASURE_TOOL_ID, MODE_ID);
+    } catch {
+      void OBR.notification.show("Abra a ferramenta de medida (régua) e escolha o modo \"Régua de Viagem (km)\".", "INFO");
+    }
+  }
+}
+
 async function registerRulerTool(): Promise<void> {
   const iconUrl = new URL("./icon.svg", window.location.href).href;
-  await OBR.tool.create({
-    id: TOOL_ID,
-    icons: [{ icon: iconUrl, label: "Régua de Viagem (km)" }],
-    defaultMode: MODE_ID,
-    onClick: (_context, elementId) => {
-      rulerToolAnchorElementId = elementId;
-      rulerActive = true;
-      void openRulerPopover();
-      void runRulerRecompute();
-      return true;
-    }
-  });
   await OBR.tool.createMode({
     id: MODE_ID,
-    icons: [{ icon: iconUrl, label: "Medir rota na régua", filter: { activeTools: [TOOL_ID] } }],
-    cursors: [{ cursor: "crosshair", filter: { activeTools: [TOOL_ID] } }],
-    preventDrag: { activeTools: [TOOL_ID] },
+    // Aparece como um modo dentro da ferramenta de medida (régua) nativa.
+    icons: [{ icon: iconUrl, label: "Régua de Viagem (km)", filter: { activeTools: [MEASURE_TOOL_ID] } }],
+    cursors: [{ cursor: "crosshair", filter: { activeTools: [MEASURE_TOOL_ID] } }],
     onActivate: () => {
       rulerActive = true;
       void openRulerPopover();
+      if (rulerMeasure && !rulerMeasure.measuring) schedulePreviewSync(true);
       void runRulerRecompute();
     },
     onDeactivate: () => {
       rulerActive = false;
-      if (rulerMeasure) rulerMeasure.measuring = false;
+      draggingMeasure = false;
+      pointerWorld = null;
+      if (rulerMeasure) {
+        if (rulerMeasure.points.length < 2) rulerMeasure = null;
+        else rulerMeasure.measuring = false;
+      }
       void removeRulerPreview();
       void runRulerRecompute();
     },
-    onToolDown: (_context, event) => { rulerActive = true; beginMeasurement(event.pointerPosition); },
-    onToolMove: (_context, event) => { if (rulerMeasure?.measuring) moveMeasurement(event.pointerPosition); },
-    onToolUp: (_context, event) => { if (rulerMeasure?.measuring) finishMeasurement(event.pointerPosition); },
-    onToolDragStart: (_context, event) => { rulerActive = true; beginMeasurement(event.pointerPosition); },
-    onToolDragMove: (_context, event) => { if (rulerMeasure?.measuring) moveMeasurement(event.pointerPosition); },
-    onToolDragEnd: (_context, event) => { if (rulerMeasure?.measuring) finishMeasurement(event.pointerPosition); },
-    onToolDragCancel: () => {
-      if (rulerMeasure?.measuring) {
+    onToolClick: async (_context, event) => {
+      rulerActive = true;
+      if (!rulerMeasure || !rulerMeasure.measuring) {
+        await startMeasurement(event.pointerPosition, event.altKey);
+      } else {
+        await addMeasurementPoint(event.pointerPosition, event.altKey);
+      }
+      return false;
+    },
+    onToolDoubleClick: () => {
+      finishMeasurement();
+      return false;
+    },
+    onToolMove: (_context, event) => {
+      if (!rulerMeasure?.measuring || draggingMeasure) return;
+      pointerWorld = { x: event.pointerPosition.x, y: event.pointerPosition.y };
+      schedulePreviewSync(false);
+      scheduleRulerRecompute(70);
+    },
+    onToolDragStart: async (_context, event) => {
+      rulerActive = true;
+      await startMeasurement(event.pointerPosition, event.altKey);
+      draggingMeasure = true;
+      pointerWorld = { x: event.pointerPosition.x, y: event.pointerPosition.y };
+      schedulePreviewSync(false);
+    },
+    onToolDragMove: (_context, event) => {
+      if (!rulerMeasure?.measuring) return;
+      pointerWorld = { x: event.pointerPosition.x, y: event.pointerPosition.y };
+      schedulePreviewSync(false);
+      scheduleRulerRecompute(70);
+    },
+    onToolDragEnd: async (_context, event) => {
+      if (!rulerMeasure?.measuring) { draggingMeasure = false; return; }
+      pointerWorld = { x: event.pointerPosition.x, y: event.pointerPosition.y };
+      const snapped = await snapPoint(event.pointerPosition, event.altKey);
+      const pts = rulerMeasure.points;
+      const last = pts[pts.length - 1];
+      if (!last || Math.hypot(snapped.x - last.x, snapped.y - last.y) > 0.75) pts.push(snapped);
+      draggingMeasure = false;
+      if (pts.length >= 2) {
         rulerMeasure.measuring = false;
+        pointerWorld = null;
+      }
+      schedulePreviewSync(true);
+      void runRulerRecompute();
+    },
+    onToolDragCancel: () => {
+      draggingMeasure = false;
+      pointerWorld = null;
+      if (rulerMeasure?.measuring) {
+        if (rulerMeasure.points.length < 2) rulerMeasure = null;
+        else rulerMeasure.measuring = false;
+        schedulePreviewSync(true);
         void runRulerRecompute();
       }
-    }
-  });
-  OBR.tool.onToolChange((id) => {
-    if (id !== TOOL_ID && rulerActive) {
-      rulerActive = false;
-      if (rulerMeasure) rulerMeasure.measuring = false;
-      void removeRulerPreview();
-      void runRulerRecompute();
+    },
+    onKeyDown: (_context, event) => {
+      if (event.key === "Escape") {
+        void clearMeasurement();
+      } else if (event.key === "Enter") {
+        finishMeasurement();
+      } else if (event.key === "Backspace" || event.key === "Delete") {
+        void undoMeasurementPoint();
+      }
     }
   });
 }
@@ -1163,7 +1380,7 @@ export function initTravelRuler(options: { register?: boolean } = {}): void {
       OBR.broadcast.onMessage(COMMAND_CHANNEL, (event) => {
         const cmd = (event.data as { cmd?: string } | null)?.cmd;
         if (cmd === "clear") void clearMeasurement();
-        else if (cmd === "activate") void OBR.tool.activateTool(TOOL_ID).catch(() => {});
+        else if (cmd === "activate") void activateTravelMeasureMode();
         else if (cmd === "refresh") scheduleRulerRecompute(0);
       });
       OBR.room.onMetadataChange(() => {
@@ -1268,8 +1485,16 @@ function renderPanel(): void {
 
   const sub = byIdPanel("ruler-sub");
   if (sub) {
-    if (payload?.active) sub.textContent = payload.measuring ? "Medindo… solte para concluir." : "Arraste no mapa para medir outra rota.";
-    else sub.textContent = "Selecione a ferramenta Régua de Viagem na barra e arraste no mapa.";
+    if (payload?.active) {
+      const segments = Math.max(0, (payload.pointCount || 2) - 1);
+      sub.textContent = payload.measuring
+        ? "Clique para adicionar pontos (zigzag) · duplo clique ou Enter conclui · Esc cancela · Backspace desfaz o último ponto."
+        : segments > 1
+          ? `Rota com ${segments} trechos. Clique no mapa para iniciar outra medição ou limpe para recomeçar.`
+          : "Clique no mapa para iniciar uma nova rota; cada clique adiciona um ponto (multipontos).";
+    } else {
+      sub.textContent = "Abra a ferramenta de medida (régua) nativa e escolha o modo \"Régua de Viagem (km)\", ou toque em Ativar régua.";
+    }
   }
   const stamp = byIdPanel("ruler-tool-state");
   if (stamp) {
@@ -1371,7 +1596,7 @@ function renderPanel(): void {
     if (!risksEnabled || !payload) {
       factorsEl.innerHTML = "";
     } else if (!payload.hasMeasurement) {
-      factorsEl.innerHTML = `<p class="ruler-hint">Arraste a régua no mapa para calcular os riscos da rota.</p>`;
+      factorsEl.innerHTML = `<p class="ruler-hint">Marque os pontos da rota no mapa com a régua para calcular os riscos.</p>`;
     } else if (!payload.risks.factors.length) {
       factorsEl.innerHTML = `<p class="ruler-hint">Nenhum risco adicional identificado para esta rota.</p>`;
     } else {

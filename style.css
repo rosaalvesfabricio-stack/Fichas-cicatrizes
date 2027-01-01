@@ -2458,6 +2458,26 @@ body.bestiary-window-mode .bestiary-window {
 .merchant-field textarea{width:100%;min-width:0;resize:vertical;box-sizing:border-box;padding:10px 11px;border:1px solid #493728;border-radius:6px;background:#100b08;color:#e8ddcf;font:12px/1.55 var(--font-sans);outline:none}
 .merchant-field textarea:focus{border-color:#bd843b;box-shadow:0 0 0 2px rgba(189,132,59,.12)}
 @media(max-width:760px){.merchant-admin-controls{align-items:flex-start;flex-direction:column;gap:10px}}
+/* Edição e imagens de ofertas (v0.19.0) */
+.merchant-offer-card{flex-direction:column;gap:0}
+.merchant-offer-main{display:flex;gap:14px;min-width:0;align-items:flex-start}
+.merchant-offer-card.is-editing{border-color:rgba(218,157,76,.75);background:linear-gradient(130deg,rgba(58,40,25,.96),rgba(26,18,13,.98))}
+.merchant-offer-gm-actions{display:inline-flex;gap:6px;align-items:center}
+.merchant-edit{width:27px;height:27px;border:1px solid rgba(194,137,58,.45);border-radius:6px;background:rgba(158,96,34,.14);color:#e4b35f;font-size:12px;line-height:1;cursor:pointer;display:inline-grid;place-items:center}
+.merchant-edit:hover,.merchant-remove:hover{border-color:rgba(218,157,76,.8)}
+.merchant-offer-thumb{flex:0 0 78px;width:78px;height:78px;border:1px solid rgba(194,137,58,.36);border-radius:8px;overflow:hidden;background:rgba(0,0,0,.25)}
+.merchant-offer-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.merchant-offer-edit{margin-top:14px;padding-top:14px;border-top:1px solid rgba(184,137,61,.22);display:grid;gap:10px}
+.merchant-offer-edit-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.merchant-offer-edit-head strong{color:#f0c374;font:700 12px var(--font-display);letter-spacing:.04em}
+.merchant-offer-edit-head small{color:#a18c70;font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.merchant-offer-edit-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.merchant-offer-edit-image{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.merchant-offer-edit-image[hidden]{display:none}
+.merchant-offer-edit-image img{width:92px;height:92px;object-fit:cover;border:1px solid rgba(194,137,58,.4);border-radius:8px;background:rgba(0,0,0,.25)}
+.merchant-offer-edit-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.merchant-offer-edit-actions .btn{padding:7px 12px;font-size:10px;width:auto}
+@media(max-width:520px){.merchant-offer-edit-grid{grid-template-columns:1fr}.merchant-offer-thumb{flex-basis:60px;width:60px;height:60px}}
 
 
 
