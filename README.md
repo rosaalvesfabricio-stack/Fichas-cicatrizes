@@ -2,6 +2,14 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.22.0 — Régua corrigida no mapa (interação local estilo Bendy Ruler) e distâncias em metros
+
+- **Régua aparece e funciona de verdade no mapa**: a prévia da Régua de Viagem (linha tracejada, contorno, pontos e rótulo) foi reescrita com a API de interação do SDK (`OBR.interaction.startItemInteraction`), a mesma usada pela *Bendy Ruler* de referência. A rota é desenhada na camada `RULER` em tempo real enquanto o cursor se move, sem depender de gravações/leituras no `scene.items` a cada quadro; os itens são atualizados em um único lote por movimento e, ao concluir (✅, duplo clique, Enter ou arrastar), a rota final é persistida no `scene.items` com traçado `PATH`, pontos circulares e rótulo. A prévia é encerrada corretamente ao cancelar (🗑️/Esc), desfazer (Backspace) ou trocar de ferramenta, sem sobrar itens órfãos.
+- **Botões ✅/🗑 sincronizados**: os botões no mapa são posicionados junto ao último ponto de forma serializada (sem corridas entre cliques/arrasto) e o clique neles é detectado por `event.target.id`, como na referência.
+- **Escala em metros (mapas com células de 1,5 m etc.)**: distâncias menores que 1 km agora aparecem em metros no rotulo do mapa e no painel (ex.: `4,5 m` em vez de `0,0 km`), com unidade `m no mapa` no painel; rotas em km continuam iguais.
+- **Painel da régua mais confiável**: a abertura do popover ganhou nova tentativa automática (inclusive no primeiro clique no mapa) e âncora padrão por posição, corrigindo casos em que o painel não aparecia ao ativar o modo.
+- **Compatibilidade**: nenhum metadado foi alterado; `travel-state`, `calendar-state`, `caravan`/`caravan-data`, `caravan-active`, `ruler-state` e os demais seguem iguais. Versão `0.22.0` em manifestos, package, HTMLs e URLs de cache.
+
 ## Versão 0.21.0 — Régua estilo Bendy Ruler, caravana do grupo e viagem confirmada parada por parada
 
 - **Régua estilo Bendy Ruler**: o modo **Régua de Viagem (km)** agora exibe no mapa os botões **✅** (concluir) e **🗑️** (cancelar) ao lado do último ponto, na camada CONTROL, como na referência *Bendy Ruler*. Clique para adicionar pontos (multipontos/zigzag), ✅/duplo clique/Enter conclui a rota e mantém o traçado na cena (prévia persistente), 🗑️/Esc cancela e Backspace desfaz o último ponto. A distância continua usando a escala e o tipo de medição da grade, com terreno difícil, tempo, chegada e riscos.

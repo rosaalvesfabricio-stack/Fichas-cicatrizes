@@ -1,4 +1,4 @@
-import OBR, { buildCurve, buildLabel, buildShape } from "@owlbear-rodeo/sdk";
+import OBR, { buildLabel, buildPath, Command, Label, Path, PathCommand } from "@owlbear-rodeo/sdk";
 import type { Item, Popover, Vector2 } from "@owlbear-rodeo/sdk";
 import {
   DEFAULT_CONFIG,
@@ -685,6 +685,17 @@ function fmtSignedKm(value: number): string {
   return value > 0 ? `${text} a mais` : `${text} a menos`;
 }
 
+/** Distâncias curtas (mapas em metros) ficam legíveis em metros em vez de "0,0 km". */
+function fmtMeters(km: number): string {
+  const meters = Math.max(0, km * 1000);
+  const maximumFractionDigits = meters >= 100 ? 0 : meters >= 10 ? 1 : 2;
+  return new Intl.NumberFormat("pt-BR", { maximumFractionDigits }).format(meters);
+}
+function fmtDistanceSmart(km: number): string {
+  if (Number.isFinite(km) && km > 0 && km < 1) return `${fmtMeters(km)} m`;
+  return `${fmtKm(km)} km`;
+}
+
 /* ---------------------------------------------------------
    ESTADO DO SERVIDOR (PÁGINA RAIZ)
 --------------------------------------------------------- */
@@ -719,31 +730,16 @@ let lastRulerPayload: RulerPayload | null = null;
 let recomputeSeq = 0;
 let recomputeTimer: number | null = null;
 let previewTimer: number | null = null;
-let previewLineReady = false;
-let previewLabelReady = false;
-let previewUnderlayReady = false;
-let previewLineIdCache = "";
-let previewLabelIdCache = "";
 let previewOwnerId = "";
 let lastTerrainPresence = false;
 let previewRaf: number | null = null;
 interface GridInfo { ok: boolean; metersPerUnit: number; label: string; error: string; }
 let gridCache: { info: GridInfo; at: number } | null = null;
 let zonesCache: { items: Item[]; at: number } | null = null;
-
-function previewLineId(): string {
+interface PreviewIds { line: string; underlay: string; markers: string; label: string; }
+function previewOwner(): string {
   if (!previewOwnerId) previewOwnerId = OBR.player.id || "player";
-  previewLineIdCache = `${EXT_ID}/ruler-line-${previewOwnerId}`;
-  return previewLineIdCache;
-}
-function previewUnderlayId(): string {
-  if (!previewOwnerId) previewOwnerId = OBR.player.id || "player";
-  return `${EXT_ID}/ruler-underlay-${previewOwnerId}`;
-}
-function previewLabelId(): string {
-  if (!previewOwnerId) previewOwnerId = OBR.player.id || "player";
-  previewLabelIdCache = `${EXT_ID}/ruler-label-${previewOwnerId}`;
-  return previewLabelIdCache;
+  return previewOwnerId;
 }
 
 /* ---------------------------------------------------------
@@ -1165,7 +1161,7 @@ async function confirmCaravanLeg(): Promise<boolean> {
     const endText = route.completed
       ? "Destino final alcançado!"
       : `Próxima parada: ${route.nextStopIndex} de ${totalStops}.`;
-    lastCaravanNotice = `${data.name}: parada ${stopIndex} de ${totalStops} confirmada (${fmtKm(legKm)} km; ${parts.join(" · ")}).${arrivalLabel ? ` Chegada: ${arrivalLabel}.` : ""} ${endText}`;
+    lastCaravanNotice = `${data.name}: parada ${stopIndex} de ${totalStops} confirmada (${fmtDistanceSmart(legKm)}; ${parts.join(" · ")}).${arrivalLabel ? ` Chegada: ${arrivalLabel}.` : ""} ${endText}`;
     void OBR.notification.show(lastCaravanNotice, paid.result.sufficient ? "SUCCESS" : "WARNING");
     await syncCaravanConfirmButton();
     await runRulerRecompute();
@@ -1433,18 +1429,6 @@ function scheduleRulerRecompute(delay = 70): void {
   }, delay);
 }
 
-/* ---------------------------------------------------------
-   PRÉVIA VISUAL NO MAPA (polilinha + pontos + rótulo)
---------------------------------------------------------- */
-let pointerWorld: Pt | null = null;
-let draggingMeasure = false;
-let previewDotIds: string[] = [];
-
-function dotId(index: number): string {
-  if (!previewOwnerId) previewOwnerId = OBR.player.id || "player";
-  return `${EXT_ID}/ruler-dot-${previewOwnerId}-${index}`;
-}
-
 async function snapPoint(point: Pt, free = false): Promise<Pt> {
   const raw = { x: Number(point.x) || 0, y: Number(point.y) || 0 };
   if (free) return raw;
@@ -1470,175 +1454,266 @@ function activeMeasurePoints(): Pt[] {
   return pts;
 }
 
-async function removeRulerPreview(): Promise<void> {
-  previewLineReady = false;
-  previewLabelReady = false;
-  previewUnderlayReady = false;
-  const ids = [previewUnderlayId(), previewLineId(), previewLabelId(), ...previewDotIds];
-  previewDotIds = [];
-  if (previewTimer !== null) { window.clearTimeout(previewTimer); previewTimer = null; }
-  if (previewRaf !== null) { window.cancelAnimationFrame(previewRaf); previewRaf = null; }
+/* ---------------------------------------------------------
+   PRÉVIA VISUAL NO MAPA (interação local estilo Bendy Ruler)
+   A linha, os pontos e o rótulo são desenhados com a API de
+   interação do SDK (OBR.interaction.startItemInteraction), a
+   mesma usada pela Bendy Ruler: aparece na hora para quem está
+   medindo, sem idas e voltas ao scene.items a cada quadro.
+   Ao concluir, os itens finais são persistidos em scene.items.
+--------------------------------------------------------- */
+let pointerWorld: Pt | null = null;
+let draggingMeasure = false;
+let previewRouteKey = "";
+interface PreviewInteraction {
+  update: (mutate: (drafts: any) => void) => [Path, Path, Path, Label];
+  stop: () => void;
+}
+let previewInteraction: PreviewInteraction | null = null;
+let persistedPreviewLineId = "";
+let previewChain: Promise<void> = Promise.resolve();
+
+function newPreviewRouteKey(): string {
   try {
-    if (await OBR.scene.isReady()) {
-      await OBR.scene.items.deleteItems(ids);
-    }
+    return crypto.randomUUID().slice(0, 12);
   } catch {
-    /* ignora */
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   }
 }
-
-function buildPreviewCurve(id: string, name: string, points: Pt[], marker: Record<string, unknown>, underlay: boolean): Item {
-  return buildCurve()
-    .id(id)
-    .name(name)
+function previewIds(): PreviewIds {
+  const owner = previewOwner();
+  if (!previewRouteKey) previewRouteKey = newPreviewRouteKey();
+  const base = `${EXT_ID}/ruler-${owner}-${previewRouteKey}`;
+  return { line: `${base}-line`, underlay: `${base}-underlay`, markers: `${base}-markers`, label: `${base}-label` };
+}
+function previewMarker(): Record<string, unknown> {
+  if (!previewRouteKey) previewRouteKey = newPreviewRouteKey();
+  return { [PREVIEW_KEY]: { owner: previewOwner(), routeKey: previewRouteKey, updatedAt: Date.now() } };
+}
+function circlePathCommands(center: Pt, radius: number): PathCommand[] {
+  const { x, y } = center;
+  return [
+    [Command.MOVE, x, y + radius],
+    [Command.CONIC, x + radius, y + radius, x + radius, y, Math.PI / 4],
+    [Command.CONIC, x + radius, y - radius, x, y - radius, Math.PI / 4],
+    [Command.CONIC, x - radius, y - radius, x - radius, y, Math.PI / 4],
+    [Command.CONIC, x - radius, y + radius, x, y + radius, Math.PI / 4]
+  ];
+}
+/** Cria o conjunto base [contorno, rota, pontos, rótulo] na camada RULER. */
+function buildPreviewBaseItems(): [Path, Path, Path, Label] {
+  const ids = previewIds();
+  const marker = previewMarker();
+  const base = () => buildPath()
+    .id("")
+    .position({ x: 0, y: 0 })
+    .layer("RULER")
+    .commands([[Command.MOVE, 0, 0]])
+    .fillOpacity(0)
+    .disableHit(true)
+    .metadata(marker);
+  const underlay = base()
+    .id(ids.underlay)
+    .name("Régua de Viagem — contorno")
+    .strokeColor("#140b05")
+    .strokeOpacity(0.72)
+    .strokeWidth(12)
+    .strokeDash([])
+    .build();
+  const line = base()
+    .id(ids.line)
+    .name("Régua de Viagem — rota")
+    .strokeColor("#ffc45c")
+    .strokeOpacity(1)
+    .strokeWidth(6)
+    .strokeDash([24, 13])
+    .build();
+  const markers = base()
+    .id(ids.markers)
+    .name("Régua de Viagem — pontos")
+    .fillColor("#fff3db")
+    .fillOpacity(1)
+    .strokeColor("#2a1606")
+    .strokeOpacity(1)
+    .strokeWidth(3)
+    .strokeDash([])
+    .build();
+  const label = buildLabel()
+    .id(ids.label)
+    .name("Régua de Viagem — rótulo")
     .layer("RULER")
     .position({ x: 0, y: 0 })
-    .points(points)
-    .tension(0)
-    .closed(false)
-    .strokeColor(underlay ? "#140b05" : "#ffc45c")
-    .strokeOpacity(underlay ? 0.72 : 1)
-    .strokeWidth(underlay ? 12 : 6)
-    .strokeDash(underlay ? [] : [24, 13])
-    .fillOpacity(0)
-    .locked(true)
+    .plainText("…")
+    .fontFamily("Inter")
+    .fontSize(26)
+    .fontWeight(800)
+    .fillColor("#ffe6b0")
+    .backgroundColor("#120a05")
+    .backgroundOpacity(0.96)
+    .cornerRadius(10)
+    .padding(11)
+    .pointerDirection("DOWN")
+    .pointerWidth(12)
+    .pointerHeight(12)
     .disableHit(true)
     .metadata(marker)
     .build();
+  return [underlay, line, markers, label];
 }
-
-async function syncRulerPreview(): Promise<void> {
-  if (!rulerMeasure || !rulerMeasure.points.length) {
-    await removeRulerPreview();
-    return;
+function applyPreviewVisuals(drafts: any[], committed: Pt[], all: Pt[], anchor: Pt, text: string): void {
+  if (!Array.isArray(drafts)) return;
+  const [underlay, line, markers, label] = drafts;
+  const lineCommands: PathCommand[] = [];
+  if (all.length) {
+    lineCommands.push([Command.MOVE, all[0].x, all[0].y]);
+    for (let i = 1; i < all.length; i++) lineCommands.push([Command.LINE, all[i].x, all[i].y]);
+  } else {
+    lineCommands.push([Command.MOVE, 0, 0]);
+  }
+  const copyCommands = () => lineCommands.map(command => command.slice()) as PathCommand[];
+  if (underlay) underlay.commands = copyCommands();
+  if (line) line.commands = copyCommands();
+  if (markers) {
+    const markerCommands: PathCommand[] = [];
+    for (const point of committed) markerCommands.push(...circlePathCommands(point, 9));
+    if (!markerCommands.length) markerCommands.push([Command.MOVE, 0, 0]);
+    markers.commands = markerCommands;
+  }
+  if (label) {
+    label.position = { x: anchor.x, y: anchor.y };
+    if (label.text) label.text.plainText = text;
+  }
+}
+function previewLabelText(): string {
+  const payload = lastRulerPayload;
+  if (payload?.hasMeasurement && payload.distanceKm > 0.00001) {
+    const distance = fmtDistanceSmart(payload.distanceKm);
+    return payload.days > 0 ? `${distance} · ${payload.durationLabel}` : distance;
+  }
+  if (payload?.gridError) return "Configurar escala da grade";
+  return "…";
+}
+function previewAnchor(all: Pt[]): Pt {
+  const lastPoint = all[all.length - 1] || { x: 0, y: 0 };
+  const prevPoint = all.length > 1 ? all[all.length - 2] : lastPoint;
+  return { x: (prevPoint.x + lastPoint.x) / 2, y: (prevPoint.y + lastPoint.y) / 2 - 34 };
+}
+async function ensurePreviewInteraction(): Promise<boolean> {
+  if (previewInteraction) return true;
+  try {
+    if (!(await OBR.scene.isReady())) return false;
+  } catch {
+    return false;
   }
   try {
-    if (!(await OBR.scene.isReady())) return;
-    const committed = rulerMeasure.points;
-    const all = activeMeasurePoints();
-    const lastPoint = all[all.length - 1];
-    const prevPoint = all.length > 1 ? all[all.length - 2] : lastPoint;
-    const anchor = { x: (prevPoint.x + lastPoint.x) / 2, y: (prevPoint.y + lastPoint.y) / 2 - 34 };
-    const payload = lastRulerPayload;
-    let text = "…";
-    if (payload?.hasMeasurement && payload.distanceKm > 0.00001) {
-      text = payload.days > 0 ? `${fmtKm(payload.distanceKm)} km · ${payload.durationLabel}` : `${fmtKm(payload.distanceKm)} km`;
-    } else if (payload?.gridError) {
-      text = "Configurar escala da grade";
-    }
-    const lineId = previewLineId();
-    const underlayId = previewUnderlayId();
-    const labelId = previewLabelId();
-    const marker = { [PREVIEW_KEY]: { owner: previewOwnerId || (previewOwnerId = OBR.player.id || "player"), updatedAt: Date.now() } };
-    const curvePoints: Pt[] = all.length >= 2
-      ? all.map(point => ({ x: point.x, y: point.y }))
-      : [{ x: all[0].x, y: all[0].y }, { x: all[0].x, y: all[0].y }];
-
-    // Cria os itens visuais uma única vez; a partir daí tudo é atualizado em
-    // um único lote (updateItems) por frame, evitando atraso e piscadas.
-    const toCreate: Item[] = [];
-    if (!previewUnderlayReady) {
-      toCreate.push(buildPreviewCurve(underlayId, "Régua de Viagem — contorno", curvePoints, marker, true));
-      previewUnderlayReady = true;
-    }
-    if (!previewLineReady) {
-      toCreate.push(buildPreviewCurve(lineId, "Régua de Viagem — rota", curvePoints, marker, false));
-      previewLineReady = true;
-    }
-    if (toCreate.length) {
-      try { await OBR.scene.items.deleteItems(toCreate.map(item => item.id)); } catch { /* ainda não existe */ }
-      await OBR.scene.items.addItems(toCreate);
-    }
-
-    // Pontos de controle (clicáveis no modo multipontos)
-    const neededDotIds = committed.map((_, index) => dotId(index));
-    if (previewDotIds.length > neededDotIds.length) {
-      const obsolete = previewDotIds.slice(neededDotIds.length);
-      try { await OBR.scene.items.deleteItems(obsolete); } catch { /* ignora */ }
-      previewDotIds = previewDotIds.slice(0, neededDotIds.length);
-    }
-    if (previewDotIds.length < neededDotIds.length) {
-      const missingIds = neededDotIds.slice(previewDotIds.length);
-      const missing = missingIds.map((id, offset) => {
-        const index = previewDotIds.length + offset;
-        const pt = committed[index] || committed[committed.length - 1];
-        return buildShape()
-          .id(id)
-          .name("Régua de Viagem — ponto")
-          .layer("RULER")
-          .shapeType("CIRCLE")
-          .width(18)
-          .height(18)
-          .position({ x: pt.x, y: pt.y })
-          .fillColor("#fff3db")
-          .fillOpacity(1)
-          .strokeColor("#2a1606")
-          .strokeOpacity(1)
-          .strokeWidth(3)
-          .locked(true)
-          .disableHit(true)
-          .metadata(marker)
-          .build();
-      });
-      try { await OBR.scene.items.deleteItems(missing.map(item => item.id)); } catch { /* ignora */ }
-      await OBR.scene.items.addItems(missing);
-      previewDotIds = neededDotIds.slice();
-    }
-
-    if (!previewLabelReady) {
-      const label = buildLabel()
-        .id(labelId)
-        .name("Régua de Viagem — rótulo")
-        .layer("RULER")
-        .position(anchor)
-        .plainText(text)
-        .fontFamily("Inter")
-        .fontSize(26)
-        .fontWeight(800)
-        .fillColor("#ffe6b0")
-        .backgroundColor("#120a05")
-        .backgroundOpacity(0.96)
-        .cornerRadius(10)
-        .padding(11)
-        .pointerDirection("DOWN")
-        .pointerWidth(12)
-        .pointerHeight(12)
-        .locked(true)
-        .disableHit(true)
-        .metadata(marker)
-        .build();
-      try { await OBR.scene.items.deleteItems([labelId]); } catch { /* ainda não existe */ }
-      await OBR.scene.items.addItems([label]);
-      previewLabelReady = true;
-    }
-
-    const dotPositions = new Map<string, Pt>();
-    previewDotIds.forEach((id, index) => {
-      const pt = committed[index];
-      if (pt) dotPositions.set(id, { x: pt.x, y: pt.y });
-    });
-    const batchIds = [underlayId, lineId, labelId, ...previewDotIds];
-    await OBR.scene.items.updateItems(batchIds, (drafts) => {
-      for (const draft of drafts) {
-        if (draft.id === underlayId || draft.id === lineId) {
-          (draft as unknown as { points?: Pt[] }).points = curvePoints.map(point => ({ x: point.x, y: point.y }));
-        } else if (draft.id === labelId) {
-          const labelDraft = draft as unknown as { position: Pt; text?: { plainText: string } };
-          labelDraft.position = anchor;
-          if (labelDraft.text) labelDraft.text.plainText = text;
-        } else {
-          const pt = dotPositions.get(draft.id);
-          if (pt) draft.position = pt;
-        }
-      }
-    });
+    const base = buildPreviewBaseItems();
+    const manager = await OBR.interaction.startItemInteraction(base);
+    const update = manager[0] as unknown as (mutate: (drafts: any) => void) => [Path, Path, Path, Label];
+    const stop = manager[1];
+    previewInteraction = {
+      update: (mutate) => update(mutate),
+      stop: () => { try { stop(); } catch { /* interação já encerrada */ } }
+    };
+    return true;
   } catch (error) {
-    previewLineReady = false;
-    previewLabelReady = false;
-    previewUnderlayReady = false;
-    previewDotIds = [];
-    console.error("[Cicatrizes] Não foi possível desenhar a prévia da régua:", error);
+    console.error("[Cicatrizes] Não foi possível iniciar a prévia da régua:", error);
+    previewInteraction = null;
+    return false;
   }
+}
+function stopPreviewInteraction(): void {
+  if (previewInteraction) {
+    try { previewInteraction.stop(); } catch { /* ignora */ }
+  }
+  previewInteraction = null;
+}
+function enqueuePreview(work: () => Promise<void> | void): Promise<void> {
+  previewChain = previewChain.then(work).catch(() => { /* erro já registrado */ });
+  return previewChain;
+}
+function cancelPreviewTimers(): void {
+  if (previewTimer !== null) { window.clearTimeout(previewTimer); previewTimer = null; }
+  if (previewRaf !== null) { window.cancelAnimationFrame(previewRaf); previewRaf = null; }
+}
+async function removeRulerPreview(): Promise<void> {
+  cancelPreviewTimers();
+  await enqueuePreview(async () => {
+    stopPreviewInteraction();
+    persistedPreviewLineId = "";
+    const ids = [previewIds().underlay, previewIds().line, previewIds().markers, previewIds().label];
+    try {
+      if (await OBR.scene.isReady()) {
+        await OBR.scene.items.deleteItems(ids);
+        const owner = previewOwner();
+        const stale = await OBR.scene.items.getItems(item => {
+          const meta = item.metadata?.[PREVIEW_KEY] as { owner?: string } | undefined;
+          return meta?.owner === owner;
+        });
+        if (stale.length) await OBR.scene.items.deleteItems(stale.map(item => item.id));
+      }
+    } catch {
+      /* ignora */
+    }
+  });
+}
+async function syncRulerPreview(): Promise<void> {
+  if (!rulerMeasure || !rulerMeasure.points.length) {
+    stopPreviewInteraction();
+    return;
+  }
+  const committed = rulerMeasure.points.map(point => ({ x: point.x, y: point.y }));
+  const all = activeMeasurePoints();
+  const anchor = previewAnchor(all);
+  const text = previewLabelText();
+  if (!rulerMeasure.measuring && persistedPreviewLineId) {
+    // Rota já fixada no mapa: atualiza no lugar (ex.: mudou ritmo/terreno).
+    const ids = previewIds();
+    try {
+      await OBR.scene.items.updateItems([ids.underlay, ids.line, ids.markers, ids.label], (drafts) => {
+        applyPreviewVisuals(drafts as unknown as unknown[], committed, committed, anchor, text);
+      });
+    } catch {
+      /* item ausente no momento (será refeito pelo onChange) */
+    }
+    return;
+  }
+  if (!rulerMeasure.measuring) return;
+  if (!(await ensurePreviewInteraction())) return;
+  if (!previewInteraction) return;
+  const live = previewInteraction;
+  try {
+    live.update((drafts) => applyPreviewVisuals(drafts, committed, all, anchor, text));
+  } catch (error) {
+    console.error("[Cicatrizes] Não foi possível atualizar a prévia da régua:", error);
+    stopPreviewInteraction();
+  }
+}
+/** Persiste a rota concluída no scene.items (como a Bendy Ruler). */
+async function persistPreviewRouteNow(): Promise<void> {
+  if (!rulerMeasure || rulerMeasure.points.length < 2) {
+    stopPreviewInteraction();
+    return;
+  }
+  const committed = rulerMeasure.points.map(point => ({ x: point.x, y: point.y }));
+  const anchor = previewAnchor(committed);
+  const text = previewLabelText();
+  const hadInteraction = Boolean(previewInteraction);
+  if (!hadInteraction && rulerMeasure.measuring) {
+    // Ainda medindo: a prévia ao vivo cuida do desenho.
+    return;
+  }
+  if (!(await ensurePreviewInteraction())) return;
+  if (!previewInteraction) return;
+  try {
+    const items = previewInteraction.update((drafts) => applyPreviewVisuals(drafts, committed, committed, anchor, text));
+    const ids = previewIds();
+    try { await OBR.scene.items.deleteItems([ids.underlay, ids.line, ids.markers, ids.label]); } catch { /* ainda não existe */ }
+    await OBR.scene.items.addItems(items);
+    persistedPreviewLineId = ids.line;
+  } catch (error) {
+    console.error("[Cicatrizes] Não foi possível fixar a rota da régua no mapa:", error);
+  }
+  stopPreviewInteraction();
 }
 
 function schedulePreviewSync(immediate = false): void {
@@ -1651,13 +1726,13 @@ function schedulePreviewSync(immediate = false): void {
   if (immediate) {
     previewRaf = window.requestAnimationFrame(() => {
       previewRaf = null;
-      void syncRulerPreview();
+      void enqueuePreview(syncRulerPreview);
     });
     return;
   }
   previewTimer = window.setTimeout(() => {
     previewTimer = null;
-    void syncRulerPreview();
+    void enqueuePreview(syncRulerPreview);
   }, 16);
 }
 
@@ -1675,12 +1750,13 @@ async function startMeasurement(point: Vector2, free = false): Promise<void> {
   }
   await removeCaravanConfirmButton();
   await removeRulerPreview();
+  previewRouteKey = newPreviewRouteKey();
   const snapped = await snapPoint(point, free);
   rulerMeasure = { points: [snapped], measuring: true };
   pointerWorld = null;
   draggingMeasure = false;
   void syncMeasureButtons(snapped, true);
-  void syncRulerPreview();
+  await enqueuePreview(syncRulerPreview);
   void runRulerRecompute();
 }
 
@@ -1698,15 +1774,16 @@ async function addMeasurementPoint(point: Vector2, free = false): Promise<void> 
   void runRulerRecompute();
 }
 
-function finishMeasurement(): void {
+async function finishMeasurement(): Promise<void> {
   if (!rulerMeasure || !rulerMeasure.measuring) return;
   if (rulerMeasure.points.length < 2) return;
   rulerMeasure.measuring = false;
   pointerWorld = null;
   draggingMeasure = false;
   void removeMeasureButtons();
-  schedulePreviewSync(true);
-  void runRulerRecompute();
+  await runRulerRecompute();
+  cancelPreviewTimers();
+  await enqueuePreview(persistPreviewRouteNow);
   void beginCaravanRoute();
 }
 
@@ -1738,23 +1815,32 @@ async function clearMeasurement(): Promise<void> {
 }
 
 async function openRulerPopover(): Promise<void> {
-  const url = new URL("./ruler.html", window.location.href);
-  const popover: Popover = { id: POPOVER_ID, url: url.toString(), width: 390, height: 760 };
+  const url = new URL("./ruler.html", window.location.href).toString();
+  const popover: Popover = {
+    id: POPOVER_ID,
+    url,
+    width: 390,
+    height: 760,
+    anchorReference: "POSITION",
+    anchorPosition: { left: 380, top: 90 },
+    anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
+    transformOrigin: { horizontal: "LEFT", vertical: "TOP" }
+  };
   if (rulerToolAnchorElementId) {
     popover.anchorElementId = rulerToolAnchorElementId;
+    delete popover.anchorReference;
+    delete popover.anchorPosition;
     popover.anchorOrigin = { horizontal: "RIGHT", vertical: "TOP" };
-    popover.transformOrigin = { horizontal: "LEFT", vertical: "TOP" };
-  } else {
-    popover.anchorReference = "POSITION";
-    popover.anchorPosition = { left: 380, top: 90 };
-    popover.anchorOrigin = { horizontal: "LEFT", vertical: "TOP" };
-    popover.transformOrigin = { horizontal: "LEFT", vertical: "TOP" };
   }
-  try {
-    await OBR.popover.open(popover);
-    rulerPopoverWanted = true;
-  } catch (error) {
-    console.error("[Cicatrizes] Não foi possível abrir o painel da régua:", error);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await OBR.popover.open(popover);
+      rulerPopoverWanted = true;
+      return;
+    } catch (error) {
+      if (attempt === 1) console.error("[Cicatrizes] Não foi possível abrir o painel da régua:", error);
+      else await new Promise(resolve => window.setTimeout(resolve, 180));
+    }
   }
 }
 
@@ -1788,7 +1874,9 @@ async function registerRulerTool(): Promise<void> {
     onActivate: () => {
       rulerActive = true;
       void openRulerPopover();
-      if (rulerMeasure && !rulerMeasure.measuring) schedulePreviewSync(true);
+      if (rulerMeasure && !rulerMeasure.measuring && !persistedPreviewLineId) {
+        void enqueuePreview(persistPreviewRouteNow);
+      }
       void syncCaravanConfirmButton();
       void runRulerRecompute();
     },
@@ -1800,13 +1888,22 @@ async function registerRulerTool(): Promise<void> {
       void removeCaravanConfirmButton();
       if (rulerMeasure) {
         if (rulerMeasure.measuring) {
-          if (rulerMeasure.points.length < 2) rulerMeasure = null;
-          else rulerMeasure.measuring = false;
+          if (rulerMeasure.points.length < 2) {
+            rulerMeasure = null;
+            cancelPreviewTimers();
+            void enqueuePreview(() => { stopPreviewInteraction(); });
+          } else {
+            rulerMeasure.measuring = false;
+            cancelPreviewTimers();
+            void enqueuePreview(persistPreviewRouteNow);
+          }
+        } else if (!persistedPreviewLineId) {
+          cancelPreviewTimers();
+          void enqueuePreview(persistPreviewRouteNow);
         }
-        if (rulerMeasure && !rulerMeasure.measuring) schedulePreviewSync(true);
-        else void removeRulerPreview();
       } else {
-        void removeRulerPreview();
+        cancelPreviewTimers();
+        void enqueuePreview(() => { stopPreviewInteraction(); });
       }
       void runRulerRecompute();
     },
@@ -1827,6 +1924,7 @@ async function registerRulerTool(): Promise<void> {
         }
       }
       rulerActive = true;
+      if (!rulerPopoverWanted) void openRulerPopover();
       if (!rulerMeasure || !rulerMeasure.measuring) {
         await startMeasurement(event.pointerPosition, event.altKey);
       } else {
@@ -1866,7 +1964,7 @@ async function registerRulerTool(): Promise<void> {
       if (!last || Math.hypot(snapped.x - last.x, snapped.y - last.y) > 0.75) pts.push(snapped);
       draggingMeasure = false;
       if (pts.length >= 2) {
-        finishMeasurement();
+        await finishMeasurement();
       } else {
         schedulePreviewSync(true);
         void runRulerRecompute();
@@ -1876,10 +1974,11 @@ async function registerRulerTool(): Promise<void> {
       draggingMeasure = false;
       pointerWorld = null;
       if (rulerMeasure?.measuring) {
-        if (rulerMeasure.points.length < 2) rulerMeasure = null;
-        else rulerMeasure.measuring = false;
-        schedulePreviewSync(true);
-        void runRulerRecompute();
+        if (rulerMeasure.points.length < 2) {
+          void clearMeasurement();
+        } else {
+          void finishMeasurement();
+        }
       }
     },
     onKeyDown: (_context, event) => {
@@ -2071,12 +2170,11 @@ export function initTravelRuler(options: { register?: boolean } = {}): void {
           zonesCache = null;
           if (rulerMeasure) scheduleRulerRecompute(120);
         }
-        if (rulerMeasure && previewLineReady) {
-          const lineId = previewLineId();
-          if (!items.some(item => item.id === lineId) && !rulerMeasure.measuring) {
-            previewLineReady = false;
-            previewLabelReady = false;
-            schedulePreviewSync(true);
+        if (rulerMeasure && !rulerMeasure.measuring && persistedPreviewLineId) {
+          const lineId = persistedPreviewLineId;
+          if (!items.some(item => item.id === lineId)) {
+            persistedPreviewLineId = "";
+            void enqueuePreview(persistPreviewRouteNow);
           }
         }
       });
@@ -2295,7 +2393,17 @@ function renderPanel(): void {
   }
 
   const kmEl = byIdPanel("ruler-km");
-  if (kmEl) kmEl.textContent = payload?.hasMeasurement ? fmtKm(payload.distanceKm, 2) : "—";
+  const kmUnitEl = byIdPanel("ruler-km-unit");
+  if (kmEl) {
+    if (payload?.hasMeasurement) {
+      const meters = payload.distanceKm > 0 && payload.distanceKm < 1;
+      kmEl.textContent = meters ? fmtMeters(payload.distanceKm) : fmtKm(payload.distanceKm, 2);
+      if (kmUnitEl) kmUnitEl.textContent = meters ? "m no mapa" : "km no mapa";
+    } else {
+      kmEl.textContent = "—";
+      if (kmUnitEl) kmUnitEl.textContent = "km no mapa";
+    }
+  }
   const gridNote = byIdPanel("ruler-grid-note");
   if (gridNote) gridNote.textContent = payload ? `Escala da grade: ${payload.gridLabel}` : "Escala da grade: verificando…";
   const errorEl = byIdPanel("ruler-error");
@@ -2336,7 +2444,7 @@ function renderPanel(): void {
         const trip = payload.trip;
         rows.push(`<div class="ruler-trip-row"><span>Expedição ativa (${panelEsc(trip.statusLabel)})</span><strong>${panelEsc(trip.name)}</strong></div>`);
         rows.push(`<div class="ruler-trip-row"><span>Restante da expedição</span><strong>${panelEsc(fmtKm(trip.remainingKm))} km de ${panelEsc(fmtKm(trip.totalKm))} km</strong></div>`);
-        rows.push(`<div class="ruler-trip-row"><span>Distância medida na régua</span><strong>${payload.hasMeasurement ? `${panelEsc(fmtKm(payload.distanceKm))} km` : "—"}</strong></div>`);
+        rows.push(`<div class="ruler-trip-row"><span>Distância medida na régua</span><strong>${payload.hasMeasurement ? panelEsc(fmtDistanceSmart(payload.distanceKm)) : "-"}</strong></div>`);
         if (payload.hasMeasurement) {
           const diffClass = trip.diffKm > 0.05 ? "is-positive" : trip.diffKm < -0.05 ? "is-negative" : "";
           rows.push(`<div class="ruler-trip-row ${diffClass}"><span>Comparação com o restante</span><strong>${panelEsc(fmtSignedKm(trip.diffKm))}</strong></div>`);
@@ -2389,7 +2497,7 @@ function renderPanel(): void {
           rows.push(`<div class="ruler-caravan-row is-ok"><span>Rota da caravana</span><strong>Viagem concluída (${caravanRoute.totalStops} ${caravanRoute.totalStops === 1 ? "parada" : "paradas"})</strong></div>`);
         } else {
           rows.push(`<div class="ruler-caravan-row"><span>Próxima parada</span><strong>${caravanRoute.nextStop} de ${caravanRoute.totalStops}</strong></div>`);
-          rows.push(`<div class="ruler-caravan-row"><span>Trecho até a parada</span><strong>${panelEsc(fmtKm(caravanRoute.nextLegKm, 2))} km · ${panelEsc(caravanRoute.nextLegDurationLabel)}</strong></div>`);
+          rows.push(`<div class="ruler-caravan-row"><span>Trecho até a parada</span><strong>${panelEsc(fmtDistanceSmart(caravanRoute.nextLegKm))} · ${panelEsc(caravanRoute.nextLegDurationLabel)}</strong></div>`);
           rows.push(`<div class="ruler-caravan-row"><span>Chegada prevista</span><strong>${panelEsc(caravanRoute.nextArrivalShort)}</strong></div>`);
           const costSource = caravanRoute.nextLegCostSource === "trip" ? " (custo da expedição)" : "";
           rows.push(`<div class="ruler-caravan-row"><span>Custo automático do trecho${panelEsc(costSource)}</span><strong>${panelEsc(formatPo(caravanRoute.nextLegCostPo))} PO</strong></div>`);
