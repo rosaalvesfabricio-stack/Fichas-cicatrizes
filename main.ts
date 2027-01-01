@@ -4,6 +4,8 @@ import { normalizeMechanism, rollMechanismTest, type MechanismConfig, type Mecha
 import { initTravelCalendar } from "./travel-calendar";
 import { initDiceTray } from "./dice-tray";
 import { initCreationWizard } from "./creation-wizard";
+import { initArcaneWizard } from "./arcane-wizard";
+import { getUnlockedMagicGuides, renderMagicGuideDetails, type MagicGuideKind } from "./magic-guides";
 import { buildPrintableSheetHtml } from "./print-sheet";
 import {
   CatalogItem,
@@ -75,6 +77,7 @@ const EDIT_ACCESS_KEY = `${EXT_ID}/edit-access-player-ids`;
 const CONDITION_LABEL_META_KEY = `${EXT_ID}/condition-label`;
 const BROADCAST_CHANNEL = `${EXT_ID}/roll-event`;
 const SHEET_SELECT_CHANNEL = `${EXT_ID}/select-sheet`;
+const SHEET_SYNC_CHANNEL = `${EXT_ID}/saved-sheet-sync`;
 const TRADE_CHANNEL = `${EXT_ID}/item-trade`;
 const PLAYER_META_KEY = `${EXT_ID}/player`;
 const STORAGE_LOCAL_SHEET = "cicatrizes_local_sheet_v093";
@@ -85,6 +88,7 @@ const STORAGE_BACKEND_URL = "cicatrizes_discord_backend_url";
 const STORAGE_DISCORD_WEBHOOK = "cicatrizes_discord_webhook_url";
 const STORAGE_DISCORD_QUEUE = "cicatrizes_discord_pending_rolls_v1";
 const STORAGE_BESTIARY_UPLOAD_KEY = "cicatrizes_bestiary_upload_key";
+const STORAGE_PENDING_BACKUPS = "cicatrizes_pending_group_backups_v1";
 const DISCORD_RELAY_LOCK_KEY = `${EXT_ID}/discord-relay-lock`;
 const EXTENSION_INSTANCE_ID = `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 const STORAGE_THEME = "cicatrizes_sheet_theme";
@@ -141,6 +145,11 @@ type EditingSavedGroupMember = { groupId: string; memberId: string; displayName:
 let editingSavedGroupMember: EditingSavedGroupMember | null = null;
 let savedGroupBackupTimer: number | null = null;
 let pendingSavedGroupBackup: { sheet: CicatrizesCharacter; editing: EditingSavedGroupMember } | null = null;
+let arcaneWizard: ReturnType<typeof initArcaneWizard> | null = null;
+let pactSection: "patronos" | "sem-patrono" | "usurpacao" = "patronos";
+let pendingBackupFlushRunning = false;
+let pendingBackupRetryTimer: number | null = null;
+type PendingGroupBackup = { memberId: string; groupId: string; sheet: CicatrizesCharacter; playerName: string; updatedAt: number; attempts?: number };
 let combatTurnState: CombatTurnState = { active: false, round: 1, groupIndex: 0, groups: [], updatedAt: 0 };
 const lastKnownTokenPositions = new Map<string, { x: number; y: number }>();
 const movementRollbackIds = new Set<string>();
@@ -402,6 +411,28 @@ function initTableTools() {
       scheduleSave();
       recordAudit("ADD", "Assistente de Criação", "Nova ficha criada e preenchida pelo assistente de criação");
       showSimpleToast("Ficha criada", "As escolhas do assistente foram aplicadas à nova ficha.");
+    }
+  });
+
+  arcaneWizard = initArcaneWizard({
+    getInfo: () => {
+      const arcano = character.skills.find((skill) => skill.name === "Arcano");
+      const stats = calculateDerivedStats(character);
+      return {
+        arcaneSkillTotal: arcano ? getSkillTotal(arcano, character) : 1,
+        formulasUsed: character.magics.filter((magic) => magic.type === "Arcana").length,
+        formulasMax: stats.formulasMax,
+        edu: Number(character.attributes.EDU || 0),
+        sigilsCurrent: Number(character.sigilsCurrent || 0),
+        sigilsMax: Number(character.sigilsMax || 0)
+      };
+    },
+    onCreate: (magic) => {
+      character.magics.push(magic);
+      renderTabContent();
+      scheduleSave();
+      recordAudit("ADD", "Magia Arcana", `Fórmula "${magic.name}" criada no assistente de fórmula`);
+      showSimpleToast("Fórmula criada", `${magic.name} foi adicionada ao grimório.`);
     }
   });
 
@@ -1265,7 +1296,7 @@ function initOwlbearSDK() {
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.15.0", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.16.0", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -1708,7 +1739,17 @@ function initOwlbearSDK() {
       const data = event.data as { tokenId?: string } | undefined;
       if (data?.tokenId) void activateTokenFromContext(data.tokenId);
     });
+
+    // Fichas de grupo salvas por jogadores (sem token): o Mestre consolida a
+    // metadata da sala com a versão recebida e atualiza as cópias na cena.
+    OBR.broadcast.onMessage(SHEET_SYNC_CHANNEL, (event) => {
+      void receiveSavedGroupSheetSync(event.data);
+    });
+
+    // Retoma backups pendentes assim que o app Owlbear estiver pronto.
+    window.setTimeout(() => { void flushPendingGroupBackups(); }, 3500);
   });
+  window.addEventListener("online", () => { void flushPendingGroupBackups(); });
 }
 
 
@@ -2381,15 +2422,154 @@ async function backupSavedGroupMemberToGithub(sheet: CicatrizesCharacter, editin
   return result.path || "";
 }
 
-async function backupGroupsForSavedMember(editing: EditingSavedGroupMember) {
+function buildGroupBackupMemberPayload(member: Item, sheetOverride?: CicatrizesCharacter) {
+  const originalSheet = member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+  const sheet = sheetOverride || originalSheet;
+  const memberId = String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id);
+  const tokenName = String((member as Item & { name?: string }).name || sheet?.name || "Personagem");
+  const memberPlayerName = String(sheet?.player || (member.metadata[PLAYER_META_KEY] as { name?: string } | undefined)?.name || "");
+  const token = sheetOverride
+    ? ({ ...JSON.parse(JSON.stringify(member)), metadata: { ...member.metadata, [TOKEN_META_KEY]: JSON.parse(JSON.stringify(sheetOverride)) } } as Item)
+    : member;
+  return {
+    memberId,
+    tokenId: member.id,
+    tokenName,
+    playerName: memberPlayerName,
+    characterName: String(sheet?.name || tokenName),
+    characterType: sheet?.characterType || "UNKNOWN",
+    sheet: sheet || null,
+    token
+  };
+}
+
+async function backupGroupMemberToGithub(sheet: CicatrizesCharacter, editing: EditingSavedGroupMember) {
+  const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
+  if (!backendUrl) throw new Error("O Mestre ainda não configurou o endereço do backend na sala.");
   const groups = savedGroupRosters.filter(group => group.members.some(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === editing.memberId));
   if (!groups.length) throw new Error("Nenhum grupo salvo contém este personagem.");
   const paths: string[] = [];
+  try {
+    const individualPath = await backupSavedGroupMemberToGithub(sheet, editing);
+    if (individualPath) paths.push(individualPath);
+  } catch (error) {
+    // O backup individual é importante, mas não deve impedir a atualização do grupo.
+    console.warn("[Cicatrizes] Backup individual pendente:", error);
+    throw error;
+  }
   for (const group of groups) {
-    const result = await backupSavedGroupRosterToGithub(group);
-    paths.push(result.path);
+    const target = group.members.find(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === editing.memberId);
+    if (!target) continue;
+    const memberPayload = buildGroupBackupMemberPayload(target, sheet);
+    const fallbackMembers = group.members.map(member => {
+      const payload = buildGroupBackupMemberPayload(member);
+      return payload.memberId === editing.memberId ? memberPayload : payload;
+    });
+    const response = await fetch(backendUrl + "/api/group-member-backup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        group: { id: group.id, name: group.name, createdAt: group.createdAt, updatedAt: Date.now() },
+        member: memberPayload,
+        fallbackMembers
+      })
+    });
+    const result = await response.json().catch(() => ({})) as { ok?: boolean; path?: string; error?: string };
+    if (!response.ok || !result.ok) throw new Error(result.error || "O backend não conseguiu atualizar o backup do grupo no GitHub.");
+    if (result.path) paths.push(result.path);
   }
   return paths;
+}
+
+function readPendingGroupBackups(): PendingGroupBackup[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_PENDING_BACKUPS) || "[]");
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((item): item is PendingGroupBackup => Boolean(item && typeof item.memberId === "string" && typeof item.groupId === "string" && item.sheet && typeof item.sheet === "object"))
+      .slice(0, 80);
+  } catch {
+    return [];
+  }
+}
+function writePendingGroupBackups(list: PendingGroupBackup[]) {
+  try {
+    localStorage.setItem(STORAGE_PENDING_BACKUPS, JSON.stringify(list.slice(0, 80)));
+  } catch {
+    // armazenamento cheio ou bloqueado: o backup será tentado novamente na próxima edição
+  }
+}
+function schedulePendingBackupRetry(delay = 20000) {
+  if (pendingBackupRetryTimer !== null) return;
+  pendingBackupRetryTimer = window.setTimeout(() => {
+    pendingBackupRetryTimer = null;
+    void flushPendingGroupBackups();
+  }, delay);
+}
+function enqueuePendingGroupBackup(sheet: CicatrizesCharacter, editing: EditingSavedGroupMember) {
+  const list = readPendingGroupBackups().filter(item => !(item.memberId === editing.memberId && item.groupId === editing.groupId));
+  list.push({
+    memberId: editing.memberId,
+    groupId: editing.groupId,
+    sheet: JSON.parse(JSON.stringify(sheet)) as CicatrizesCharacter,
+    playerName: sheet.player || playerName || "Jogador",
+    updatedAt: Date.now(),
+    attempts: 0
+  });
+  writePendingGroupBackups(list);
+  schedulePendingBackupRetry();
+}
+function recordPendingBackupFailure(memberId: string, groupId: string) {
+  const list = readPendingGroupBackups();
+  let changed = false;
+  const next = list.flatMap((item) => {
+    if (item.memberId !== memberId || item.groupId !== groupId) return [item];
+    changed = true;
+    const attempts = (Number(item.attempts) || 0) + 1;
+    if (attempts >= 25) {
+      console.warn("[Cicatrizes] Backup pendente descartado após 25 tentativas sem sucesso:", item.memberId);
+      return [];
+    }
+    return [{ ...item, attempts }];
+  });
+  if (changed) writePendingGroupBackups(next);
+}
+function clearPendingGroupBackup(memberId: string, groupId: string) {
+  const list = readPendingGroupBackups();
+  const filtered = groupId
+    ? list.filter(item => !(item.memberId === memberId && item.groupId === groupId))
+    : list.filter(item => item.memberId !== memberId);
+  if (filtered.length !== list.length) writePendingGroupBackups(filtered);
+}
+async function flushPendingGroupBackups() {
+  if (pendingBackupFlushRunning) return;
+  const list = readPendingGroupBackups();
+  if (!list.length) return;
+  const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
+  if (!backendUrl) return;
+  pendingBackupFlushRunning = true;
+  try {
+    for (const item of list) {
+      try {
+        const paths = await backupGroupMemberToGithub(item.sheet, {
+          groupId: item.groupId,
+          memberId: item.memberId,
+          displayName: item.sheet.name || "Personagem",
+          returnTab: "grupo"
+        });
+        clearPendingGroupBackup(item.memberId, item.groupId);
+        console.info("[Cicatrizes] Backup pendente enviado ao GitHub:", paths);
+      } catch (error) {
+        console.warn("[Cicatrizes] Backup pendente ainda não enviado:", error);
+        recordPendingBackupFailure(item.memberId, item.groupId);
+        schedulePendingBackupRetry(30000);
+        break;
+      }
+    }
+  } finally {
+    pendingBackupFlushRunning = false;
+    if (readPendingGroupBackups().length) schedulePendingBackupRetry(30000);
+  }
 }
 
 function queueSavedGroupGithubBackup(sheet: CicatrizesCharacter, editing: EditingSavedGroupMember) {
@@ -2399,53 +2579,156 @@ function queueSavedGroupGithubBackup(sheet: CicatrizesCharacter, editing: Editin
     savedGroupBackupTimer = null;
     const pending = pendingSavedGroupBackup; pendingSavedGroupBackup = null;
     if (!pending) return;
-    void backupGroupsForSavedMember(pending.editing)
-      .then(paths => console.info("[Cicatrizes] Backup dos grupos salvo no GitHub:", paths))
-      .catch(error => { console.warn("[Cicatrizes] Backup dos grupos pendente:", error); showSimpleToast("Ficha salva; backup pendente", error instanceof Error ? error.message : "Verifique a conexão do backend."); });
-  }, 1800);
+    void backupGroupMemberToGithub(pending.sheet, pending.editing)
+      .then(paths => {
+        clearPendingGroupBackup(pending.editing.memberId, pending.editing.groupId);
+        console.info("[Cicatrizes] Backup da ficha e dos grupos salvo no GitHub:", paths);
+      })
+      .catch(error => {
+        console.warn("[Cicatrizes] Backup dos grupos pendente:", error);
+        enqueuePendingGroupBackup(pending.sheet, pending.editing);
+        showSimpleToast("Ficha salva; backup pendente", error instanceof Error ? error.message : "Verifique a conexão do backend.");
+      });
+  }, 2500);
 }
+
+function broadcastSavedGroupSheet(groupId: string, memberId: string, sheet: CicatrizesCharacter) {
+  if (!obrReady) return;
+  void OBR.broadcast.sendMessage(SHEET_SYNC_CHANNEL, {
+    kind: "saved-member-sheet",
+    groupId,
+    memberId,
+    sheet: JSON.parse(JSON.stringify(sheet)) as CicatrizesCharacter,
+    updatedAt: Date.now(),
+    senderId: EXTENSION_INSTANCE_ID
+  }).catch(() => {});
+}
+
+async function receiveSavedGroupSheetSync(data: unknown) {
+  if (playerRole !== "GM" || !obrReady) return;
+  const payload = data as { kind?: string; memberId?: string; sheet?: CicatrizesCharacter; senderId?: string } | null;
+  if (!payload || payload.kind !== "saved-member-sheet" || !payload.memberId || !payload.sheet || typeof payload.sheet !== "object") return;
+  if (payload.senderId === EXTENSION_INSTANCE_ID) return;
+  const memberId = String(payload.memberId);
+  const sheet = JSON.parse(JSON.stringify(payload.sheet)) as CicatrizesCharacter;
+  try {
+    const meta = await OBR.room.getMetadata();
+    const current = Array.isArray(meta[ROOM_SAVED_GROUPS_KEY]) ? meta[ROOM_SAVED_GROUPS_KEY] as SavedGroupRoster[] : savedGroupRosters;
+    let changed = false;
+    const next = current.map(group => {
+      let groupChanged = false;
+      const members = group.members.map(member => {
+        if (String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) !== memberId) return member;
+        const existing = member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+        if (existing && JSON.stringify(existing) === JSON.stringify(sheet)) return member;
+        changed = true;
+        groupChanged = true;
+        return { ...member, metadata: { ...member.metadata, [TOKEN_META_KEY]: JSON.parse(JSON.stringify(sheet)) } } as Item;
+      });
+      return groupChanged ? { ...group, members, updatedAt: Date.now() } : group;
+    });
+    if (!changed) return;
+    await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: next });
+    savedGroupRosters = next;
+    const sceneCopies = await OBR.scene.items.getItems(item => item.layer === "CHARACTER" && String(item.metadata[GROUP_MEMBER_ID_KEY] || item.id) === memberId);
+    if (sceneCopies.length) {
+      await OBR.scene.items.updateItems(sceneCopies, drafts => {
+        for (const draft of drafts) draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(sheet));
+      });
+      await refreshSceneTokens();
+    }
+    if (currentTab === "grupo" || currentTab === "meus-personagens") renderTabContent();
+  } catch (error) {
+    console.warn("[Cicatrizes] Falha ao consolidar ficha recebida do jogador:", error);
+  }
+}
+
 async function persistSavedGroupMemberSheet(notify = false) {
   const editing = editingSavedGroupMember;
   if (!editing || !obrReady) return;
-  if (playerRole !== "GM") {
-    const savedMember = savedGroupRosters.flatMap(group => group.members).find(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === editing.memberId);
-    const savedSheet = savedMember?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-    const grants = savedMember && Array.isArray(savedMember.metadata[EDIT_ACCESS_KEY]) ? savedMember.metadata[EDIT_ACCESS_KEY] as string[] : [];
-    if (!savedMember || !canAccessCharacterSheet(savedSheet, savedMember.createdUserId, grants)) { showSimpleToast("Permissão revogada", "O Mestre removeu seu acesso a esta ficha. As alterações não foram salvas."); editingSavedGroupMember = null; return; }
+  const savedMember = savedGroupRosters.flatMap(group => group.members).find(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === editing.memberId);
+  const savedSheet = savedMember?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+  const grants = savedMember && Array.isArray(savedMember.metadata[EDIT_ACCESS_KEY]) ? savedMember.metadata[EDIT_ACCESS_KEY] as string[] : [];
+  if (!savedMember || !canAccessCharacterSheet(savedSheet, savedMember.createdUserId, grants)) {
+    showSimpleToast("Permissão revogada", "O Mestre removeu seu acesso a esta ficha. As alterações não foram salvas.");
+    editingSavedGroupMember = null;
+    return;
   }
   const updatedSheet = JSON.parse(JSON.stringify(character)) as CicatrizesCharacter;
-  const next = savedGroupRosters.map(group => ({
-    ...group,
-    members: group.members.map(member => {
-      const identity = String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id);
-      if (identity !== editing.memberId) return member;
-      return { ...member, metadata: { ...member.metadata, [TOKEN_META_KEY]: updatedSheet } } as Item;
-    }),
-    updatedAt: group.members.some(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === editing.memberId) ? Date.now() : group.updatedAt
-  }));
-  const found = next.some(group => group.members.some(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === editing.memberId));
-  if (!found) { showSimpleToast("Modelo não encontrado", "Este integrante não está mais nos grupos salvos."); return; }
-  await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: next });
+  const belongs = savedGroupRosters.some(group => group.members.some(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === editing.memberId));
+  if (!belongs) {
+    showSimpleToast("Modelo não encontrado", "Este integrante não está mais nos grupos salvos.");
+    return;
+  }
+  const next = savedGroupRosters.map(group => {
+    const hasMember = group.members.some(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === editing.memberId);
+    if (!hasMember) return group;
+    return {
+      ...group,
+      members: group.members.map(member => {
+        const identity = String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id);
+        if (identity !== editing.memberId) return member;
+        return { ...member, metadata: { ...member.metadata, [TOKEN_META_KEY]: JSON.parse(JSON.stringify(updatedSheet)) } } as Item;
+      }),
+      updatedAt: Date.now()
+    };
+  });
+
+  const runBackup = async () => {
+    try {
+      const paths = await backupGroupMemberToGithub(updatedSheet, editing);
+      clearPendingGroupBackup(editing.memberId, editing.groupId);
+      showSimpleToast("Ficha e grupos salvos", `Alterações gravadas nos backups do GitHub${paths.length ? `: ${paths.join(", ")}` : ""}.`);
+    } catch (error) {
+      console.warn("[Cicatrizes] Falha no backup final:", error);
+      enqueuePendingGroupBackup(updatedSheet, editing);
+      showSimpleToast("Ficha salva; backup pendente", error instanceof Error ? error.message : "Verifique a conexão do backend.");
+    }
+  };
+
+  if (playerRole !== "GM") {
+    // Jogador: gravação local otimista + broadcast para o Mestre consolidar a
+    // metadata da sala + backup direto no GitHub através do backend (merge).
+    savedGroupRosters = next;
+    broadcastSavedGroupSheet(editing.groupId, editing.memberId, updatedSheet);
+    if (notify) {
+      if (savedGroupBackupTimer !== null) window.clearTimeout(savedGroupBackupTimer);
+      savedGroupBackupTimer = null;
+      pendingSavedGroupBackup = null;
+      await runBackup();
+    } else {
+      queueSavedGroupGithubBackup(updatedSheet, editing);
+    }
+    return;
+  }
+
+  try {
+    await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: next });
+  } catch (error) {
+    showSimpleToast("Falha ao salvar", error instanceof Error ? error.message : "Não foi possível gravar os grupos na sala.");
+    return;
+  }
   savedGroupRosters = next;
   // Atualiza também cópias do mesmo integrante que estejam na cena atualmente aberta.
-  const sceneCopies = await OBR.scene.items.getItems(item => item.layer === "CHARACTER" && String(item.metadata[GROUP_MEMBER_ID_KEY] || item.id) === editing.memberId);
-  if (sceneCopies.length) {
-    await OBR.scene.items.updateItems(sceneCopies, drafts => {
-      for (const draft of drafts) draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(updatedSheet));
-    });
-    await refreshSceneTokens();
+  try {
+    const sceneCopies = await OBR.scene.items.getItems(item => item.layer === "CHARACTER" && String(item.metadata[GROUP_MEMBER_ID_KEY] || item.id) === editing.memberId);
+    if (sceneCopies.length) {
+      await OBR.scene.items.updateItems(sceneCopies, drafts => {
+        for (const draft of drafts) draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(updatedSheet));
+      });
+      await refreshSceneTokens();
+    }
+  } catch (error) {
+    console.warn("[Cicatrizes] Não foi possível atualizar cópias do integrante na cena:", error);
   }
   if (notify) {
     if (savedGroupBackupTimer !== null) window.clearTimeout(savedGroupBackupTimer);
-    savedGroupBackupTimer = null; pendingSavedGroupBackup = null;
-    try {
-      const paths = await backupGroupsForSavedMember(editing);
-      showSimpleToast("Ficha e grupos salvos", `Alterações gravadas nos backups: ${paths.join(", ")}.`);
-    } catch (error) {
-      console.warn("[Cicatrizes] Falha no backup final:", error);
-      showSimpleToast("Ficha salva; backup pendente", error instanceof Error ? error.message : "Verifique a conexão do backend.");
-    }
-  } else queueSavedGroupGithubBackup(updatedSheet, editing);
+    savedGroupBackupTimer = null;
+    pendingSavedGroupBackup = null;
+    await runBackup();
+  } else {
+    queueSavedGroupGithubBackup(updatedSheet, editing);
+  }
 }
 
 async function saveCharacterToGithub() {
@@ -2509,11 +2792,28 @@ async function syncTokenSheetToSavedGroups(token: Item, updatedSheet: Cicatrizes
     return groupChanged ? { ...group, members, updatedAt: Date.now() } : group;
   });
   if (!changed) return;
+  const affected = next.find(group => group.members.some(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === memberId));
+  // Jogadores não podem (e não precisam) reescrever a metadata da sala:
+  // guardam a cópia local, avisam o Mestre por broadcast e enviam o backup
+  // ao GitHub pelo backend. O Mestre consolida a metadata ao receber o evento.
+  if (playerRole !== "GM") {
+    savedGroupRosters = next;
+    if (affected) {
+      broadcastSavedGroupSheet(affected.id, memberId, updatedSheet);
+      const backupContext: EditingSavedGroupMember = {
+        groupId: affected.id,
+        memberId,
+        displayName: updatedSheet.name || String(token.name || "Personagem"),
+        returnTab: "grupo"
+      };
+      queueSavedGroupGithubBackup(updatedSheet, backupContext);
+    }
+    return;
+  }
   // Usa a versão mais recente lida da metadata da sala para não substituir
   // alterações de outros grupos que não estejam no estado local deste cliente.
   await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: next });
   savedGroupRosters = next;
-  const affected = next.find(group => group.members.some(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === memberId));
   if (affected) {
     const backupContext: EditingSavedGroupMember = {
       groupId: affected.id,
@@ -5825,6 +6125,8 @@ function renderTabMagia(): string {
   });
   selectedMagicCatalogId = cat.resolvedSelectedId;
   const arcaneCards = renderPowerListCards(["Arcana"]);
+  const arcanaUnlocked = getUnlockedMagicGuides(character.feats).find((entry) => entry.kind === "arcana");
+  const arcaneGuide = renderMagicGuideDetails("arcana", { unlockedBy: arcanaUnlocked?.unlockedBy });
 
   return `
     <section class="panel-card">
@@ -5833,7 +6135,10 @@ function renderTabMagia(): string {
           <h2 class="section-title">CONJURAÇÃO ARCANA &amp; SIGILOS</h2>
           <p class="section-sub">Fórmulas Memorizáveis = EDU (${character.attributes.EDU}) + Bônus = ${stats.formulasMax} • Perícia Arcano: ${arcanoTotal}%</p>
         </div>
-        <button id="btn-roll-arcano" type="button" class="btn btn-crimson">🎲 Testar Arcano (${arcanoTotal}%)</button>
+        <div class="panel-actions">
+          <button type="button" class="btn btn-amber" data-open-arcane-wizard>✦ Assistente de Fórmula</button>
+          <button id="btn-roll-arcano" type="button" class="btn btn-crimson">🎲 Testar Arcano (${arcanoTotal}%)</button>
+        </div>
       </div>
 
       <div class="grid-4">
@@ -5854,15 +6159,20 @@ function renderTabMagia(): string {
           <input type="text" disabled value="${character.magics.filter((m) => m.type === "Arcana").length} / ${stats.formulasMax} fórmulas" />
         </div>
       </div>
+
+      ${arcaneGuide}
     </section>
 
     <section class="panel-card">
       <div class="panel-header">
         <div>
           <h2 class="section-title">GRIMÓRIO DE FÓRMULAS ARCANAS</h2>
-          <p class="section-sub">Pesquise fórmulas existentes no livro ou registre criações próprias.</p>
+          <p class="section-sub">Pesquise fórmulas existentes no livro ou registre criações próprias — use o assistente de fórmula para montar sigilos, runas e parâmetros.</p>
         </div>
-        ${arcaneCards ? `<button id="btn-add-mg-manual" type="button" class="btn btn-dark">+ Nova Fórmula Manual</button>` : ""}
+        <div class="panel-actions">
+          <button type="button" class="btn btn-amber" data-open-arcane-wizard>✦ Assistente de Fórmula</button>
+          ${arcaneCards ? `<button id="btn-add-mg-manual" type="button" class="btn btn-dark">+ Nova Fórmula Manual</button>` : ""}
+        </div>
       </div>
 
       ${cat.html}
@@ -5872,7 +6182,7 @@ function renderTabMagia(): string {
         : renderEmptyState({
             icon: "📖",
             title: "Grimório vazio",
-            description: "Adicione uma fórmula do catálogo acima ou crie uma fórmula manual para começar.",
+            description: "Adicione uma fórmula do catálogo acima, monte uma fórmula própria no assistente ou crie uma fórmula manual.",
             action: { label: "+ Nova Fórmula Manual", id: "btn-add-mg-manual", className: "btn-dark" }
           })}
     </section>
@@ -5939,6 +6249,10 @@ function bindTabMagiaEvents() {
     recordAudit("ADD", "Magia Arcana", "Nova fórmula manual criada");
   });
 
+  document.querySelectorAll<HTMLElement>("[data-open-arcane-wizard]").forEach((button) => {
+    button.addEventListener("click", () => arcaneWizard?.open());
+  });
+
   bindCommonPowerListEvents("Magia Arcana");
 }
 
@@ -5996,6 +6310,8 @@ function renderTabMilagres(): string {
   });
   selectedMiracleCatalogId = cat.resolvedSelectedId;
   const miracleCards = renderPowerListCards(["Milagre"]);
+  const miracleUnlocked = getUnlockedMagicGuides(character.feats).find((entry) => entry.kind === "milagre");
+  const miracleGuide = renderMagicGuideDetails("milagre", { unlockedBy: miracleUnlocked?.unlockedBy });
 
   return `
     <section class="panel-card">
@@ -6011,6 +6327,7 @@ function renderTabMilagres(): string {
         <div class="field-group"><label>GRAÇA MÁXIMA</label><input id="mir-grace-max" type="number" value="${character.graceMax}" /></div>
         <div class="field-group"><label>GRAÇA CALCULADA PELO MANUAL</label><input type="number" value="${calculatedGrace}" disabled /><small>FÉ ÷ 4. O valor atual permanece editável para registrar ajustes definidos pelo Mestre.</small></div>
       </div>
+      ${miracleGuide}
     </section>
     <section class="panel-card">
       <div class="panel-header"><div><h2 class="section-title">DIVINDADE, PRINCÍPIOS &amp; TABUS</h2><p class="section-sub">Escolha sua divindade. Marque os princípios assumidos para acompanhar a devoção na ficha.</p></div></div>
@@ -6135,26 +6452,131 @@ function getPatronMaxRitualLevel(patron: PactPatronEntry): number {
   return Math.max(0, Math.min(10, patron.level * 2));
 }
 
-function renderPactRitual(magic: MagicEntry, patron?: PactPatronEntry): string {
+interface ParsedPactEffect {
+  category: string;
+  payments: Array<{ level: number; text: string }>;
+  effectIntro: string;
+  effects: Array<{ level: number; text: string }>;
+  hasStructure: boolean;
+}
+
+const PACT_LEVEL_NAMES = ["", "Nível 1", "Nível 2", "Nível 3", "Nível 4", "Nível 5", "Nível 6", "Nível 7", "Nível 8", "Nível 9", "Nível 10"];
+
+function parsePactEffectText(text: string): ParsedPactEffect {
+  const raw = String(text || "").trim();
+  const categoryMatch = raw.match(/Categoria:\s*([^;\n]+)/i);
+  const category = categoryMatch ? categoryMatch[1].trim() : "";
+  const paymentMatch = raw.match(/Pagamento:\s*([\s\S]*?)(?=\s*Efeito:|$)/i);
+  const effectMatch = raw.match(/Efeito:\s*([\s\S]*)$/i);
+  const paymentBlock = paymentMatch ? paymentMatch[1].trim() : "";
+  const effectBlock = effectMatch ? effectMatch[1].trim() : "";
+  const splitBullets = (block: string): string[] =>
+    block
+      .split(/•\s*/)
+      .map((entry) => entry.trim().replace(/\.+\s*$/, ""))
+      .filter(Boolean);
+  const payments = splitBullets(paymentBlock).map((entry) => {
+    const match = entry.match(/^Patrono\s+N[íi]vel\s*(\d+)\s*:\s*([\s\S]*)$/i);
+    return match ? { level: Number(match[1]), text: match[2].trim() } : { level: 0, text: entry };
+  });
+  const effects: Array<{ level: number; text: string }> = [];
+  let effectIntro = "";
+  for (const entry of splitBullets(effectBlock)) {
+    const match = entry.match(/^(?:No\s+n[íi]vel|N[íi]vel)\s*(\d+)\s*[,:;—–-]\s*([\s\S]*)$/i);
+    if (match) effects.push({ level: Number(match[1]), text: match[2].trim() });
+    else if (!effects.length) effectIntro = effectIntro ? `${effectIntro} • ${entry}` : entry;
+    else effects.push({ level: 0, text: entry });
+  }
+  const hasStructure = Boolean(category || payments.length || effects.length || effectMatch);
+  return { category, payments, effectIntro, effects, hasStructure };
+}
+
+function renderPactEffectStructured(magic: MagicEntry, patron?: PactPatronEntry): string {
+  const parsed = parsePactEffectText(magic.effect);
+  if (!parsed.hasStructure || (!parsed.payments.length && !parsed.effects.length && !parsed.effectIntro)) return "";
+  const ritualLevel = Math.max(1, Math.min(10, Number(magic.ritualLevel) || 1));
+  const patronLevel = patron ? Math.max(1, Math.min(5, Number(patron.level) || 1)) : 0;
+  const paymentRows = parsed.payments.length
+    ? parsed.payments
+        .map((entry) => {
+          const active = patronLevel > 0 && entry.level === patronLevel;
+          return '<li class="pact-tier-row ' + (active ? "is-current" : "") + '"><span class="pact-tier-badge">' +
+            (entry.level ? "Patrono " + PACT_LEVEL_NAMES[entry.level] : "Geral") + '</span><span class="pact-tier-text">' + escapeHtml(entry.text) + '</span>' +
+            (active ? '<em class="pact-tier-current">Nível atual do patrono</em>' : "") + '</li>';
+        })
+        .join("")
+    : "";
+  const effectRows = parsed.effects.length
+    ? parsed.effects
+        .map((entry) => {
+          const active = entry.level > 0 && entry.level === ritualLevel;
+          const unlocked = entry.level > 0 && entry.level <= ritualLevel;
+          return '<li class="pact-tier-row ' + (active ? "is-current" : unlocked ? "is-unlocked" : "is-locked") + '"><span class="pact-tier-badge">' +
+            (entry.level ? PACT_LEVEL_NAMES[entry.level] : "Efeito") + '</span><span class="pact-tier-text">' + escapeHtml(entry.text) + '</span>' +
+            (active ? '<em class="pact-tier-current">Nível deste ritual</em>' : "") + '</li>';
+        })
+        .join("")
+    : "";
+  const intro = parsed.effectIntro
+    ? '<p class="pact-effect-intro">' + escapeHtml(parsed.effectIntro) + '</p>'
+    : "";
+  const chips: string[] = [];
+  if (parsed.category || magic.ritualCategory) chips.push('<span class="pact-chip">' + escapeHtml(parsed.category || magic.ritualCategory || "Outro") + '</span>');
+  chips.push('<span class="pact-chip">Ritual ' + PACT_LEVEL_NAMES[ritualLevel] + '</span>');
+  if (patron) chips.push('<span class="pact-chip">Patrono ' + PACT_LEVEL_NAMES[patronLevel] + '</span>');
+  return '<div class="pact-effect-structured">' +
+    '<div class="pact-chip-row">' + chips.join("") + '</div>' +
+    (parsed.payments.length
+      ? '<div class="pact-tier-block"><h4 class="pact-tier-title">Pagamento por nível do patrono</h4><ul class="pact-tier-list">' + paymentRows + '</ul></div>'
+      : "") +
+    (intro || parsed.effects.length
+      ? '<div class="pact-tier-block"><h4 class="pact-tier-title">Efeito escalonado</h4>' + intro +
+        (parsed.effects.length ? '<ul class="pact-tier-list">' + effectRows + '</ul>' : "") + '</div>'
+      : "") +
+  '</div>';
+}
+
+function renderPactRitual(magic: MagicEntry, patron?: PactPatronEntry, options: { linkSelect?: boolean } = {}): string {
   const level = Math.max(1, Math.min(10, Number(magic.ritualLevel) || 1));
   const maxLevel = patron ? getPatronMaxRitualLevel(patron) : 10;
   const tooHigh = !!patron && level > maxLevel;
-  return '<article class="list-card pact-ritual-card">' +
-    '<div class="grid-3">' +
-      '<div class="field-group"><label>NOME DO RITUAL</label><input type="text" data-pact-ritual-field="name" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.name) + '" /></div>' +
+  const active = magic.ritualActive !== false;
+  const parsed = parsePactEffectText(magic.effect);
+  const categoryValue = magic.ritualCategory || parsed.category || "Outro";
+  const linkSelect = options.linkSelect
+    ? '<div class="field-group pact-link-field"><label>PATRONO VINCULADO</label><select data-link-pact-ritual="' + magic.id + '"><option value="">Sem patrono</option>' +
+      character.pactPatrons.map((entry) => '<option value="' + entry.id + '" ' + (magic.patronId === entry.id ? "selected" : "") + '>' + escapeHtml(entry.name || entry.type) + '</option>').join("") +
+      '</select></div>'
+    : "";
+  return '<article class="list-card pact-ritual-card ' + (active ? "" : "is-inactive") + '">' +
+    '<header class="pact-ritual-head">' +
+      '<div class="pact-ritual-title-row">' +
+        '<input type="text" class="pact-ritual-name" data-pact-ritual-field="name" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.name) + '" placeholder="Nome do ritual" aria-label="Nome do ritual" />' +
+        '<label class="pact-active-toggle"><input type="checkbox" data-pact-ritual-active="' + magic.id + '" ' + (active ? "checked" : "") + ' /> <span>Pacto ativo</span></label>' +
+        '<button type="button" class="btn-danger-mini" data-delete-pact-ritual="' + magic.id + '">Remover</button>' +
+      '</div>' +
+      '<div class="pact-chip-row">' +
+        '<span class="pact-chip pact-chip-category">' + escapeHtml(categoryValue === "Outro" ? (magic.ritualCategory || "Categoria não definida") : categoryValue) + '</span>' +
+        '<span class="pact-chip ' + (tooHigh ? "pact-chip-danger" : "") + '">Ritual ' + PACT_LEVEL_NAMES[level] + (patron ? ' / máx. ' + PACT_LEVEL_NAMES[maxLevel] : "") + '</span>' +
+        '<span class="pact-chip ' + (active ? "pact-chip-ok" : "pact-chip-muted") + '">' + (active ? "Ativo" : "Inativo") + '</span>' +
+      '</div>' +
+    '</header>' +
+    '<div class="pact-ritual-fields">' +
       '<div class="field-group"><label>CATEGORIA</label><select data-pact-ritual-field="ritualCategory" data-ritual-id="' + magic.id + '">' +
-        '<option value="Melhoria" ' + (magic.ritualCategory === "Melhoria" ? "selected" : "") + '>Melhoria</option>' +
-        '<option value="Poder" ' + (magic.ritualCategory === "Poder" ? "selected" : "") + '>Poder</option>' +
-        '<option value="Outro" ' + (!["Melhoria", "Poder"].includes(magic.ritualCategory || "") ? "selected" : "") + '>Outro / não definido</option>' +
+        '<option value="Melhoria" ' + (categoryValue === "Melhoria" ? "selected" : "") + '>Melhoria</option>' +
+        '<option value="Poder" ' + (categoryValue === "Poder" ? "selected" : "") + '>Poder</option>' +
+        '<option value="Outro" ' + (!["Melhoria", "Poder"].includes(categoryValue) ? "selected" : "") + '>Outro / não definido</option>' +
       '</select></div>' +
       '<div class="field-group"><label>NÍVEL DESTE RITUAL (1–10)</label><input type="number" min="1" max="10" data-pact-ritual-level="' + magic.id + '" value="' + level + '" />' +
-      '<small class="' + (tooHigh ? "ritual-limit-warning" : "muted-desc") + '">' + (patron ? ("Limite do patrono: " + maxLevel + " (nível " + patron.level + ").") : "Sem patrono vinculado; limite não calculado.") + '</small></div>' +
+        '<small class="' + (tooHigh ? "ritual-limit-warning" : "muted-desc") + '">' + (patron ? ("Limite do patrono: " + maxLevel + " (nível " + patron.level + ").") : "Sem patrono vinculado; limite não calculado.") + '</small></div>' +
+      '<div class="field-group"><label>CUSTO / RECURSO</label><input type="text" data-pact-ritual-field="cost" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.cost) + '" /></div>' +
+      linkSelect +
     '</div>' +
-    '<div class="grid-2"><div class="field-group"><label>CUSTO / RECURSO</label><input type="text" data-pact-ritual-field="cost" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.cost) + '" /></div>' +
-    '<div class="field-group"><label>ESTADO</label><label><input type="checkbox" data-pact-ritual-active="' + magic.id + '" ' + (magic.ritualActive === false ? "" : "checked") + ' /> Pacto ativo</label></div></div>' +
-    '<div class="field-group"><label>EFEITO / ESCALONAMENTO</label><textarea rows="5" data-pact-ritual-field="effect" data-ritual-id="' + magic.id + '">' + escapeHtml(magic.effect) + '</textarea></div>' +
-    '<div class="field-group"><label>PAGAMENTO / CONDIÇÕES ESPECÍFICAS</label><textarea rows="2" data-pact-ritual-field="ritualNotes" data-ritual-id="' + magic.id + '">' + escapeHtml(magic.ritualNotes || "") + '</textarea></div>' +
-    '<div class="pact-ritual-actions"><button type="button" class="btn-danger-mini" data-delete-pact-ritual="' + magic.id + '">Remover ritual</button></div>' +
+    renderPactEffectStructured(magic, patron) +
+    '<details class="pact-raw-details"><summary>Editar efeito / pagamento completos</summary>' +
+      '<div class="field-group"><label>EFEITO / ESCALONAMENTO (TEXTO ORIGINAL)</label><textarea rows="6" data-pact-ritual-field="effect" data-ritual-id="' + magic.id + '">' + escapeHtml(magic.effect) + '</textarea></div>' +
+      '<div class="field-group"><label>PAGAMENTO / CONDIÇÕES ESPECÍFICAS</label><textarea rows="2" data-pact-ritual-field="ritualNotes" data-ritual-id="' + magic.id + '">' + escapeHtml(magic.ritualNotes || "") + '</textarea></div>' +
+    '</details>' +
   '</article>';
 }
 
@@ -6203,7 +6625,7 @@ function renderPactCatalog(patron: PactPatronEntry): string {
     addHint: "O ritual entra vinculado a este patrono, com nível 1 e categoria sugerida pelo livro."
   });
   pactCatalogState.set(patron.id, { query: saved.query, group: activeGroup, selectedId: picker.resolvedSelectedId });
-  return picker.html;
+  return '<details class="pact-catalog-details"><summary><span>📚 Catálogo de pactos do livro</span><small>Dádivas, poderes e melhorias para vincular a este patrono</small></summary><div class="pact-catalog-body">' + picker.html + '</div></details>';
 }
 
 function renderTabPactos(): string {
@@ -6212,6 +6634,26 @@ function renderTabPactos(): string {
   const baseAffinity = getBasePactAffinity();
   const hasPatrons = character.pactPatrons.length > 0;
   const activePacts = character.magics.filter((magic) => magic.type === "Pacto" && magic.ritualActive !== false).length;
+  const unlinked = character.magics.filter((magic) => magic.type === "Pacto" && (!magic.patronId || !character.pactPatrons.some((patron) => patron.id === magic.patronId)));
+  const usurpations = character.magics.filter((magic) => magic.type === "Usurpação");
+  const hasUsurpations = usurpations.length > 0;
+  const effectiveSection: "patronos" | "sem-patrono" | "usurpacao" =
+    pactSection === "usurpacao" ? "usurpacao" : pactSection === "sem-patrono" && unlinked.length ? "sem-patrono" : "patronos";
+  const pactUnlocked = getUnlockedMagicGuides(character.feats).find((entry) => entry.kind === "pacto");
+  const pactGuide = renderMagicGuideDetails("pacto", { unlockedBy: pactUnlocked?.unlockedBy });
+
+  const sectionTabs = [
+    { key: "patronos" as const, label: "Patronos & Rituais", icon: "👁", count: character.pactPatrons.length },
+    ...(unlinked.length ? [{ key: "sem-patrono" as const, label: "Sem patrono", icon: "📜", count: unlinked.length }] : []),
+    { key: "usurpacao" as const, label: "Usurpação", icon: "🔮", count: usurpations.length }
+  ]
+    .map(
+      (tab) =>
+        '<button type="button" class="pact-section-tab ' + (effectiveSection === tab.key ? "active" : "") + '" data-pact-section="' + tab.key + '" aria-pressed="' + (effectiveSection === tab.key) + '">' +
+        '<span aria-hidden="true">' + tab.icon + '</span><strong>' + tab.label + '</strong><span class="pact-section-count">' + tab.count + '</span></button>'
+    )
+    .join("");
+
   const patronsHtml = (["Infernal", "Feérico", "Encarnado", "Não definido"] as PactPatronType[]).map((groupType) => {
     const groupPatrons = character.pactPatrons.filter((patron) => patron.type === groupType);
     if (!groupPatrons.length) return "";
@@ -6221,76 +6663,130 @@ function renderTabPactos(): string {
       Encarnado: "PATRONOS ENCARNADOS",
       "Não definido": "PATRONOS NÃO CLASSIFICADOS"
     };
-    return '<section class="pact-patron-group"><div class="panel-header"><div><h2 class="section-title">' + groupTitles[groupType] + '</h2><p class="section-sub">Vínculos, afinidades e níveis de poder deste tipo de patrono.</p></div></div>' +
-      groupPatrons.map((patron) => {
-    const rituals = character.magics.filter((magic) => magic.type === "Pacto" && magic.patronId === patron.id);
-    const maxLevel = getPatronMaxRitualLevel(patron);
     const typeDescription: Record<PactPatronType, string> = {
       Infernal: "Contratos rígidos, pagamentos elevados e cláusulas que procuram brechas.",
       Feérico: "Trocas, favores e exigências imprevisíveis.",
       Encarnado: "Vínculos com seres elementais e energia dos Eixos.",
       "Não definido": "Patrono antigo ainda não classificado."
     };
-    return '<section class="panel-card pact-patron-card"><div class="panel-header"><div><h2 class="section-title">' + escapeHtml(patron.name || "PATRONO SEM NOME") + '</h2><p class="section-sub">' + typeDescription[patron.type] + '</p></div><button type="button" class="btn-danger-mini" data-delete-patron="' + patron.id + '">Remover patrono</button></div>' +
-      '<div class="grid-3">' +
-      '<div class="field-group"><label>NOME / TÍTULO</label><input type="text" data-patron-field="name" data-patron-id="' + patron.id + '" value="' + escapeHtml(patron.name) + '" /></div>' +
-      '<div class="field-group"><label>TIPO DE PATRONO</label><select data-patron-field="type" data-patron-id="' + patron.id + '">' +
-      (["Infernal", "Feérico", "Encarnado", "Não definido"] as PactPatronType[]).map((type) => '<option value="' + type + '" ' + (patron.type === type ? "selected" : "") + '>' + type + '</option>').join("") +
-      '</select></div><div class="field-group"><label>NÍVEL DO PATRONO (1–5)</label><input type="number" min="1" max="5" data-patron-field="level" data-patron-id="' + patron.id + '" value="' + patron.level + '" /></div></div>' +
-      '<div class="grid-3"><div class="field-group"><label>AFINIDADE COM ESTE PATRONO (0–10)</label><input type="number" min="0" max="10" data-patron-field="affinity" data-patron-id="' + patron.id + '" value="' + patron.affinity + '" /><small class="muted-desc">Base calculada do personagem: ' + baseAffinity + '. Ajuste individual conforme a mesa.</small></div>' +
-      '<div class="field-group"><label>NÍVEL MÁXIMO DOS RITUAIS</label><input type="text" disabled value="' + maxLevel + ' / 10" /></div>' +
-      '<div class="field-group"><label>RITUAIS REGISTRADOS</label><input type="text" disabled value="' + rituals.length + '" /></div></div>' +
-      '<div class="field-group"><label>PAGAMENTOS / TRIBUTOS GERAIS</label><textarea rows="2" data-patron-field="payments" data-patron-id="' + patron.id + '">' + escapeHtml(patron.payments) + '</textarea></div>' +
-      '<div class="field-group"><label>CLÁUSULAS / HISTÓRICO / CONSEQUÊNCIAS</label><textarea rows="2" data-patron-field="notes" data-patron-id="' + patron.id + '">' + escapeHtml(patron.notes) + '</textarea></div>' +
-      renderPactCatalog(patron) +
-      '<div class="panel-header"><div><h3 class="section-title">RITUAIS DESTE PATRONO</h3><p class="section-sub">Cada ritual tem seu próprio nível. Este patrono permite rituais até o nível ' + maxLevel + ' (2 níveis por nível de patrono).</p></div>' + (rituals.length ? '<button type="button" class="btn btn-dark" data-add-manual-pact="' + patron.id + '">+ Ritual manual</button>' : '') + '</div>' +
-      (rituals.length
-        ? '<div class="item-list">' + rituals.map((magic) => renderPactRitual(magic, patron)).join("") + '</div>'
-        : renderEmptyState({
-            icon: "📜",
-            title: "Nenhum ritual vinculado a este patrono",
-            description: "Adicione um ritual do catálogo acima ou registre um ritual manual para esta entidade.",
-            action: { label: "+ Ritual manual", attrs: 'data-add-manual-pact="' + escapeHtml(patron.id) + '"', className: "btn-dark" },
-            className: "empty-state-compact"
-          })) + '</section>';
+    return '<section class="pact-patron-group"><div class="pact-group-head"><h2 class="section-title">' + groupTitles[groupType] + '</h2><span class="pact-group-count">' + groupPatrons.length + '</span></div>' +
+      groupPatrons.map((patron) => {
+        const rituals = character.magics.filter((magic) => magic.type === "Pacto" && magic.patronId === patron.id);
+        const maxLevel = getPatronMaxRitualLevel(patron);
+        return '<section class="panel-card pact-patron-card">' +
+          '<div class="pact-patron-head">' +
+            '<div class="pact-patron-title"><span class="pact-patron-sigil" aria-hidden="true">🕯</span><div><h3 class="section-title">' + escapeHtml(patron.name || "PATRONO SEM NOME") + '</h3><p class="section-sub">' + typeDescription[patron.type] + '</p></div></div>' +
+            '<button type="button" class="btn-danger-mini" data-delete-patron="' + patron.id + '">Remover patrono</button>' +
+          '</div>' +
+          '<div class="pact-patron-kpis">' +
+            '<span class="pact-kpi"><small>Nível do patrono</small><strong>' + patron.level + ' / 5</strong></span>' +
+            '<span class="pact-kpi"><small>Afinidade</small><strong>' + patron.affinity + ' / 10</strong></span>' +
+            '<span class="pact-kpi"><small>Rituais até</small><strong>' + PACT_LEVEL_NAMES[maxLevel] + '</strong></span>' +
+            '<span class="pact-kpi"><small>Rituais</small><strong>' + rituals.length + '</strong></span>' +
+            '<span class="pact-kpi pact-kpi-hint"><small>Afinidade-base do personagem</small><strong>' + baseAffinity + '</strong></span>' +
+          '</div>' +
+          '<details class="pact-patron-identity"><summary>Identidade, afinidade e nível do patrono</summary>' +
+            '<div class="grid-3">' +
+              '<div class="field-group"><label>NOME / TÍTULO</label><input type="text" data-patron-field="name" data-patron-id="' + patron.id + '" value="' + escapeHtml(patron.name) + '" /></div>' +
+              '<div class="field-group"><label>TIPO DE PATRONO</label><select data-patron-field="type" data-patron-id="' + patron.id + '">' +
+                (["Infernal", "Feérico", "Encarnado", "Não definido"] as PactPatronType[]).map((type) => '<option value="' + type + '" ' + (patron.type === type ? "selected" : "") + '>' + type + '</option>').join("") +
+              '</select></div>' +
+              '<div class="field-group"><label>NÍVEL DO PATRONO (1–5)</label><input type="number" min="1" max="5" data-patron-field="level" data-patron-id="' + patron.id + '" value="' + patron.level + '" /></div>' +
+              '<div class="field-group"><label>AFINIDADE COM ESTE PATRONO (0–10)</label><input type="number" min="0" max="10" data-patron-field="affinity" data-patron-id="' + patron.id + '" value="' + patron.affinity + '" /><small class="muted-desc">Base calculada do personagem: ' + baseAffinity + '. Ajuste individual conforme a mesa.</small></div>' +
+              '<div class="field-group"><label>NÍVEL MÁXIMO DOS RITUAIS</label><input type="text" disabled value="' + maxLevel + ' / 10" /></div>' +
+              '<div class="field-group"><label>RITUAIS REGISTRADOS</label><input type="text" disabled value="' + rituals.length + '" /></div>' +
+            '</div>' +
+          '</details>' +
+          '<details class="pact-patron-details"><summary>Pagamentos, tributos e cláusulas</summary>' +
+            '<div class="grid-2">' +
+              '<div class="field-group"><label>PAGAMENTOS / TRIBUTOS GERAIS</label><textarea rows="3" data-patron-field="payments" data-patron-id="' + patron.id + '">' + escapeHtml(patron.payments) + '</textarea></div>' +
+              '<div class="field-group"><label>CLÁUSULAS / HISTÓRICO / CONSEQUÊNCIAS</label><textarea rows="3" data-patron-field="notes" data-patron-id="' + patron.id + '">' + escapeHtml(patron.notes) + '</textarea></div>' +
+            '</div>' +
+          '</details>' +
+          renderPactCatalog(patron) +
+          '<div class="pact-rituals-head"><div><h4 class="section-title">RITUAIS DESTE PATRONO</h4><p class="section-sub">Cada ritual tem nível próprio; este patrono permite rituais até ' + PACT_LEVEL_NAMES[maxLevel] + ' (2 níveis por nível de patrono).</p></div>' +
+            '<button type="button" class="btn btn-dark btn-mini" data-add-manual-pact="' + patron.id + '">+ Ritual manual</button>' +
+          '</div>' +
+          (rituals.length
+            ? '<div class="item-list pact-ritual-list">' + rituals.map((magic) => renderPactRitual(magic, patron)).join("") + '</div>'
+            : renderEmptyState({
+                icon: "📜",
+                title: "Nenhum ritual vinculado a este patrono",
+                description: "Abra o catálogo de pactos acima ou registre um ritual manual para esta entidade.",
+                action: { label: "+ Ritual manual", attrs: 'data-add-manual-pact="' + escapeHtml(patron.id) + '"', className: "btn-dark" },
+                className: "empty-state-compact"
+              })) +
+        '</section>';
       }).join("") + '</section>';
   }).join("");
 
-  const unlinked = character.magics.filter((magic) => magic.type === "Pacto" && (!magic.patronId || !character.pactPatrons.some((patron) => patron.id === magic.patronId)));
-  const usurpations = character.magics.filter((magic) => magic.type === "Usurpação");
-  const hasUsurpations = usurpations.length > 0;
   const families = [
     { key: "natural", label: "NATURAL" },
     { key: "fragment", label: "FRAGMENTO" },
     { key: "chain", label: "CORRENTE" }
   ];
-  return '<section class="panel-card"><div class="panel-header"><div><h2 class="section-title">PACTOS, PATRONOS &amp; USURPAÇÃO</h2><p class="section-sub">Ocultismo: ' + occultValue + '% • Afinidade-base: ' + baseAffinity + ' • Pactos ativos: ' + activePacts + ' / ' + baseAffinity + '</p></div><button id="btn-roll-pact-occultism" type="button" class="btn btn-crimson">🎲 Testar Ocultismo (' + occultValue + '%)</button></div>' +
-    '<p class="muted-desc">Afinidade-base conforme o Manual v0.9: (Ocultismo + Persuasão + Educação) ÷ 40, arredondado para baixo. Cada patrono possui afinidade individual e nível próprio. Pela regra do manual, o nível máximo de cada ritual pactual é duas vezes o nível do patrono.</p>' +
-    '<div class="panel-header"><div><h3 class="section-title">PATRONOS E VÍNCULOS</h3><p class="section-sub">Cadastre separadamente cada entidade: Infernais, Feéricos e Encarnados.</p></div>' + (hasPatrons ? '<button id="btn-add-pact-patron" type="button" class="btn btn-amber">+ Adicionar patrono</button>' : '') + '</div></section>' +
-    (hasPatrons
-      ? patronsHtml
-      : renderEmptyState({
-          icon: "👁",
-          title: "Nenhum patrono cadastrado",
-          description: "Adicione uma entidade infernal, feérica ou encarnada para registrar pactos e rituais.",
-          action: { label: "+ Adicionar patrono", id: "btn-add-pact-patron" }
-        })) +
-    (unlinked.length ? '<section class="panel-card"><h3 class="section-title">PACTOS ANTIGOS SEM PATRONO</h3><p class="section-sub">Os registros antigos foram preservados. Vincule-os a uma entidade ou mantenha-os sem vínculo.</p>' + unlinked.map((magic) => '<div class="list-card"><strong>' + escapeHtml(magic.name || "Ritual sem nome") + '</strong><select data-link-pact-ritual="' + magic.id + '"><option value="">Sem patrono</option>' + character.pactPatrons.map((patron) => '<option value="' + patron.id + '" ' + (magic.patronId === patron.id ? "selected" : "") + '>' + escapeHtml(patron.name || patron.type) + '</option>').join("") + '</select>' + renderPactRitual(magic) + '</div>').join("") + '</section>' : '') +
-    '<section class="panel-card"><div class="panel-header"><div><h2 class="section-title">RITUAIS DE USURPAÇÃO</h2><p class="section-sub">Progressões separadas por linhagem. O nível/afinidade de um tipo não altera os outros.</p></div>' + (hasUsurpations ? '<button id="btn-add-usurpation" type="button" class="btn btn-dark">+ Novo ritual</button>' : '') + '</div>' +
-    '<div class="grid-3">' + families.map((family) => '<div class="field-group"><label>AFINIDADE ' + family.label + ' (0–10)</label><input type="number" min="0" max="10" data-usurp-affinity="' + family.key + '" value="' + character.usurpationAffinities[family.key as "natural" | "fragment" | "chain"] + '" /></div>').join("") + '</div>' +
-    (hasUsurpations
-      ? '<div class="item-list">' + usurpations.map((magic) => '<article class="list-card"><div class="grid-3"><div class="field-group"><label>RITUAL</label><input type="text" data-pact-ritual-field="name" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.name) + '" /></div><div class="field-group"><label>LINHAGEM</label><select data-usurp-family="' + magic.id + '"><option value="Natural" ' + (!magic.ritualFamily || magic.ritualFamily === "Natural" ? "selected" : "") + '>Natural</option><option value="Fragmento" ' + (magic.ritualFamily === "Fragmento" ? "selected" : "") + '>Fragmento</option><option value="Corrente" ' + (magic.ritualFamily === "Corrente" ? "selected" : "") + '>Corrente</option></select></div><div class="field-group"><label>AFINIDADE DESTE RITUAL</label><input type="number" min="0" max="10" data-usurp-ritual-affinity="' + magic.id + '" value="' + (Number(magic.ritualAffinity) || 0) + '" /></div></div><div class="field-group"><label>CUSTO / EXECUÇÃO</label><input type="text" data-pact-ritual-field="cost" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.cost) + '" /></div><div class="field-group"><label>EFEITO / REGRAS</label><textarea rows="5" data-pact-ritual-field="effect" data-ritual-id="' + magic.id + '">' + escapeHtml(magic.effect) + '</textarea></div><button type="button" class="btn-danger-mini" data-delete-pact-ritual="' + magic.id + '">Remover ritual</button></article>').join("") + '</div>'
-      : renderEmptyState({
-          icon: "🔮",
-          title: "Nenhum ritual de usurpação",
-          description: "Registre rituais das linhagens Natural, Fragmento ou Corrente para acompanhar afinidade e efeitos.",
-          action: { label: "+ Novo ritual", id: "btn-add-usurpation", className: "btn-dark" }
-        })) + '</section>';
+
+  let body = "";
+  if (effectiveSection === "usurpacao") {
+    body = '<section class="panel-card pact-section-panel"><div class="panel-header"><div><h2 class="section-title">RITUAIS DE USURPAÇÃO</h2><p class="section-sub">Progressões separadas por linhagem. O nível/afinidade de um tipo não altera os outros.</p></div>' +
+      (hasUsurpations ? '<button id="btn-add-usurpation" type="button" class="btn btn-amber">+ Novo ritual</button>' : "") + '</div>' +
+      '<div class="grid-3">' + families.map((family) => '<div class="field-group"><label>AFINIDADE ' + family.label + ' (0–10)</label><input type="number" min="0" max="10" data-usurp-affinity="' + family.key + '" value="' + character.usurpationAffinities[family.key as "natural" | "fragment" | "chain"] + '" /></div>').join("") + '</div>' +
+      (hasUsurpations
+        ? '<div class="item-list">' + usurpations.map((magic) => '<article class="list-card pact-ritual-card"><div class="grid-3"><div class="field-group"><label>RITUAL</label><input type="text" data-pact-ritual-field="name" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.name) + '" /></div><div class="field-group"><label>LINHAGEM</label><select data-usurp-family="' + magic.id + '"><option value="Natural" ' + (!magic.ritualFamily || magic.ritualFamily === "Natural" ? "selected" : "") + '>Natural</option><option value="Fragmento" ' + (magic.ritualFamily === "Fragmento" ? "selected" : "") + '>Fragmento</option><option value="Corrente" ' + (magic.ritualFamily === "Corrente" ? "selected" : "") + '>Corrente</option></select></div><div class="field-group"><label>AFINIDADE DESTE RITUAL</label><input type="number" min="0" max="10" data-usurp-ritual-affinity="' + magic.id + '" value="' + (Number(magic.ritualAffinity) || 0) + '" /></div></div><div class="field-group"><label>CUSTO / EXECUÇÃO</label><input type="text" data-pact-ritual-field="cost" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.cost) + '" /></div><div class="field-group"><label>EFEITO / REGRAS</label><textarea rows="5" data-pact-ritual-field="effect" data-ritual-id="' + magic.id + '">' + escapeHtml(magic.effect) + '</textarea></div><button type="button" class="btn-danger-mini" data-delete-pact-ritual="' + magic.id + '">Remover ritual</button></article>').join("") + '</div>'
+        : renderEmptyState({
+            icon: "🔮",
+            title: "Nenhum ritual de usurpação",
+            description: "Registre rituais das linhagens Natural, Fragmento ou Corrente para acompanhar afinidade e efeitos.",
+            action: { label: "+ Novo ritual", id: "btn-add-usurpation", className: "btn-dark" }
+          })) + '</section>';
+  } else if (effectiveSection === "sem-patrono") {
+    body = '<section class="panel-card pact-section-panel"><div class="panel-header"><div><h2 class="section-title">PACTOS SEM PATRONO</h2><p class="section-sub">Registros antigos preservados. Vincule cada ritual a um patrono ou mantenha-o sem vínculo.</p></div>' +
+      '<button type="button" class="btn btn-amber" data-pact-section="patronos">← Voltar aos patronos</button></div>' +
+      '<div class="item-list">' + unlinked.map((magic) => renderPactRitual(magic, undefined, { linkSelect: true })).join("") + '</div></section>';
+  } else {
+    body = '<section class="pact-section-panel pact-patrons-wrap">' +
+      '<div class="pact-patrons-toolbar"><div><h2 class="section-title">PATRONOS E VÍNCULOS</h2><p class="section-sub">Cada entidade tem nível, afinidade e limite próprios de rituais.</p></div>' +
+      '<div class="panel-actions">' + (unlinked.length ? '<button type="button" class="btn btn-dark" data-pact-section="sem-patrono">📜 Sem patrono (' + unlinked.length + ')</button>' : "") +
+      '<button id="btn-add-pact-patron" type="button" class="btn btn-amber">+ Adicionar patrono</button></div></div>' +
+      (hasPatrons
+        ? patronsHtml
+        : renderEmptyState({
+            icon: "👁",
+            title: "Nenhum patrono cadastrado",
+            description: "Adicione uma entidade infernal, feérica ou encarnada para registrar pactos e rituais.",
+            action: { label: "+ Adicionar patrono", id: "btn-add-pact-patron" }
+          })) +
+      '</section>';
+  }
+
+  return '<section class="panel-card pact-header-card"><div class="panel-header"><div><h2 class="section-title">PACTOS, PATRONOS &amp; USURPAÇÃO</h2><p class="section-sub">Ocultismo: ' + occultValue + '% • Afinidade-base: ' + baseAffinity + ' • Pactos ativos: ' + activePacts + ' / ' + baseAffinity + '</p></div>' +
+    '<button id="btn-roll-pact-occultism" type="button" class="btn btn-crimson">🎲 Testar Ocultismo (' + occultValue + '%)</button></div>' +
+    '<div class="pact-kpi-row">' +
+      '<span class="pact-kpi"><small>Ocultismo</small><strong>' + occultValue + '%</strong></span>' +
+      '<span class="pact-kpi"><small>Afinidade-base</small><strong>' + baseAffinity + '</strong></span>' +
+      '<span class="pact-kpi"><small>Pactos ativos</small><strong>' + activePacts + ' / ' + baseAffinity + '</strong></span>' +
+      '<span class="pact-kpi"><small>Patronos</small><strong>' + character.pactPatrons.length + '</strong></span>' +
+      '<span class="pact-kpi"><small>Usurpações</small><strong>' + usurpations.length + '</strong></span>' +
+    '</div>' +
+    '<p class="muted-desc">Afinidade-base = (Ocultismo + Persuasão + Educação) ÷ 40, arredondado para baixo. Cada patrono tem afinidade e nível próprios; o nível máximo de cada ritual é 2 × nível do patrono. Pactos ativos não devem passar da metade da afinidade com o patrono.</p>' +
+    pactGuide +
+    '<nav class="pact-section-tabs" aria-label="Seções de pactos">' + sectionTabs + '</nav>' +
+    '</section>' + body;
 }
 
 function bindTabPactosEvents() {
   const occult = character.skills.find((skill) => skill.name === "Ocultismo" || skill.name === "Ocultismo & Eixos");
   document.getElementById("btn-roll-pact-occultism")?.addEventListener("click", () => rollD100Check("Ocultismo", occult ? getSkillTotal(occult, character) : 5));
+
+  document.querySelectorAll<HTMLElement>("[data-pact-section]").forEach((element) => {
+    element.addEventListener("click", () => {
+      const next = element.dataset.pactSection;
+      if (next === "patronos" || next === "sem-patrono" || next === "usurpacao") {
+        pactSection = next;
+        renderTabContent();
+      }
+    });
+  });
 
   document.getElementById("btn-add-pact-patron")?.addEventListener("click", () => {
     const patron: PactPatronEntry = {

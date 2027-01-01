@@ -10,15 +10,15 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./style.css?v=0.15.0" />
-    <link rel="icon" type="image/svg+xml" href="./icon.svg?v=0.15.0" />
+    <link rel="stylesheet" href="./style.css?v=0.16.0" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg?v=0.16.0" />
   </head>
   <body>
     <div id="app" class="app-shell">
       <!-- BARRA SUPERIOR -->
       <header id="topbar-controls" class="topbar">
         <div class="brand">
-          <div class="brand-emblem" aria-hidden="true"><img src="./icon.svg?v=0.15.0" alt="" /></div>
+          <div class="brand-emblem" aria-hidden="true"><img src="./icon.svg?v=0.16.0" alt="" /></div>
           <div class="brand-text">
             <div class="brand-title-row">
               <h1 class="brand-title">CICATRIZES</h1>
@@ -26,7 +26,7 @@
                 Modo Local
               </span>
             </div>
-            <p class="brand-sub">FICHA OFICIAL DO MERCENÁRIO — EXTENSÃO OWLBEAR RODEO v0.15.0</p>
+            <p class="brand-sub">FICHA OFICIAL DO MERCENÁRIO — EXTENSÃO OWLBEAR RODEO v0.16.0</p>
           </div>
         </div>
 
@@ -309,7 +309,7 @@
             <button type="button" id="btn-new-sheet-wizard" class="new-sheet-option new-sheet-option-primary">
               <span class="new-sheet-option-icon" aria-hidden="true">✦</span>
               <span class="new-sheet-option-title">Usar o assistente de criação</span>
-              <span class="new-sheet-option-desc">Guia em 9 passos: identidade, raça e sub-raça, atributos, arquétipo, feitos iniciais (com dinheiro e feitos de arquétipo), marcos, kit de combate com armas e itens, perícias/ofícios e revisão.</span>
+              <span class="new-sheet-option-desc">Guia em passos: identidade, raça e sub-raça, atributos, arquétipo, feitos iniciais (com dinheiro e feitos de arquétipo), marcos, feitos normais, guias de magia (quando desbloqueados), equipamento, perícias e revisão.</span>
               <span class="new-sheet-option-action">Começar pelo assistente →</span>
             </button>
             <button type="button" id="btn-new-sheet-blank" class="new-sheet-option">
@@ -328,6 +328,11 @@
       <!-- ASSISTENTE DE CRIAÇÃO -->
       <div id="creation-wizard-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="wizard-title">
         <div class="modal-card wizard-card" id="wizard-card"></div>
+      </div>
+
+      <!-- ASSISTENTE DE FÓRMULA ARCANA -->
+      <div id="arcane-wizard-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="arcane-wizard-title">
+        <div class="modal-card wizard-card arcane-wizard-card" id="arcane-wizard-card"></div>
       </div>
 
       <!-- PRÉVIA DE IMPRESSÃO / PDF -->
