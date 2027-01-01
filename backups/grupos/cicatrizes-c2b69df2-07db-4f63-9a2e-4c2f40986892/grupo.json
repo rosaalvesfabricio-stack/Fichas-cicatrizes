@@ -5,26 +5,50 @@
     "id": "c2b69df2-07db-4f63-9a2e-4c2f40986892",
     "name": "Cicatrizes",
     "createdAt": 1797546630974,
-    "updatedAt": 1797549226604
+    "updatedAt": 1798828634361
   },
-  "memberCount": 2,
+  "memberCount": 5,
   "members": [
     {
-      "memberId": "422be02d-c540-4584-a0a9-1dadf705a5e4",
-      "characterName": "Elmo",
-      "playerName": "",
-      "tokenName": "Token_1 (2)",
+      "memberId": "8e87ccd4-ebbf-4313-9d3d-e53de7cb5048",
+      "characterName": "Pidão",
+      "playerName": "Testes",
+      "tokenName": "Token_2 (3)",
       "characterType": "PLAYER",
-      "file": "backups/grupos/cicatrizes-c2b69df2-07db-4f63-9a2e-4c2f40986892/personagens/elmo-sem-jogador-422be02d-c540-4584-a0a9-1dadf705a5e4.json"
+      "file": "backups/grupos/cicatrizes-c2b69df2-07db-4f63-9a2e-4c2f40986892/personagens/pidao-testes-8e87ccd4-ebbf-4313-9d3d-e53de7cb5048.json"
     },
     {
-      "memberId": "716704d9-6ee0-416a-891b-36a0984fb32b",
-      "characterName": "Ronnan",
-      "playerName": "",
-      "tokenName": "Token 2",
+      "memberId": "7f8ddb25-d0c2-44bb-90bf-aac376c2b40f",
+      "characterName": "JOsé Medeiro Lima",
+      "playerName": "Testes",
+      "tokenName": "Jao",
       "characterType": "PLAYER",
-      "file": "backups/grupos/cicatrizes-c2b69df2-07db-4f63-9a2e-4c2f40986892/personagens/ronnan-sem-jogador-716704d9-6ee0-416a-891b-36a0984fb32b.json"
+      "file": "backups/grupos/cicatrizes-c2b69df2-07db-4f63-9a2e-4c2f40986892/personagens/jose-medeiro-lima-testes-7f8ddb25-d0c2-44bb-90bf-aac376c2b40f.json"
+    },
+    {
+      "memberId": "7bf074b8-2739-4885-ada2-26132d60e738",
+      "characterName": "Token 1 11",
+      "playerName": "",
+      "tokenName": "Token 1 11",
+      "characterType": "PLAYER",
+      "file": "backups/grupos/cicatrizes-c2b69df2-07db-4f63-9a2e-4c2f40986892/personagens/token-1-11-sem-jogador-7bf074b8-2739-4885-ada2-26132d60e738.json"
+    },
+    {
+      "memberId": "011ff58d-0ae4-4bf8-aa76-2689b0e87f5e",
+      "characterName": "Horror do Abismo",
+      "playerName": "Testes",
+      "tokenName": "Wyvern Large Scale200 Dragon 06",
+      "characterType": "PLAYER",
+      "file": "backups/grupos/cicatrizes-c2b69df2-07db-4f63-9a2e-4c2f40986892/personagens/horror-do-abismo-testes-011ff58d-0ae4-4bf8-aa76-2689b0e87f5e.json"
+    },
+    {
+      "memberId": "4e020842-0aa1-4116-b765-db9ec349a4c4",
+      "characterName": "MOMO",
+      "playerName": "",
+      "tokenName": "Token 3",
+      "characterType": "PLAYER",
+      "file": "backups/grupos/cicatrizes-c2b69df2-07db-4f63-9a2e-4c2f40986892/personagens/momo-sem-jogador-4e020842-0aa1-4116-b765-db9ec349a4c4.json"
     }
   ],
-  "savedAt": "2026-12-17T23:13:50.809Z"
+  "savedAt": "2027-01-01T18:37:18.542Z"
 }
