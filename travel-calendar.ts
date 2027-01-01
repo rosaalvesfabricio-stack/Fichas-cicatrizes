@@ -5,18 +5,23 @@ const ROOM_TRAVEL_KEY = `${EXT_ID}/travel-state`;
 const ROOM_CALENDAR_KEY = `${EXT_ID}/calendar-state`;
 const MENU_ID = `${EXT_ID}/mount-travel-menu`;
 const WINDOW_ID = `${EXT_ID}/travel-calendar-window`;
-const CHEST_WINDOW_ID = `${EXT_ID}/chest-window`;
-const CHEST_META_KEY = `${EXT_ID}/chest`;
 
-type CalendarConfig = {
-  months: string[];
-  daysPerMonth: number;
+export type CalendarMonth = { name: string; days: number };
+export type CalendarSeason = { name: string; icon: string; startMonth: number; length: number; note: string };
+export type CalendarPico = { name: string; month: number; startDay: number; endDay: number; description: string };
+export type CalendarFestival = { month: number; day: number; name: string; description: string };
+export type CalendarConfig = {
+  version: 2;
+  months: CalendarMonth[];
   weekdays: string[];
   hoursPerDay: number;
   minutesPerHour: number;
   startYear: number;
+  seasons: CalendarSeason[];
+  picos: CalendarPico[];
+  festivals: CalendarFestival[];
 };
-type CampaignDate = { year: number; month: number; day: number; hour: number; minute: number; dayIndex: number };
+export type CampaignDate = { year: number; month: number; day: number; hour: number; minute: number; dayIndex: number };
 type TravelPace = "slow" | "normal" | "forced";
 type Terrain = "normal" | "difficult" | "very-difficult";
 type TripSegment = { id: string; date: string; hours: number; distanceKm: number; cost: number; note: string };
@@ -28,12 +33,69 @@ type Trip = {
   status: "active" | "paused" | "completed"; createdAt: number; updatedAt: number;
 };
 type RoomTravelState = { trips: Trip[] };
-const DEFAULT_CONFIG: CalendarConfig = {
-  months: ["Aurora","Brumário","Degelo","Florescência","Verdejante","Solário","Estio","Rubra","Colheita","Neblina","Geada","Cinéria"],
-  daysPerMonth: 30, weekdays: ["Lunário","Márdio","Merídio","Jovário","Venerário","Saturnário","Dominário"],
-  hoursPerDay: 24, minutesPerHour: 60, startYear: 348
+
+/**
+ * Calendário Onairad (Filly) — 24 meses, 668 dias por ano, quatro estações
+ * de seis meses, semana de 7 dias, Pico do Verão em Carneiro e Pico do
+ * Inverno em Lobo (provisório: o Cofre ainda não nomeia o mês do Pico do
+ * Inverno). Sete nomes de meses não constam no Cofre e estão marcados com
+ * asterisco na documentação; todos podem ser editados pelo Mestre.
+ */
+export const ONAIRAD_WEEKDAYS = ["Lunário", "Márdio", "Merídio", "Jovário", "Venerário", "Saturnário", "Dominário"];
+export const ONAIRAD_MONTHS: CalendarMonth[] = [
+  // Primavera (1–6)
+  { name: "Sagitário", days: 28 }, { name: "Capricórnio", days: 28 }, { name: "Aquário", days: 28 },
+  { name: "Peixes", days: 27 }, { name: "Virgem", days: 28 }, { name: "Cumba", days: 28 },
+  // Verão (7–12)
+  { name: "Tula", days: 28 }, { name: "Rixaba", days: 28 }, { name: "Leão", days: 28 },
+  { name: "Carneiro", days: 28 }, { name: "Gêmeos", days: 28 }, { name: "Touro", days: 28 },
+  // Outono (13–18)
+  { name: "Balança", days: 28 }, { name: "Escorpião", days: 28 }, { name: "Carca", days: 28 },
+  { name: "Câncer", days: 27 }, { name: "Foice", days: 27 }, { name: "Brasa", days: 28 },
+  // Inverno (19–24)
+  { name: "Cânia", days: 28 }, { name: "Véu", days: 28 }, { name: "Coroa", days: 28 },
+  { name: "Lobo", days: 28 }, { name: "Corvo", days: 28 }, { name: "Névoa", days: 27 }
+];
+export const ONAIRAD_SEASONS: CalendarSeason[] = [
+  { name: "Primavera", icon: "✿", startMonth: 0, length: 6, note: "Estação do plantio e das festividades; o Semeamento abre os trabalhos nos campos." },
+  { name: "Verão", icon: "☀", startMonth: 6, length: 6, note: "Estação quente e longa; o Pico do Verão traz calor mortal em Carneiro." },
+  { name: "Outono", icon: "🍂", startMonth: 12, length: 6, note: "Tempo de colheita e preparação para o inverno; a Grande Colheita marca o fim do plantio." },
+  { name: "Inverno", icon: "❄", startMonth: 18, length: 6, note: "Estação fria e escura; o Pico do Inverno traz frio avassalador e estradas perigosas." }
+];
+export const ONAIRAD_PICOS: CalendarPico[] = [
+  { name: "Pico do Verão", month: 9, startDay: 22, endDay: 28, description: "Semana de calor extremo em Carneiro: risco de insolação, exaustão e falta de água. Viagens e esforço físico são perigosos." },
+  { name: "Pico do Inverno", month: 21, startDay: 22, endDay: 28, description: "Semana de frio avassalador (mês provisório: Lobo): risco de hipotermia, neve e estradas bloqueadas." }
+];
+export const ONAIRAD_FESTIVALS: CalendarFestival[] = [
+  { month: 0, day: 1, name: "Dia da Paz", description: "Ano novo em Onairad: hostilidades cessam e todo o mundo celebra tréguas, desfiles e banquetes." },
+  { month: 0, day: 15, name: "O Semeamento", description: "Terceira semana da primavera: votos e orações por uma boa colheita." },
+  { month: 1, day: 19, name: "Marés Luminosas", description: "Águas costeiras bioluminescentes, mercados e rituais aos deuses marinhos." },
+  { month: 2, day: 12, name: "Artesãos Errantes", description: "Feira de artesãos viajantes, artefatos encantados e trocas culturais." },
+  { month: 4, day: 1, name: "Peregrinação das Luminárias", description: "A cada década, devotos do Deus das Chamas sobem ao Pico da Lança." },
+  { month: 4, day: 9, name: "Espadas Cruzadas", description: "Torneios, justas e juramentos solenes de cavaleiros." },
+  { month: 5, day: 27, name: "As Máscaras Eternas", description: "A cada década, festa de máscaras mágicas na última noite da primavera." },
+  { month: 6, day: 23, name: "Torneio dos Arcanos", description: "A cada cinco anos, conjuradores de todas as terras competem em Alhahí." },
+  { month: 7, day: 17, name: "Ascensão de Lében", description: "Banquetes em família celebram a mortal que ascendeu à divindade." },
+  { month: 8, day: 28, name: "Dia da Reminiscência", description: "Período temido em que mortos retornam; rituais de proteção são realizados." },
+  { month: 9, day: 26, name: "Dragões Marinhos", description: "Corrida de barcos com esculturas de dragões nas cidades costeiras." },
+  { month: 9, day: 27, name: "Ventos Sussurrantes", description: "Três dias de dança e rituais ao poder dos ventos, no auge do verão." },
+  { month: 12, day: 3, name: "O Dragão de Ferro", description: "A cada década, torneio em fortaleza antiga com prêmio dado por Adapse." },
+  { month: 13, day: 13, name: "A Queda das Luzes", description: "Três dias de estrelas cadentes; a magia atinge seu auge em todo o continente." },
+  { month: 14, day: 7, name: "A Grande Colheita", description: "Última grande colheita antes do inverno, vivida em cooperação." },
+  { month: 18, day: 22, name: "Sombras Inquietas", description: "Noite de céu avermelhado em que as sombras se desprendem das pessoas." }
+];
+export const DEFAULT_CONFIG: CalendarConfig = {
+  version: 2,
+  months: ONAIRAD_MONTHS.map(month => ({ ...month })),
+  weekdays: [...ONAIRAD_WEEKDAYS],
+  hoursPerDay: 24,
+  minutesPerHour: 60,
+  startYear: 418,
+  seasons: ONAIRAD_SEASONS.map(season => ({ ...season })),
+  picos: ONAIRAD_PICOS.map(pico => ({ ...pico })),
+  festivals: ONAIRAD_FESTIVALS.map(festival => ({ ...festival }))
 };
-const DEFAULT_DATE: CampaignDate = { year: 348, month: 0, day: 1, hour: 8, minute: 0, dayIndex: 0 };
+export const DEFAULT_DATE: CampaignDate = { year: 418, month: 0, day: 1, hour: 8, minute: 0, dayIndex: 0 };
 let cachedCalendar: { config: CalendarConfig; date: CampaignDate } | null = null;
 let cachedTravel: RoomTravelState = { trips: [] };
 let currentRole: "GM" | "PLAYER" = "PLAYER";
@@ -41,36 +103,179 @@ let calendarWindowBound = false;
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 const safeNumber = (value: unknown, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
-const escapeHtml = (value: unknown) => String(value ?? "").replace(/[&<>"]/g, ch => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[ch]!));
+const escapeHtml = (value: unknown) => String(value ?? "").replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]!));
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+const mod = (value: number, divisor: number) => ((value % divisor) + divisor) % divisor;
 
-function normalizeConfig(raw: any): CalendarConfig {
-  const months = Array.isArray(raw?.months) && raw.months.length ? raw.months.map((x: unknown) => String(x).trim()).filter(Boolean) : DEFAULT_CONFIG.months;
-  const weekdays = Array.isArray(raw?.weekdays) && raw.weekdays.length ? raw.weekdays.map((x: unknown) => String(x).trim()).filter(Boolean) : DEFAULT_CONFIG.weekdays;
+export function monthDays(config: CalendarConfig, monthIndex: number): number {
+  const month = config.months[mod(monthIndex, Math.max(1, config.months.length))];
+  return Math.max(1, Math.min(100, Math.floor(month?.days || 28)));
+}
+export function daysInYear(config: CalendarConfig): number {
+  return config.months.reduce((sum, month) => sum + Math.max(1, Math.min(100, Math.floor(month.days || 1))), 0);
+}
+function dayOfYearIndex(config: CalendarConfig, date: Pick<CampaignDate, "month" | "day">): number {
+  const month = Math.max(0, Math.min(config.months.length - 1, Math.floor(date.month)));
+  let total = 0;
+  for (let i = 0; i < month; i++) total += monthDays(config, i);
+  return total + Math.max(1, Math.min(monthDays(config, month), Math.floor(date.day))) - 1;
+}
+export function weekdayIndex(config: CalendarConfig, date: Pick<CampaignDate, "year" | "month" | "day">): number {
+  const weekdays = config.weekdays.length ? config.weekdays.length : 7;
+  const dayCount = (Math.floor(date.year) - config.startYear) * daysInYear(config) + dayOfYearIndex(config, date);
+  return mod(dayCount, weekdays);
+}
+function normalizeMonthList(raw: unknown): CalendarMonth[] {
+  if (!Array.isArray(raw) || !raw.length) return DEFAULT_CONFIG.months.map(month => ({ ...month }));
+  const parsed = raw.flatMap(entry => {
+    if (typeof entry === "string") {
+      const name = entry.trim();
+      return name ? [{ name, days: 28 }] : [];
+    }
+    if (entry && typeof entry === "object") {
+      const value = entry as Partial<CalendarMonth>;
+      const name = String(value.name ?? "").trim();
+      if (!name) return [];
+      return [{ name: name.slice(0, 40), days: Math.max(1, Math.min(100, Math.floor(safeNumber(value.days, 28)))) }];
+    }
+    return [];
+  });
+  return parsed.length ? parsed : DEFAULT_CONFIG.months.map(month => ({ ...month }));
+}
+function normalizeConfig(raw: unknown): CalendarConfig {
+  const value = raw && typeof raw === "object" ? raw as Partial<CalendarConfig> & { months?: unknown; daysPerMonth?: unknown } : {};
+  const legacy = !Array.isArray(value.months) || value.months.some(month => typeof month === "string");
+  if (legacy) {
+    // Configuração antiga (12 meses de 30 dias): migra para Onairad preservando relógio e semana.
+    return {
+      ...clone(DEFAULT_CONFIG),
+      weekdays: Array.isArray(value.weekdays) && value.weekdays.length ? value.weekdays.map(day => String(day).trim()).filter(Boolean) : clone(DEFAULT_CONFIG.weekdays),
+      hoursPerDay: Math.max(1, Math.min(100, Math.floor(safeNumber(value.hoursPerDay, DEFAULT_CONFIG.hoursPerDay)))),
+      minutesPerHour: Math.max(1, Math.min(100, Math.floor(safeNumber(value.minutesPerHour, DEFAULT_CONFIG.minutesPerHour)))),
+      startYear: Math.floor(safeNumber(value.startYear, DEFAULT_CONFIG.startYear))
+    };
+  }
+  const months = normalizeMonthList(value.months);
+  const weekdays = Array.isArray(value.weekdays) && value.weekdays.length
+    ? value.weekdays.map(day => String(day).trim()).filter(Boolean).slice(0, 14)
+    : [...DEFAULT_CONFIG.weekdays];
+  const seasons = Array.isArray(value.seasons) && value.seasons.length
+    ? value.seasons.map((season, index) => {
+      const item = season as Partial<CalendarSeason> | null;
+      const fallback = DEFAULT_CONFIG.seasons[index] || ONAIRAD_SEASONS[0];
+      return {
+        name: String(item?.name || fallback.name).slice(0, 30),
+        icon: String(item?.icon || fallback.icon).slice(0, 4),
+        startMonth: Math.max(0, Math.min(months.length - 1, Math.floor(safeNumber(item?.startMonth, fallback.startMonth)))),
+        length: Math.max(1, Math.min(months.length, Math.floor(safeNumber(item?.length, fallback.length)))),
+        note: String(item?.note || fallback.note).slice(0, 220)
+      };
+    })
+    : clone(DEFAULT_CONFIG.seasons);
+  const picos = Array.isArray(value.picos) && value.picos.length
+    ? value.picos.map((pico, index) => {
+      const item = pico as Partial<CalendarPico> | null;
+      const fallback = DEFAULT_CONFIG.picos[index] || ONAIRAD_PICOS[0];
+      const month = Math.max(0, Math.min(months.length - 1, Math.floor(safeNumber(item?.month, fallback.month))));
+      const maxDay = monthDays({ ...DEFAULT_CONFIG, months }, month);
+      const startDay = Math.max(1, Math.min(maxDay, Math.floor(safeNumber(item?.startDay, fallback.startDay))));
+      const endDay = Math.max(startDay, Math.min(maxDay, Math.floor(safeNumber(item?.endDay, fallback.endDay))));
+      return {
+        name: String(item?.name || fallback.name).slice(0, 40),
+        month, startDay, endDay,
+        description: String(item?.description || fallback.description).slice(0, 240)
+      };
+    })
+    : clone(DEFAULT_CONFIG.picos);
+  const festivals = Array.isArray(value.festivals) && value.festivals.length
+    ? value.festivals.flatMap(festival => {
+      if (!festival || typeof festival !== "object") return [];
+      const item = festival as Partial<CalendarFestival>;
+      const month = Math.floor(safeNumber(item.month, -1));
+      const name = String(item.name || "").trim();
+      if (month < 0 || month >= months.length || !name) return [];
+      const day = Math.max(1, Math.min(months[month].days, Math.floor(safeNumber(item.day, 1))));
+      return [{ month, day, name: name.slice(0, 60), description: String(item.description || "").slice(0, 220) }];
+    })
+    : clone(DEFAULT_CONFIG.festivals);
   return {
-    months, weekdays,
-    daysPerMonth: Math.max(1, Math.min(100, Math.floor(safeNumber(raw?.daysPerMonth, DEFAULT_CONFIG.daysPerMonth)))),
-    hoursPerDay: Math.max(1, Math.min(100, Math.floor(safeNumber(raw?.hoursPerDay, DEFAULT_CONFIG.hoursPerDay)))),
-    minutesPerHour: Math.max(1, Math.min(100, Math.floor(safeNumber(raw?.minutesPerHour, DEFAULT_CONFIG.minutesPerHour)))),
-    startYear: Math.floor(safeNumber(raw?.startYear, DEFAULT_CONFIG.startYear))
+    version: 2,
+    months,
+    weekdays: weekdays.length ? weekdays : [...DEFAULT_CONFIG.weekdays],
+    hoursPerDay: Math.max(1, Math.min(100, Math.floor(safeNumber(value.hoursPerDay, DEFAULT_CONFIG.hoursPerDay)))),
+    minutesPerHour: Math.max(1, Math.min(100, Math.floor(safeNumber(value.minutesPerHour, DEFAULT_CONFIG.minutesPerHour)))),
+    startYear: Math.floor(safeNumber(value.startYear, DEFAULT_CONFIG.startYear)),
+    seasons, picos, festivals
   };
 }
-function normalizeDate(raw: any, config: CalendarConfig): CampaignDate {
-  const month = Math.max(0, Math.min(config.months.length - 1, Math.floor(safeNumber(raw?.month, 0))));
-  return {
-    year: Math.floor(safeNumber(raw?.year, config.startYear)),
+function normalizeDate(raw: unknown, config: CalendarConfig): CampaignDate {
+  const value = raw && typeof raw === "object" ? raw as Partial<CampaignDate> : {};
+  const month = Math.max(0, Math.min(config.months.length - 1, Math.floor(safeNumber(value.month, 0))));
+  const date: CampaignDate = {
+    year: Math.floor(safeNumber(value.year, config.startYear)),
     month,
-    day: Math.max(1, Math.min(config.daysPerMonth, Math.floor(safeNumber(raw?.day, 1)))),
-    hour: Math.max(0, Math.min(config.hoursPerDay - 1, Math.floor(safeNumber(raw?.hour, 8)))),
-    minute: Math.max(0, Math.min(config.minutesPerHour - 1, Math.floor(safeNumber(raw?.minute, 0)))),
-    dayIndex: Math.max(0, Math.floor(safeNumber(raw?.dayIndex, 0)))
+    day: Math.max(1, Math.min(monthDays(config, month), Math.floor(safeNumber(value.day, 1)))),
+    hour: Math.max(0, Math.min(config.hoursPerDay - 1, Math.floor(safeNumber(value.hour, 8)))),
+    minute: Math.max(0, Math.min(config.minutesPerHour - 1, Math.floor(safeNumber(value.minute, 0)))),
+    dayIndex: Math.max(0, Math.floor(safeNumber(value.dayIndex, 0)))
+  };
+  date.dayIndex = weekdayIndex(config, date);
+  return date;
+}
+/** Migra dates do calendário antigo (meses de 30 dias) preservando ano, relógio e dia do ano. */
+function migrateLegacyDate(raw: any, newConfig: CalendarConfig): CampaignDate {
+  const oldDays = Math.max(1, Math.min(100, Math.floor(safeNumber(raw?.daysPerMonth, 30))));
+  const oldMonths = Math.max(1, Math.floor(safeNumber(raw?.months?.length, 12)));
+  const oldMonth = Math.max(0, Math.min(oldMonths - 1, Math.floor(safeNumber(raw?.month, 0))));
+  const oldDay = Math.max(1, Math.min(oldDays, Math.floor(safeNumber(raw?.day, 1))));
+  const oldDayOfYear = oldMonth * oldDays + (oldDay - 1);
+  const newTotal = daysInYear(newConfig);
+  let remaining = mod(oldDayOfYear, newTotal);
+  let month = 0;
+  while (month < newConfig.months.length - 1 && remaining >= monthDays(newConfig, month)) {
+    remaining -= monthDays(newConfig, month);
+    month++;
+  }
+  const date: CampaignDate = {
+    year: Math.floor(safeNumber(raw?.year, newConfig.startYear)),
+    month,
+    day: Math.max(1, Math.min(monthDays(newConfig, month), remaining + 1)),
+    hour: Math.max(0, Math.min(newConfig.hoursPerDay - 1, Math.floor(safeNumber(raw?.hour, 8)))),
+    minute: Math.max(0, Math.min(newConfig.minutesPerHour - 1, Math.floor(safeNumber(raw?.minute, 0)))),
+    dayIndex: 0
+  };
+  date.dayIndex = weekdayIndex(newConfig, date);
+  return date;
+}
+export function getSeason(config: CalendarConfig, monthIndex: number): CalendarSeason | null {
+  return config.seasons.find(season => monthIndex >= season.startMonth && monthIndex < season.startMonth + season.length) || null;
+}
+export function getPico(config: CalendarConfig, date: Pick<CampaignDate, "month" | "day">): CalendarPico | null {
+  return config.picos.find(pico => pico.month === date.month && date.day >= pico.startDay && date.day <= pico.endDay) || null;
+}
+export function getFestivalsOn(config: CalendarConfig, date: Pick<CampaignDate, "month" | "day">): CalendarFestival[] {
+  return config.festivals.filter(festival => festival.month === date.month && festival.day === date.day);
+}
+export function formatDate(config: CalendarConfig, date: CampaignDate) {
+  const weekday = config.weekdays.length ? config.weekdays[mod(date.dayIndex, config.weekdays.length)] : "";
+  const month = config.months[date.month] || { name: "Mês", days: 28 };
+  const season = getSeason(config, date.month);
+  const pico = getPico(config, date);
+  const festivals = getFestivalsOn(config, date);
+  return {
+    weekday,
+    month: month.name,
+    date: `${date.day} de ${month.name}`,
+    year: date.year,
+    yearLabel: `Ano ${date.year} DA`,
+    time: `${String(date.hour).padStart(2, "0")}:${String(date.minute).padStart(2, "0")}`,
+    season,
+    pico,
+    festivals,
+    full: `${weekday ? weekday + ", " : ""}${date.day} de ${month.name} de ${date.year} DA · ${String(date.hour).padStart(2, "0")}:${String(date.minute).padStart(2, "0")}`
   };
 }
-function formatDate(config: CalendarConfig, date: CampaignDate) {
-  const weekday = config.weekdays.length ? config.weekdays[date.dayIndex % config.weekdays.length] : "";
-  return { weekday, month: config.months[date.month] || "Mês", date: `${date.day} de ${config.months[date.month] || "Mês"}`, year: date.year, time: `${String(date.hour).padStart(2,"0")}:${String(date.minute).padStart(2,"0")}` };
-}
-function advanceDate(config: CalendarConfig, date: CampaignDate, minutes: number): CampaignDate {
+export function advanceDate(config: CalendarConfig, date: CampaignDate, minutes: number): CampaignDate {
   const next = { ...date };
   const perDay = config.hoursPerDay * config.minutesPerHour;
   const total = next.hour * config.minutesPerHour + next.minute + Math.max(0, Math.floor(minutes));
@@ -79,20 +284,37 @@ function advanceDate(config: CalendarConfig, date: CampaignDate, minutes: number
   next.hour = Math.floor(within / config.minutesPerHour);
   next.minute = within % config.minutesPerHour;
   for (let i = 0; i < days; i++) {
-    next.dayIndex++;
     next.day++;
-    if (next.day > config.daysPerMonth) {
+    if (next.day > monthDays(config, next.month)) {
       next.day = 1;
       next.month++;
       if (next.month >= config.months.length) { next.month = 0; next.year++; }
     }
   }
+  next.dayIndex = weekdayIndex(config, next);
   return next;
+}
+function upcomingFestivals(config: CalendarConfig, date: CampaignDate, limit = 4) {
+  const total = daysInYear(config);
+  const now = dayOfYearIndex(config, date);
+  const list = config.festivals.map(festival => {
+    const index = dayOfYearIndex(config, festival);
+    const delta = mod(index - now, total);
+    return { ...festival, delta };
+  }).sort((a, b) => a.delta - b.delta || a.name.localeCompare(b.name, "pt-BR"));
+  const seen = new Set<string>();
+  const unique = list.filter(entry => {
+    const key = entry.name.toLocaleLowerCase("pt-BR");
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return unique.slice(0, limit);
 }
 function paceDistance(pace: TravelPace) { return pace === "slow" ? 16 : pace === "forced" ? 32 : 24; }
 function terrainFactor(terrain: Terrain) { return terrain === "difficult" ? 2 / 3 : terrain === "very-difficult" ? 1 / 2 : 1; }
-function tripDailyDistance(trip: Pick<Trip,"pace"|"terrain">) { return paceDistance(trip.pace) * terrainFactor(trip.terrain); }
-function tripDailyCost(trip: Pick<Trip,"travelers"|"costPerTravelerDay"|"mountCostPerDay"|"otherCostPerDay">) {
+function tripDailyDistance(trip: Pick<Trip, "pace" | "terrain">) { return paceDistance(trip.pace) * terrainFactor(trip.terrain); }
+function tripDailyCost(trip: Pick<Trip, "travelers" | "costPerTravelerDay" | "mountCostPerDay" | "otherCostPerDay">) {
   return Math.max(0, trip.travelers * trip.costPerTravelerDay + trip.mountCostPerDay + trip.otherCostPerDay);
 }
 function tripEta(trip: Trip, config: CalendarConfig, date: CampaignDate) {
@@ -108,24 +330,29 @@ function tripEta(trip: Trip, config: CalendarConfig, date: CampaignDate) {
   return {
     done: false,
     label: trip.status === "paused" ? "Chegada prevista (se retomar)" : "Chegada prevista",
-    date: `${weekday}${f.date} · Ano ${f.year} às ${f.time}`,
-    detail: `${days} dia(s) de viagem · ${remaining.toFixed(1)} km restantes · ${daily.toFixed(1)} km/dia`
+    date: `${weekday}${f.date} · ${f.yearLabel} às ${f.time}`,
+    detail: `${days} dia(s) de viagem · ${remaining.toFixed(1)} km restantes · ${daily.toFixed(1)} km/dia${f.pico ? ` · ${f.pico.name}` : ""}`
   };
 }
 async function readRoom() {
   const metadata = await OBR.room.getMetadata();
   const rawCalendar = metadata[ROOM_CALENDAR_KEY] as any;
+  const legacyConfig = rawCalendar?.config && (!Array.isArray(rawCalendar.config.months) || rawCalendar.config.months.some((month: unknown) => typeof month === "string"));
   const config = normalizeConfig(rawCalendar?.config);
-  const date = normalizeDate(rawCalendar?.date, config);
+  const date = rawCalendar?.date
+    ? (legacyConfig ? migrateLegacyDate({ ...rawCalendar.date, daysPerMonth: rawCalendar.config?.daysPerMonth, months: rawCalendar.config?.months }, config) : normalizeDate(rawCalendar.date, config))
+    : { ...DEFAULT_DATE };
   const rawTravel = metadata[ROOM_TRAVEL_KEY] as any;
   cachedCalendar = { config, date };
   cachedTravel = rawTravel && Array.isArray(rawTravel.trips) ? rawTravel as RoomTravelState : { trips: [] };
   return { config, date, travel: cachedTravel };
 }
 async function saveCalendar(config: CalendarConfig, date: CampaignDate) {
-  cachedCalendar = { config, date };
-  await OBR.room.setMetadata({ [ROOM_CALENDAR_KEY]: { config, date, updatedAt: Date.now() } });
+  const safeDate = normalizeDate(date, config);
+  cachedCalendar = { config, date: safeDate };
+  await OBR.room.setMetadata({ [ROOM_CALENDAR_KEY]: { config, date: safeDate, updatedAt: Date.now() } });
   renderCalendarStrip();
+  return safeDate;
 }
 async function saveTravel(state: RoomTravelState) {
   cachedTravel = state;
@@ -137,23 +364,18 @@ function renderCalendarStrip() {
   const { config, date } = cachedCalendar;
   const formatted = formatDate(config, date);
   const weekday = formatted.weekday ? `${formatted.weekday} · ` : "";
-  strip.innerHTML = `<span class="cic-calendar-mark">☼</span><span class="cic-calendar-date"><strong>${escapeHtml(weekday + formatted.date)}</strong><small>${escapeHtml("Ano " + formatted.year + " · " + formatted.time)}</small></span><span class="cic-calendar-season">${escapeHtml(config.months[date.month])}</span><button type="button" id="cic-calendar-open" class="cic-calendar-open" title="Abrir calendário">▦</button>`;
+  const special = formatted.festivals[0]?.name || formatted.pico?.name || "";
+  const seasonLabel = formatted.season ? `${formatted.season.icon} ${formatted.season.name}` : "";
+  const title = [formatted.full, formatted.pico ? `${formatted.pico.name}: ${formatted.pico.description}` : "", ...formatted.festivals.map(festival => `${festival.name}: ${festival.description}`)].filter(Boolean).join("\n");
+  strip.title = title;
+  strip.innerHTML = `<span class="cic-calendar-mark">☼</span><span class="cic-calendar-date"><strong>${escapeHtml(weekday + formatted.date)}</strong><small>${escapeHtml(formatted.yearLabel + " · " + formatted.time + (special ? " · " + special : ""))}</small></span><span class="cic-calendar-season">${escapeHtml(seasonLabel)}</span><button type="button" id="cic-calendar-open" class="cic-calendar-open" title="Abrir calendário">▦</button>`;
   byId<HTMLButtonElement>("cic-calendar-open")?.addEventListener("click", openCalendarWindow);
 }
 async function openCalendarWindow() {
   const windowId = `${WINDOW_ID}/${crypto.randomUUID()}`;
   const url = new URL("./travel.html?calendar=1", window.location.href);
   url.searchParams.set("windowId", windowId);
-  await OBR.modal.open({ id: windowId, url: url.toString(), width: 900, height: 760 });
-}
-async function openChestWindow(itemId: string, itemName: string, create: boolean) {
-  const windowId = `${CHEST_WINDOW_ID}/${crypto.randomUUID()}`;
-  const url = new URL("./chest.html", window.location.href);
-  url.searchParams.set("itemId", itemId);
-  url.searchParams.set("itemName", itemName);
-  url.searchParams.set("windowId", windowId);
-  if (create) url.searchParams.set("create", "1");
-  await OBR.modal.open({ id: windowId, url: url.toString(), width: 620, height: 720 });
+  await OBR.modal.open({ id: windowId, url: url.toString(), width: 940, height: 860 });
 }
 async function openTripWindow(tokenId: string, tokenName: string) {
   const windowId = `${WINDOW_ID}/${crypto.randomUUID()}`;
@@ -161,7 +383,7 @@ async function openTripWindow(tokenId: string, tokenName: string) {
   url.searchParams.set("tokenId", tokenId);
   url.searchParams.set("tokenName", tokenName);
   url.searchParams.set("windowId", windowId);
-  await OBR.modal.open({ id: windowId, url: url.toString(), width: 960, height: 820 });
+  await OBR.modal.open({ id: windowId, url: url.toString(), width: 960, height: 860 });
 }
 export function initTravelCalendar(options: { registerContextMenus?: boolean } = {}) {
   // Somente a página raiz da extensão pode registrar menus de contexto.
@@ -183,43 +405,12 @@ export function initTravelCalendar(options: { registerContextMenus?: boolean } =
             {
               icon, label: "Planejar viagem com esta montaria",
               filter: { roles: ["GM"], every: [{ key: "layer", value: "MOUNT" }] }
-            },
+            }
           ],
           onClick: async context => {
             const item = context.items[0];
             if (!item) return;
             await openTripWindow(item.id, item.name || "Montaria");
-          }
-        });
-        await OBR.contextMenu.create({
-          id: `${EXT_ID}/chest-context-menu`,
-          icons: [
-            {
-              icon, label: "Criar baú",
-              filter: { roles: ["GM"], every: [
-                { key: "layer", value: "PROP" },
-                { key: ["metadata", CHEST_META_KEY], value: undefined }
-              ] }
-            },
-            {
-              icon, label: "Abrir baú",
-              filter: { every: [
-                { key: "layer", value: "PROP" },
-                { key: ["metadata", CHEST_META_KEY], value: true }
-              ] }
-            }
-          ],
-          onClick: async context => {
-            const item = context.items[0];
-            if (!item || item.layer !== "PROP") return;
-            const isChest = Boolean(item.metadata[CHEST_META_KEY]);
-            if (!isChest && currentRole !== "GM") return;
-            if (!isChest) {
-              await OBR.scene.items.updateItems([item.id], items => {
-                for (const selected of items) selected.metadata[CHEST_META_KEY] = true;
-              });
-            }
-            await openChestWindow(item.id, item.name || "Baú", !isChest);
           }
         });
       }
@@ -231,138 +422,358 @@ export function initTravelCalendar(options: { registerContextMenus?: boolean } =
 }
 
 function setStatus(message: string) { const el = byId("travel-status"); if (el) el.textContent = message; }
-function getDateInputValue(date: CampaignDate) {
-  return { year: String(date.year), month: String(date.month), day: String(date.day), hour: String(date.hour), minute: String(date.minute) };
+function formatDuration(days: number) {
+  if (days <= 0) return "hoje";
+  if (days === 1) return "amanhã";
+  return `em ${days} dias`;
+}
+function renderTodayPanel() {
+  if (!cachedCalendar) return;
+  const { config, date } = cachedCalendar;
+  const f = formatDate(config, date);
+  const current = byId("calendar-today");
+  if (current) {
+    const chips: string[] = [];
+    if (f.season) chips.push(`<span class="cal-chip cal-chip-season">${escapeHtml(f.season.icon + " " + f.season.name)}</span>`);
+    if (f.season) chips.push(`<span class="cal-chip">Mês ${date.month + 1} de ${config.months.length} · Dia ${date.day}/${monthDays(config, date.month)}</span>`);
+    if (f.pico) chips.push(`<span class="cal-chip cal-chip-pico">🔥 ${escapeHtml(f.pico.name)} (dias ${f.pico.startDay}–${f.pico.endDay})</span>`);
+    for (const festival of f.festivals) chips.push(`<span class="cal-chip cal-chip-festival">✦ ${escapeHtml(festival.name)}</span>`);
+    current.innerHTML = `<div class="cal-today-main"><strong>${escapeHtml(`${f.weekday}, ${f.date}`)}</strong><span>${escapeHtml(`${f.yearLabel} · ${f.time}`)}</span></div><div class="cal-today-chips">${chips.join("")}</div>`;
+  }
+  const details = byId("calendar-day-details");
+  if (details) {
+    const notes: string[] = [];
+    if (f.season) notes.push(`<p><strong>${escapeHtml(f.season.icon + " " + f.season.name)}</strong> — ${escapeHtml(f.season.note)}</p>`);
+    if (f.pico) notes.push(`<p class="cal-note-pico"><strong>${escapeHtml(f.pico.name)}</strong> — ${escapeHtml(f.pico.description)}</p>`);
+    for (const festival of f.festivals) notes.push(`<p class="cal-note-festival"><strong>${escapeHtml(festival.name)}</strong> — ${escapeHtml(festival.description)}</p>`);
+    if (!notes.length) notes.push(`<p class="travel-muted">Nenhuma festividade ou Pico sazonal hoje em Filly.</p>`);
+    details.innerHTML = notes.join("");
+  }
+  const upcoming = byId("calendar-upcoming");
+  if (upcoming) {
+    const list = upcomingFestivals(config, date, 5);
+    upcoming.innerHTML = `<h3>Próximas festividades</h3>` + (list.length ? `<ul>${list.map(entry => {
+      const month = config.months[entry.month]?.name || "Mês";
+      return `<li><span class="cal-upcoming-date">${entry.day} de ${escapeHtml(month)}</span><span class="cal-upcoming-name">${escapeHtml(entry.name)}</span><span class="cal-upcoming-when">${escapeHtml(formatDuration(entry.delta))}</span></li>`;
+    }).join("")}</ul>` : `<p class="travel-muted">Nenhuma festividade no calendário atual.</p>`);
+  }
 }
 function renderWindowHeader(config: CalendarConfig, date: CampaignDate) {
-  const f = formatDate(config,date);
+  const f = formatDate(config, date);
   const title = byId("travel-current-date");
-  if (title) title.textContent = `${f.weekday ? f.weekday + " · " : ""}${f.date} · Ano ${f.year} · ${f.time}`;
+  if (title) title.textContent = f.full;
+  renderTodayPanel();
 }
 function renderTripList() {
   const root = byId("travel-trip-list");
   if (!root) return;
-  const trips = [...cachedTravel.trips].sort((a,b)=>b.updatedAt-a.updatedAt);
+  const trips = [...cachedTravel.trips].sort((a, b) => b.updatedAt - a.updatedAt);
   root.innerHTML = trips.length ? trips.map(trip => {
     const pct = trip.totalKm > 0 ? Math.min(100, trip.coveredKm / trip.totalKm * 100) : 0;
     const label = trip.status === "active" ? "Em andamento" : trip.status === "paused" ? "Pausada" : "Concluída";
     const eta = cachedCalendar ? tripEta(trip, cachedCalendar.config, cachedCalendar.date) : null;
     const etaHtml = eta ? `<div class="travel-eta${eta.done ? " is-done" : ""}"><span class="travel-eta-label">${escapeHtml(eta.label)}</span><strong>${escapeHtml(eta.date)}</strong><small>${escapeHtml(eta.detail)}</small></div>` : "";
-    return `<article class="travel-trip"><div class="travel-trip-head"><strong>${escapeHtml(trip.origin)} → ${escapeHtml(trip.destination)}</strong><span class="travel-state">${label}</span></div><small>${escapeHtml(trip.mountName)} · ${trip.coveredKm.toFixed(1)} / ${trip.totalKm.toFixed(1)} km · ${trip.segments.length} trecho(s)</small>${etaHtml}<div class="travel-progress"><i style="width:${pct}%"></i></div><div class="travel-trip-actions"><button data-trip-resume="${trip.id}" class="travel-button">Retomar</button><button data-trip-pause="${trip.id}" class="travel-button">Pausar</button><button data-trip-segment="${trip.id}" class="travel-button primary">Avançar trecho</button></div><details><summary>Histórico de trechos</summary>${trip.segments.map(segment=>`<p>${escapeHtml(segment.date)} · ${segment.distanceKm.toFixed(1)} km · ${segment.hours}h · ${segment.cost.toFixed(2)} PO ${segment.note ? "· "+escapeHtml(segment.note) : ""}</p>`).join("") || "<p>Nenhum trecho registrado.</p>"}</details></article>`;
+    return `<article class="travel-trip"><div class="travel-trip-head"><strong>${escapeHtml(trip.origin)} → ${escapeHtml(trip.destination)}</strong><span class="travel-state">${label}</span></div><small>${escapeHtml(trip.mountName)} · ${trip.coveredKm.toFixed(1)} / ${trip.totalKm.toFixed(1)} km · ${trip.segments.length} trecho(s)</small>${etaHtml}<div class="travel-progress"><i style="width:${pct}%"></i></div><div class="travel-trip-actions"><button data-trip-resume="${trip.id}" class="travel-button">Retomar</button><button data-trip-pause="${trip.id}" class="travel-button">Pausar</button><button data-trip-segment="${trip.id}" class="travel-button primary">Avançar trecho</button></div><details><summary>Histórico de trechos</summary>${trip.segments.map(segment => `<p>${escapeHtml(segment.date)} · ${segment.distanceKm.toFixed(1)} km · ${segment.hours}h · ${segment.cost.toFixed(2)} PO ${segment.note ? "· " + escapeHtml(segment.note) : ""}</p>`).join("") || "<p>Nenhum trecho registrado.</p>"}</details></article>`;
   }).join("") : '<p class="travel-muted">Nenhuma viagem registrada nesta sala.</p>';
-  root.querySelectorAll<HTMLButtonElement>("[data-trip-resume]").forEach(button=>button.addEventListener("click",()=>void changeTripStatus(button.dataset.tripResume!,"active")));
-  root.querySelectorAll<HTMLButtonElement>("[data-trip-pause]").forEach(button=>button.addEventListener("click",()=>void changeTripStatus(button.dataset.tripPause!,"paused")));
-  root.querySelectorAll<HTMLButtonElement>("[data-trip-segment]").forEach(button=>button.addEventListener("click",()=>void advanceTripSegment(button.dataset.tripSegment!)));
+  root.querySelectorAll<HTMLButtonElement>("[data-trip-resume]").forEach(button => button.addEventListener("click", () => void changeTripStatus(button.dataset.tripResume!, "active")));
+  root.querySelectorAll<HTMLButtonElement>("[data-trip-pause]").forEach(button => button.addEventListener("click", () => void changeTripStatus(button.dataset.tripPause!, "paused")));
+  root.querySelectorAll<HTMLButtonElement>("[data-trip-segment]").forEach(button => button.addEventListener("click", () => void advanceTripSegment(button.dataset.tripSegment!)));
 }
 async function changeTripStatus(id: string, status: Trip["status"]) {
   if (currentRole !== "GM") return;
-  const trip = cachedTravel.trips.find(x=>x.id===id); if (!trip || trip.status==="completed") return;
-  trip.status=status; trip.updatedAt=Date.now(); await saveTravel(cachedTravel); renderTripList();
+  const trip = cachedTravel.trips.find(x => x.id === id); if (!trip || trip.status === "completed") return;
+  trip.status = status; trip.updatedAt = Date.now(); await saveTravel(cachedTravel); renderTripList();
 }
 async function advanceTripSegment(id: string) {
   if (currentRole !== "GM" || !cachedCalendar) return;
-  const trip = cachedTravel.trips.find(x=>x.id===id);
-  if (!trip || trip.status!=="active") { setStatus("A viagem precisa estar ativa para avançar."); return; }
-  const remaining = Math.max(0,trip.totalKm-trip.coveredKm);
-  if (remaining<=0) { trip.status="completed"; await saveTravel(cachedTravel); renderTripList(); return; }
+  const trip = cachedTravel.trips.find(x => x.id === id);
+  if (!trip || trip.status !== "active") { setStatus("A viagem precisa estar ativa para avançar."); return; }
+  const remaining = Math.max(0, trip.totalKm - trip.coveredKm);
+  if (remaining <= 0) { trip.status = "completed"; await saveTravel(cachedTravel); renderTripList(); return; }
   const daily = tripDailyDistance(trip);
-  const distance = Math.min(remaining,daily);
+  const distance = Math.min(remaining, daily);
   const cost = tripDailyCost(trip);
-  const start = formatDate(cachedCalendar.config,cachedCalendar.date);
-  const note = window.prompt("Observação deste trecho (opcional):","") || "";
-  const segment: TripSegment = { id: crypto.randomUUID(), date: `${start.date}, Ano ${start.year} · ${start.time}`, hours: trip.hoursPerSegment, distanceKm: distance, cost, note };
+  const start = formatDate(cachedCalendar.config, cachedCalendar.date);
+  const note = window.prompt("Observação deste trecho (opcional):", "") || "";
+  const segment: TripSegment = { id: crypto.randomUUID(), date: `${start.date}, ${start.yearLabel} · ${start.time}`, hours: trip.hoursPerSegment, distanceKm: distance, cost, note };
   trip.segments.push(segment); trip.coveredKm += distance;
-  if (trip.coveredKm >= trip.totalKm) trip.status="completed";
-  trip.updatedAt=Date.now();
+  if (trip.coveredKm >= trip.totalKm) trip.status = "completed";
+  trip.updatedAt = Date.now();
   await saveTravel(cachedTravel);
   const minutes = cachedCalendar.config.hoursPerDay * cachedCalendar.config.minutesPerHour;
-  const nextDate = advanceDate(cachedCalendar.config,cachedCalendar.date,minutes);
-  await saveCalendar(cachedCalendar.config,nextDate);
-  renderWindowHeader(cachedCalendar.config,nextDate); renderTripList();
+  const nextDate = advanceDate(cachedCalendar.config, cachedCalendar.date, minutes);
+  await saveCalendar(cachedCalendar.config, nextDate);
+  renderWindowHeader(cachedCalendar.config, nextDate); renderTripList();
   setStatus(`Trecho registrado: ${distance.toFixed(1)} km. Custo estimado: ${cost.toFixed(2)} PO. Calendário avançado um dia completo (incluindo descanso).`);
 }
+function populateMonthSelect(select: HTMLSelectElement | null, config: CalendarConfig, selectedMonth: number) {
+  if (!select) return;
+  select.innerHTML = config.months.map((month, index) => `<option value="${index}">${escapeHtml(`${index + 1}. ${month.name} (${month.days} dias)`)}</option>`).join("");
+  select.value = String(Math.max(0, Math.min(config.months.length - 1, selectedMonth)));
+}
+function populateDaySelect(select: HTMLSelectElement | null, config: CalendarConfig, monthIndex: number, selectedDay: number) {
+  if (!select) return;
+  const days = monthDays(config, monthIndex);
+  select.innerHTML = Array.from({ length: days }, (_, index) => `<option value="${index + 1}">${index + 1}</option>`).join("");
+  select.value = String(Math.max(1, Math.min(days, selectedDay)));
+}
+function renderMonthsEditor(config: CalendarConfig) {
+  const root = byId("cal-months-editor");
+  if (!root) return;
+  root.innerHTML = config.months.map((month, index) => {
+    const season = getSeason(config, index);
+    return `<div class="cal-month-row" data-month-index="${index}">
+      <span class="cal-month-number">${index + 1}</span>
+      <input data-month-name="${index}" maxlength="40" value="${escapeHtml(month.name)}" aria-label="Nome do mês ${index + 1}">
+      <input data-month-days="${index}" type="number" min="1" max="100" value="${month.days}" aria-label="Dias do mês ${index + 1}">
+      <span class="cal-month-season">${escapeHtml(season ? season.icon + " " + season.name : "—")}</span>
+    </div>`;
+  }).join("");
+  root.querySelectorAll<HTMLInputElement>("[data-month-days]").forEach(input => input.addEventListener("change", () => {
+    const value = Math.max(1, Math.min(100, Math.floor(Number(input.value) || 28)));
+    input.value = String(value);
+    syncEditorDateSelectsFromInputs();
+  }));
+}
+function readMonthsFromEditor(baseConfig: CalendarConfig): CalendarMonth[] {
+  const rows = Array.from(document.querySelectorAll<HTMLElement>("#cal-months-editor [data-month-index]"));
+  if (!rows.length) return baseConfig.months.map(month => ({ ...month }));
+  return rows.map((row, index) => {
+    const nameInput = row.querySelector<HTMLInputElement>("[data-month-name]");
+    const daysInput = row.querySelector<HTMLInputElement>("[data-month-days]");
+    const fallback = baseConfig.months[index] || { name: `Mês ${index + 1}`, days: 28 };
+    return {
+      name: (nameInput?.value || fallback.name).trim().slice(0, 40) || fallback.name,
+      days: Math.max(1, Math.min(100, Math.floor(Number(daysInput?.value) || fallback.days || 28)))
+    };
+  });
+}
+function readEditorConfig(): CalendarConfig {
+  const base = cachedCalendar?.config || DEFAULT_CONFIG;
+  const months = readMonthsFromEditor(base);
+  const weekdays = (byId<HTMLInputElement>("cal-weekdays")?.value || "").split(",").map(value => value.trim()).filter(Boolean);
+  const startYear = Math.floor(safeNumber(byId<HTMLInputElement>("cal-start-year")?.value, base.startYear));
+  const picos = base.picos.map(pico => {
+    const month = Math.min(pico.month, months.length - 1);
+    const maxDay = months[month]?.days || 28;
+    return { ...pico, month, startDay: Math.min(pico.startDay, maxDay), endDay: Math.min(pico.endDay, maxDay) };
+  });
+  const festivals = base.festivals.flatMap(festival => {
+    const month = Math.min(festival.month, months.length - 1);
+    if (month < 0) return [];
+    const maxDay = months[month]?.days || 28;
+    return [{ ...festival, month, day: Math.max(1, Math.min(festival.day, maxDay)) }];
+  });
+  return normalizeConfig({
+    version: 2,
+    months,
+    weekdays,
+    hoursPerDay: byId<HTMLInputElement>("cal-hours")?.value,
+    minutesPerHour: byId<HTMLInputElement>("cal-minutes")?.value,
+    startYear,
+    seasons: base.seasons,
+    picos,
+    festivals
+  });
+}
+function syncEditorDateSelectsFromInputs(full = false) {
+  const config = readEditorConfig();
+  const monthSelect = byId<HTMLSelectElement>("cal-month");
+  const daySelect = byId<HTMLSelectElement>("cal-day");
+  const currentMonth = Math.max(0, Math.min(config.months.length - 1, Math.floor(Number(monthSelect?.value) || 0)));
+  populateMonthSelect(monthSelect, config, full ? (monthSelect ? Math.floor(Number(monthSelect.value) || 0) : 0) : currentMonth);
+  const currentDay = Math.max(1, Math.floor(Number(daySelect?.value) || 1));
+  populateDaySelect(daySelect, config, currentMonth, currentDay);
+  const weekdaySelect = byId<HTMLSelectElement>("cal-weekday-preview");
+  if (weekdaySelect) {
+    const preview = weekdayIndex(config, {
+      year: Math.floor(safeNumber(byId<HTMLInputElement>("cal-year")?.value, config.startYear)),
+      month: currentMonth,
+      day: Math.max(1, Math.floor(Number(daySelect?.value) || 1))
+    });
+    weekdaySelect.innerHTML = config.weekdays.map((day, index) => `<option value="${index}">${escapeHtml(day)}</option>`).join("");
+    weekdaySelect.value = String(preview);
+  }
+  const totalDays = byId("cal-year-total");
+  if (totalDays) totalDays.textContent = `${daysInYear(config)} dias · ${config.months.length} meses · semana de ${config.weekdays.length || 0} dias`;
+}
 function showCalendarEditor() {
-  const config = cachedCalendar!.config, date = cachedCalendar!.date;
+  if (!cachedCalendar) return;
+  const config = cachedCalendar.config, date = cachedCalendar.date;
   const area = byId("calendar-editor"); if (!area) return;
-  area.hidden=false;
-  (byId<HTMLInputElement>("cal-month-names")!).value=config.months.join(", ");
-  (byId<HTMLInputElement>("cal-days")!).value=String(config.daysPerMonth);
-  (byId<HTMLInputElement>("cal-weekdays")!).value=config.weekdays.join(", ");
-  (byId<HTMLInputElement>("cal-hours")!).value=String(config.hoursPerDay);
-  (byId<HTMLInputElement>("cal-minutes")!).value=String(config.minutesPerHour);
-  (byId<HTMLInputElement>("cal-year")!).value=String(date.year);
-  (byId<HTMLInputElement>("cal-month")!).value=String(date.month);
-  (byId<HTMLInputElement>("cal-day")!).value=String(date.day);
-  (byId<HTMLInputElement>("cal-hour")!).value=String(date.hour);
-  (byId<HTMLInputElement>("cal-minute")!).value=String(date.minute);
+  area.hidden = false;
+  const monthSelect = byId<HTMLSelectElement>("cal-month");
+  const daySelect = byId<HTMLSelectElement>("cal-day");
+  populateMonthSelect(monthSelect, config, date.month);
+  populateDaySelect(daySelect, config, date.month, date.day);
+  const yearInput = byId<HTMLInputElement>("cal-year"); if (yearInput) yearInput.value = String(date.year);
+  const hourInput = byId<HTMLInputElement>("cal-hour"); if (hourInput) hourInput.value = String(date.hour);
+  const minuteInput = byId<HTMLInputElement>("cal-minute"); if (minuteInput) minuteInput.value = String(date.minute);
+  const weekdaysInput = byId<HTMLInputElement>("cal-weekdays"); if (weekdaysInput) weekdaysInput.value = config.weekdays.join(", ");
+  const hoursInput = byId<HTMLInputElement>("cal-hours"); if (hoursInput) hoursInput.value = String(config.hoursPerDay);
+  const minutesInput = byId<HTMLInputElement>("cal-minutes"); if (minutesInput) minutesInput.value = String(config.minutesPerHour);
+  const startYearInput = byId<HTMLInputElement>("cal-start-year"); if (startYearInput) startYearInput.value = String(config.startYear);
+  renderMonthsEditor(config);
+  syncEditorDateSelectsFromInputs();
+}
+function fillEditorDefaults(config: CalendarConfig) {
+  const monthSelect = byId<HTMLSelectElement>("cal-month");
+  const daySelect = byId<HTMLSelectElement>("cal-day");
+  const yearInput = byId<HTMLInputElement>("cal-year");
+  const hourInput = byId<HTMLInputElement>("cal-hour");
+  const minuteInput = byId<HTMLInputElement>("cal-minute");
+  const weekdaysInput = byId<HTMLInputElement>("cal-weekdays");
+  const hoursInput = byId<HTMLInputElement>("cal-hours");
+  const minutesInput = byId<HTMLInputElement>("cal-minutes");
+  const startYearInput = byId<HTMLInputElement>("cal-start-year");
+  populateMonthSelect(monthSelect, config, 0);
+  populateDaySelect(daySelect, config, 0, 1);
+  if (yearInput) yearInput.value = String(config.startYear);
+  if (hourInput) hourInput.value = "8";
+  if (minuteInput) minuteInput.value = "0";
+  if (weekdaysInput) weekdaysInput.value = config.weekdays.join(", ");
+  if (hoursInput) hoursInput.value = String(config.hoursPerDay);
+  if (minutesInput) minutesInput.value = String(config.minutesPerHour);
+  if (startYearInput) startYearInput.value = String(config.startYear);
+  renderMonthsEditor(config);
+  syncEditorDateSelectsFromInputs();
 }
 function bindWindowEvents(tokenId: string | null, tokenName: string) {
   const windowId = new URLSearchParams(window.location.search).get("windowId") || WINDOW_ID;
-  byId<HTMLButtonElement>("travel-close")?.addEventListener("click",()=>void OBR.modal.close(windowId));
-  byId<HTMLButtonElement>("calendar-edit-open")?.addEventListener("click",()=>{ if(currentRole==="GM")showCalendarEditor(); });
-  byId<HTMLButtonElement>("calendar-save")?.addEventListener("click",async()=>{
-    if(currentRole!=="GM"||!cachedCalendar)return;
-    const months=(byId<HTMLInputElement>("cal-month-names")?.value||"").split(",").map(x=>x.trim()).filter(Boolean);
-    const weekdays=(byId<HTMLInputElement>("cal-weekdays")?.value||"").split(",").map(x=>x.trim()).filter(Boolean);
-    if(!months.length||!weekdays.length){setStatus("Informe ao menos um mês e um dia da semana.");return;}
-    const config=normalizeConfig({months,weekdays,daysPerMonth:byId<HTMLInputElement>("cal-days")?.value,hoursPerDay:byId<HTMLInputElement>("cal-hours")?.value,minutesPerHour:byId<HTMLInputElement>("cal-minutes")?.value,startYear:byId<HTMLInputElement>("cal-year")?.value});
-    const date=normalizeDate({year:byId<HTMLInputElement>("cal-year")?.value,month:byId<HTMLInputElement>("cal-month")?.value,day:byId<HTMLInputElement>("cal-day")?.value,hour:byId<HTMLInputElement>("cal-hour")?.value,minute:byId<HTMLInputElement>("cal-minute")?.value,dayIndex:cachedCalendar.date.dayIndex},config);
+  byId<HTMLButtonElement>("travel-close")?.addEventListener("click", () => void OBR.modal.close(windowId));
+  byId<HTMLButtonElement>("calendar-edit-open")?.addEventListener("click", () => {
+    if (currentRole !== "GM" || !cachedCalendar) return;
+    const area = byId("calendar-editor");
+    if (area && !area.hidden) {
+      area.hidden = true;
+      setStatus("Editor de calendário fechado.");
+      return;
+    }
+    showCalendarEditor();
+    byId("calendar-editor")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+  byId<HTMLSelectElement>("cal-month")?.addEventListener("change", () => syncEditorDateSelectsFromInputs());
+  byId<HTMLInputElement>("cal-year")?.addEventListener("input", () => syncEditorDateSelectsFromInputs());
+  byId<HTMLSelectElement>("cal-day")?.addEventListener("change", () => syncEditorDateSelectsFromInputs());
+  ["cal-weekdays", "cal-start-year", "cal-hours", "cal-minutes"].forEach(id => byId<HTMLInputElement>(id)?.addEventListener("input", () => syncEditorDateSelectsFromInputs()));
+  byId<HTMLButtonElement>("calendar-restore-onairad")?.addEventListener("click", () => {
+    if (currentRole !== "GM") return;
+    fillEditorDefaults(DEFAULT_CONFIG);
+    setStatus("Padrão Onairad restaurado no editor. Clique em “Salvar calendário da sala” para aplicar.");
+  });
+  byId<HTMLButtonElement>("calendar-save")?.addEventListener("click", async () => {
+    if (currentRole !== "GM" || !cachedCalendar) return;
+    const config = readEditorConfig();
+    if (!config.months.length || !config.weekdays.length) { setStatus("Informe ao menos um mês e um dia da semana."); return; }
+    if (config.months.some(month => !month.name.trim())) { setStatus("Todos os meses precisam de um nome."); return; }
+    const date = normalizeDate({
+      year: byId<HTMLInputElement>("cal-year")?.value,
+      month: byId<HTMLSelectElement>("cal-month")?.value,
+      day: byId<HTMLSelectElement>("cal-day")?.value,
+      hour: byId<HTMLInputElement>("cal-hour")?.value,
+      minute: byId<HTMLInputElement>("cal-minute")?.value
+    }, config);
     try {
-      await saveCalendar(config,date);
+      const savedDate = await saveCalendar(config, date);
       const verify = await OBR.room.getMetadata();
       const saved = verify[ROOM_CALENDAR_KEY] as any;
-      if (!saved?.config || !saved?.date || saved.config.months?.join("|") !== config.months.join("|") || saved.date.year !== date.year || saved.date.month !== date.month || saved.date.day !== date.day) throw new Error("A sala não confirmou os dados gravados.");
-      cachedCalendar = { config: normalizeConfig(saved.config), date: normalizeDate(saved.date, config) };
-      renderWindowHeader(cachedCalendar.config,cachedCalendar.date); setStatus("Calendário salvo e confirmado na sala.");
-    } catch (error) { console.error("[Cicatrizes] Falha ao salvar calendário:",error); setStatus("ERRO: não foi possível salvar o calendário na sala. Verifique se você é Mestre e tente novamente."); }
+      if (!saved?.config || !saved?.date || saved.config.months?.length !== config.months.length || saved.config.months?.some((month: CalendarMonth, index: number) => month.name !== config.months[index].name || month.days !== config.months[index].days) || saved.date.year !== savedDate.year || saved.date.month !== savedDate.month || saved.date.day !== savedDate.day) throw new Error("A sala não confirmou os dados gravados.");
+      cachedCalendar = { config: normalizeConfig(saved.config), date: normalizeDate(saved.date, normalizeConfig(saved.config)) };
+      renderWindowHeader(cachedCalendar.config, cachedCalendar.date);
+      renderTripList();
+      showCalendarEditor();
+      setStatus("Calendário Onairad salvo e confirmado na sala.");
+    } catch (error) { console.error("[Cicatrizes] Falha ao salvar calendário:", error); setStatus("ERRO: não foi possível salvar o calendário na sala. Verifique se você é Mestre e tente novamente."); }
   });
-  byId<HTMLButtonElement>("calendar-advance")?.addEventListener("click",async()=>{
-    if(currentRole!=="GM"||!cachedCalendar)return;
-    const hours=Math.max(0,Math.floor(safeNumber(byId<HTMLInputElement>("calendar-advance-hours")?.value,8)));
-    const next=advanceDate(cachedCalendar.config,cachedCalendar.date,hours*cachedCalendar.config.minutesPerHour);
-    try { await saveCalendar(cachedCalendar.config,next); const verify=await OBR.room.getMetadata(); const saved=(verify[ROOM_CALENDAR_KEY] as any)?.date; if(!saved || saved.year!==next.year || saved.month!==next.month || saved.day!==next.day || saved.hour!==next.hour || saved.minute!==next.minute) throw new Error("Gravação não confirmada."); cachedCalendar.date=next; renderWindowHeader(cachedCalendar.config,next); setStatus(`Tempo avançado em ${hours} hora(s) e confirmado na sala.`); } catch(error) { console.error("[Cicatrizes] Falha ao avançar calendário:",error); setStatus("ERRO: não foi possível salvar o avanço do relógio."); }
+  byId<HTMLButtonElement>("calendar-set-today")?.addEventListener("click", () => {
+    if (currentRole !== "GM" || !cachedCalendar) return;
+    const editor = byId("calendar-editor");
+    if (editor) editor.hidden = true;
+    showCalendarEditor();
+    byId<HTMLButtonElement>("calendar-save")?.focus();
+    setStatus("Editor posicionado na data atual. Ajuste os campos e clique em Salvar.");
   });
-  byId<HTMLButtonElement>("travel-create")?.addEventListener("click",async()=>{
-    if(currentRole!=="GM"||!tokenId)return;
-    const totalKm=Math.max(0,safeNumber(byId<HTMLInputElement>("trip-distance")?.value));
-    const origin=(byId<HTMLInputElement>("trip-origin")?.value||"").trim();
-    const destination=(byId<HTMLInputElement>("trip-destination")?.value||"").trim();
-    if(!totalKm||!origin||!destination){setStatus("Preencha origem, destino e distância válida.");return;}
-    const pace=(byId<HTMLSelectElement>("trip-pace")?.value||"normal") as TravelPace;
-    const terrain=(byId<HTMLSelectElement>("trip-terrain")?.value||"normal") as Terrain;
-    const trip:Trip={id:crypto.randomUUID(),tokenId,mountName:tokenName,origin,destination,totalKm,coveredKm:0,pace,terrain,hoursPerSegment:Math.max(1,Math.min(24,safeNumber(byId<HTMLInputElement>("trip-hours")?.value,8))),travelers:Math.max(1,Math.floor(safeNumber(byId<HTMLInputElement>("trip-travelers")?.value,1))),costPerTravelerDay:Math.max(0,safeNumber(byId<HTMLInputElement>("trip-person-cost")?.value)),mountCostPerDay:Math.max(0,safeNumber(byId<HTMLInputElement>("trip-mount-cost")?.value)),otherCostPerDay:Math.max(0,safeNumber(byId<HTMLInputElement>("trip-other-cost")?.value)),segments:[],status:"active",createdAt:Date.now(),updatedAt:Date.now()};
-    cachedTravel.trips.push(trip);await saveTravel(cachedTravel);renderTripList();setStatus(`Viagem criada. Deslocamento estimado: ${tripDailyDistance(trip).toFixed(1)} km por trecho diário; custo: ${tripDailyCost(trip).toFixed(2)} PO por dia.`);
+  byId<HTMLButtonElement>("calendar-advance")?.addEventListener("click", async () => {
+    if (currentRole !== "GM" || !cachedCalendar) return;
+    const hours = Math.max(0, Math.floor(safeNumber(byId<HTMLInputElement>("calendar-advance-hours")?.value, 8)));
+    const next = advanceDate(cachedCalendar.config, cachedCalendar.date, hours * cachedCalendar.config.minutesPerHour);
+    try {
+      await saveCalendar(cachedCalendar.config, next);
+      const verify = await OBR.room.getMetadata();
+      const saved = (verify[ROOM_CALENDAR_KEY] as any)?.date;
+      if (!saved || saved.year !== next.year || saved.month !== next.month || saved.day !== next.day || saved.hour !== next.hour || saved.minute !== next.minute) throw new Error("Gravação não confirmada.");
+      cachedCalendar.date = normalizeDate(next, cachedCalendar.config);
+      renderWindowHeader(cachedCalendar.config, cachedCalendar.date);
+      renderTripList();
+      const editor = byId("calendar-editor");
+      if (editor && !editor.hidden) showCalendarEditor();
+      setStatus(`Tempo avançado em ${hours} hora(s) e confirmado na sala.`);
+    } catch (error) { console.error("[Cicatrizes] Falha ao avançar calendário:", error); setStatus("ERRO: não foi possível salvar o avanço do relógio."); }
+  });
+  byId<HTMLButtonElement>("travel-create")?.addEventListener("click", async () => {
+    if (currentRole !== "GM" || !tokenId) return;
+    const totalKm = Math.max(0, safeNumber(byId<HTMLInputElement>("trip-distance")?.value));
+    const origin = (byId<HTMLInputElement>("trip-origin")?.value || "").trim();
+    const destination = (byId<HTMLInputElement>("trip-destination")?.value || "").trim();
+    if (!totalKm || !origin || !destination) { setStatus("Preencha origem, destino e distância válida."); return; }
+    const pace = (byId<HTMLSelectElement>("trip-pace")?.value || "normal") as TravelPace;
+    const terrain = (byId<HTMLSelectElement>("trip-terrain")?.value || "normal") as Terrain;
+    const trip: Trip = { id: crypto.randomUUID(), tokenId, mountName: tokenName, origin, destination, totalKm, coveredKm: 0, pace, terrain, hoursPerSegment: Math.max(1, Math.min(24, safeNumber(byId<HTMLInputElement>("trip-hours")?.value, 8))), travelers: Math.max(1, Math.floor(safeNumber(byId<HTMLInputElement>("trip-travelers")?.value, 1))), costPerTravelerDay: Math.max(0, safeNumber(byId<HTMLInputElement>("trip-person-cost")?.value)), mountCostPerDay: Math.max(0, safeNumber(byId<HTMLInputElement>("trip-mount-cost")?.value)), otherCostPerDay: Math.max(0, safeNumber(byId<HTMLInputElement>("trip-other-cost")?.value)), segments: [], status: "active", createdAt: Date.now(), updatedAt: Date.now() };
+    cachedTravel.trips.push(trip); await saveTravel(cachedTravel); renderTripList(); setStatus(`Viagem criada. Deslocamento estimado: ${tripDailyDistance(trip).toFixed(1)} km por trecho diário; custo: ${tripDailyCost(trip).toFixed(2)} PO por dia.`);
   });
   const create = byId("travel-create");
-  if (create) create.hidden=!tokenId||currentRole!=="GM";
-  if (currentRole!=="GM") {
-    byId("calendar-edit-open")?.setAttribute("hidden","");
-    byId("calendar-editor")?.setAttribute("hidden","");
-    byId("calendar-advance")?.setAttribute("hidden","");
-    byId("travel-create")?.setAttribute("hidden","");
+  if (create) create.hidden = !tokenId || currentRole !== "GM";
+  if (currentRole !== "GM") {
+    byId("calendar-edit-open")?.setAttribute("hidden", "");
+    byId("calendar-editor")?.setAttribute("hidden", "");
+    byId("calendar-advance")?.setAttribute("hidden", "");
+    byId("calendar-advance-hours")?.closest("label")?.setAttribute("hidden", "");
+    byId("travel-create")?.setAttribute("hidden", "");
+    byId("calendar-gm-stamp")?.setAttribute("hidden", "");
   }
 }
 export function initTravelWindow() {
   if (!OBR.isAvailable || calendarWindowBound) return;
-  calendarWindowBound=true;
-  OBR.onReady(async()=>{
+  calendarWindowBound = true;
+  OBR.onReady(async () => {
     try {
-      currentRole=await OBR.player.getRole();
-      const params=new URLSearchParams(window.location.search);
-      const tokenId=params.get("tokenId");
-      const tokenName=params.get("tokenName")||"Montaria";
-      const state=await readRoom();
-      renderWindowHeader(state.config,state.date);
-      bindWindowEvents(tokenId,tokenName);
-      if(tokenId){
-        const create=byId("travel-create");
-        if(create)create.hidden=currentRole!=="GM";
-        const title=byId("travel-token-title");if(title)title.textContent=tokenName;
+      currentRole = await OBR.player.getRole();
+      const params = new URLSearchParams(window.location.search);
+      const tokenId = params.get("tokenId");
+      const tokenName = params.get("tokenName") || "Montaria";
+      const state = await readRoom();
+      renderWindowHeader(state.config, state.date);
+      bindWindowEvents(tokenId, tokenName);
+      if (tokenId) {
+        const create = byId("travel-create");
+        if (create) create.hidden = currentRole !== "GM";
+        const title = byId("travel-token-title"); if (title) title.textContent = tokenName;
       }
-      if(currentRole!=="GM")byId("travel-gm-only")?.setAttribute("hidden","");
+      if (currentRole !== "GM") byId("travel-gm-only")?.setAttribute("hidden", "");
       renderTripList();
-      OBR.room.onMetadataChange(()=>{void readRoom().then(next=>{renderWindowHeader(next.config,next.date);renderTripList();}).catch(()=>{});});
-      if(!params.has("calendar"))byId("travel-planner")?.removeAttribute("hidden");
-    }catch(error){setStatus("Não foi possível carregar os dados compartilhados da sala.");console.error(error);}
+      OBR.room.onMetadataChange(() => {
+        void readRoom().then(next => {
+          renderWindowHeader(next.config, next.date);
+          renderTripList();
+        }).catch(() => {});
+      });
+      if (!params.has("calendar")) byId("travel-planner")?.removeAttribute("hidden");
+    } catch (error) { setStatus("Não foi possível carregar os dados compartilhados da sala."); console.error(error); }
   });
+}
+
+/** Integração com a régua do mapa: lê o calendário compartilhado sem alterar o cache local. */
+export async function loadCalendarForRuler(): Promise<{ config: CalendarConfig; date: CampaignDate }> {
+  if (!OBR.isAvailable) return { config: normalizeConfig(DEFAULT_CONFIG), date: normalizeDate(DEFAULT_DATE, DEFAULT_CONFIG) };
+  const metadata = await OBR.room.getMetadata();
+  const rawCalendar = metadata[ROOM_CALENDAR_KEY] as any;
+  const legacyConfig = rawCalendar?.config && (!Array.isArray(rawCalendar.config.months) || rawCalendar.config.months.some((month: unknown) => typeof month === "string"));
+  const config = normalizeConfig(rawCalendar?.config);
+  const date = rawCalendar?.date
+    ? (legacyConfig ? migrateLegacyDate({ ...rawCalendar.date, daysPerMonth: rawCalendar.config?.daysPerMonth, months: rawCalendar.config?.months }, config) : normalizeDate(rawCalendar.date, config))
+    : { ...DEFAULT_DATE };
+  return { config, date };
+}
+export function shiftCalendarDate(config: CalendarConfig, date: CampaignDate, minutes: number): CampaignDate {
+  return advanceDate(config, date, minutes);
 }

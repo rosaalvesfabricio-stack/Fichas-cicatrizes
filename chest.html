@@ -4,37 +4,60 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Cicatrizes — Baú</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <meta name="theme-color" content="#120d0a">
-  <link rel="stylesheet" href="./chest.css?v=0.17.0">
+  <link rel="stylesheet" href="./chest.css?v=0.18.0">
 </head>
 <body>
   <main class="chest-shell">
     <header class="chest-header">
       <div><p class="eyebrow">CICATRIZES · TESOURO NO TOKEN</p><h1 id="chest-title">BAÚ</h1><p id="chest-subtitle">Conteúdo armazenado neste token</p></div>
-      <button id="chest-close" class="close" type="button" aria-label="Fechar">×</button>
+      <div class="chest-header-side"><span id="chest-lock-badge" class="stamp chest-lock-badge" hidden>🔒 Trancado</span><button id="chest-close" class="close" type="button" aria-label="Fechar">×</button></div>
     </header>
     <section id="chest-editor" class="panel" hidden>
       <h2>Configurar conteúdo</h2>
       <label>Nome do baú<input id="chest-name" maxlength="80" placeholder="Ex.: Baú dos mercadores"></label>
       <label>Descrição<textarea id="chest-description" rows="2" placeholder="Detalhes, fechadura, origem…"></textarea></label>
+      <label class="chest-lock-toggle"><input id="chest-locked" type="checkbox"><span>Baú trancado — impede os jogadores de coletar itens e moedas</span></label>
+      <fieldset class="coin-fieldset">
+        <legend>DINHEIRO GUARDADO NO BAÚ</legend>
+        <div class="coin-grid">
+          <label>PL ◆<input id="chest-coin-pl" type="number" min="0" step="1" value="0"></label>
+          <label>PO ●<input id="chest-coin-po" type="number" min="0" step="1" value="0"></label>
+          <label>PP ◐<input id="chest-coin-pp" type="number" min="0" step="1" value="0"></label>
+          <label>PC ○<input id="chest-coin-pc" type="number" min="0" step="1" value="0"></label>
+        </div>
+      </fieldset>
       <div class="add-grid">
-        <label>CATÁLOGO DO INVENTÁRIO<select id="item-catalog"><option value="">Item personalizado…</option></select></label><label>Item personalizado<input id="item-name" maxlength="100" placeholder="Use se não estiver no catálogo"></label>
+        <label>CATÁLOGO DO INVENTÁRIO<select id="item-catalog"><option value="">Item personalizado…</option></select></label>
+        <label>Item personalizado<input id="item-name" maxlength="100" placeholder="Use se não estiver no catálogo"></label>
         <label>Quantidade<input id="item-qty" type="number" min="1" max="999" value="1"></label>
         <label>Observação<input id="item-notes" maxlength="240" placeholder="Descrição breve (opcional)"></label>
         <button id="item-add" class="primary" type="button">Adicionar item</button>
+      </div>
+      <div class="import-grid">
+        <div class="import-row">
+          <label>IMPORTAR ITENS DO INVENTÁRIO DE UM PERSONAGEM<select id="import-token"><option value="">Selecione um personagem…</option></select></label>
+          <button id="import-character" type="button">Importar inventário</button>
+        </div>
+        <label>IMPORTAR LISTA EM LOTE (um por linha: <code>Nome; quantidade; observação</code> — ou JSON)
+          <textarea id="import-list" rows="3" placeholder="Ex.: Poção de Coagulante; 2; frasco lacrado&#10;Chave de ferro; 1"></textarea>
+        </label>
+        <button id="import-list-btn" type="button">Importar lista</button>
       </div>
       <div id="chest-edit-list" class="item-list"></div>
       <button id="chest-save" class="primary" type="button">Salvar baú</button>
     </section>
     <section class="panel">
-      <div class="panel-heading"><div><h2>Conteúdo disponível</h2><p>Os itens retirados deixam de estar disponíveis para os demais jogadores.</p></div><div class="chest-tools"><label class="chest-sort-label">ORDENAR<select id="chest-sort" aria-label="Ordenar itens do baú"><option value="default">Padrão</option><option value="name">A–Z</option><option value="qty">Maior quantidade</option></select></label><span id="chest-count" class="stamp chest-count" aria-live="polite">0 itens</span></div></div>
+      <div class="panel-heading"><div><h2>Conteúdo disponível</h2><p>Os itens e moedas retirados deixam de estar disponíveis para os demais jogadores.</p></div><div class="chest-tools"><label class="chest-sort-label">ORDENAR<select id="chest-sort" aria-label="Ordenar itens do baú"><option value="default">Padrão</option><option value="name">A–Z</option><option value="qty">Maior quantidade</option></select></label><span id="chest-count" class="stamp chest-count" aria-live="polite">0 itens</span></div></div>
+      <p id="chest-lock-notice" class="chest-lock-notice" hidden>🔒 Este baú está trancado. Peça ao Mestre para destrancá-lo antes de coletar itens ou moedas.</p>
+      <div id="chest-coins" class="coin-list"></div>
       <div id="chest-items" class="item-list">Carregando…</div>
     </section>
     <p id="chest-status" role="status" class="status">Carregando dados do token…</p>
-    <p class="footer-note">O conteúdo do baú fica salvo nos metadados do próprio token. A coleta transfere o item para o inventário de uma ficha sua na cena.</p>
+    <p class="footer-note">O conteúdo do baú fica salvo nos metadados do próprio token. A coleta transfere itens e moedas para a ficha de um personagem seu na cena.</p>
   </main>
   <script type="module" src="./chest.ts"></script>
 </body>

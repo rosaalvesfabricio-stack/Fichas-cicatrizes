@@ -132,6 +132,74 @@ export interface MagicEntry {
   source?: string;
 }
 
+export interface MinionSkillEntry {
+  id: string;
+  name: string;
+  value: number;
+  notes: string;
+}
+
+export interface MinionActionEntry {
+  id: string;
+  name: string;
+  kind: "Ataque" | "Habilidade";
+  attackType?: "melee" | "ranged" | "area" | "debuff";
+  damage: string;
+  damageType: string;
+  range: string;
+  notes: string;
+}
+
+export interface MinionTraitEntry {
+  name: string;
+  difficulty: number;
+  notes: string;
+}
+
+export interface MinionAttributeBounds {
+  min: number;
+  max: number;
+}
+
+export interface MinionEntry {
+  id: string;
+  name: string;
+  concept: string;
+  kind: "Minion" | "Invocação";
+  source: string;
+  linkedMagicId?: string;
+  runes: { moldar: number; mover: number; aumentar: number; diminuir: number };
+  runeCount: number;
+  timeTier: string;
+  sigils: number;
+  ccd: number;
+  ccdBreakdown: string;
+  bandLabel: string;
+  bandIndex: number;
+  attrPoints: number;
+  skillPoints: number;
+  damageBand: string;
+  baseTraits: number;
+  maxActions: number;
+  size: string;
+  material: string;
+  attributes: Record<AttributeKey, number>;
+  attributeBounds: Record<"FOR" | "DES" | "CON" | "TAM", MinionAttributeBounds>;
+  mentalMax: Record<"INT" | "EDU" | "CAR", number>;
+  hpMax: number;
+  rd: number;
+  initiativeBonus: number;
+  traits: MinionTraitEntry[];
+  difficultyNotes: string;
+  /** Penalidade (valor absoluto) dos sigilos da fórmula arcana base, somada por traço extra. */
+  sigilPenalty: number;
+  skills: MinionSkillEntry[];
+  actions: MinionActionEntry[];
+  notes: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface ItemEntry {
   id: string;
   name: string;
@@ -307,6 +375,7 @@ export interface CicatrizesCharacter {
   };
   feats: FeatEntry[];
   magics: MagicEntry[];
+  minions: MinionEntry[];
 
   coins: { po: number; pl: number; pp: number; pc: number };
   items: ItemEntry[];
@@ -693,6 +762,7 @@ export function createBlankCharacter(raceName = "Humano", subraceName?: string):
     },
     feats: [],
     magics: [],
+    minions: [],
 
     coins: { po: 10, pl: 0, pp: 0, pc: 0 },
     items: [],

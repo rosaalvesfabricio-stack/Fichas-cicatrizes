@@ -2,9 +2,11 @@ import OBR, { Item, buildCurve, buildImage, buildImageUpload, buildLabel, buildS
 import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, getConditionEffects, normalizeAppliedConditions, TRAUMA_TREATMENT_DAYS, type AppliedCondition, type TraumaTreatment } from "./rules-engine";
 import { normalizeMechanism, rollMechanismTest, type MechanismConfig, type MechanismAction } from "./mechanisms";
 import { initTravelCalendar } from "./travel-calendar";
+import { initTravelRuler } from "./ruler";
 import { initDiceTray } from "./dice-tray";
 import { initCreationWizard } from "./creation-wizard";
 import { initArcaneWizard } from "./arcane-wizard";
+import { initMinionWizard, normalizeMinionEntry, getMaterialLabel } from "./minion-wizard";
 import { getUnlockedMagicGuides, renderMagicGuideDetails, type MagicGuideKind } from "./magic-guides";
 import { buildPrintableSheetHtml } from "./print-sheet";
 import {
@@ -26,6 +28,8 @@ import {
   CraftSkillEntry,
   ItemEntry,
   MagicEntry,
+  MinionActionEntry,
+  MinionEntry,
   PactPatronEntry,
   PactPatronType,
   RACES_LIST,
@@ -130,6 +134,7 @@ type TabId =
   | "bestiary";
 
 let currentTab: TabId = "base";
+let renderedDetailsTab: TabId | null = null;
 let character: CicatrizesCharacter = loadLocalSheet();
 let activeTokenId: string | null = null;
 let sceneTokens: Array<{ id: string; name: string; hasSheet: boolean; inBattle: boolean; inGroup: boolean; ownerId?: string; editAccessIds?: string[]; sheet?: CicatrizesCharacter; conditions?: CombatCondition[]; treatments?: TraumaTreatment[] }> = [];
@@ -146,6 +151,7 @@ let editingSavedGroupMember: EditingSavedGroupMember | null = null;
 let savedGroupBackupTimer: number | null = null;
 let pendingSavedGroupBackup: { sheet: CicatrizesCharacter; editing: EditingSavedGroupMember } | null = null;
 let arcaneWizard: ReturnType<typeof initArcaneWizard> | null = null;
+let minionWizard: ReturnType<typeof initMinionWizard> | null = null;
 let pactSection: "patronos" | "sem-patrono" | "usurpacao" = "patronos";
 let pendingBackupFlushRunning = false;
 let pendingBackupRetryTimer: number | null = null;
@@ -359,6 +365,7 @@ document.addEventListener("DOMContentLoaded", () => {
   renderAll();
   initOwlbearSDK();
   initTravelCalendar({ registerContextMenus: !IS_AUXILIARY_WINDOW });
+  initTravelRuler({ register: !IS_AUXILIARY_WINDOW });
 });
 
 /* =========================================================
@@ -433,6 +440,29 @@ function initTableTools() {
       scheduleSave();
       recordAudit("ADD", "Magia Arcana", `Fórmula "${magic.name}" criada no assistente de fórmula`);
       showSimpleToast("Fórmula criada", `${magic.name} foi adicionada ao grimório.`);
+    }
+  });
+
+  minionWizard = initMinionWizard({
+    getInfo: () => {
+      const arcano = character.skills.find((skill) => skill.name === "Arcano");
+      return {
+        arcaneSkillTotal: arcano ? getSkillTotal(arcano, character) : 1,
+        casterAttributes: { ...character.attributes },
+        arcaneMagics: character.magics
+          .filter((magic) => magic.type === "Arcana")
+          .map((magic) => ({ id: magic.id, name: magic.name || "Fórmula sem nome" }))
+      };
+    },
+    onCreate: (minion) => {
+      character.minions ||= [];
+      const index = character.minions.findIndex((entry) => entry.id === minion.id);
+      if (index >= 0) character.minions[index] = minion;
+      else character.minions.push(minion);
+      renderTabContent();
+      scheduleSave();
+      recordAudit(index >= 0 ? "MODIFY" : "ADD", "Minions & Invocações", `${index >= 0 ? "Atualizada" : "Criada"} a criação "${minion.name}" (CCD ${minion.ccd} · ${minion.bandLabel})`);
+      showSimpleToast(index >= 0 ? "Criação atualizada" : "Criação adicionada", `${minion.name} — CCD ${minion.ccd} (${minion.bandLabel}).`);
     }
   });
 
@@ -1021,6 +1051,7 @@ function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacte
     chain: Math.max(0, Math.min(10, Number(raw.usurpationAffinities?.chain) || 0))
   };
   merged.magics = Array.isArray(raw.magics) ? raw.magics.map((entry) => ({ ...entry })) : [];
+  merged.minions = Array.isArray(raw.minions) ? raw.minions.map((entry) => normalizeMinionEntry(entry)).filter((entry): entry is MinionEntry => Boolean(entry)) : [];
   merged.combatActionsCollapsed = raw.combatActionsCollapsed === true;
   merged.combatActions = Array.isArray(raw.combatActions) ? raw.combatActions.map((entry) => ({
     id: String(entry.id || ("act_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6))),
@@ -1296,7 +1327,7 @@ function initOwlbearSDK() {
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.17.0", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.18.0", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -1555,22 +1586,7 @@ function initOwlbearSDK() {
         }
       });
 
-      // PROPs: o próprio token oferece acesso ao editor de mecanismos e ao conteúdo de baús.
-      await OBR.contextMenu.create({
-        id: `${EXT_ID}/prop-mechanism-context-menu`,
-        icons: [{ icon: iconUrl, label: "Abrir mecanismo / armadilha", filter: { roles: ["GM"], max: 1, every: [{ key: "layer", value: "PROP" }] } }],
-        async onClick(context) {
-          const prop = context.items.find(item => item.layer === "PROP");
-          if (!prop || playerRole !== "GM") return;
-          const url = new URL("./index.html", window.location.href);
-          url.searchParams.set("tab", "mechanismos");
-          url.searchParams.set("propId", prop.id);
-          const popoverId = `${EXT_ID}/mechanism-popover/${prop.id}/${crypto.randomUUID()}`;
-          url.searchParams.set("popoverId", popoverId);
-          await OBR.popover.open({ id: popoverId, url: url.toString(), width: 1050, height: 1000, anchorElementId: prop.id, anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" }, transformOrigin: { horizontal: "CENTER", vertical: "TOP" } });
-        }
-      });
-
+      // PROPs: o próprio token oferece acesso ao conteúdo do baú.
       await OBR.contextMenu.create({
         id: `${EXT_ID}/prop-chest-context-menu`,
         icons: [{ icon: iconUrl, label: "Abrir / configurar baú", filter: { max: 1, every: [{ key: "layer", value: "PROP" }] } }],
@@ -3865,6 +3881,17 @@ function renderTabContent() {
     const key = el.dataset.keepScroll;
     if (key) scrollState.set(key, el.scrollTop);
   });
+  // Mantém painéis <details> abertos/fechados dentro da mesma aba (ex.: ao
+  // alterar nível/afinidade de um patrono ou marcar um ritual).
+  const detailsState = new Map<string, boolean>();
+  const sameDetailsTab = renderedDetailsTab === currentTab;
+  if (sameDetailsTab) {
+    root.querySelectorAll<HTMLDetailsElement>("details").forEach((details, index) => {
+      const key = details.dataset.detailsKey || `auto:${details.className || "details"}:${index}`;
+      detailsState.set(key, details.open);
+    });
+  }
+  renderedDetailsTab = currentTab;
 
   switch (currentTab) {
     case "base":
@@ -3931,6 +3958,14 @@ function renderTabContent() {
     const top = key ? scrollState.get(key) : undefined;
     if (top !== undefined) el.scrollTop = top;
   });
+
+  if (sameDetailsTab) {
+    root.querySelectorAll<HTMLDetailsElement>("details").forEach((details, index) => {
+      const key = details.dataset.detailsKey || `auto:${details.className || "details"}:${index}`;
+      const wasOpen = detailsState.get(key);
+      if (wasOpen !== undefined) details.open = wasOpen;
+    });
+  }
 
   if (focusState) {
     const replacement = document.getElementById(focusState.id) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
@@ -4777,6 +4812,76 @@ function getCombatCatalogSkillValue(entry: CombatCatalogOption): number {
   const skillName = entry.source === "Arcana" ? "Arcano" : entry.source === "Milagre" ? "Religião" : "Ocultismo";
   const skill = character.skills.find(candidate => normalize(candidate.name) === normalize(skillName));
   return skill ? getSkillTotal(skill, character) : 0;
+}
+
+/** Converte uma magia/milagre/ritual da ficha em ação de combate (ataque ou magia). */
+function buildCombatActionFromMagic(magic: MagicEntry): CombatActionEntry {
+  const normalize = (value: string) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const effect = String(magic.effect || "");
+  const detailDamage = String(magic.damage || "");
+  const directMatch = detailDamage.match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)/i);
+  const effectMatch = effect.match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)\s+de dano(?:\s+de\s+([\p{L}]+))?/iu)
+    || effect.match(/dano:?\s*(\d+d\d+(?:\s*[+-]\s*\d+)?)(?:\s+de\s+([\p{L}]+))?/iu);
+  const damageFormula = (effectMatch?.[1] || directMatch?.[1] || "").replace(/\s/g, "");
+  let damageType = effectMatch?.[2] || "";
+  if (!damageType && detailDamage) {
+    const afterDash = detailDamage.split(/[—–-]\s*/).slice(1).join(" ").trim();
+    if (afterDash) damageType = afterDash;
+  }
+  if (!damageType) {
+    const typeMatch = effect.match(/dano\s+de\s+([\p{L}]+)/iu);
+    if (typeMatch?.[1] && !/^\d/.test(typeMatch[1])) damageType = typeMatch[1];
+  }
+  const rangeText = String(magic.range || "");
+  const touch = /toque/i.test(rangeText) || (!rangeText && /(?:Distância|Alcance):?\s*toque/i.test(effect));
+  const rangeMatch = rangeText.match(/(\d+(?:[,.]\d+)?)\s*m/i) || effect.match(/(?:Distância|Alcance):?\s*(\d+(?:[,.]\d+)?)\s*m/i);
+  const rangeMeters = touch ? 0 : rangeMatch ? Number(rangeMatch[1].replace(",", ".")) : 0;
+  const skillName = magic.type === "Arcana" ? "Arcano" : magic.type === "Milagre" ? "Religião" : "Ocultismo";
+  const skill = character.skills.find(candidate => normalize(candidate.name) === normalize(skillName) || (skillName === "Ocultismo" && normalize(candidate.name).startsWith("ocultismo")));
+  const skillValue = skill ? getSkillTotal(skill, character) : 0;
+  const extras: string[] = [];
+  if (magic.cost) extras.push(`Custo: ${magic.cost}`);
+  if (magic.targets) extras.push(`Alvos: ${magic.targets}`);
+  if (magic.area) extras.push(`Área: ${magic.area}`);
+  if (magic.range) extras.push(`Alcance: ${magic.range}`);
+  if (magic.duration) extras.push(`Duração: ${magic.duration}`);
+  if (magic.ritualLevel) extras.push(`Ritual nível ${magic.ritualLevel}`);
+  const header = `[${magic.type}] ${extras.join(" • ")}${extras.length ? ". " : ""}`;
+  return {
+    id: "act_magic_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+    name: magic.name || "Magia sem nome",
+    kind: "Magia",
+    skillValue,
+    bonus: 0,
+    attacks: 1,
+    rollMode: "normal",
+    advantageCount: 0,
+    disadvantageCount: 0,
+    damageFormula,
+    rangeMeters,
+    damageType,
+    description: (header + effect).slice(0, 1600),
+    automatic: /acerto autom[aá]tico/i.test(effect)
+  };
+}
+
+function addMagicToCombat(magicId: string): boolean {
+  const magic = character.magics.find(entry => entry.id === magicId);
+  if (!magic) return false;
+  character.combatActions ||= [];
+  const name = (magic.name || "").trim();
+  if (!name) {
+    showSimpleToast("Magia sem nome", "Dê um nome à magia antes de enviá-la ao combate.");
+    return false;
+  }
+  if (character.combatActions.some(action => action.kind === "Magia" && normalizeCatalogSearch(action.name) === normalizeCatalogSearch(name))) {
+    showSimpleToast("Já está no combate", `"${name}" já foi cadastrada na aba Combate.`);
+    return false;
+  }
+  character.combatActions.push(buildCombatActionFromMagic(magic));
+  scheduleSave();
+  showSimpleToast("Adicionado ao combate", `"${name}" foi cadastrada na aba Combate & Cicatrizes.`);
+  return true;
 }
 
 /* ---------------------------------------------------------
@@ -6025,7 +6130,7 @@ function renderArcaneDetails(mg: MagicEntry): string {
     '<div class="field-group"><label>' + label + '</label><input type="text" data-mg-field="' + field +
     '" data-mg-id="' + mg.id + '" value="' + escapeHtml(String(mg[field] || "")) + '" /></div>'
   ).join("");
-  return '<details class="arcane-details" open style="margin-top:12px;">' +
+  return '<details class="arcane-details" data-details-key="arcane-' + mg.id + '" open style="margin-top:12px;">' +
     '<summary class="section-title" style="cursor:pointer;">DETALHES COMPLETOS DA FÓRMULA ARCANA</summary>' +
     '<div class="grid-4" style="margin-top:12px;">' + controls +
     '<div class="field-group" style="grid-column:1/-1;"><label>CÁLCULO DE PPD E DANO (RUNAS / SIGILOS / TEMPO / ALVOS / TURNOS / AUMENTAR)</label>' +
@@ -6072,6 +6177,9 @@ function renderPowerListCards(
           <label>DESCRIÇÃO / EFEITO</label>
           <textarea class="resizable-description" rows="4" data-mg-field="effect" data-mg-id="${mg.id}">${escapeHtml(mg.effect)}</textarea>
         </div>
+        <div class="power-card-actions">
+          <button type="button" class="mini-d100" data-add-magic-combat="${mg.id}" title="Cadastrar esta magia como ação na aba Combate">⚔ Adicionar ao combate</button>
+        </div>
         ${traditions.includes("Arcana") && mg.type === "Arcana" ? renderArcaneDetails(mg) : ""}
       </div>
     `
@@ -6100,6 +6208,142 @@ function bindCommonPowerListEvents(sectionLabel: string) {
       recordAudit("REMOVE", sectionLabel, `Removido "${mg?.name || "Sem nome"}"`);
     });
   });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-add-magic-combat]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (addMagicToCombat(btn.dataset.addMagicCombat || "")) renderTabContent();
+    });
+  });
+}
+
+/* ---------------------------------------------------------
+   MINIONS & INVOCAÇÕES (CCD)
+--------------------------------------------------------- */
+function formatMinionActionKind(action: MinionActionEntry): string {
+  if (action.kind !== "Ataque") return "Habilidade / ação geral";
+  switch (action.attackType) {
+    case "ranged": return "Ataque à distância (CCD uma faixa abaixo)";
+    case "area": return "Ataque em área (CCD duas faixas abaixo)";
+    case "debuff": return "Ataque com efeito negativo (CCD uma faixa abaixo)";
+    default: return "Ataque corpo a corpo";
+  }
+}
+
+function addMinionActionToCombat(minionId: string, actionId: string): boolean {
+  const minion = (character.minions || []).find((entry) => entry.id === minionId);
+  const action = minion?.actions.find((entry) => entry.id === actionId);
+  if (!minion || !action) return false;
+  character.combatActions ||= [];
+  const name = `${minion.name} — ${action.name}`;
+  if (character.combatActions.some((entry) => entry.kind === "Magia" && normalizeCatalogSearch(entry.name) === normalizeCatalogSearch(name))) {
+    showSimpleToast("Já está no combate", `"${name}" já foi cadastrada na aba Combate.`);
+    return false;
+  }
+  const damageMatch = String(action.damage || "").match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)/i);
+  const damageFormula = damageMatch ? damageMatch[1].replace(/\s/g, "") : "";
+  const rangeMatch = String(action.range || "").match(/(\d+(?:[,.]\d+)?)\s*m/i);
+  const rangeMeters = rangeMatch ? Number(rangeMatch[1].replace(",", ".")) : 0;
+  const arcano = character.skills.find((skill) => skill.name === "Arcano");
+  const skillValue = arcano ? getSkillTotal(arcano, character) : 0;
+  const parts: string[] = [
+    `${minion.kind} "${minion.name}" — CCD ${minion.ccd} (${minion.bandLabel})`,
+    formatMinionActionKind(action),
+    action.damage ? `Dano ${action.damage}${action.damageType ? ` ${action.damageType}` : ""}` : "",
+    action.range ? `Alcance ${action.range}` : "",
+    `Vida ${minion.hpMax}${minion.rd ? ` · RD ${minion.rd}` : ""}`,
+    minion.traits.length ? `Traços: ${minion.traits.map((trait) => trait.name).join(", ")}` : "",
+    action.notes
+  ];
+  character.combatActions.push({
+    id: "act_minion_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+    name,
+    kind: "Magia",
+    skillValue,
+    bonus: 0,
+    attacks: 1,
+    rollMode: "normal",
+    advantageCount: 0,
+    disadvantageCount: 0,
+    damageFormula,
+    rangeMeters,
+    damageType: action.damageType || "",
+    description: parts.filter(Boolean).join(" • ").slice(0, 1600),
+    automatic: false
+  });
+  scheduleSave();
+  showSimpleToast("Adicionado ao combate", `"${name}" foi cadastrada na aba Combate & Cicatrizes.`);
+  return true;
+}
+
+function renderMinionCard(minion: MinionEntry): string {
+  const attrOrder: AttributeKey[] = ["FOR", "DES", "CON", "TAM", "INT", "EDU", "CAR", "FE"];
+  const attrLabel = (key: AttributeKey) => (key === "FOR" ? "FOR" : key === "DES" ? "DES" : key === "CON" ? "CON" : key === "TAM" ? "TAM" : key === "INT" ? "INT" : key === "EDU" ? "EDU" : key === "CAR" ? "CAR" : "FÉ");
+  const statCards = attrOrder.map((key) => `<div class="minion-stat"><small>${attrLabel(key)}</small><strong>${minion.attributes?.[key] ?? 0}</strong></div>`).join("");
+  const traitChips = minion.traits.length
+    ? `<div class="minion-traits-list">${minion.traits.map((trait) => `<span class="minion-trait-chip" title="${escapeHtml(trait.notes)}">${escapeHtml(trait.name)}${trait.difficulty ? ` <em>+${trait.difficulty}</em>` : ""}</span>`).join("")}</div>`
+    : `<p class="muted-desc">Nenhum traço escolhido.</p>`;
+  const skillChips = minion.skills.length
+    ? `<div class="minion-traits-list">${minion.skills.map((skill) => `<span class="minion-skill-chip"><strong>${escapeHtml(skill.name)}</strong> ${skill.value}</span>`).join("")}</div>`
+    : `<p class="muted-desc">Nenhuma perícia cadastrada.</p>`;
+  const actionLines = minion.actions.length
+    ? minion.actions.map((action) => `<div class="minion-action-line">
+        <div><strong>${escapeHtml(action.name)}</strong><small>${escapeHtml(formatMinionActionKind(action))}${action.damage ? ` · Dano ${escapeHtml(action.damage)}${action.damageType ? ` ${escapeHtml(action.damageType)}` : ""}` : ""}${action.range ? ` · Alcance ${escapeHtml(action.range)}` : ""}${action.notes ? `<br>${escapeHtml(action.notes)}` : ""}</small></div>
+        <button type="button" class="mini-d100" data-add-minion-combat="${escapeHtml(action.id)}" data-minion-id="${escapeHtml(minion.id)}" title="Cadastrar esta ação na aba Combate">⚔ Adicionar ao combate</button>
+      </div>`).join("")
+    : `<p class="muted-desc">Nenhuma ação cadastrada. Edite a criação para adicionar ataques ou habilidades.</p>`;
+  const difficultyLines = String(minion.difficultyNotes || "").split("\n").filter(Boolean);
+  const skillSpent = minion.skills.reduce((sum, skill) => sum + Math.max(0, Number(skill.value) || 0), 0);
+  return `<div class="list-card minion-card" data-minion-card="${escapeHtml(minion.id)}">
+    <div class="minion-card-head">
+      <div>
+        <h3>${escapeHtml(minion.name)}</h3>
+        <p>${escapeHtml(minion.concept || "Sem conceito registrado")}${minion.source ? ` · Fonte: ${escapeHtml(minion.source)}` : ""}</p>
+      </div>
+      <div class="minion-badges">
+        <span class="minion-chip is-kind">${escapeHtml(minion.kind)}</span>
+        <span class="minion-chip is-ccd">CCD ${minion.ccd} · ${escapeHtml(minion.bandLabel)}</span>
+        <span class="minion-chip">${escapeHtml(minion.size)} · ${escapeHtml(getMaterialLabel(minion.material))}</span>
+      </div>
+    </div>
+    <div class="minion-stats-grid">
+      <div class="minion-stat"><small>Vida máxima</small><strong>${minion.hpMax} PV${minion.rd ? ` · RD ${minion.rd}` : ""}</strong></div>
+      <div class="minion-stat"><small>Iniciativa</small><strong>${minion.initiativeBonus ? `+${minion.initiativeBonus}` : "+0"}</strong></div>
+      <div class="minion-stat"><small>Limites da faixa</small><strong>${minion.attrPoints} atr. · ${skillSpent}/${minion.skillPoints} perícias</strong></div>
+      <div class="minion-stat"><small>Ações</small><strong>${minion.actions.length} / ${minion.maxActions} · dano base ${escapeHtml(minion.damageBand)}</strong></div>
+      ${statCards}
+    </div>
+    <div><small class="muted-desc">TRAÇOS</small>${traitChips}</div>
+    <div><small class="muted-desc">PERÍCIAS</small>${skillChips}</div>
+    <div class="minion-actions-list">${actionLines}</div>
+    <details class="minion-details">
+      <summary>Detalhes de CCD, dificuldade e regras de controle</summary>
+      <p>${escapeHtml(minion.ccdBreakdown)} · Runas: Moldar ${minion.runes?.moldar || 0}, Mover ${minion.runes?.mover || 0}, Aumentar ${minion.runes?.aumentar || 0}, Diminuir ${minion.runes?.diminuir || 0} · Sigilos ${minion.sigils}</p>
+      ${difficultyLines.length ? `<ul>${difficultyLines.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>` : ""}
+      <p>Controle: uma Ação Rápida controla 1 minion; a Ação Padrão controla todos. Atributos mentais limitados pelo conjurador (INT ${minion.mentalMax?.INT ?? 0}, EDU ${minion.mentalMax?.EDU ?? 0}, CAR ${minion.mentalMax?.CAR ?? 0}); Fé sempre 0.</p>
+    </details>
+    <div class="minion-card-actions">
+      <button type="button" class="mini-d100" data-edit-minion="${escapeHtml(minion.id)}">✎ Editar criação</button>
+      <button type="button" class="btn-danger-mini" data-del-minion="${escapeHtml(minion.id)}">Remover</button>
+    </div>
+  </div>`;
+}
+
+function renderMinionsSection(): string {
+  const minions = Array.isArray(character.minions) ? character.minions : [];
+  return `<section class="panel-card">
+    <div class="panel-header">
+      <div>
+        <h2 class="section-title">MINIONS &amp; INVOCAÇÕES (CCD)</h2>
+        <p class="section-sub">Crie criaturas com o sistema CCD (Criar, Controlar e Dominar): runas, tempo de conjuração, sigilos, tamanho, material, atributos, traços, perícias e ações. Os ataques podem ser enviados à aba Combate.</p>
+      </div>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-amber" data-open-minion-wizard>✦ Assistente de Minion</button>
+      </div>
+    </div>
+    ${minions.length
+      ? `<div class="item-list">${minions.map(renderMinionCard).join("")}</div>`
+      : `<p class="muted-desc">Nenhuma criação registrada. Use o assistente para montar um minion ou uma invocação pensante a partir do CCD.</p>`}
+  </section>`;
 }
 
 /* ---------------------------------------------------------
@@ -6190,6 +6434,8 @@ function renderTabMagia(): string {
             action: { label: "+ Nova Fórmula Manual", id: "btn-add-mg-manual", className: "btn-dark" }
           })}
     </section>
+
+    ${renderMinionsSection()}
   `;
 }
 
@@ -6255,6 +6501,31 @@ function bindTabMagiaEvents() {
 
   document.querySelectorAll<HTMLElement>("[data-open-arcane-wizard]").forEach((button) => {
     button.addEventListener("click", () => arcaneWizard?.open());
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-open-minion-wizard]").forEach((button) => {
+    button.addEventListener("click", () => minionWizard?.open());
+  });
+  document.querySelectorAll<HTMLElement>("[data-edit-minion]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const minion = (character.minions || []).find((entry) => entry.id === button.dataset.editMinion);
+      if (minion) minionWizard?.open(minion);
+    });
+  });
+  document.querySelectorAll<HTMLElement>("[data-del-minion]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const minion = (character.minions || []).find((entry) => entry.id === button.dataset.delMinion);
+      character.minions = (character.minions || []).filter((entry) => entry.id !== button.dataset.delMinion);
+      renderTabContent();
+      scheduleSave();
+      recordAudit("REMOVE", "Minions & Invocações", `Removida a criação "${minion?.name || "Sem nome"}"`);
+      showSimpleToast("Criação removida", `${minion?.name || "Minion"} foi removida da ficha.`);
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-add-minion-combat]").forEach((button) => {
+    button.addEventListener("click", () => {
+      addMinionActionToCombat(button.dataset.minionId || "", button.dataset.addMinionCombat || "");
+    });
   });
 
   bindCommonPowerListEvents("Magia Arcana");
@@ -6557,6 +6828,7 @@ function renderPactRitual(magic: MagicEntry, patron?: PactPatronEntry, options: 
       '<div class="pact-ritual-title-row">' +
         '<input type="text" class="pact-ritual-name" data-pact-ritual-field="name" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.name) + '" placeholder="Nome do ritual" aria-label="Nome do ritual" />' +
         '<label class="pact-active-toggle"><input type="checkbox" data-pact-ritual-active="' + magic.id + '" ' + (active ? "checked" : "") + ' /> <span>Pacto ativo</span></label>' +
+        '<button type="button" class="mini-d100" data-add-magic-combat="' + magic.id + '" title="Cadastrar este ritual como ação na aba Combate">⚔ Combate</button>' +
         '<button type="button" class="btn-danger-mini" data-delete-pact-ritual="' + magic.id + '">Remover</button>' +
       '</div>' +
       '<div class="pact-chip-row">' +
@@ -6577,7 +6849,7 @@ function renderPactRitual(magic: MagicEntry, patron?: PactPatronEntry, options: 
       linkSelect +
     '</div>' +
     renderPactEffectStructured(magic, patron) +
-    '<details class="pact-raw-details"><summary>Editar efeito / pagamento completos</summary>' +
+    '<details class="pact-raw-details" data-details-key="raw-' + magic.id + '"><summary>Editar efeito / pagamento completos</summary>' +
       '<div class="field-group"><label>EFEITO / ESCALONAMENTO (TEXTO ORIGINAL)</label><textarea rows="6" data-pact-ritual-field="effect" data-ritual-id="' + magic.id + '">' + escapeHtml(magic.effect) + '</textarea></div>' +
       '<div class="field-group"><label>PAGAMENTO / CONDIÇÕES ESPECÍFICAS</label><textarea rows="2" data-pact-ritual-field="ritualNotes" data-ritual-id="' + magic.id + '">' + escapeHtml(magic.ritualNotes || "") + '</textarea></div>' +
     '</details>' +
@@ -6629,7 +6901,7 @@ function renderPactCatalog(patron: PactPatronEntry): string {
     addHint: "O ritual entra vinculado a este patrono, com nível 1 e categoria sugerida pelo livro."
   });
   pactCatalogState.set(patron.id, { query: saved.query, group: activeGroup, selectedId: picker.resolvedSelectedId });
-  return '<details class="pact-catalog-details"><summary><span>📚 Catálogo de pactos do livro</span><small>Dádivas, poderes e melhorias para vincular a este patrono</small></summary><div class="pact-catalog-body">' + picker.html + '</div></details>';
+  return '<details class="pact-catalog-details" data-details-key="catalog-' + patron.id + '"><summary><span>📚 Catálogo de pactos do livro</span><small>Dádivas, poderes e melhorias para vincular a este patrono</small></summary><div class="pact-catalog-body">' + picker.html + '</div></details>';
 }
 
 function renderTabPactos(): string {
@@ -6689,7 +6961,7 @@ function renderTabPactos(): string {
             '<span class="pact-kpi"><small>Rituais</small><strong>' + rituals.length + '</strong></span>' +
             '<span class="pact-kpi pact-kpi-hint"><small>Afinidade-base do personagem</small><strong>' + baseAffinity + '</strong></span>' +
           '</div>' +
-          '<details class="pact-patron-identity"><summary>Identidade, afinidade e nível do patrono</summary>' +
+          '<details class="pact-patron-identity" data-details-key="patron-identity-' + patron.id + '"><summary>Identidade, afinidade e nível do patrono</summary>' +
             '<div class="grid-3">' +
               '<div class="field-group"><label>NOME / TÍTULO</label><input type="text" data-patron-field="name" data-patron-id="' + patron.id + '" value="' + escapeHtml(patron.name) + '" /></div>' +
               '<div class="field-group"><label>TIPO DE PATRONO</label><select data-patron-field="type" data-patron-id="' + patron.id + '">' +
@@ -6701,7 +6973,7 @@ function renderTabPactos(): string {
               '<div class="field-group"><label>RITUAIS REGISTRADOS</label><input type="text" disabled value="' + rituals.length + '" /></div>' +
             '</div>' +
           '</details>' +
-          '<details class="pact-patron-details"><summary>Pagamentos, tributos e cláusulas</summary>' +
+          '<details class="pact-patron-details" data-details-key="patron-details-' + patron.id + '"><summary>Pagamentos, tributos e cláusulas</summary>' +
             '<div class="grid-2">' +
               '<div class="field-group"><label>PAGAMENTOS / TRIBUTOS GERAIS</label><textarea rows="3" data-patron-field="payments" data-patron-id="' + patron.id + '">' + escapeHtml(patron.payments) + '</textarea></div>' +
               '<div class="field-group"><label>CLÁUSULAS / HISTÓRICO / CONSEQUÊNCIAS</label><textarea rows="3" data-patron-field="notes" data-patron-id="' + patron.id + '">' + escapeHtml(patron.notes) + '</textarea></div>' +
@@ -6736,7 +7008,7 @@ function renderTabPactos(): string {
       (hasUsurpations ? '<button id="btn-add-usurpation" type="button" class="btn btn-amber">+ Novo ritual</button>' : "") + '</div>' +
       '<div class="grid-3">' + families.map((family) => '<div class="field-group"><label>AFINIDADE ' + family.label + ' (0–10)</label><input type="number" min="0" max="10" data-usurp-affinity="' + family.key + '" value="' + character.usurpationAffinities[family.key as "natural" | "fragment" | "chain"] + '" /></div>').join("") + '</div>' +
       (hasUsurpations
-        ? '<div class="item-list">' + usurpations.map((magic) => '<article class="list-card pact-ritual-card"><div class="grid-3"><div class="field-group"><label>RITUAL</label><input type="text" data-pact-ritual-field="name" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.name) + '" /></div><div class="field-group"><label>LINHAGEM</label><select data-usurp-family="' + magic.id + '"><option value="Natural" ' + (!magic.ritualFamily || magic.ritualFamily === "Natural" ? "selected" : "") + '>Natural</option><option value="Fragmento" ' + (magic.ritualFamily === "Fragmento" ? "selected" : "") + '>Fragmento</option><option value="Corrente" ' + (magic.ritualFamily === "Corrente" ? "selected" : "") + '>Corrente</option></select></div><div class="field-group"><label>AFINIDADE DESTE RITUAL</label><input type="number" min="0" max="10" data-usurp-ritual-affinity="' + magic.id + '" value="' + (Number(magic.ritualAffinity) || 0) + '" /></div></div><div class="field-group"><label>CUSTO / EXECUÇÃO</label><input type="text" data-pact-ritual-field="cost" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.cost) + '" /></div><div class="field-group"><label>EFEITO / REGRAS</label><textarea rows="5" data-pact-ritual-field="effect" data-ritual-id="' + magic.id + '">' + escapeHtml(magic.effect) + '</textarea></div><button type="button" class="btn-danger-mini" data-delete-pact-ritual="' + magic.id + '">Remover ritual</button></article>').join("") + '</div>'
+        ? '<div class="item-list">' + usurpations.map((magic) => '<article class="list-card pact-ritual-card"><div class="grid-3"><div class="field-group"><label>RITUAL</label><input type="text" data-pact-ritual-field="name" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.name) + '" /></div><div class="field-group"><label>LINHAGEM</label><select data-usurp-family="' + magic.id + '"><option value="Natural" ' + (!magic.ritualFamily || magic.ritualFamily === "Natural" ? "selected" : "") + '>Natural</option><option value="Fragmento" ' + (magic.ritualFamily === "Fragmento" ? "selected" : "") + '>Fragmento</option><option value="Corrente" ' + (magic.ritualFamily === "Corrente" ? "selected" : "") + '>Corrente</option></select></div><div class="field-group"><label>AFINIDADE DESTE RITUAL</label><input type="number" min="0" max="10" data-usurp-ritual-affinity="' + magic.id + '" value="' + (Number(magic.ritualAffinity) || 0) + '" /></div></div><div class="field-group"><label>CUSTO / EXECUÇÃO</label><input type="text" data-pact-ritual-field="cost" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.cost) + '" /></div><div class="field-group"><label>EFEITO / REGRAS</label><textarea rows="5" data-pact-ritual-field="effect" data-ritual-id="' + magic.id + '">' + escapeHtml(magic.effect) + '</textarea></div><div class="power-card-actions"><button type="button" class="mini-d100" data-add-magic-combat="' + magic.id + '">⚔ Adicionar ao combate</button><button type="button" class="btn-danger-mini" data-delete-pact-ritual="' + magic.id + '">Remover ritual</button></div></article>').join("") + '</div>'
         : renderEmptyState({
             icon: "🔮",
             title: "Nenhum ritual de usurpação",
@@ -6906,6 +7178,10 @@ function bindTabPactosEvents() {
     magic.ritualActive = input.checked;
     renderTabContent();
     scheduleSave();
+  }));
+
+  document.querySelectorAll<HTMLButtonElement>("[data-add-magic-combat]").forEach((button) => button.addEventListener("click", () => {
+    if (addMagicToCombat(button.dataset.addMagicCombat || "")) renderTabContent();
   }));
 
   document.querySelectorAll<HTMLButtonElement>("[data-delete-pact-ritual]").forEach((button) => button.addEventListener("click", () => {
@@ -7420,10 +7696,10 @@ function renderTransferPanel(): string {
           <div class="field-group">
             <label>MOEDA</label>
             <select id="trade-coin">
-              <option value="pl">PL — Peça de Platina (saldo: ${character.coins.pl ?? 0})</option>
-              <option value="po">PO — Peça de Ouro (saldo: ${character.coins.po})</option>
-              <option value="pp">PP — Peça de Prata (saldo: ${character.coins.pp})</option>
-              <option value="pc">PC — Peça de Cobre (saldo: ${character.coins.pc})</option>
+              <option value="pl">PL ◆ — Peça de Platina (saldo: ${character.coins.pl ?? 0})</option>
+              <option value="po">PO ● — Peça de Ouro (saldo: ${character.coins.po})</option>
+              <option value="pp">PP ◐ — Peça de Prata (saldo: ${character.coins.pp})</option>
+              <option value="pc">PC ○ — Peça de Cobre (saldo: ${character.coins.pc})</option>
             </select>
           </div>
           <div class="field-group">
@@ -7580,7 +7856,7 @@ async function sendTrade(): Promise<void> {
       recordAudit("REMOVE", "Inventário", `Enviou ${quantity}x ${itemToSend.name} para o token "${recipient.name}".`);
       showSimpleToast("Item enviado", `${quantity}x ${itemToSend.name} enviado para "${recipient.name}".`);
     } else if (coinKey) {
-      const labels: Record<TradeCoinKey, string> = { po: "PO", pl: "PL", pp: "PP", pc: "PC" };
+      const labels: Record<TradeCoinKey, string> = { pl: "PL ◆", po: "PO ●", pp: "PP ◐", pc: "PC ○" };
       recordAudit("REMOVE", "Moedas", `Enviou ${quantity} ${labels[coinKey]} para o token "${recipient.name}".`);
       showSimpleToast("Dinheiro enviado", `${quantity} ${labels[coinKey]} enviado para "${recipient.name}".`);
     }
@@ -7841,10 +8117,10 @@ function renderTabItens(): string {
           <p class="section-sub">Abra a lista do livro e clique no item desejado para adicioná-lo com seus campos específicos (Arma, Armadura, Escudo ou Geral).</p>
         </div>
         <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
-          <label class="bonus-inline">PO: <input id="coin-po" type="number" min="0" value="${character.coins.po}" /></label>
-          <label class="bonus-inline">PL: <input id="coin-pl" type="number" min="0" value="${character.coins.pl ?? 0}" /></label>
-          <label class="bonus-inline">PP: <input id="coin-pp" type="number" min="0" value="${character.coins.pp}" /></label>
-          <label class="bonus-inline">PC: <input id="coin-pc" type="number" min="0" value="${character.coins.pc}" /></label>
+          <label class="bonus-inline" title="Peça de Platina (PL)">PL ◆ <input id="coin-pl" type="number" min="0" value="${character.coins.pl ?? 0}" /></label>
+          <label class="bonus-inline" title="Peça de Ouro (PO)">PO ● <input id="coin-po" type="number" min="0" value="${character.coins.po}" /></label>
+          <label class="bonus-inline" title="Peça de Prata (PP)">PP ◐ <input id="coin-pp" type="number" min="0" value="${character.coins.pp}" /></label>
+          <label class="bonus-inline" title="Peça de Cobre (PC)">PC ○ <input id="coin-pc" type="number" min="0" value="${character.coins.pc}" /></label>
           <button id="btn-send-money" type="button" class="btn btn-dark" title="Enviar dinheiro para outro jogador">↗ Enviar Dinheiro</button>
           <button id="btn-toggle-item-picker" type="button" class="btn btn-amber">
             ${itemPickerOpen ? "▲ Fechar Lista do Livro" : "📖 Escolher Item do Livro"}
