@@ -1,4 +1,5 @@
 import { ItemKind } from "./catalogs";
+import { getWeaponAttackBase } from "./weapon-rules";
 
 export type AttributeKey = "FOR" | "DES" | "CON" | "INT" | "EDU" | "CAR" | "FE" | "TAM";
 export type PorteCorporal = "auto" | "Pequeno" | "Médio" | "Grande";
@@ -952,10 +953,24 @@ export function getSkillTotal(skill: SkillEntry, char: CicatrizesCharacter): num
   return Math.max(1, Math.min(100, raw));
 }
 
+/**
+ * Base mínima de uma perícia de ofício:
+ * - armas usam a Base de Ataque da regra "Acerto mínimo"
+ *   (corpo a corpo 20, Arcos 5, Bestas 10, armas de fogo 15);
+ * - escudos, ofícios e instrumentos começam em 0%.
+ */
+export function getCraftBaseValue(craft: Pick<CraftSkillEntry, "type" | "name">): number {
+  if (craft.type !== "Arma") return 0;
+  return getWeaponAttackBase(undefined, craft.name);
+}
+
 export function getCraftTotal(craft: CraftSkillEntry, char: CicatrizesCharacter): number {
+  const base = getCraftBaseValue(craft);
   const attrBonus = craft.attr ? getAttributeBonus(char.attributes[craft.attr]) : 0;
-  const purchasedIncrease = getIncreaseFromPointsSpent(0, craft.points || 0);
-  const raw = purchasedIncrease + attrBonus + (craft.bonus || 0);
+  // Os pontos de proficiência somam a partir da base (1:1 até 50; depois 2:1).
+  const purchasedIncrease = getIncreaseFromPointsSpent(base, craft.points || 0);
+  // Bônus de atributo/manual negativo não reduz a perícia abaixo da base mínima.
+  const raw = Math.max(base, base + purchasedIncrease + attrBonus + (craft.bonus || 0));
   return Math.max(1, Math.min(100, raw));
 }
 

@@ -133,14 +133,50 @@ const W: Record<string, WeaponRecord> = {
 };
 export const WEAPON_CONFIGURATIONS: Record<string, WeaponConfiguration> = {};
 const normalizeWeaponName = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\([^)]*\)/g,"").replace(/[^a-z0-9]+/g," ").trim();
+// Índice normalizado (sem acentos) para que "Rifle de Caça", "Revólver" etc. também sejam encontrados.
+const W_NORMALIZED: typeof W = {};
+for (const [name, record] of Object.entries(W)) W_NORMALIZED[normalizeWeaponName(name) as keyof typeof W] = record;
 export function getWeaponConfiguration(id?: string, name?: string): WeaponConfiguration | undefined {
   if (id && WEAPON_CONFIGURATIONS[id]) return WEAPON_CONFIGURATIONS[id];
   const idName = id?.replace(/^manual_weapon_/, "").replace(/^it_/, "").replace(/_/g, " ");
   const candidates = [name, idName].filter((value): value is string => Boolean(value?.trim()));
-  const record = candidates.map((candidate) => W[normalizeWeaponName(candidate)]).find(Boolean);
+  const record = candidates.map((candidate) => W_NORMALIZED[normalizeWeaponName(candidate) as keyof typeof W]).find(Boolean);
   return record ? { familyAbility: FAMILY[record.family], abilities: record.abilities } : undefined;
 }
 for (const [name, record] of Object.entries(W)) {
   WEAPON_CONFIGURATIONS["name:" + name] = { familyAbility: FAMILY[record.family], abilities: record.abilities };
 }
 export const GENERAL_WEAPON_ABILITY_OPTIONS = Object.values(W).flatMap((record) => record.abilities);
+
+/** Base mínima de Acerto por família de arma (regra "Acerto mínimo"). */
+export const WEAPON_FAMILY_ATTACK_BASE: Record<string, number> = {
+  "Arcos": 5,
+  "Bestas": 10,
+  "Fogo Longo": 15,
+  "Fogo Curto": 15
+};
+export const WEAPON_MELEE_ATTACK_BASE = 20;
+
+/** Família da arma a partir do nome/id (ex.: "Arcos", "Bestas", "Fogo Curto"). */
+export function getWeaponFamily(id?: string, name?: string): string | undefined {
+  const idName = id?.replace(/^manual_weapon_/, "").replace(/^it_/, "").replace(/_/g, " ");
+  const candidates = [name, idName].filter((value): value is string => Boolean(value?.trim()));
+  return candidates.map((candidate) => W_NORMALIZED[normalizeWeaponName(candidate) as keyof typeof W]).find(Boolean)?.family;
+}
+
+/**
+ * Base de Ataque da arma:
+ * - corpo a corpo (demais famílias e armas de punho/arremesso): 20
+ * - Arcos: 5
+ * - Bestas: 10
+ * - armas de fogo (Fogo Longo/Fogo Curto): 15
+ */
+export function getWeaponAttackBase(id?: string, name?: string): number {
+  const family = getWeaponFamily(id, name);
+  if (family) return WEAPON_FAMILY_ATTACK_BASE[family] ?? WEAPON_MELEE_ATTACK_BASE;
+  const text = normalizeWeaponName(`${name || ""} ${id ? String(id).replace(/^manual_weapon_/, "").replace(/_/g, " ") : ""}`);
+  if (/\barco(s)?\b/.test(text)) return 5;
+  if (/\bbesta(s)?\b/.test(text)) return 10;
+  if (/\b(rifle|mosquete|carabina|pistola|revolver|escopeta|bacamarte|metralhadora|fogo)\b/.test(text)) return 15;
+  return WEAPON_MELEE_ATTACK_BASE;
+}
