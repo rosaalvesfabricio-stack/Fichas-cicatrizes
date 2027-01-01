@@ -165,6 +165,7 @@ let selectedCombatCatalogId = "";
 let itemPickerOpen = false;
 let itemPickerTypeFilter: "Todos" | ItemKind = "Todos";
 let itemCatalogQuery = "";
+let selectedItemCatalogId = "";
 const collapsedItemIds = new Set<string>();
 
 type TradeCoinKey = "po" | "pl" | "pp" | "pc";
@@ -202,10 +203,13 @@ const MANUAL_ENEMY_METADATA: Record<string, { creatureType: string; category: st
 
 let magicCatalogQuery = "";
 let selectedMagicCatalogId = "";
+let magicCatalogGroup = "Todos";
 let miracleCatalogQuery = "";
 let selectedMiracleCatalogId = "";
+let miracleCatalogGroup = "Todos";
 let pactCatalogQuery = "";
 let selectedPactCatalogId = "";
+const pactCatalogState = new Map<string, { query: string; group: string; selectedId: string }>();
 let incarnateCatalogQuery = "";
 let selectedIncarnateCatalogId = "";
 // Divindades, princípios e Graças transcritos do Manual dos Mercenários — Cicatrizes v0.9.
@@ -1058,7 +1062,7 @@ function initOwlbearSDK() {
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.12.2", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.12.3", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -3034,6 +3038,13 @@ function renderTabContent() {
         end: "selectionEnd" in active ? active.selectionEnd : null
       }
     : null;
+  // Listas longas (seletores de catálogo) mantêm a rolagem ao filtrar ou
+  // trocar o registro selecionado.
+  const scrollState = new Map<string, number>();
+  root.querySelectorAll<HTMLElement>("[data-keep-scroll]").forEach((el) => {
+    const key = el.dataset.keepScroll;
+    if (key) scrollState.set(key, el.scrollTop);
+  });
 
   switch (currentTab) {
     case "base":
@@ -3094,6 +3105,12 @@ function renderTabContent() {
       bindTabMestreEvents();
       break;
   }
+
+  root.querySelectorAll<HTMLElement>("[data-keep-scroll]").forEach((el) => {
+    const key = el.dataset.keepScroll;
+    const top = key ? scrollState.get(key) : undefined;
+    if (top !== undefined) el.scrollTop = top;
+  });
 
   if (focusState) {
     const replacement = document.getElementById(focusState.id) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
@@ -3937,32 +3954,273 @@ function getCombatCatalogSkillValue(entry: CombatCatalogOption): number {
   return skill ? getSkillTotal(skill, character) : 0;
 }
 
-function renderCombatActionCatalogBox(): string {
-  const all = getCombatCatalogEntries();
-  const filters = ["Todas", "Armas", "Arcana", "Milagre", "Pacto", "Usurpação", "Encarnado"];
-  const filtered = all.filter(entry => {
-    const matchesSource = combatCatalogFilter === "Todas" || (combatCatalogFilter === "Armas" ? entry.source.startsWith("Armas") : entry.source === combatCatalogFilter);
-    const query = combatCatalogQuery.trim().toLocaleLowerCase("pt-BR");
-    return matchesSource && (!query || entry.name.toLocaleLowerCase("pt-BR").includes(query) || entry.description.toLocaleLowerCase("pt-BR").includes(query));
-  });
-  const active = filtered.find(entry => entry.id === selectedCombatCatalogId) || filtered[0];
-  selectedCombatCatalogId = active?.id || "";
-  const options = filtered.map(entry => '<option value="' + escapeHtml(entry.id) + '" ' + (entry.id === selectedCombatCatalogId ? "selected" : "") + '>[' + escapeHtml(entry.source) + '] ' + escapeHtml(entry.name) + '</option>').join("");
-  return `
-    <div class="combat-catalog-picker">
-      <div class="panel-header"><div><h3 class="section-title">CATÁLOGO DO MANUAL • v0.9</h3><p class="section-sub">Armas, magias arcanas, milagres, pactos e rituais de usurpação. Selecione apenas o que pertence a esta ficha.</p></div><span class="panel-tag">${filtered.length} / ${all.length} registros</span></div>
-      <div class="grid-3">
-        <label class="field-group"><span>PESQUISAR NO CATÁLOGO</span><input id="combat-catalog-search" value="${escapeHtml(combatCatalogQuery)}" placeholder="Nome ou efeito..." /></label>
-        <label class="field-group"><span>ORIGEM</span><select id="combat-catalog-filter">${filters.map(filter => '<option value="' + filter + '" ' + (combatCatalogFilter === filter ? "selected" : "") + '>' + filter + '</option>').join("")}</select></label>
-        <label class="field-group"><span>ATAQUE / MAGIA</span><select id="combat-catalog-select" ${filtered.length ? "" : "disabled"}>${options || '<option value="">Nenhum registro encontrado</option>'}</select></label>
-      </div>
-      <div class="catalog-preview">${active ? '<strong>' + escapeHtml(active.name) + '</strong> • ' + escapeHtml(active.description) : "Nenhuma entrada corresponde à pesquisa."}</div>
-      <div class="combat-catalog-actions"><button id="btn-add-combat-catalog" type="button" class="btn btn-amber" ${active ? "" : "disabled"}>+ Adicionar selecionado à ficha</button></div>
-    </div>
-  `;
+/* ---------------------------------------------------------
+   SELETOR DE CATÁLOGO COMPARTILHADO (v0.12.3)
+   Lista pesquisável com cartões + painel de detalhes, no mesmo
+   estilo do assistente de criação de ficha.
+--------------------------------------------------------- */
+type CatalogPickerPill = { value: string; label: string; count?: number };
+type CatalogPickerEntry = {
+  id: string;
+  name: string;
+  tag?: string;
+  meta?: string;
+  summary: string;
+  details: string;
+  detailTags?: string[];
+  owned?: boolean;
+};
+type CatalogPickerParams = {
+  rootId: string;
+  title: string;
+  subtitle?: string;
+  icon?: string;
+  searchId: string;
+  query: string;
+  placeholder: string;
+  pills?: CatalogPickerPill[];
+  activePill?: string;
+  pillAttr?: string;
+  entries: CatalogPickerEntry[];
+  selectedId: string;
+  emptyMessage: string;
+  totalCount?: number;
+  cardAttr: string;
+  addBtnId: string;
+  addLabel?: string;
+  addDisabled?: boolean;
+  addHint?: string;
+};
+
+const CATALOG_SEARCH_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.6-3.6"></path></svg>';
+
+function normalizeCatalogSearch(value: string): string {
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
 
-  const combatCatalogBox = renderCombatActionCatalogBox();
+function buildCatalogPills<T>(items: T[], getLabel: (item: T) => string, allLabel = "Todos"): CatalogPickerPill[] {
+  const counts = new Map<string, number>();
+  items.forEach((item) => {
+    const label = getLabel(item);
+    counts.set(label, (counts.get(label) || 0) + 1);
+  });
+  return [
+    { value: "Todos", label: allLabel, count: items.length },
+    ...[...counts.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0], "pt-BR"))
+      .map(([label, count]) => ({ value: label, label, count }))
+  ];
+}
+
+function getPowerGroupLabel(power: { tierOrDomain: string }): string {
+  const raw = String(power.tierOrDomain || "").trim();
+  if (!raw) return "Outros";
+  if (/^Dom[ií]nios?/i.test(raw)) return "Domínios";
+  const base = raw.split("•")[0].trim();
+  if (/^Pacto\b/i.test(base)) return base;
+  if (/^Ritual de Usurpa/i.test(base)) {
+    if (/Natural/i.test(base)) return "Usurpação Natural";
+    if (/Fragmento/i.test(base)) return "Usurpação Fragmento";
+    if (/Corrente/i.test(base)) return "Usurpação Corrente";
+    return "Usurpação";
+  }
+  if (/^Eixo\b/i.test(base)) return "Usurpação dos Eixos";
+  return base;
+}
+
+function renderCatalogPicker(params: CatalogPickerParams): { html: string; resolvedSelectedId: string } {
+  const active = params.entries.find((entry) => entry.id === params.selectedId) || params.entries[0];
+  const resolvedSelectedId = active?.id || "";
+  const totalCount = params.totalCount ?? params.entries.length;
+  const countText = params.entries.length === totalCount
+    ? `${totalCount} ${totalCount === 1 ? "registro" : "registros"}`
+    : `${params.entries.length} de ${totalCount} registros`;
+
+  const pillsHtml = params.pills?.length && params.pillAttr
+    ? `<div class="cat-picker-pills" role="group" aria-label="Filtrar catálogo">${params.pills.map((pill) => {
+        const isActive = (params.activePill || "Todos") === pill.value;
+        return `<button type="button" class="cat-pill ${isActive ? "active" : ""}" ${params.pillAttr}="${escapeHtml(pill.value)}" aria-pressed="${isActive}">${escapeHtml(pill.label)}${pill.count !== undefined ? ` <em>${pill.count}</em>` : ""}</button>`;
+      }).join("")}</div>`
+    : "";
+
+  const cardsHtml = params.entries.length
+    ? params.entries.map((entry) => {
+        const isActive = entry.id === resolvedSelectedId;
+        return `
+          <button type="button" class="cat-card ${isActive ? "active" : ""} ${entry.owned ? "is-owned" : ""}" ${params.cardAttr}="${escapeHtml(entry.id)}" aria-pressed="${isActive}">
+            <span class="cat-card-head">
+              <strong>${escapeHtml(entry.name)}</strong>
+              <span class="cat-card-tags">
+                ${entry.owned ? '<span class="cat-card-owned">✓ na ficha</span>' : ""}
+                ${entry.tag ? `<span class="cat-card-tag">${escapeHtml(entry.tag)}</span>` : ""}
+              </span>
+            </span>
+            ${entry.meta ? `<span class="cat-card-meta">${escapeHtml(entry.meta)}</span>` : ""}
+            <span class="cat-card-desc">${escapeHtml(entry.summary)}</span>
+          </button>
+        `;
+      }).join("")
+    : `<div class="cat-empty"><strong>Nada encontrado</strong><span>${escapeHtml(params.emptyMessage)}</span></div>`;
+
+  const detailHtml = active
+    ? `
+      <aside class="cat-detail" aria-live="polite">
+        <div class="cat-detail-head">
+          <h4>${escapeHtml(active.name)}</h4>
+          ${active.tag ? `<span class="cat-detail-badge">${escapeHtml(active.tag)}</span>` : ""}
+        </div>
+        ${(active.detailTags && active.detailTags.length) || active.owned
+          ? `<div class="cat-detail-tags">
+              ${active.owned ? '<span class="cat-tag cat-tag-owned">✓ já está na ficha</span>' : ""}
+              ${(active.detailTags || []).map((tag) => `<span class="cat-tag">${escapeHtml(tag)}</span>`).join("")}
+            </div>`
+          : ""}
+        <p class="cat-detail-text">${escapeHtml(active.details || active.summary)}</p>
+        <div class="cat-detail-footer">
+          ${params.addHint ? `<small class="cat-detail-hint">${escapeHtml(params.addHint)}</small>` : ""}
+          <button id="${params.addBtnId}" type="button" class="btn btn-amber cat-detail-add" ${params.addDisabled || !active ? "disabled" : ""}>${escapeHtml(params.addLabel || "+ Adicionar à ficha")}</button>
+        </div>
+      </aside>
+    `
+    : `
+      <aside class="cat-detail cat-detail-empty" aria-live="polite">
+        <strong>Nenhum registro selecionado</strong>
+        <span>${escapeHtml(params.emptyMessage)}</span>
+      </aside>
+    `;
+
+  const html = `
+    <div class="cat-picker" id="${params.rootId}">
+      <div class="cat-picker-head">
+        <div class="cat-picker-title-wrap">
+          <span class="cat-picker-icon" aria-hidden="true">${escapeHtml(params.icon || "📖")}</span>
+          <div>
+            <h3 class="cat-picker-title">${escapeHtml(params.title)}</h3>
+            ${params.subtitle ? `<p class="cat-picker-sub">${escapeHtml(params.subtitle)}</p>` : ""}
+          </div>
+        </div>
+        <span class="cat-picker-count">${countText}</span>
+      </div>
+      <div class="cat-picker-toolbar">
+        <label class="cat-picker-search">
+          <span class="cat-picker-search-icon" aria-hidden="true">${CATALOG_SEARCH_ICON}</span>
+          <input id="${params.searchId}" type="search" value="${escapeHtml(params.query)}" placeholder="${escapeHtml(params.placeholder)}" autocomplete="off" spellcheck="false" />
+        </label>
+        ${pillsHtml}
+      </div>
+      <div class="cat-picker-body">
+        <div class="cat-list" data-keep-scroll="${params.rootId}-list">${cardsHtml}</div>
+        ${detailHtml}
+      </div>
+    </div>
+  `;
+
+  return { html, resolvedSelectedId };
+}
+
+function bindCatalogPicker(params: {
+  rootId: string;
+  searchId: string;
+  pillAttr?: string;
+  cardAttr: string;
+  addBtnId: string;
+  onQueryChange: (value: string) => void;
+  onPillChange?: (value: string) => void;
+  onSelect: (id: string) => void;
+  onAdd: () => void;
+}): void {
+  const root = document.getElementById(params.rootId);
+  if (!root) return;
+  const search = document.getElementById(params.searchId) as HTMLInputElement | null;
+  search?.addEventListener("input", () => {
+    params.onQueryChange(search.value);
+    renderTabContent();
+  });
+  if (params.pillAttr) {
+    root.querySelectorAll<HTMLElement>(`[${params.pillAttr}]`).forEach((button) => {
+      button.addEventListener("click", () => {
+        params.onPillChange?.(button.getAttribute(params.pillAttr!) || "");
+        renderTabContent();
+      });
+    });
+  }
+  root.querySelectorAll<HTMLElement>(`[${params.cardAttr}]`).forEach((card) => {
+    card.addEventListener("click", () => {
+      params.onSelect(card.getAttribute(params.cardAttr) || "");
+      renderTabContent();
+    });
+  });
+  document.getElementById(params.addBtnId)?.addEventListener("click", () => params.onAdd());
+}
+
+function renderCombatActionCatalogBox(): string {
+  const all = getCombatCatalogEntries();
+  const filterOrder = ["Todas", "Armas", "Arcana", "Milagre", "Pacto", "Usurpação", "Encarnado"];
+  const sourceGroup = (entry: CombatCatalogOption) => entry.source.startsWith("Armas") ? "Armas" : entry.source;
+  const sourceCounts = new Map<string, number>();
+  all.forEach((entry) => {
+    const group = sourceGroup(entry);
+    sourceCounts.set(group, (sourceCounts.get(group) || 0) + 1);
+  });
+  const pills: CatalogPickerPill[] = filterOrder.map((filter) => ({
+    value: filter,
+    label: filter,
+    count: filter === "Todas" ? all.length : (sourceCounts.get(filter) || 0)
+  }));
+  const activeFilter = filterOrder.includes(combatCatalogFilter) ? combatCatalogFilter : "Todas";
+  const query = normalizeCatalogSearch(combatCatalogQuery);
+  const filtered = all.filter((entry) => {
+    const matchesSource = activeFilter === "Todas" || sourceGroup(entry) === activeFilter;
+    if (!matchesSource) return false;
+    if (!query) return true;
+    return normalizeCatalogSearch(entry.name).includes(query)
+      || normalizeCatalogSearch(entry.description).includes(query)
+      || normalizeCatalogSearch(entry.source).includes(query);
+  });
+  const entries: CatalogPickerEntry[] = filtered.map((entry) => {
+    const source = sourceGroup(entry);
+    const damageLabel = entry.damageFormula ? `Dano ${entry.damageFormula}${entry.damageType ? ` (${entry.damageType})` : ""}` : "";
+    const rangeLabel = entry.rangeMeters > 0 ? `Alcance ${entry.rangeMeters.toLocaleString("pt-BR")} m` : "";
+    const meta = [entry.kind, damageLabel, rangeLabel].filter(Boolean).join(" • ");
+    return {
+      id: entry.id,
+      name: entry.name,
+      tag: source,
+      meta,
+      summary: entry.description,
+      details: entry.description,
+      detailTags: [
+        entry.kind,
+        entry.source.startsWith("Armas") ? "Armas • Manual v0.9" : source,
+        damageLabel,
+        rangeLabel,
+        entry.automatic ? "Acerto automático (100%)" : ""
+      ].filter(Boolean)
+    };
+  });
+  const picker = renderCatalogPicker({
+    rootId: "combat-catalog-picker",
+    icon: "⚔",
+    title: "Catálogo do Manual • v0.9",
+    subtitle: "Armas, magias arcanas, milagres, pactos e rituais de usurpação. Selecione apenas o que pertence a esta ficha.",
+    searchId: "combat-catalog-search",
+    query: combatCatalogQuery,
+    placeholder: "Pesquisar por nome, efeito ou origem...",
+    pills,
+    activePill: activeFilter,
+    pillAttr: "data-combat-filter",
+    entries,
+    selectedId: selectedCombatCatalogId,
+    emptyMessage: "Nenhuma entrada corresponde à pesquisa ou ao filtro.",
+    totalCount: all.length,
+    cardAttr: "data-combat-card",
+    addBtnId: "btn-add-combat-catalog",
+    addLabel: "+ Adicionar à ficha",
+    addHint: "O ataque ou magia será cadastrado com perícia, dano e alcance sugeridos."
+  });
+  selectedCombatCatalogId = picker.resolvedSelectedId;
+  return picker.html;
+}
 
 
 function renderSheetConditionsPanel(): string {
@@ -4161,7 +4419,7 @@ function renderTabCombate(): string {
       </section>
     </div>
 
-    ${combatCatalogBox}
+    ${renderCombatActionCatalogBox()}
     <section class="panel-card">
       <div class="panel-header"><div><h2 class="section-title">ATAQUES &amp; MAGIAS CADASTRADOS</h2><p class="section-sub">Defina perícia, bônus, número de ataques, vantagem/desvantagem, dano e alcance. As configurações ficam salvas nesta ficha.</p></div><button id="btn-add-combat-action" type="button" class="btn btn-amber">+ Novo ataque / magia</button></div>
       <div class="combat-actions-toolbar"><label><input type="checkbox" id="combat-actions-collapse-all" ${character.combatActionsCollapsed ? "checked" : ""}/> Ocultar detalhes dos ataques</label></div>
@@ -4381,46 +4639,46 @@ function bindTabCombateEvents() {
   bindCNum("c-armor-move", "armorMovePenalty");
   bindCNum("c-attacks-turn", "attacksPerTurn");
 
-  document.getElementById("combat-catalog-search")?.addEventListener("input", event => {
-    combatCatalogQuery = (event.currentTarget as HTMLInputElement).value;
-    renderTabContent();
-  });
-  document.getElementById("combat-catalog-filter")?.addEventListener("change", event => {
-    combatCatalogFilter = (event.currentTarget as HTMLSelectElement).value;
-    selectedCombatCatalogId = "";
-    renderTabContent();
-  });
-  document.getElementById("combat-catalog-select")?.addEventListener("change", event => {
-    selectedCombatCatalogId = (event.currentTarget as HTMLSelectElement).value;
-    renderTabContent();
-  });
-  document.getElementById("btn-add-combat-catalog")?.addEventListener("click", () => {
-    const selected = getCombatCatalogEntries().find(entry => entry.id === selectedCombatCatalogId);
-    if (!selected) return;
-    character.combatActions ||= [];
-    if (character.combatActions.some(action => action.kind === selected.kind && action.name.trim().toLocaleLowerCase("pt-BR") === selected.name.trim().toLocaleLowerCase("pt-BR"))) {
-      showSimpleToast("Registro já cadastrado", selected.name + " já está nesta ficha.");
-      return;
+  bindCatalogPicker({
+    rootId: "combat-catalog-picker",
+    searchId: "combat-catalog-search",
+    pillAttr: "data-combat-filter",
+    cardAttr: "data-combat-card",
+    addBtnId: "btn-add-combat-catalog",
+    onQueryChange: (value) => { combatCatalogQuery = value; },
+    onPillChange: (value) => {
+      combatCatalogFilter = value || "Todas";
+      selectedCombatCatalogId = "";
+    },
+    onSelect: (id) => { selectedCombatCatalogId = id; },
+    onAdd: () => {
+      const selected = getCombatCatalogEntries().find(entry => entry.id === selectedCombatCatalogId);
+      if (!selected) return;
+      character.combatActions ||= [];
+      if (character.combatActions.some(action => action.kind === selected.kind && action.name.trim().toLocaleLowerCase("pt-BR") === selected.name.trim().toLocaleLowerCase("pt-BR"))) {
+        showSimpleToast("Registro já cadastrado", selected.name + " já está nesta ficha.");
+        return;
+      }
+      character.combatActions.push({
+        id: "act_catalog_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+        name: selected.name,
+        kind: selected.kind,
+        skillValue: getCombatCatalogSkillValue(selected),
+        bonus: 0,
+        attacks: 1,
+        rollMode: "normal",
+        advantageCount: 0,
+        disadvantageCount: 0,
+        damageFormula: selected.damageFormula,
+        rangeMeters: selected.rangeMeters,
+        damageType: selected.damageType,
+        description: selected.description,
+        automatic: selected.automatic === true
+      });
+      renderTabContent();
+      scheduleSave();
+      showSimpleToast("Adicionado à ficha", selected.name + " foi cadastrado. Confira perícia e alcance antes de usar.");
     }
-    character.combatActions.push({
-      id: "act_catalog_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-      name: selected.name,
-      kind: selected.kind,
-      skillValue: getCombatCatalogSkillValue(selected),
-      bonus: 0,
-      attacks: 1,
-      rollMode: "normal",
-      advantageCount: 0,
-      disadvantageCount: 0,
-      damageFormula: selected.damageFormula,
-      rangeMeters: selected.rangeMeters,
-      damageType: selected.damageType,
-      description: selected.description,
-      automatic: selected.automatic === true
-    });
-    renderTabContent();
-    scheduleSave();
-    showSimpleToast("Adicionado à ficha", selected.name + " foi cadastrado. Confira perícia e alcance antes de usar.");
   });
 
   document.getElementById("btn-add-combat-action")?.addEventListener("click", () => {
@@ -4540,57 +4798,63 @@ function renderTabFeitos(): string {
     )
     .join("");
 
-  const filteredCatalogFeats = FEAT_CATALOG.filter((f) => {
-    const matchesCat = featCategoryFilter === "Todas" || f.category === featCategoryFilter;
-    const q = featCatalogQuery.toLowerCase();
-    const matchesQ =
-      f.name.toLowerCase().includes(q) ||
-      f.effect.toLowerCase().includes(q) ||
-      f.prereq.toLowerCase().includes(q);
-    return matchesCat && matchesQ;
+  const activeFeatCategory: "Todas" | FeatCategory = featCategoryFilter === "Todas" || FEAT_CATEGORIES.includes(featCategoryFilter as FeatCategory)
+    ? featCategoryFilter
+    : "Todas";
+  const featCatalogPills: CatalogPickerPill[] = [
+    { value: "Todas", label: "Todas", count: FEAT_CATALOG.length },
+    ...FEAT_CATEGORIES.map((category) => ({
+      value: category,
+      label: category,
+      count: FEAT_CATALOG.filter((feat) => feat.category === category).length
+    }))
+  ];
+  const featQuery = normalizeCatalogSearch(featCatalogQuery);
+  const filteredCatalogFeats = FEAT_CATALOG.filter((feat) => {
+    const matchesCategory = activeFeatCategory === "Todas" || feat.category === activeFeatCategory;
+    if (!matchesCategory) return false;
+    if (!featQuery) return true;
+    return normalizeCatalogSearch(feat.name).includes(featQuery)
+      || normalizeCatalogSearch(feat.effect).includes(featQuery)
+      || normalizeCatalogSearch(feat.prereq).includes(featQuery)
+      || normalizeCatalogSearch(feat.category).includes(featQuery);
   });
+  const ownedFeatKey = (name: string, category: string) => normalizeCatalogSearch(name) + "|" + normalizeCatalogSearch(category);
+  const ownedFeatKeys = new Set(character.feats.map((feat) => ownedFeatKey(feat.name, feat.category)));
+  const ownedFeatIds = new Set(character.feats.map((feat) => feat.id));
+  const featEntries: CatalogPickerEntry[] = filteredCatalogFeats.map((feat) => ({
+    id: feat.id,
+    name: feat.name,
+    tag: feat.category,
+    meta: feat.prereq ? `Pré-requisito: ${feat.prereq}` : "Sem pré-requisito",
+    summary: feat.effect,
+    details: feat.effect,
+    detailTags: [`Categoria: ${feat.category}`, feat.prereq ? `Pré-requisito: ${feat.prereq}` : "Sem pré-requisito"],
+    owned: ownedFeatIds.has(feat.id) || ownedFeatKeys.has(ownedFeatKey(feat.name, feat.category))
+  }));
+  const featPicker = renderCatalogPicker({
+    rootId: "feat-catalog-picker",
+    icon: "🏅",
+    title: "Feitos do livro",
+    subtitle: "Pesquise por nome, pré-requisito ou efeito e escolha um feito para adicionar à ficha.",
+    searchId: "feat-cat-search",
+    query: featCatalogQuery,
+    placeholder: "Pesquisar feito por nome, pré-requisito ou efeito...",
+    pills: featCatalogPills,
+    activePill: activeFeatCategory,
+    pillAttr: "data-feat-cat-pill",
+    entries: featEntries,
+    selectedId: selectedCatalogFeatId,
+    emptyMessage: "Nenhum feito encontrado com essa pesquisa ou categoria.",
+    totalCount: FEAT_CATALOG.length,
+    cardAttr: "data-feat-card",
+    addBtnId: "btn-add-catalog-feat",
+    addLabel: "+ Adicionar feito à ficha",
+    addHint: "O feito entra com nome, categoria, pré-requisito e efeito já preenchidos."
+  });
+  selectedCatalogFeatId = featPicker.resolvedSelectedId;
 
-  if (
-    filteredCatalogFeats.length > 0 &&
-    !filteredCatalogFeats.some((f) => f.id === selectedCatalogFeatId)
-  ) {
-    selectedCatalogFeatId = filteredCatalogFeats[0].id;
-  }
-
-  const activeCatalogFeat =
-    filteredCatalogFeats.find((f) => f.id === selectedCatalogFeatId) || filteredCatalogFeats[0];
-
-  const catalogFeatOptions =
-    filteredCatalogFeats.length > 0
-      ? filteredCatalogFeats
-          .map(
-            (f) =>
-              `<option value="${f.id}" ${activeCatalogFeat?.id === f.id ? "selected" : ""}>[${f.category}] ${escapeHtml(f.name)}</option>`
-          )
-          .join("")
-      : `<option value="">Nenhum feito encontrado</option>`;
-
-  const categoryPillsHtml = (["Todas", ...FEAT_CATEGORIES] as Array<"Todas" | FeatCategory>)
-    .map((cat) => {
-      const count =
-        cat === "Todas"
-          ? character.feats.length
-          : character.feats.filter((f) => f.category.toLowerCase() === cat.toLowerCase()).length;
-      return `
-        <button type="button" class="pill-btn ${featCategoryFilter === cat ? "active" : ""}" data-feat-cat-pill="${cat}">
-          ${cat} (${count})
-        </button>
-      `;
-    })
-    .join("");
-
-  const visibleFeats = character.feats.filter(
-    (ft) =>
-      featCategoryFilter === "Todas" ||
-      ft.category.toLowerCase() === featCategoryFilter.toLowerCase()
-  );
-
-  const featsHtml = visibleFeats
+  const featsHtml = character.feats
     .map(
       (ft) => `
       <div class="list-card">
@@ -4680,37 +4944,22 @@ function renderTabFeitos(): string {
       <div class="panel-header">
         <div>
           <h2 class="section-title">FEITOS ADQUIRIDOS (POR TIPO)</h2>
-          <p class="section-sub">Filtre por tipo (Iniciais, Combatente, Erudito, Arquétipo, etc.) ou adicione direto do catálogo do livro.</p>
+          <p class="section-sub">Filtre o catálogo por tipo (Iniciais, Combatente, Erudito, Arquétipo, etc.) e adicione direto do livro, ou registre um feito manual.</p>
         </div>
         <button id="btn-add-feat" type="button" class="btn btn-dark">+ Novo Feito Manual</button>
       </div>
 
-      <div class="subfilter-bar">
-        ${categoryPillsHtml}
-      </div>
+      ${featPicker.html}
 
-      <div class="catalog-box">
-        <div class="catalog-header">
-          <span class="catalog-title">📖 ADICIONAR FEITO EXISTENTE DO LIVRO</span>
-          <div class="catalog-controls">
-            <input id="feat-cat-search" type="text" style="width:190px;" placeholder="Pesquisar feito..." value="${escapeHtml(featCatalogQuery)}" />
-            <select id="feat-cat-select" style="width:270px;">${catalogFeatOptions}</select>
-            <button id="btn-add-catalog-feat" type="button" class="btn btn-amber" ${activeCatalogFeat ? "" : "disabled"}>
-              + Adicionar Feito
-            </button>
-          </div>
+      <div class="panel-header" style="margin-top:4px;">
+        <div>
+          <h3 class="section-title">FEITOS NA FICHA</h3>
+          <p class="section-sub">${character.feats.length} feito(s) registrado(s) nesta ficha.</p>
         </div>
-        ${
-          activeCatalogFeat
-            ? `<div class="catalog-preview">
-                <strong>${escapeHtml(activeCatalogFeat.name)}</strong> (${activeCatalogFeat.category} • Req: ${escapeHtml(activeCatalogFeat.prereq)}): ${escapeHtml(activeCatalogFeat.effect)}
-              </div>`
-            : ""
-        }
       </div>
 
       <div class="item-list">
-        ${featsHtml || `<p class="section-sub">Nenhum feito nesta categoria ainda.</p>`}
+        ${featsHtml || `<p class="section-sub">Nenhum feito registrado ainda. Escolha um feito do livro acima ou crie um feito manual.</p>`}
       </div>
     </section>
   `;
@@ -4745,39 +4994,33 @@ function bindTabFeitosEvents() {
     });
   });
 
-  document.querySelectorAll<HTMLElement>("[data-feat-cat-pill]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      featCategoryFilter = btn.dataset.featCatPill as "Todas" | FeatCategory;
+  bindCatalogPicker({
+    rootId: "feat-catalog-picker",
+    searchId: "feat-cat-search",
+    pillAttr: "data-feat-cat-pill",
+    cardAttr: "data-feat-card",
+    addBtnId: "btn-add-catalog-feat",
+    onQueryChange: (value) => { featCatalogQuery = value; },
+    onPillChange: (value) => {
+      featCategoryFilter = (value || "Todas") as "Todas" | FeatCategory;
+      selectedCatalogFeatId = "";
+    },
+    onSelect: (id) => { selectedCatalogFeatId = id; },
+    onAdd: () => {
+      const found = FEAT_CATALOG.find((f) => f.id === selectedCatalogFeatId);
+      if (!found) return;
+      character.feats.push({
+        id: `ft_${Date.now()}`,
+        name: found.name,
+        category: found.category,
+        prereq: found.prereq,
+        effect: found.effect
+      });
       renderTabContent();
-    });
-  });
-
-  const featSearch = document.getElementById("feat-cat-search") as HTMLInputElement | null;
-  featSearch?.addEventListener("input", () => {
-    featCatalogQuery = featSearch.value;
-    renderTabContent();
-  });
-
-  const featSelect = document.getElementById("feat-cat-select") as HTMLSelectElement | null;
-  featSelect?.addEventListener("change", () => {
-    selectedCatalogFeatId = featSelect.value;
-    renderTabContent();
-  });
-
-  document.getElementById("btn-add-catalog-feat")?.addEventListener("click", () => {
-    const found = FEAT_CATALOG.find((f) => f.id === selectedCatalogFeatId);
-    if (!found) return;
-    character.feats.push({
-      id: `ft_${Date.now()}`,
-      name: found.name,
-      category: found.category,
-      prereq: found.prereq,
-      effect: found.effect
-    });
-    renderTabContent();
-    scheduleSave();
-    recordAudit("ADD", "Feitos", `Feito "${found.name}" (${found.category}) adicionado do livro`);
-    showSimpleToast("Feito Adicionado", `${found.name} (${found.category}) inserido na ficha.`);
+      scheduleSave();
+      recordAudit("ADD", "Feitos", `Feito "${found.name}" (${found.category}) adicionado do livro`);
+      showSimpleToast("Feito Adicionado", `${found.name} (${found.category}) inserido na ficha.`);
+    }
   });
 
   document.getElementById("btn-add-feat")?.addEventListener("click", () => {
@@ -4821,59 +5064,67 @@ function bindTabFeitosEvents() {
 function renderPowerCatalogBox(params: {
   traditions: Array<"Arcana" | "Milagre" | "Pacto" | "Usurpação" | "Encarnado">;
   title: string;
+  subtitle?: string;
+  icon?: string;
+  rootId: string;
   searchId: string;
-  selectId: string;
   addBtnId: string;
+  cardAttr: string;
+  pillAttr?: string;
   query: string;
+  groupFilter: string;
   selectedId: string;
+  addLabel?: string;
+  addHint?: string;
+  emptyMessage?: string;
 }): { html: string; resolvedSelectedId: string } {
-  const list = POWER_CATALOG.filter((p) => {
-    if (!params.traditions.includes(p.tradition)) return false;
-    const q = params.query.toLowerCase();
-    return (
-      p.name.toLowerCase().includes(q) ||
-      p.tierOrDomain.toLowerCase().includes(q) ||
-      p.effect.toLowerCase().includes(q)
-    );
+  const base = POWER_CATALOG.filter((power) => params.traditions.includes(power.tradition));
+  const pills = buildCatalogPills(base, getPowerGroupLabel);
+  const availableGroups = new Set(pills.map((pill) => pill.value));
+  const activeGroup = availableGroups.has(params.groupFilter) ? params.groupFilter : "Todos";
+  const query = normalizeCatalogSearch(params.query);
+  const filtered = base.filter((power) => {
+    if (activeGroup !== "Todos" && getPowerGroupLabel(power) !== activeGroup) return false;
+    if (!query) return true;
+    return normalizeCatalogSearch(power.name).includes(query)
+      || normalizeCatalogSearch(power.tierOrDomain).includes(query)
+      || normalizeCatalogSearch(power.cost).includes(query)
+      || normalizeCatalogSearch(power.effect).includes(query);
   });
-
-  const resolvedSelectedId =
-    list.find((p) => p.id === params.selectedId)?.id || list[0]?.id || "";
-  const active = list.find((p) => p.id === resolvedSelectedId);
-
-  const options =
-    list.length > 0
-      ? list
-          .map(
-            (p) =>
-              `<option value="${p.id}" ${p.id === resolvedSelectedId ? "selected" : ""}>[${p.tradition}] ${escapeHtml(p.name)} (${escapeHtml(p.cost)})</option>`
-          )
-          .join("")
-      : `<option value="">Nenhum registro encontrado</option>`;
-
-  const html = `
-    <div class="catalog-box">
-      <div class="catalog-header">
-        <span class="catalog-title">📖 ${escapeHtml(params.title)}</span>
-        <div class="catalog-controls">
-          <input id="${params.searchId}" type="text" style="width:190px;" placeholder="Pesquisar no livro..." value="${escapeHtml(params.query)}" />
-          <select id="${params.selectId}" style="width:280px;">${options}</select>
-          <button id="${params.addBtnId}" type="button" class="btn btn-amber" ${active ? "" : "disabled"}>
-            + Adicionar à Ficha
-          </button>
-        </div>
-      </div>
-      ${
-        active
-          ? `<div class="catalog-preview">
-              <strong>${escapeHtml(active.name)}</strong> (${escapeHtml(active.tierOrDomain)} • Custo: ${escapeHtml(active.cost)}): ${escapeHtml(active.effect)}
-            </div>`
-          : ""
-      }
-    </div>
-  `;
-
-  return { html, resolvedSelectedId };
+  const entries: CatalogPickerEntry[] = filtered.map((power) => {
+    const tags = [power.tierOrDomain, `Custo: ${power.cost}`];
+    if (params.traditions.length > 1) tags.unshift(power.tradition);
+    return {
+      id: power.id,
+      name: power.name,
+      tag: params.traditions.length > 1 ? power.tradition : undefined,
+      meta: `${power.tierOrDomain} • Custo: ${power.cost}`,
+      summary: power.effect,
+      details: power.effect,
+      detailTags: tags
+    };
+  });
+  const picker = renderCatalogPicker({
+    rootId: params.rootId,
+    icon: params.icon,
+    title: params.title,
+    subtitle: params.subtitle,
+    searchId: params.searchId,
+    query: params.query,
+    placeholder: "Pesquisar no livro por nome, domínio, custo ou efeito...",
+    pills,
+    activePill: activeGroup,
+    pillAttr: params.pillAttr,
+    entries,
+    selectedId: params.selectedId,
+    emptyMessage: params.emptyMessage || "Nenhum registro encontrado para essa pesquisa.",
+    totalCount: base.length,
+    cardAttr: params.cardAttr,
+    addBtnId: params.addBtnId,
+    addLabel: params.addLabel || "+ Adicionar à ficha",
+    addHint: params.addHint
+  });
+  return { html: picker.html, resolvedSelectedId: picker.resolvedSelectedId };
 }
 
 function renderArcaneDetails(mg: MagicEntry): string {
@@ -4975,12 +5226,20 @@ function renderTabMagia(): string {
 
   const cat = renderPowerCatalogBox({
     traditions: ["Arcana"],
-    title: "SELECIONAR FÓRMULA ARCANA DO LIVRO",
+    title: "Fórmulas arcanas do livro",
+    subtitle: "Filtre por círculo ou grimório, pesquise pelo efeito e adicione a fórmula ao grimório da ficha.",
+    icon: "✦",
+    rootId: "magic-catalog-picker",
     searchId: "mg-cat-search",
-    selectId: "mg-cat-select",
     addBtnId: "btn-add-cat-mg",
+    cardAttr: "data-mg-cat-card",
+    pillAttr: "data-mg-group",
     query: magicCatalogQuery,
-    selectedId: selectedMagicCatalogId
+    groupFilter: magicCatalogGroup,
+    selectedId: selectedMagicCatalogId,
+    addLabel: "+ Adicionar ao grimório",
+    addHint: "A fórmula entra com custo em Sigilos e efeito já preenchidos.",
+    emptyMessage: "Nenhuma fórmula arcana encontrada para essa pesquisa."
   });
   selectedMagicCatalogId = cat.resolvedSelectedId;
 
@@ -5050,30 +5309,33 @@ function bindTabMagiaEvents() {
   bindNum("mg-sigils-max", "sigilsMax");
   bindNum("mg-form-bonus", "formulasMaxBonus");
 
-  const searchEl = document.getElementById("mg-cat-search") as HTMLInputElement | null;
-  searchEl?.addEventListener("input", () => {
-    magicCatalogQuery = searchEl.value;
-    renderTabContent();
-  });
-  const selEl = document.getElementById("mg-cat-select") as HTMLSelectElement | null;
-  selEl?.addEventListener("change", () => {
-    selectedMagicCatalogId = selEl.value;
-    renderTabContent();
-  });
-
-  document.getElementById("btn-add-cat-mg")?.addEventListener("click", () => {
-    const found = POWER_CATALOG.find((p) => p.id === selectedMagicCatalogId);
-    if (!found) return;
-    character.magics.push({
-      id: `mg_${Date.now()}`,
-      name: found.name,
-      type: "Arcana",
-      cost: found.cost,
-      effect: `${found.tierOrDomain} — ${found.effect}`
-    });
-    renderTabContent();
-    scheduleSave();
-    recordAudit("ADD", "Magia Arcana", `Fórmula "${found.name}" adicionada do livro`);
+  bindCatalogPicker({
+    rootId: "magic-catalog-picker",
+    searchId: "mg-cat-search",
+    pillAttr: "data-mg-group",
+    cardAttr: "data-mg-cat-card",
+    addBtnId: "btn-add-cat-mg",
+    onQueryChange: (value) => { magicCatalogQuery = value; },
+    onPillChange: (value) => {
+      magicCatalogGroup = value || "Todos";
+      selectedMagicCatalogId = "";
+    },
+    onSelect: (id) => { selectedMagicCatalogId = id; },
+    onAdd: () => {
+      const found = POWER_CATALOG.find((p) => p.id === selectedMagicCatalogId);
+      if (!found) return;
+      character.magics.push({
+        id: `mg_${Date.now()}`,
+        name: found.name,
+        type: "Arcana",
+        cost: found.cost,
+        effect: `${found.tierOrDomain} — ${found.effect}`
+      });
+      renderTabContent();
+      scheduleSave();
+      recordAudit("ADD", "Magia Arcana", `Fórmula "${found.name}" adicionada do livro`);
+      showSimpleToast("Fórmula adicionada", `${found.name} entrou no grimório.`);
+    }
   });
 
   document.getElementById("btn-add-mg-manual")?.addEventListener("click", () => {
@@ -5129,12 +5391,20 @@ function renderTabMilagres(): string {
   }).join("");
   const cat = renderPowerCatalogBox({
     traditions: ["Milagre"],
-    title: "SELECIONAR MILAGRE DO LIVRO",
+    title: "Milagres do livro",
+    subtitle: "Filtre por domínio ou pela Graça do seu arquétipo, pesquise pelo efeito e adicione o milagre à ficha.",
+    icon: "✧",
+    rootId: "miracle-catalog-picker",
     searchId: "mir-cat-search",
-    selectId: "mir-cat-select",
     addBtnId: "btn-add-cat-mir",
+    cardAttr: "data-mir-cat-card",
+    pillAttr: "data-mir-group",
     query: miracleCatalogQuery,
-    selectedId: selectedMiracleCatalogId
+    groupFilter: miracleCatalogGroup,
+    selectedId: selectedMiracleCatalogId,
+    addLabel: "+ Adicionar aos milagres",
+    addHint: "O milagre entra com custo em Graça e efeito já preenchidos.",
+    emptyMessage: "Nenhum milagre encontrado para essa pesquisa."
   });
   selectedMiracleCatalogId = cat.resolvedSelectedId;
 
@@ -5228,15 +5498,25 @@ function bindTabMilagresEvents() {
     });
   });
 
-  const searchEl = document.getElementById("mir-cat-search") as HTMLInputElement | null;
-  searchEl?.addEventListener("input", () => { miracleCatalogQuery = searchEl.value; renderTabContent(); });
-  const selEl = document.getElementById("mir-cat-select") as HTMLSelectElement | null;
-  selEl?.addEventListener("change", () => { selectedMiracleCatalogId = selEl.value; renderTabContent(); });
-  document.getElementById("btn-add-cat-mir")?.addEventListener("click", () => {
-    const found = POWER_CATALOG.find((p) => p.id === selectedMiracleCatalogId);
-    if (!found) return;
-    character.magics.push({ id: `mg_${Date.now()}`, name: found.name, type: "Milagre", cost: found.cost, effect: `${found.tierOrDomain} — ${found.effect}` });
-    renderTabContent(); scheduleSave(); recordAudit("ADD", "Milagres & Fé", `Milagre "${found.name}" adicionado do livro`);
+  bindCatalogPicker({
+    rootId: "miracle-catalog-picker",
+    searchId: "mir-cat-search",
+    pillAttr: "data-mir-group",
+    cardAttr: "data-mir-cat-card",
+    addBtnId: "btn-add-cat-mir",
+    onQueryChange: (value) => { miracleCatalogQuery = value; },
+    onPillChange: (value) => {
+      miracleCatalogGroup = value || "Todos";
+      selectedMiracleCatalogId = "";
+    },
+    onSelect: (id) => { selectedMiracleCatalogId = id; },
+    onAdd: () => {
+      const found = POWER_CATALOG.find((p) => p.id === selectedMiracleCatalogId);
+      if (!found) return;
+      character.magics.push({ id: `mg_${Date.now()}`, name: found.name, type: "Milagre", cost: found.cost, effect: `${found.tierOrDomain} — ${found.effect}` });
+      renderTabContent(); scheduleSave(); recordAudit("ADD", "Milagres & Fé", `Milagre "${found.name}" adicionado do livro`);
+      showSimpleToast("Milagre adicionado", `${found.name} entrou na lista de milagres.`);
+    }
   });
   document.getElementById("btn-add-mir-manual")?.addEventListener("click", () => {
     character.magics.push({ id: `mg_${Date.now()}`, name: "", type: "Milagre", cost: "2 Graça", effect: "" });
@@ -5285,12 +5565,51 @@ function renderPactRitual(magic: MagicEntry, patron?: PactPatronEntry): string {
 }
 
 function renderPactCatalog(patron: PactPatronEntry): string {
-  const options = POWER_CATALOG.filter((power) => power.tradition === "Pacto");
-  return '<div class="catalog-box"><div class="catalog-header"><span class="catalog-title">CATÁLOGO DE PACTOS</span>' +
-    '<div class="catalog-controls"><input type="text" data-patron-search="' + patron.id + '" placeholder="Pesquisar dádiva..." />' +
-    '<select data-patron-catalog="' + patron.id + '">' + options.map((power) => '<option value="' + power.id + '">' + escapeHtml(power.name) + ' — ' + escapeHtml(power.tierOrDomain) + '</option>').join("") + '</select>' +
-    '<button type="button" class="btn btn-amber" data-add-patron-catalog="' + patron.id + '" ' + (options.length ? "" : "disabled") + '>+ Adicionar</button></div></div>' +
-    '<div class="catalog-preview" data-patron-preview="' + patron.id + '">' + (options.length ? escapeHtml(options[0].effect) : "Nenhuma dádiva cadastrada no catálogo.") + '</div></div>';
+  const base = POWER_CATALOG.filter((power) => power.tradition === "Pacto");
+  const saved = pactCatalogState.get(patron.id) || { query: "", group: "Todos", selectedId: "" };
+  const pills = buildCatalogPills(base, getPowerGroupLabel);
+  const availableGroups = new Set(pills.map((pill) => pill.value));
+  const activeGroup = availableGroups.has(saved.group) ? saved.group : "Todos";
+  const query = normalizeCatalogSearch(saved.query);
+  const filtered = base.filter((power) => {
+    if (activeGroup !== "Todos" && getPowerGroupLabel(power) !== activeGroup) return false;
+    if (!query) return true;
+    return normalizeCatalogSearch(power.name).includes(query)
+      || normalizeCatalogSearch(power.tierOrDomain).includes(query)
+      || normalizeCatalogSearch(power.cost).includes(query)
+      || normalizeCatalogSearch(power.effect).includes(query);
+  });
+  const entries: CatalogPickerEntry[] = filtered.map((power) => ({
+    id: power.id,
+    name: power.name,
+    tag: power.tradition,
+    meta: `${power.tierOrDomain} • Custo: ${power.cost}`,
+    summary: power.effect,
+    details: power.effect,
+    detailTags: [power.tierOrDomain, `Custo: ${power.cost}`]
+  }));
+  const picker = renderCatalogPicker({
+    rootId: `pact-picker-${patron.id}`,
+    icon: "🕯",
+    title: "Catálogo de pactos",
+    subtitle: "Dádivas, poderes e melhorias do livro. Selecione uma dádiva para vincular a este patrono.",
+    searchId: `pact-search-${patron.id}`,
+    query: saved.query,
+    placeholder: "Pesquisar dádiva por nome, pacto ou efeito...",
+    pills,
+    activePill: activeGroup,
+    pillAttr: "data-pact-group",
+    entries,
+    selectedId: saved.selectedId,
+    emptyMessage: "Nenhuma dádiva encontrada para essa pesquisa.",
+    totalCount: base.length,
+    cardAttr: "data-pact-card",
+    addBtnId: `pact-add-${patron.id}`,
+    addLabel: "+ Adicionar a este patrono",
+    addHint: "O ritual entra vinculado a este patrono, com nível 1 e categoria sugerida pelo livro."
+  });
+  pactCatalogState.set(patron.id, { query: saved.query, group: activeGroup, selectedId: picker.resolvedSelectedId });
+  return picker.html;
 }
 
 function renderTabPactos(): string {
@@ -5397,34 +5716,42 @@ function bindTabPactosEvents() {
     recordAudit("REMOVE", "Pactos", "Patrono removido; rituais preservados sem vínculo: " + (patron?.name || "sem nome"));
   }));
 
-  document.querySelectorAll<HTMLInputElement>("[data-patron-search]").forEach((input) => input.addEventListener("input", () => {
-    const patronId = input.dataset.patronSearch || "";
-    const select = document.querySelector<HTMLSelectElement>('[data-patron-catalog="' + patronId + '"]');
-    if (!select) return;
-    const query = input.value.toLocaleLowerCase("pt-BR");
-    const list = POWER_CATALOG.filter((power) => power.tradition === "Pacto" && (power.name.toLocaleLowerCase("pt-BR").includes(query) || power.effect.toLocaleLowerCase("pt-BR").includes(query) || power.tierOrDomain.toLocaleLowerCase("pt-BR").includes(query)));
-    select.innerHTML = list.map((power) => '<option value="' + power.id + '">' + escapeHtml(power.name) + '</option>').join("");
-    const preview = document.querySelector<HTMLElement>('[data-patron-preview="' + patronId + '"]');
-    if (preview) preview.textContent = list[0]?.effect || "Nenhuma dádiva encontrada.";
-  }));
-
-  document.querySelectorAll<HTMLSelectElement>("[data-patron-catalog]").forEach((select) => select.addEventListener("change", () => {
-    const power = POWER_CATALOG.find((entry) => entry.id === select.value);
-    const preview = document.querySelector<HTMLElement>('[data-patron-preview="' + (select.dataset.patronCatalog || "") + '"]');
-    if (preview) preview.textContent = power?.effect || "";
-  }));
-
-  document.querySelectorAll<HTMLButtonElement>("[data-add-patron-catalog]").forEach((button) => button.addEventListener("click", () => {
-    const patronId = button.dataset.addPatronCatalog || "";
-    const select = document.querySelector<HTMLSelectElement>('[data-patron-catalog="' + patronId + '"]');
-    const power = POWER_CATALOG.find((entry) => entry.id === select?.value);
-    const patron = character.pactPatrons.find((entry) => entry.id === patronId);
-    if (!power || !patron) return;
-    character.magics.push({ id: "mg_" + Date.now(), name: power.name, type: "Pacto", cost: power.cost, effect: power.effect, patronId, ritualLevel: 1, ritualCategory: power.tierOrDomain.toLocaleLowerCase("pt-BR").includes("melhoria") ? "Melhoria" : "Poder", ritualActive: true });
-    renderTabContent();
-    scheduleSave();
-    recordAudit("ADD", "Pactos", 'Ritual "' + power.name + '" vinculado a ' + (patron.name || patron.type));
-  }));
+  character.pactPatrons.forEach((patron) => {
+    bindCatalogPicker({
+      rootId: `pact-picker-${patron.id}`,
+      searchId: `pact-search-${patron.id}`,
+      pillAttr: "data-pact-group",
+      cardAttr: "data-pact-card",
+      addBtnId: `pact-add-${patron.id}`,
+      onQueryChange: (value) => {
+        const state = pactCatalogState.get(patron.id) || { query: "", group: "Todos", selectedId: "" };
+        state.query = value;
+        pactCatalogState.set(patron.id, state);
+      },
+      onPillChange: (value) => {
+        const state = pactCatalogState.get(patron.id) || { query: "", group: "Todos", selectedId: "" };
+        state.group = value || "Todos";
+        state.selectedId = "";
+        pactCatalogState.set(patron.id, state);
+      },
+      onSelect: (id) => {
+        const state = pactCatalogState.get(patron.id) || { query: "", group: "Todos", selectedId: "" };
+        state.selectedId = id;
+        pactCatalogState.set(patron.id, state);
+      },
+      onAdd: () => {
+        const state = pactCatalogState.get(patron.id);
+        const power = POWER_CATALOG.find((entry) => entry.id === state?.selectedId);
+        const currentPatron = character.pactPatrons.find((entry) => entry.id === patron.id);
+        if (!power || !currentPatron) return;
+        character.magics.push({ id: "mg_" + Date.now(), name: power.name, type: "Pacto", cost: power.cost, effect: power.effect, patronId: currentPatron.id, ritualLevel: 1, ritualCategory: power.tierOrDomain.toLocaleLowerCase("pt-BR").includes("melhoria") ? "Melhoria" : "Poder", ritualActive: true });
+        renderTabContent();
+        scheduleSave();
+        recordAudit("ADD", "Pactos", 'Ritual "' + power.name + '" vinculado a ' + (currentPatron.name || currentPatron.type));
+        showSimpleToast("Ritual adicionado", `${power.name} foi vinculado a ${currentPatron.name || currentPatron.type}.`);
+      }
+    });
+  });
 
   document.querySelectorAll<HTMLButtonElement>("[data-add-manual-pact]").forEach((button) => button.addEventListener("click", () => {
     const patronId = button.dataset.addManualPact || "";
@@ -6225,41 +6552,90 @@ async function receiveTrade(raw: unknown): Promise<void> {
   }
 }
 
-function renderTabItens(): string {
-  const q = itemCatalogQuery.toLowerCase();
-  const filteredBookItems = ITEM_CATALOG.filter((it) => {
-    const matchesType = itemPickerTypeFilter === "Todos" || it.itemType === itemPickerTypeFilter;
-    const matchesQuery =
-      it.name.toLowerCase().includes(q) ||
-      it.subcategory.toLowerCase().includes(q) ||
-      it.notes.toLowerCase().includes(q);
-    return matchesType && matchesQuery;
-  });
+function getCatalogItemPickerEntry(it: CatalogItem): CatalogPickerEntry {
+  const traits = it.weaponData?.traits || [];
+  const cleanValue = (value?: string) => {
+    const text = String(value || "").trim();
+    return /^[-–—\s]+$/.test(text) ? "" : text;
+  };
+  const price = cleanValue(it.price);
+  const weight = cleanValue(it.weight);
+  const charges = cleanValue(it.charges);
+  const detailTags: string[] = [it.subcategory];
+  if (weight) detailTags.push(`Peso: ${weight}`);
+  if (price) detailTags.push(`Preço: ${price}`);
+  if (charges) detailTags.push(`Cargas/Doses: ${charges}`);
+  const weightPrice = [price, weight].filter(Boolean).join(" • ");
+  const withTail = (head: string) => [head, weightPrice].filter(Boolean).join(" • ");
+  let meta = withTail(it.subcategory);
+  if (it.itemType === "Arma" && it.weaponData) {
+    meta = withTail(`Dano ${it.weaponData.damage} (${it.weaponData.damageType})`);
+    detailTags.push(`Dano: ${it.weaponData.damage} (${it.weaponData.damageType})`);
+    detailTags.push(`Alcance: ${it.weaponData.range}`);
+    detailTags.push(`Atributo: ${it.weaponData.attr}`);
+    if (traits.length) detailTags.push(`Traços: ${traits.join(", ")}`);
+  } else if (it.itemType === "Armadura" && it.armorData) {
+    meta = withTail(`+${it.armorData.defBonus} Defesa • RD ${it.armorData.rd}`);
+    detailTags.push(`Defesa +${it.armorData.defBonus}`, `RD ${it.armorData.rd}`);
+    detailTags.push(`Penal. Iniciativa ${it.armorData.initPenalty}`, `Movimento ${it.armorData.movePenalty} m`, `Furtividade ${it.armorData.stealthPenalty}`);
+  } else if (it.itemType === "Escudo" && it.shieldData) {
+    meta = withTail(`+${it.shieldData.defBonus} Defesa`);
+    detailTags.push(`Defesa +${it.shieldData.defBonus}`);
+    if (it.shieldData.blockReaction) detailTags.push(`Reação: ${it.shieldData.blockReaction}`);
+    if (it.shieldData.familyAbility) detailTags.push(`Habilidade: ${it.shieldData.familyAbility}`);
+    detailTags.push(`Movimento ${it.shieldData.movePenalty} m`);
+  }
+  return {
+    id: it.id,
+    name: it.name,
+    tag: it.itemType,
+    meta,
+    summary: it.notes || `${it.subcategory}${price ? ` • ${price}` : ""}`,
+    details: it.notes || `${it.name} (${it.itemType} — ${it.subcategory}).`,
+    detailTags
+  };
+}
 
-  const bookRowsHtml =
-    filteredBookItems.length > 0
-      ? filteredBookItems
-          .map((it) => {
-            let quickSummary = `${it.subcategory} • ${it.weight} • ${it.price}`;
-            if (it.itemType === "Arma" && it.weaponData) {
-              quickSummary = `Arma • Dano: ${it.weaponData.damage} (${it.weaponData.damageType}) • ${it.price}`;
-            } else if (it.itemType === "Armadura" && it.armorData) {
-              quickSummary = `Armadura • +${it.armorData.defBonus} Def, RD ${it.armorData.rd} • ${it.price}`;
-            } else if (it.itemType === "Escudo" && it.shieldData) {
-              quickSummary = `Escudo • +${it.shieldData.defBonus} Def • ${it.price}`;
-            }
-            return `
-              <button type="button" class="book-item-row" data-pick-book-item="${it.id}">
-                <div class="book-item-info">
-                  <span class="book-item-name">${escapeHtml(it.name)}</span>
-                  <span class="book-item-sub">${escapeHtml(quickSummary)}</span>
-                </div>
-                <span class="book-item-add-tag">+ Escolher</span>
-              </button>
-            `;
-          })
-          .join("")
-      : `<p class="section-sub">Nenhum item encontrado com esse filtro.</p>`;
+function renderTabItens(): string {
+  const itemPickerPills: CatalogPickerPill[] = (["Todos", "Arma", "Armadura", "Escudo", "Geral"] as Array<"Todos" | ItemKind>).map((type) => ({
+    value: type,
+    label: type,
+    count: type === "Todos" ? ITEM_CATALOG.length : ITEM_CATALOG.filter((item) => item.itemType === type).length
+  }));
+  const activeItemType: "Todos" | ItemKind = itemPickerPills.some((pill) => pill.value === itemPickerTypeFilter)
+    ? itemPickerTypeFilter
+    : "Todos";
+  const itemQuery = normalizeCatalogSearch(itemCatalogQuery);
+  const filteredBookItems = ITEM_CATALOG.filter((it) => {
+    const matchesType = activeItemType === "Todos" || it.itemType === activeItemType;
+    if (!matchesType) return false;
+    if (!itemQuery) return true;
+    return normalizeCatalogSearch(it.name).includes(itemQuery)
+      || normalizeCatalogSearch(it.subcategory).includes(itemQuery)
+      || normalizeCatalogSearch(it.notes).includes(itemQuery)
+      || normalizeCatalogSearch(it.price).includes(itemQuery);
+  });
+  const itemPicker = renderCatalogPicker({
+    rootId: "item-catalog-picker",
+    icon: "🎒",
+    title: "Equipamentos do manual",
+    subtitle: "Pesquise por nome, tipo ou descrição e adicione o item à mochila com os campos da ficha.",
+    searchId: "it-cat-search",
+    query: itemCatalogQuery,
+    placeholder: "Buscar arma, armadura, escudo, poção...",
+    pills: itemPickerPills,
+    activePill: activeItemType,
+    pillAttr: "data-it-picker-type",
+    entries: filteredBookItems.map(getCatalogItemPickerEntry),
+    selectedId: selectedItemCatalogId,
+    emptyMessage: "Nenhum item encontrado com esse filtro.",
+    totalCount: ITEM_CATALOG.length,
+    cardAttr: "data-item-card",
+    addBtnId: "btn-add-book-item",
+    addLabel: "+ Adicionar ao inventário",
+    addHint: "O item entra com quantidade 1, peso, preço e propriedades específicas do tipo."
+  });
+  selectedItemCatalogId = itemPicker.resolvedSelectedId;
 
   const itemsHtml = character.items
     .map((it) => {
@@ -6354,33 +6730,7 @@ function renderTabItens(): string {
 
       ${renderTransferPanel()}
 
-      ${
-        itemPickerOpen
-          ? `
-        <div class="catalog-box">
-          <div class="catalog-header">
-            <span class="catalog-title">📖 CATÁLOGO DE EQUIPAMENTOS DO MANUAL — CLIQUE PARA ADICIONAR</span>
-            <div class="catalog-controls">
-              <input id="it-cat-search" type="text" style="width:210px;" placeholder="Buscar arma, armadura, poção..." value="${escapeHtml(itemCatalogQuery)}" />
-            </div>
-          </div>
-
-          <div class="subfilter-bar" style="margin-bottom:4px;">
-            ${(["Todos", "Arma", "Armadura", "Escudo", "Geral"] as Array<"Todos" | ItemKind>)
-              .map(
-                (t) =>
-                  `<button type="button" class="pill-btn ${itemPickerTypeFilter === t ? "active" : ""}" data-it-picker-type="${t}">${t}</button>`
-              )
-              .join("")}
-          </div>
-
-          <div class="book-item-list">
-            ${bookRowsHtml}
-          </div>
-        </div>
-      `
-          : ""
-      }
+      ${itemPickerOpen ? itemPicker.html : ""}
 
       <div class="item-list">
         ${itemsHtml || `<p class="section-sub">Inventário vazio. Clique em "Escolher Item do Livro" para abrir a lista e selecionar um equipamento.</p>`}
@@ -6513,26 +6863,22 @@ function bindTabItensEvents() {
     });
   });
 
-  const searchEl = document.getElementById("it-cat-search") as HTMLInputElement | null;
-  searchEl?.addEventListener("input", () => {
-    itemCatalogQuery = searchEl.value;
-    renderTabContent();
-  });
-
-  document.querySelectorAll<HTMLElement>("[data-it-picker-type]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      itemPickerTypeFilter = btn.dataset.itPickerType as "Todos" | ItemKind;
-      renderTabContent();
-    });
-  });
-
-  document.querySelectorAll<HTMLElement>("[data-pick-book-item]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const found = ITEM_CATALOG.find((i) => i.id === btn.dataset.pickBookItem);
-      if (found) {
-        addCatalogItemToInventory(found);
-      }
-    });
+  bindCatalogPicker({
+    rootId: "item-catalog-picker",
+    searchId: "it-cat-search",
+    pillAttr: "data-it-picker-type",
+    cardAttr: "data-item-card",
+    addBtnId: "btn-add-book-item",
+    onQueryChange: (value) => { itemCatalogQuery = value; },
+    onPillChange: (value) => {
+      itemPickerTypeFilter = (value || "Todos") as "Todos" | ItemKind;
+      selectedItemCatalogId = "";
+    },
+    onSelect: (id) => { selectedItemCatalogId = id; },
+    onAdd: () => {
+      const found = ITEM_CATALOG.find((i) => i.id === selectedItemCatalogId);
+      if (found) addCatalogItemToInventory(found);
+    }
   });
 
   document.getElementById("btn-add-item")?.addEventListener("click", () => {
