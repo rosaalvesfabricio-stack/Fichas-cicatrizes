@@ -1,6 +1,8 @@
 import OBR from "@owlbear-rodeo/sdk";
+import type { Item } from "@owlbear-rodeo/sdk";
 import type { CicatrizesCharacter, ItemEntry } from "./character";
 import { ITEM_CATALOG } from "./catalogs";
+import { PRIMARY_SHEETS_KEY, resolvePrimaryCharacterToken, tokensAreAdjacent } from "./proximity";
 
 const EXT_ID = "com.rosaalvesfabricio.cicatrizes";
 const CHEST_META_KEY = `${EXT_ID}/chest`;
@@ -232,14 +234,36 @@ async function saveChest() {
     if (pendingSave && saveTimer === null) queueSave(150);
   }
 }
-async function findOwnCharacterToken() {
+/**
+ * Token que recebe os itens/moedas do baú.
+ * - Jogadores: somente o token principal definido pelo Mestre (com fallback
+ *   compatível para um único token de personagem controlado pelo jogador).
+ * - Mestre: mantém o comportamento anterior (primeiro token acessível).
+ */
+async function findOwnCharacterToken(): Promise<Item | null> {
   const sceneItems = await OBR.scene.items.getItems();
-  return sceneItems.find(token => {
-    if (token.layer !== "CHARACTER" || !token.metadata[TOKEN_META_KEY]) return false;
-    const access = token.metadata[EDIT_ACCESS_KEY];
-    const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter;
-    return token.createdUserId === playerId || (Array.isArray(access) && access.includes(playerId)) || sheet.player === playerName;
-  }) || null;
+  if (role === "GM") {
+    return sceneItems.find(token => {
+      if (token.layer !== "CHARACTER" || !token.metadata[TOKEN_META_KEY]) return false;
+      const access = token.metadata[EDIT_ACCESS_KEY];
+      const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter;
+      return token.createdUserId === playerId || (Array.isArray(access) && access.includes(playerId)) || sheet.player === playerName;
+    }) || null;
+  }
+  const room = await OBR.room.getMetadata().catch(() => ({} as Record<string, unknown>));
+  const mapping = (room[PRIMARY_SHEETS_KEY] || {}) as Record<string, string>;
+  return resolvePrimaryCharacterToken(sceneItems, mapping, playerId, playerName);
+}
+
+async function validatePlayerChestAccess(chestToken?: Item | null): Promise<string> {
+  if (role === "GM") return "";
+  const token = chestToken || await getChestToken();
+  if (!token) return "Token do baú não encontrado na cena.";
+  const primary = await findOwnCharacterToken();
+  if (!primary) return "Você só pode usar baús com sua ficha principal. Peça ao Mestre para defini-la.";
+  const adjacent = await tokensAreAdjacent(primary, token);
+  if (!adjacent) return "Seu token principal precisa estar adjacente ao baú para abrir e coletar o conteúdo.";
+  return "";
 }
 async function collectItem(itemId: string, amount: number) {
   if (!chest || busy) return;
@@ -247,11 +271,13 @@ async function collectItem(itemId: string, amount: number) {
   try {
     const latest = await readChest();
     if (latest.locked && role !== "GM") { status("Este baú está trancado. Peça ao Mestre para destrancá-lo."); return; }
+    const accessError = await validatePlayerChestAccess();
+    if (accessError) { status(accessError); return; }
     const item = latest.items.find(entry => entry.id === itemId);
     if (!item || item.qty < 1) { status("Este item não está mais disponível."); return; }
     const takeQty = Math.max(1, Math.min(item.qty, Math.floor(amount) || 1));
     const ownToken = await findOwnCharacterToken();
-    if (!ownToken) { status("Não encontrei uma ficha sua na cena. Coloque seu personagem na mesa antes de coletar."); return; }
+    if (!ownToken) { status("Não encontrei sua ficha principal na cena. Coloque seu personagem na mesa antes de coletar."); return; }
     const raw = ownToken.metadata[TOKEN_META_KEY] as CicatrizesCharacter;
     const updated = JSON.parse(JSON.stringify(raw)) as CicatrizesCharacter;
     updated.items = Array.isArray(updated.items) ? updated.items : [];
@@ -291,11 +317,13 @@ async function collectCoins(key: CoinKey, amount: number) {
   try {
     const latest = await readChest();
     if (latest.locked && role !== "GM") { status("Este baú está trancado. Peça ao Mestre para destrancá-lo."); return; }
+    const accessError = await validatePlayerChestAccess();
+    if (accessError) { status(accessError); return; }
     const available = latest.coins[key] || 0;
     if (available < 1) { status("Não há moedas dessa denominação no baú."); return; }
     const take = Math.max(1, Math.min(available, Math.floor(amount) || available));
     const ownToken = await findOwnCharacterToken();
-    if (!ownToken) { status("Não encontrei uma ficha sua na cena. Coloque seu personagem na mesa antes de coletar."); return; }
+    if (!ownToken) { status("Não encontrei sua ficha principal na cena. Coloque seu personagem na mesa antes de coletar."); return; }
     const raw = ownToken.metadata[TOKEN_META_KEY] as CicatrizesCharacter;
     const updated = JSON.parse(JSON.stringify(raw)) as CicatrizesCharacter;
     const existingCoins = (updated.coins || {}) as Partial<Coins>;
@@ -465,6 +493,10 @@ async function init() {
       });
       renderEditor();
       renderContents();
+      if (role !== "GM") {
+        const accessError = await validatePlayerChestAccess(token);
+        if (accessError) status(accessError);
+      }
       await loadImportTokens();
       el("chest-close")?.addEventListener("click", () => void OBR.modal.close(MODAL_ID));
       el("item-add")?.addEventListener("click", () => {

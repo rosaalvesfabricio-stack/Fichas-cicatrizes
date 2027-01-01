@@ -12,7 +12,7 @@ const CUSTOM_JOBS_KEY = `${EXT}/merchant-custom-jobs`;
 const PORTRAIT_VISIBILITY_KEY = `${EXT}/merchant-show-portrait`;
 const COMMERCE_ENABLED_KEY = `${EXT}/merchant-commerce-enabled`;
 type Coin = "po"|"pl"|"pp"|"pc";
-type Offer = {id:string;kind:"item"|"service";name:string;description:string;price:number;coin:Coin;itemType:string;itemData?:ItemEntry};
+type Offer = {id:string;kind:"item"|"service";name:string;description:string;price:number;coin:Coin;itemType:string;itemData?:ItemEntry;image?:string};
 type ServiceDef = { id: string; name: string; category: string; role: string; price: number; coin: Coin; priceNote: string; time: string; description: string };
 type CustomJob = { id: string; name: string; role: string; price: number; coin: Coin; time: string; description: string };
 
@@ -57,6 +57,82 @@ let tokenId = "";
 let merchant: Item | null = null;
 let role = "PLAYER";
 let playerId = "";
+let editingOfferId: string | null = null;
+const COIN_OPTIONS: Array<[Coin, string]> = [
+  ["pl", "PL ◆ — Platina"],
+  ["po", "PO ● — Ouro"],
+  ["pp", "PP ◐ — Prata"],
+  ["pc", "PC ○ — Cobre"]
+];
+function coinOptions(selected: Coin): string {
+  return COIN_OPTIONS.map(([value, label]) => `<option value="${value}" ${value === selected ? "selected" : ""}>${label}</option>`).join("");
+}
+async function compressOfferImage(file: File): Promise<string> {
+  if (!/^image\/(png|jpeg|jpg|webp|gif|avif)$/i.test(file.type)) throw new Error("Escolha uma imagem PNG, JPEG, WebP, GIF ou AVIF.");
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Não foi possível ler a imagem."));
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.readAsDataURL(file);
+  });
+  const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Arquivo de imagem inválido."));
+    img.src = dataUrl;
+  });
+  const maxDim = 720;
+  const scale = Math.min(1, maxDim / Math.max(image.width || 1, image.height || 1));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round((image.width || 1) * scale));
+  canvas.height = Math.max(1, Math.round((image.height || 1) * scale));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Não foi possível processar a imagem.");
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  let result = canvas.toDataURL("image/jpeg", 0.78);
+  if (result.length > 350000) result = canvas.toDataURL("image/jpeg", 0.55);
+  if (result.length > 500000) throw new Error("Imagem muito grande após compressão. Escolha uma imagem menor.");
+  return result;
+}
+function wireOfferImageControls(
+  urlInput: HTMLInputElement | null,
+  fileInput: HTMLInputElement | null,
+  clearButton: HTMLButtonElement | null,
+  previewBox: HTMLElement | null,
+  previewImg: HTMLImageElement | null
+): void {
+  const refreshPreview = () => {
+    const safe = safePortrait(urlInput?.value || "");
+    if (previewBox) previewBox.hidden = !safe;
+    if (previewImg) {
+      if (safe) previewImg.src = safe; else previewImg.removeAttribute("src");
+    }
+  };
+  urlInput?.addEventListener("input", refreshPreview);
+  urlInput?.addEventListener("change", () => {
+    const raw = (urlInput?.value || "").trim();
+    if (raw && !safePortrait(raw)) toast("Use uma URL HTTP/HTTPS ou importe uma imagem válida.");
+    refreshPreview();
+  });
+  clearButton?.addEventListener("click", () => {
+    if (urlInput) urlInput.value = "";
+    if (fileInput) fileInput.value = "";
+    refreshPreview();
+  });
+  fileInput?.addEventListener("change", () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    void compressOfferImage(file).then(dataUrl => {
+      if (urlInput) urlInput.value = dataUrl;
+      refreshPreview();
+      toast("Imagem comprimida e pronta para salvar.");
+    }).catch(error => {
+      if (fileInput) fileInput.value = "";
+      toast(error instanceof Error ? error.message : "Não foi possível processar a imagem.");
+    });
+  });
+  refreshPreview();
+}
 
 const app = document.getElementById("merchant-app")!;
 const esc = (v:string) => v.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
@@ -114,7 +190,31 @@ function render(){
  const items=offers.filter(o=>o.kind==="item"),services=offers.filter(o=>o.kind==="service");
  const customJobs=getCustomJobs();
  const portraitMarkup=displayPortrait?`<div class="merchant-portrait"><img src="${esc(portrait)}" alt="Retrato de ${esc(merchant.name||"Mercador")}" /><span class="merchant-portrait-frame"></span></div>`:'<div class="merchant-portrait merchant-portrait-placeholder"><span>✦</span><small>CASA DE COMÉRCIO</small></div>';
- const offerCard=(o:Offer)=>`<article class="merchant-offer-card ${o.kind==="service"?"is-service":"is-item"}"><div class="merchant-offer-symbol">${o.kind==="service"?"⚒":"◇"}</div><div class="merchant-offer-copy"><span class="merchant-offer-type">${o.kind==="service"?"SERVIÇO":"MERCADORIA"} · ${esc(o.itemType||"Geral")}</span><h3>${esc(o.name)}</h3><p>${esc(o.description|| (o.kind==="item"?"Item disponível para aquisição.":"Serviço disponível mediante pagamento."))}</p><div class="merchant-offer-foot"><strong class="merchant-price">${formatPrice(o.price,o.coin)}</strong>${role==="GM"?`<button class="merchant-remove" data-remove="${esc(o.id)}" title="Remover oferta" aria-label="Remover ${esc(o.name)}">×</button>`:`<button class="btn btn-amber merchant-buy" data-buy="${esc(o.id)}" ${commerceEnabled?"":"disabled"}>${commerceEnabled?"Adquirir":"Comércio suspenso"} <span>↗</span></button>`}</div></div></article>`;
+ const offerImage=(o:Offer)=>safePortrait(o.image);
+ const offerEditPanel=(o:Offer)=>{
+  const image=offerImage(o);
+  return `<div class="merchant-offer-edit" data-offer-edit-form="${esc(o.id)}">
+   <div class="merchant-offer-edit-head"><strong>Editar oferta</strong><small>${esc(o.name)}</small></div>
+   <div class="merchant-form-grid merchant-offer-edit-grid">
+    <label class="merchant-field"><span>CATEGORIA</span><select data-edit-field="kind"><option value="item" ${o.kind==="item"?"selected":""}>Mercadoria</option><option value="service" ${o.kind==="service"?"selected":""}>Serviço / trabalho</option></select></label>
+    <label class="merchant-field"><span>TIPO / CATEGORIA</span><input data-edit-field="itemType" maxlength="60" value="${esc(o.itemType||"Geral")}"/></label>
+    <label class="merchant-field merchant-field-wide"><span>NOME DA OFERTA</span><input data-edit-field="name" maxlength="100" value="${esc(o.name)}"/></label>
+    <label class="merchant-field merchant-field-wide"><span>DESCRIÇÃO</span><textarea data-edit-field="description" maxlength="500" rows="2">${esc(o.description||"")}</textarea></label>
+    <label class="merchant-field"><span>PREÇO</span><input data-edit-field="price" type="number" min="0" step="1" value="${Math.max(0,Math.round(Number(o.price)||0))}"/></label>
+    <label class="merchant-field"><span>MOEDA</span><select data-edit-field="coin">${coinOptions(o.coin)}</select></label>
+    <label class="merchant-field merchant-field-wide"><span>IMAGEM DA OFERTA (URL HTTPS)</span><input data-edit-field="image" type="url" value="${esc(image)}" placeholder="https://…"/></label>
+    <label class="merchant-field merchant-field-wide"><span>OU ENVIE UMA IMAGEM (COMPRIMIDA AUTOMATICAMENTE)</span><input data-offer-file type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"/></label>
+   </div>
+   <div class="merchant-offer-edit-image" data-offer-preview ${image?"":"hidden"}><img data-offer-preview-img ${image?`src="${esc(image)}"`:""} alt="Prévia da imagem da oferta"/><button type="button" class="btn btn-dark" data-offer-clear>Remover imagem</button></div>
+   <div class="merchant-offer-edit-actions"><button type="button" class="btn btn-dark" data-cancel-offer="${esc(o.id)}">Cancelar</button><button type="button" class="btn btn-amber" data-save-offer="${esc(o.id)}">Salvar alterações</button></div>
+  </div>`;
+ };
+ const offerCard=(o:Offer)=>{
+  const image=offerImage(o);
+  const isEditing=role==="GM"&&editingOfferId===o.id;
+  const thumb=image?`<div class="merchant-offer-thumb"><img src="${esc(image)}" alt="Imagem de ${esc(o.name)}" loading="lazy"/></div>`:"";
+  return `<article class="merchant-offer-card ${o.kind==="service"?"is-service":"is-item"}${isEditing?" is-editing":""}"><div class="merchant-offer-main"><div class="merchant-offer-symbol">${o.kind==="service"?"⚒":"◇"}</div><div class="merchant-offer-copy"><span class="merchant-offer-type">${o.kind==="service"?"SERVIÇO":"MERCADORIA"} · ${esc(o.itemType||"Geral")}</span><h3>${esc(o.name)}</h3><p>${esc(o.description|| (o.kind==="item"?"Item disponível para aquisição.":"Serviço disponível mediante pagamento."))}</p><div class="merchant-offer-foot"><strong class="merchant-price">${formatPrice(o.price,o.coin)}</strong>${role==="GM"?`<div class="merchant-offer-gm-actions"><button type="button" class="merchant-edit" data-edit="${esc(o.id)}" title="Editar oferta" aria-label="Editar ${esc(o.name)}" aria-expanded="${isEditing?"true":"false"}">✎</button><button type="button" class="merchant-remove" data-remove="${esc(o.id)}" title="Remover oferta" aria-label="Remover ${esc(o.name)}">×</button></div>`:`<button class="btn btn-amber merchant-buy" data-buy="${esc(o.id)}" ${commerceEnabled?"":"disabled"}>${commerceEnabled?"Adquirir":"Comércio suspenso"} <span>↗</span></button>`}</div></div>${thumb}</div>${isEditing?offerEditPanel(o):""}</article>`;
+ };
  app.innerHTML=`<div class="merchant-frame">
   <header class="merchant-topline"><div class="merchant-brand"><span class="merchant-brand-seal">C</span><div><span class="merchant-eyebrow">CICATRIZES · MERCADO & OFÍCIOS</span><strong>REGISTRO COMERCIAL</strong></div></div><div class="merchant-top-actions"><span class="merchant-status"><i class="${commerceEnabled?"":"is-closed"}"></i>${role==="GM"?"GESTÃO DO ESTABELECIMENTO":(commerceEnabled?"ESTABELECIMENTO ABERTO":"COMÉRCIO SUSPENSO")}</span><button id="close" class="merchant-close" type="button">Fechar <b>×</b></button></div></header>
   <section class="merchant-hero">
@@ -127,7 +227,7 @@ function render(){
    <div class="merchant-section-heading"><div><span class="merchant-kicker">DISPONÍVEL NESTA CASA</span><h2>Catálogo</h2></div><span class="merchant-count">${offers.length} REGISTRO(S)</span></div>
    ${offers.length?`<div class="merchant-offer-grid">${offers.map(offerCard).join("")}</div>`:'<div class="merchant-empty"><span>◇</span><h3>O balcão ainda está vazio</h3><p>Não há mercadorias ou serviços cadastrados neste estabelecimento.</p></div>'}
   </section>
-  ${role==="GM"?`<section class="merchant-editor"><div class="merchant-section-heading"><div><span class="merchant-kicker">IDENTIDADE DO ESTABELECIMENTO</span><h2>Editar apresentação</h2></div><span class="merchant-editor-stamp">ACESSO DO MESTRE</span></div><div class="merchant-form-grid merchant-profile-grid"><label class="merchant-field merchant-field-wide"><span>NOME DO ESTABELECIMENTO</span><input id="merchant-edit-name" maxlength="100" value="${esc(merchant.name||"")}"/></label><label class="merchant-field merchant-field-wide"><span>BIOGRAFIA / DESCRIÇÃO</span><textarea id="merchant-edit-bio" maxlength="1200" rows="3">${esc(sheet?.notes?.concept||"")}</textarea></label><label class="merchant-field merchant-field-wide"><span>LINK DO RETRATO (OPCIONAL)</span><input id="merchant-edit-portrait" type="url" value="${esc(portrait)}" placeholder="https://…"/></label></div><div class="merchant-editor-actions"><p>O nome, a biografia e o retrato são salvos nos dados do token do estabelecimento.</p><button id="save-profile" class="btn btn-amber">Salvar apresentação</button></div></section><section class="merchant-editor"><div class="merchant-section-heading"><div><span class="merchant-kicker">GESTÃO DO ESTOQUE</span><h2>Registrar nova oferta</h2></div><span class="merchant-editor-stamp">ACESSO DO MESTRE</span></div><div class="merchant-form-grid"><label class="merchant-field"><span>CATEGORIA</span><select id="kind"><option value="item">Mercadoria</option><option value="service">Serviço / trabalho</option></select></label><label class="merchant-field merchant-field-wide" id="item-catalog-field"><span>ITEM DO CATÁLOGO CICATRIZES</span><select id="catalog-item"><option value="">Selecione um item…</option>${ITEM_CATALOG.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.name)+' — '+esc(item.itemType)+' · '+esc(item.price)+'</option>').join("")}</select></label><label class="merchant-field merchant-field-wide" id="service-catalog-field" hidden><span>TRABALHO / SERVIÇO</span><select id="catalog-service">${renderServiceOptions(customJobs)}</select></label><label class="merchant-field"><span>NOME DA OFERTA</span><input id="name" maxlength="100" placeholder="Ex.: Lâmina de campanha"/></label><label class="merchant-field"><span>DESCRIÇÃO</span><input id="description" maxlength="240" placeholder="Detalhes, condições ou qualidade…"/></label><label class="merchant-field"><span>PREÇO</span><input id="price" type="number" min="0" step="1" value="1"/></label><label class="merchant-field"><span>MOEDA</span><select id="coin"><option value="pl">PL ◆ — Platina</option><option value="po" selected>PO ● — Ouro</option><option value="pp">PP ◐ — Prata</option><option value="pc">PC ○ — Cobre</option></select></label></div><div class="merchant-editor-actions"><div><p id="service-hint" hidden>Escolha um trabalho do livro ou uma sugestão para preencher nome, preço, moeda e descrição automaticamente. Tudo permanece editável.</p><div id="custom-job-actions" hidden><button id="save-custom-job" class="btn btn-dark" type="button">＋ Salvar trabalho atual na lista</button> <button id="remove-custom-job" class="btn btn-dark" type="button">Remover trabalho personalizado</button></div></div><button id="add" class="btn btn-amber">＋ Registrar oferta</button></div></section>`:""}
+  ${role==="GM"?`<section class="merchant-editor"><div class="merchant-section-heading"><div><span class="merchant-kicker">IDENTIDADE DO ESTABELECIMENTO</span><h2>Editar apresentação</h2></div><span class="merchant-editor-stamp">ACESSO DO MESTRE</span></div><div class="merchant-form-grid merchant-profile-grid"><label class="merchant-field merchant-field-wide"><span>NOME DO ESTABELECIMENTO</span><input id="merchant-edit-name" maxlength="100" value="${esc(merchant.name||"")}"/></label><label class="merchant-field merchant-field-wide"><span>BIOGRAFIA / DESCRIÇÃO</span><textarea id="merchant-edit-bio" maxlength="1200" rows="3">${esc(sheet?.notes?.concept||"")}</textarea></label><label class="merchant-field merchant-field-wide"><span>LINK DO RETRATO (OPCIONAL)</span><input id="merchant-edit-portrait" type="url" value="${esc(portrait)}" placeholder="https://…"/></label></div><div class="merchant-editor-actions"><p>O nome, a biografia e o retrato são salvos nos dados do token do estabelecimento.</p><button id="save-profile" class="btn btn-amber">Salvar apresentação</button></div></section><section class="merchant-editor"><div class="merchant-section-heading"><div><span class="merchant-kicker">GESTÃO DO ESTOQUE</span><h2>Registrar nova oferta</h2></div><span class="merchant-editor-stamp">ACESSO DO MESTRE</span></div><div class="merchant-form-grid"><label class="merchant-field"><span>CATEGORIA</span><select id="kind"><option value="item">Mercadoria</option><option value="service">Serviço / trabalho</option></select></label><label class="merchant-field merchant-field-wide" id="item-catalog-field"><span>ITEM DO CATÁLOGO CICATRIZES</span><select id="catalog-item"><option value="">Selecione um item…</option>${ITEM_CATALOG.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.name)+' — '+esc(item.itemType)+' · '+esc(item.price)+'</option>').join("")}</select></label><label class="merchant-field merchant-field-wide" id="service-catalog-field" hidden><span>TRABALHO / SERVIÇO</span><select id="catalog-service">${renderServiceOptions(customJobs)}</select></label><label class="merchant-field"><span>NOME DA OFERTA</span><input id="name" maxlength="100" placeholder="Ex.: Lâmina de campanha"/></label><label class="merchant-field"><span>DESCRIÇÃO</span><input id="description" maxlength="240" placeholder="Detalhes, condições ou qualidade…"/></label><label class="merchant-field"><span>PREÇO</span><input id="price" type="number" min="0" step="1" value="1"/></label><label class="merchant-field"><span>MOEDA</span><select id="coin"><option value="pl">PL ◆ — Platina</option><option value="po" selected>PO ● — Ouro</option><option value="pp">PP ◐ — Prata</option><option value="pc">PC ○ — Cobre</option></select></label><label class="merchant-field merchant-field-wide"><span>IMAGEM DA OFERTA (OPCIONAL — URL HTTPS)</span><input id="offer-image" type="url" placeholder="https://…"/></label><label class="merchant-field merchant-field-wide"><span>OU ENVIE UMA IMAGEM (COMPRIMIDA AUTOMATICAMENTE)</span><input id="offer-image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"/></label></div><div class="merchant-offer-edit-image" id="offer-image-preview" hidden><img id="offer-image-preview-img" alt="Prévia da imagem da nova oferta"/><button id="offer-image-clear" type="button" class="btn btn-dark">Remover imagem</button></div><div class="merchant-editor-actions"><div><p id="service-hint" hidden>Escolha um trabalho do livro ou uma sugestão para preencher nome, preço, moeda e descrição automaticamente. Tudo permanece editável.</p><div id="custom-job-actions" hidden><button id="save-custom-job" class="btn btn-dark" type="button">＋ Salvar trabalho atual na lista</button> <button id="remove-custom-job" class="btn btn-dark" type="button">Remover trabalho personalizado</button></div></div><button id="add" class="btn btn-amber">＋ Registrar oferta</button></div></section>`:""}
   <footer class="merchant-footer"><span>CICATRIZES · REGISTRO DE COMÉRCIO</span><span>QUE TODA TROCA TENHA SEU PREÇO.</span></footer>
   <p id="merchant-status" class="merchant-status-message" role="status" aria-live="polite"></p>
  </div>`;
@@ -196,6 +296,42 @@ function render(){
  document.getElementById("merchant-show-portrait")?.addEventListener("change",event=>{const checked=(event.currentTarget as HTMLInputElement).checked;void OBR.scene.items.updateItems([tokenId],items=>{for(const item of items)item.metadata[PORTRAIT_VISIBILITY_KEY]=checked;}).then(async()=>{merchant=(await OBR.scene.items.getItems(i=>i.id===tokenId))[0]||null;render();}).catch(()=>toast("Não foi possível salvar a exibição do retrato."));});
  document.querySelectorAll<HTMLElement>("[data-remove]").forEach(b=>b.addEventListener("click",()=>void removeOffer(b.dataset.remove!)));
  document.querySelectorAll<HTMLElement>("[data-buy]").forEach(b=>b.addEventListener("click",()=>void buy(b.dataset.buy!)));
+ // Imagem da nova oferta (opcional)
+ wireOfferImageControls(
+  document.getElementById("offer-image") as HTMLInputElement|null,
+  document.getElementById("offer-image-file") as HTMLInputElement|null,
+  document.getElementById("offer-image-clear") as HTMLButtonElement|null,
+  document.getElementById("offer-image-preview"),
+  document.getElementById("offer-image-preview-img") as HTMLImageElement|null
+ );
+ // Edição inline de ofertas existentes (somente Mestre)
+ if (role === "GM") {
+  document.querySelectorAll<HTMLElement>("[data-edit]").forEach(b => b.addEventListener("click", () => {
+   const id = b.dataset.edit || "";
+   editingOfferId = editingOfferId === id ? null : id;
+   render();
+   if (editingOfferId === id) {
+    const form = app.querySelector<HTMLElement>(`[data-offer-edit-form="${CSS.escape(id)}"]`);
+    form?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+   }
+  }));
+  document.querySelectorAll<HTMLElement>("[data-cancel-offer]").forEach(b => b.addEventListener("click", () => {
+   editingOfferId = null;
+   render();
+  }));
+  document.querySelectorAll<HTMLElement>("[data-save-offer]").forEach(b => b.addEventListener("click", () => void saveOfferEdit(b.dataset.saveOffer || "")));
+  document.querySelectorAll<HTMLElement>("[data-offer-edit-form]").forEach(form => {
+   const card = form.closest(".merchant-offer-card") || app;
+   const scope = card.querySelector<HTMLElement>(`[data-offer-edit-form="${CSS.escape(form.dataset.offerEditForm || "")}"]`) || form;
+   wireOfferImageControls(
+    scope.querySelector<HTMLInputElement>('[data-edit-field="image"]'),
+    scope.querySelector<HTMLInputElement>("[data-offer-file]"),
+    scope.querySelector<HTMLButtonElement>("[data-offer-clear]"),
+    scope.querySelector<HTMLElement>("[data-offer-preview]"),
+    scope.querySelector<HTMLImageElement>("[data-offer-preview-img]")
+   );
+  });
+ }
 }
 async function saveProfile(){
  if(role!=="GM"||!merchant)return;
@@ -271,9 +407,41 @@ async function addOffer(){
   const service=serviceId?findService(serviceId,getCustomJobs()):undefined;
   if(service){const category=(service as { category?: string }).category;if(category)serviceType=category;}
  }
+ const imageRaw=(document.getElementById("offer-image") as HTMLInputElement|null)?.value.trim()||"";
+ const image=safePortrait(imageRaw);
+ if(imageRaw&&!image){toast("A imagem precisa ser uma URL HTTP/HTTPS ou um arquivo de imagem válido.");return;}
  const stock=(merchant?.metadata[STOCK_KEY] as Offer[]||[]).slice();
- stock.push({id:"offer_"+Date.now(),kind,name:kind==="item"?(selected?.name||name):name,description:(document.getElementById("description") as HTMLInputElement).value.trim(),price,coin:(document.getElementById("coin") as HTMLSelectElement).value as Coin,itemType:itemData?.itemType|| (kind==="service" ? serviceType : "Geral"),itemData});
+ stock.push({id:"offer_"+Date.now(),kind,name:kind==="item"?(selected?.name||name):name,description:(document.getElementById("description") as HTMLInputElement).value.trim(),price,coin:(document.getElementById("coin") as HTMLSelectElement).value as Coin,itemType:itemData?.itemType|| (kind==="service" ? serviceType : "Geral"),itemData,image:image||undefined});
  await saveStock(stock);
+ toast("Oferta registrada no catálogo.");
+}
+async function saveOfferEdit(id:string){
+ if(role!=="GM"||!merchant||!id)return;
+ const form=app.querySelector<HTMLElement>(`[data-offer-edit-form="${CSS.escape(id)}"]`);
+ if(!form){toast("Não foi possível localizar o formulário de edição.");return;}
+ const field=(name:string)=>form.querySelector<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>(`[data-edit-field="${name}"]`);
+ const name=(field("name")?.value||"").trim();
+ const price=Number(field("price")?.value);
+ if(!name||!Number.isSafeInteger(price)||price<0){toast("Informe nome e preço inteiro não negativo.");return;}
+ const imageRaw=(field("image")?.value||"").trim();
+ const image=safePortrait(imageRaw);
+ if(imageRaw&&!image){toast("A imagem precisa ser uma URL HTTP/HTTPS ou um arquivo de imagem válido.");return;}
+ const stock=(merchant.metadata[STOCK_KEY] as Offer[]||[]).slice();
+ const index=stock.findIndex(o=>o.id===id);
+ if(index<0){toast("Esta oferta não existe mais no catálogo.");return;}
+ const current=stock[index];
+ const kind=field("kind")?.value==="service"?"service":"item";
+ const itemType=(field("itemType")?.value||"").trim().slice(0,60)||current.itemType||"Geral";
+ const coinRaw=field("coin")?.value||"po";
+ const coin:Coin=(["pl","po","pp","pc"].includes(coinRaw)?coinRaw:"po") as Coin;
+ const updated:Offer={...current,kind,name:name.slice(0,100),description:(field("description")?.value||"").trim().slice(0,500),price,coin,itemType,image:image||undefined};
+ if(kind!=="item"){ delete updated.itemData; }
+ stock[index]=updated;
+ editingOfferId=null;
+ try{
+  await saveStock(stock);
+  toast(`Oferta "${updated.name}" atualizada.`);
+ }catch{toast("Não foi possível salvar a oferta editada.");}
 }
 async function removeOffer(id:string){if(role!=="GM")return;await saveStock((merchant?.metadata[STOCK_KEY] as Offer[]||[]).filter(o=>o.id!==id));}
 async function buy(id:string){

@@ -41,7 +41,26 @@ type RoomTravelState = { trips: Trip[] };
  * Inverno). Sete nomes de meses não constam no Cofre e estão marcados com
  * asterisco na documentação; todos podem ser editados pelo Mestre.
  */
-export const ONAIRAD_WEEKDAYS = ["Lunário", "Márdio", "Merídio", "Jovário", "Venerário", "Saturnário", "Dominário"];
+export const ONAIRAD_WEEKDAYS = ["Primeiro Sol", "Segundo Sol", "Terceiro Sol", "Quarto Sol", "Quinto Sol", "Sexto Sol", "Sétimo Sol"];
+const LEGACY_WEEKDAY_NAMES: Record<string, string> = {
+  "Lunário": "Primeiro Sol",
+  "Márdio": "Segundo Sol",
+  "Merídio": "Terceiro Sol",
+  "Jovário": "Quarto Sol",
+  "Venerário": "Quinto Sol",
+  "Saturnário": "Sexto Sol",
+  "Dominário": "Sétimo Sol"
+};
+const weekdayKey = (value: string) => String(value ?? "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+const LEGACY_WEEKDAY_BY_KEY = new Map(Object.entries(LEGACY_WEEKDAY_NAMES).map(([name, replacement]) => [weekdayKey(name), replacement]));
+/** Migra os nomes antigos dos dias da semana (Lunário…Dominário) para Primeiro Sol…Sétimo Sol. */
+export function migrateLegacyWeekdays(list: string[]): string[] {
+  return list.map(day => {
+    const clean = String(day ?? "").trim();
+    if (!clean) return clean;
+    return LEGACY_WEEKDAY_NAMES[clean] || LEGACY_WEEKDAY_BY_KEY.get(weekdayKey(clean)) || clean;
+  });
+}
 export const ONAIRAD_MONTHS: CalendarMonth[] = [
   // Primavera (1–6)
   { name: "Sagitário", days: 28 }, { name: "Capricórnio", days: 28 }, { name: "Aquário", days: 28 },
@@ -98,6 +117,7 @@ export const DEFAULT_CONFIG: CalendarConfig = {
 export const DEFAULT_DATE: CampaignDate = { year: 418, month: 0, day: 1, hour: 8, minute: 0, dayIndex: 0 };
 let cachedCalendar: { config: CalendarConfig; date: CampaignDate } | null = null;
 let cachedTravel: RoomTravelState = { trips: [] };
+let calendarGridView: { year: number; month: number } | null = null;
 let currentRole: "GM" | "PLAYER" = "PLAYER";
 let calendarWindowBound = false;
 
@@ -149,16 +169,16 @@ function normalizeConfig(raw: unknown): CalendarConfig {
     // Configuração antiga (12 meses de 30 dias): migra para Onairad preservando relógio e semana.
     return {
       ...clone(DEFAULT_CONFIG),
-      weekdays: Array.isArray(value.weekdays) && value.weekdays.length ? value.weekdays.map(day => String(day).trim()).filter(Boolean) : clone(DEFAULT_CONFIG.weekdays),
+      weekdays: Array.isArray(value.weekdays) && value.weekdays.length ? migrateLegacyWeekdays(value.weekdays.map(day => String(day).trim()).filter(Boolean)) : clone(DEFAULT_CONFIG.weekdays),
       hoursPerDay: Math.max(1, Math.min(100, Math.floor(safeNumber(value.hoursPerDay, DEFAULT_CONFIG.hoursPerDay)))),
       minutesPerHour: Math.max(1, Math.min(100, Math.floor(safeNumber(value.minutesPerHour, DEFAULT_CONFIG.minutesPerHour)))),
       startYear: Math.floor(safeNumber(value.startYear, DEFAULT_CONFIG.startYear))
     };
   }
   const months = normalizeMonthList(value.months);
-  const weekdays = Array.isArray(value.weekdays) && value.weekdays.length
+  const weekdays = migrateLegacyWeekdays(Array.isArray(value.weekdays) && value.weekdays.length
     ? value.weekdays.map(day => String(day).trim()).filter(Boolean).slice(0, 14)
-    : [...DEFAULT_CONFIG.weekdays];
+    : [...DEFAULT_CONFIG.weekdays]);
   const seasons = Array.isArray(value.seasons) && value.seasons.length
     ? value.seasons.map((season, index) => {
       const item = season as Partial<CalendarSeason> | null;
@@ -255,6 +275,48 @@ export function getPico(config: CalendarConfig, date: Pick<CampaignDate, "month"
 }
 export function getFestivalsOn(config: CalendarConfig, date: Pick<CampaignDate, "month" | "day">): CalendarFestival[] {
   return config.festivals.filter(festival => festival.month === date.month && festival.day === date.day);
+}
+export type CalendarGridCell = {
+  day: number;
+  weekday: number;
+  festivals: CalendarFestival[];
+  pico: CalendarPico | null;
+  isToday: boolean;
+};
+export type CalendarMonthGrid = {
+  year: number;
+  month: number;
+  leading: number;
+  totalCells: number;
+  weeks: number;
+  weekdayCount: number;
+  cells: CalendarGridCell[];
+};
+/** Monta a grade visual de um mês: dias organizados em semanas a partir do dia da semana do dia 1. */
+export function buildMonthGrid(
+  config: CalendarConfig,
+  year: number,
+  month: number,
+  today?: Pick<CampaignDate, "year" | "month" | "day"> | null
+): CalendarMonthGrid {
+  const safeMonth = Math.max(0, Math.min(config.months.length - 1, Math.floor(Number(month) || 0)));
+  const safeYear = Math.floor(Number(year) || config.startYear);
+  const weekdayCount = Math.max(1, config.weekdays.length || 7);
+  const leading = weekdayIndex(config, { year: safeYear, month: safeMonth, day: 1 });
+  const days = monthDays(config, safeMonth);
+  const cells: CalendarGridCell[] = Array.from({ length: days }, (_, index) => {
+    const day = index + 1;
+    return {
+      day,
+      weekday: mod(leading + index, weekdayCount),
+      festivals: getFestivalsOn(config, { month: safeMonth, day }),
+      pico: getPico(config, { month: safeMonth, day }),
+      isToday: Boolean(today && today.year === safeYear && today.month === safeMonth && today.day === day)
+    };
+  });
+  const trailing = mod(weekdayCount - ((leading + days) % weekdayCount), weekdayCount);
+  const totalCells = leading + days + trailing;
+  return { year: safeYear, month: safeMonth, leading, totalCells, weeks: Math.ceil(totalCells / weekdayCount), weekdayCount, cells };
 }
 export function formatDate(config: CalendarConfig, date: CampaignDate) {
   const weekday = config.weekdays.length ? config.weekdays[mod(date.dayIndex, config.weekdays.length)] : "";
@@ -427,8 +489,69 @@ function formatDuration(days: number) {
   if (days === 1) return "amanhã";
   return `em ${days} dias`;
 }
+function renderCalendarGrid() {
+  const root = byId("calendar-grid");
+  if (!root || !cachedCalendar) return;
+  const { config, date } = cachedCalendar;
+  if (calendarGridView && !config.months[calendarGridView.month]) calendarGridView = null;
+  const view = calendarGridView ? { ...calendarGridView } : { year: date.year, month: date.month };
+  const grid = buildMonthGrid(config, view.year, view.month, date);
+  const monthName = config.months[view.month]?.name || "Mês";
+  const season = getSeason(config, view.month);
+  const leadingCells = Array.from({ length: grid.leading }, () => `<span class="cal-grid-blank" aria-hidden="true"></span>`).join("");
+  const dayCells = grid.cells.map(cell => {
+    const classes = ["cal-grid-day"];
+    if (cell.isToday) classes.push("is-today");
+    if (cell.pico) classes.push("has-pico");
+    if (cell.festivals.length) classes.push("has-festival");
+    const labelParts: string[] = [];
+    if (cell.isToday) labelParts.push("Hoje");
+    for (const festival of cell.festivals) labelParts.push(`${festival.name}: ${festival.description}`);
+    if (cell.pico) labelParts.push(`${cell.pico.name}: ${cell.pico.description}`);
+    const tag = cell.pico?.name || cell.festivals[0]?.name || "";
+    const markers = `${cell.festivals.length ? `<span class="cal-grid-mark is-festival" aria-hidden="true">✦</span>` : ""}${cell.pico ? `<span class="cal-grid-mark is-pico" aria-hidden="true">🔥</span>` : ""}`;
+    return `<div class="${classes.join(" ")}" data-cal-day="${cell.day}" data-cal-weekday="${cell.weekday}" title="${escapeHtml(labelParts.join("\n"))}">
+      <span class="cal-grid-num">${cell.day}</span>
+      <span class="cal-grid-marks">${markers}</span>
+      ${tag ? `<small class="cal-grid-tag">${escapeHtml(tag)}</small>` : ""}
+    </div>`;
+  }).join("");
+  const trailing = Math.max(0, grid.totalCells - grid.leading - grid.cells.length);
+  const trailingCells = Array.from({ length: trailing }, () => `<span class="cal-grid-blank" aria-hidden="true"></span>`).join("");
+  root.innerHTML = `<div class="cal-grid-head">
+      <button type="button" class="cal-grid-nav" data-cal-nav="prev" aria-label="Mês anterior">‹</button>
+      <div class="cal-grid-title">
+        <strong>${escapeHtml(monthName)}</strong>
+        <span>${escapeHtml(`Ano ${view.year} DA · Mês ${view.month + 1} de ${config.months.length}`)}${season ? ` · ${escapeHtml(`${season.icon} ${season.name}`)}` : ""}</span>
+      </div>
+      <button type="button" class="cal-grid-nav" data-cal-nav="next" aria-label="Próximo mês">›</button>
+      <button type="button" class="cal-grid-nav cal-grid-today-btn" data-cal-nav="today">Hoje</button>
+    </div>
+    <div class="cal-grid-weekdays" style="grid-template-columns:repeat(${grid.weekdayCount},minmax(0,1fr))">
+      ${config.weekdays.map((day, index) => `<span class="cal-grid-weekday" data-cal-weekday-head="${index}">${escapeHtml(day)}</span>`).join("")}
+    </div>
+    <div class="cal-grid-days" style="grid-template-columns:repeat(${grid.weekdayCount},minmax(0,1fr))" role="grid" aria-label="${escapeHtml(`${monthName} de ${view.year} DA`)}">
+      ${leadingCells}${dayCells}${trailingCells}
+    </div>`;
+  root.querySelectorAll<HTMLButtonElement>("[data-cal-nav]").forEach(button => {
+    button.addEventListener("click", () => {
+      const action = button.dataset.calNav;
+      if (action === "today") {
+        calendarGridView = null;
+      } else {
+        let year = view.year;
+        let month = view.month + (action === "next" ? 1 : -1);
+        if (month < 0) { month = config.months.length - 1; year--; }
+        if (month >= config.months.length) { month = 0; year++; }
+        calendarGridView = { year, month };
+      }
+      renderCalendarGrid();
+    });
+  });
+}
 function renderTodayPanel() {
   if (!cachedCalendar) return;
+  renderCalendarGrid();
   const { config, date } = cachedCalendar;
   const f = formatDate(config, date);
   const current = byId("calendar-today");

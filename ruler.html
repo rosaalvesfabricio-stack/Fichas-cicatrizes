@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./ruler.css?v=0.18.0" />
+  <link rel="stylesheet" href="./ruler.css?v=0.19.0" />
 </head>
 <body>
   <main class="ruler-shell" id="ruler-shell">
@@ -15,7 +15,7 @@
       <div>
         <p class="ruler-eyebrow">RÉGUA DE VIAGEM</p>
         <h1>Distância &amp; Tempo</h1>
-        <p class="ruler-sub" id="ruler-sub">Arraste no mapa para medir a rota.</p>
+        <p class="ruler-sub" id="ruler-sub">Abra a ferramenta de medida (régua) e escolha o modo Régua de Viagem.</p>
       </div>
       <span class="ruler-stamp" id="ruler-tool-state">ATIVA</span>
     </header>
@@ -103,7 +103,7 @@
       <button type="button" id="ruler-activate" class="ruler-btn">Ativar régua</button>
       <button type="button" id="ruler-clear" class="ruler-btn ruler-btn-dark">Limpar medição</button>
     </footer>
-    <p class="ruler-footnote">A régua usa a escala e o tipo de medição da grade do mapa. O tempo considera o ritmo do grupo (16 / 24 / 32 km por dia) e os terrenos atravessados.</p>
+    <p class="ruler-footnote">A Régua de Viagem funciona como um modo da ferramenta de medida (régua) nativa do Owlbear: clique para marcar vários pontos (zigzag), duplo clique ou Enter conclui, Backspace desfaz o último ponto e Esc cancela. A distância usa a escala e o tipo de medição da grade; o tempo considera o ritmo do grupo (16 / 24 / 32 km por dia) e os terrenos atravessados.</p>
   </main>
   <script type="module">
     import { initRulerWindow } from "./ruler.ts";

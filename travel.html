@@ -4,13 +4,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <meta name="theme-color" content="#120d0a">
-  <link rel="stylesheet" href="./travel.css?v=0.18.0"></head>
+  <link rel="stylesheet" href="./travel.css?v=0.19.0"></head>
 <body><main class="travel-shell">
 <header class="travel-header"><div><p class="eyebrow">CICATRIZES · REGISTRO DA SALA</p><h1>VIAGENS & CALENDÁRIO</h1><p id="travel-current-date" class="current-date">Sincronizando calendário…</p></div><button id="travel-close" class="close" type="button" aria-label="Fechar">×</button></header>
 
 <section class="travel-card calendar-card">
   <div class="section-head"><div><h2>Calendário Onairad · Filly</h2><p>24 meses, 668 dias por ano, quatro estações de seis meses. A data e o relógio são compartilhados por toda a sala.</p></div><span id="calendar-gm-stamp" class="stamp">MESTRE</span></div>
   <div id="calendar-today" class="cal-today" aria-live="polite">Carregando data…</div>
+  <div id="calendar-grid" class="cal-grid" aria-label="Calendário visual do mês"></div>
   <div id="calendar-day-details" class="cal-details"></div>
   <div id="calendar-upcoming" class="cal-upcoming"></div>
   <div class="calendar-actions"><label>AVANÇAR HORAS<input id="calendar-advance-hours" type="number" min="0" value="8"></label><button id="calendar-advance" type="button" class="primary">Avançar relógio</button><button id="calendar-edit-open" type="button">Editar data / calendário</button></div>
