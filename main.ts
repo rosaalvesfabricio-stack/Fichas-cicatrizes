@@ -279,12 +279,22 @@ function setGithubSaveState(state: GithubSaveState, detail = "") {
   else if (state === "saved" && githubSavedFingerprint !== getCharacterFingerprint()) state = "dirty";
   githubSaveState = state;
   const indicator = document.getElementById("github-save-status");
+  const detailEl = document.getElementById("github-save-status-detail");
   const button = document.getElementById("btn-save-github") as HTMLButtonElement | null;
   const labels: Record<GithubSaveState, string> = {
     unknown: "GitHub: não verificado", dirty: "GitHub: alterações pendentes",
     saving: "GitHub: salvando…", saved: "GitHub: salvo", error: "GitHub: falha ao salvar"
   };
-  if (indicator) { indicator.textContent = labels[state]; indicator.dataset.state = state; indicator.title = detail || labels[state]; }
+  const detailText = detail || labels[state];
+  if (indicator) {
+    indicator.textContent = labels[state];
+    indicator.dataset.state = state;
+    indicator.title = (detail ? detail + " · " : "") + "Clique para abrir as configurações de integração e backup no GitHub";
+  }
+  if (detailEl) {
+    detailEl.textContent = detailText;
+    detailEl.dataset.state = state;
+  }
   if (button) {
     button.disabled = state === "saving" || character.characterType !== "PLAYER";
     button.textContent = state === "saving" ? "Salvando…" : "↑ Salvar no GitHub";
@@ -329,6 +339,14 @@ document.addEventListener("DOMContentLoaded", () => {
   initTableTools();
   initHelpAndDialogs();
   initKeyboardShortcuts();
+  document.addEventListener("click", (event) => {
+    const trigger = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-empty-focus]");
+    if (!trigger) return;
+    const target = document.getElementById(trigger.dataset.emptyFocus || "") as HTMLElement | null;
+    if (!target) return;
+    target.scrollIntoView({ block: "center", behavior: "smooth" });
+    target.focus();
+  });
   renderAll();
   initOwlbearSDK();
   initTravelCalendar({ registerContextMenus: !IS_AUXILIARY_WINDOW });
@@ -1247,7 +1265,7 @@ function initOwlbearSDK() {
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.14.0", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.15.0", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -3256,12 +3274,16 @@ function bindTopbarEvents() {
     void OBR.action.close();
   });
 
-  document.getElementById("btn-settings")?.addEventListener("click", () => {
+  const openSettingsModal = () => {
     if (urlInput) urlInput.value = localStorage.getItem(STORAGE_BACKEND_URL) || "";
     if (webhookInput) webhookInput.value = localStorage.getItem(STORAGE_DISCORD_WEBHOOK) || "";
     if (bestiaryKeyInput) bestiaryKeyInput.value = localStorage.getItem(STORAGE_BESTIARY_UPLOAD_KEY) || "";
     modal?.classList.remove("hidden");
-  });
+    githubStatusCheckKey = "";
+    void refreshGithubSaveStatus();
+  };
+  document.getElementById("btn-settings")?.addEventListener("click", openSettingsModal);
+  document.getElementById("github-save-status")?.addEventListener("click", openSettingsModal);
   document.getElementById("btn-close-settings")?.addEventListener("click", () => {
     modal?.classList.add("hidden");
   });
@@ -3957,11 +3979,16 @@ function renderTabCrafts(): string {
           <h2 class="section-title">PERÍCIAS DE OFÍCIO, ARMAS, ESCUDOS &amp; INSTRUMENTOS</h2>
           <p class="section-sub">Armas treinadas, famílias de escudos e ofícios especializados (base 0% antes dos pontos gastos).</p>
         </div>
-        <button id="btn-add-craft" type="button" class="btn btn-amber">+ Adicionar Ofício / Arma</button>
+        ${craftsHtml ? `<button id="btn-add-craft" type="button" class="btn btn-amber">+ Adicionar Ofício / Arma</button>` : ""}
       </div>
-      <div class="item-list">
-        ${craftsHtml || `<p class="section-sub">Nenhuma perícia de ofício ou arma cadastrada ainda.</p>`}
-      </div>
+      ${craftsHtml
+        ? `<div class="item-list">${craftsHtml}</div>`
+        : renderEmptyState({
+            icon: "🛠",
+            title: "Nenhuma perícia de ofício ou arma",
+            description: "Adicione armas treinadas, escudos, instrumentos ou ofícios para calcular os testes da ficha.",
+            action: { label: "+ Adicionar Ofício / Arma", id: "btn-add-craft" }
+          })}
     </section>
   `;
 }
@@ -4526,8 +4553,23 @@ function getPowerGroupLabel(power: { tierOrDomain: string }): string {
   return base;
 }
 
+type EmptyStateAction = { label: string; id?: string; attrs?: string; className?: string };
+function renderEmptyState(params: { icon?: string; title: string; description?: string; action?: EmptyStateAction; className?: string }): string {
+  const action = params.action;
+  const attrs = [action?.id ? `id="${escapeHtml(action.id)}"` : "", action?.attrs || ""].filter(Boolean).join(" ");
+  return `<div class="empty-state-card${params.className ? ` ${params.className}` : ""}">
+    <span class="empty-state-icon" aria-hidden="true">${params.icon || "✦"}</span>
+    <div class="empty-state-copy">
+      <strong>${escapeHtml(params.title)}</strong>
+      ${params.description ? `<p>${escapeHtml(params.description)}</p>` : ""}
+    </div>
+    ${action ? `<button type="button" class="btn ${action.className || "btn-amber"} empty-state-cta" ${attrs}>${escapeHtml(action.label)}</button>` : ""}
+  </div>`;
+}
+
 function renderCatalogPicker(params: CatalogPickerParams): { html: string; resolvedSelectedId: string } {
   const active = params.entries.find((entry) => entry.id === params.selectedId) || params.entries[0];
+  const hasEntries = params.entries.length > 0;
   const resolvedSelectedId = active?.id || "";
   const totalCount = params.totalCount ?? params.entries.length;
   const countText = params.entries.length === totalCount
@@ -4558,9 +4600,9 @@ function renderCatalogPicker(params: CatalogPickerParams): { html: string; resol
           </button>
         `;
       }).join("")
-    : `<div class="cat-empty"><strong>Nada encontrado</strong><span>${escapeHtml(params.emptyMessage)}</span></div>`;
+    : "";
 
-  const detailHtml = active
+  const detailHtml = hasEntries && active
     ? `
       <aside class="cat-detail" aria-live="polite">
         <div class="cat-detail-head">
@@ -4587,6 +4629,18 @@ function renderCatalogPicker(params: CatalogPickerParams): { html: string; resol
       </aside>
     `;
 
+  const emptyHtml = hasEntries ? "" : `
+    <div class="cat-empty cat-empty-wide">
+      <span class="cat-empty-icon" aria-hidden="true">${CATALOG_SEARCH_ICON}</span>
+      <strong>Nada encontrado</strong>
+      <span>${escapeHtml(params.emptyMessage)}</span>
+      <button type="button" class="btn btn-dark cat-empty-clear" data-cat-clear="1">↺ Limpar pesquisa e filtros</button>
+    </div>`;
+
+  const bodyHtml = hasEntries
+    ? `<div class="cat-list" data-keep-scroll="${params.rootId}-list">${cardsHtml}</div>${detailHtml}`
+    : emptyHtml;
+
   const html = `
     <div class="cat-picker" id="${params.rootId}">
       <div class="cat-picker-head">
@@ -4606,9 +4660,8 @@ function renderCatalogPicker(params: CatalogPickerParams): { html: string; resol
         </label>
         ${pillsHtml}
       </div>
-      <div class="cat-picker-body">
-        <div class="cat-list" data-keep-scroll="${params.rootId}-list">${cardsHtml}</div>
-        ${detailHtml}
+      <div class="cat-picker-body${hasEntries ? "" : " is-empty"}">
+        ${bodyHtml}
       </div>
     </div>
   `;
@@ -4633,6 +4686,14 @@ function bindCatalogPicker(params: {
   search?.addEventListener("input", () => {
     params.onQueryChange(search.value);
     renderTabContent();
+  });
+  root.querySelectorAll<HTMLButtonElement>("[data-cat-clear]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (search) search.value = "";
+      params.onQueryChange("");
+      params.onPillChange?.("Todos");
+      renderTabContent();
+    });
   });
   if (params.pillAttr) {
     root.querySelectorAll<HTMLElement>(`[${params.pillAttr}]`).forEach((button) => {
@@ -4732,7 +4793,15 @@ function renderSheetConditionsPanel(): string {
   }).join("");
   return `<section class="panel-card condition-manager"><div class="panel-header"><div><h3 class="section-title">CONDIÇÕES ATIVAS</h3><p class="section-sub">${token ? "Token: " + escapeHtml(token.name) : "Nenhum token ativo."} · Catálogo oficial do sistema.</p></div></div>
   ${canEdit ? `<div class="grid-3"><label class="field-group"><span>CONDIÇÃO</span><select id="sheet-condition-name"><option value="">Selecione…</option>${options}<option value="Sangrando">🩸 Sangrando (personalizada)</option><option value="Caído">⬇ Caído (personalizada)</option><option value="custom">Outra personalizada…</option></select></label><label class="field-group"><span>NÍVEL</span><input id="sheet-condition-level" type="number" min="1" max="6" value="1"/></label><label class="field-group"><span>DURAÇÃO (TURNOS; 0 = MANUAL)</span><input id="sheet-condition-duration" type="number" min="0" max="99" value="1"/></label></div><label class="field-group"><span>EFEITOS PERSONALIZADOS (OPCIONAL)</span><textarea id="sheet-condition-effects" rows="2" placeholder="Descrição definida pelo Mestre; não altera regras automaticamente."></textarea></label><button id="btn-sheet-add-condition" type="button" class="btn btn-amber">＋ Aplicar condição</button>` : '<p class="section-sub">Sem permissão de edição para este token.</p>'}
-  <div class="derived-list">${rows || '<p class="section-sub">Nenhuma condição ativa.</p>'}</div></section>`;
+  ${rows
+    ? `<div class="derived-list">${rows}</div>`
+    : renderEmptyState({
+        icon: "🩸",
+        title: "Nenhuma condição ativa",
+        description: "Aplique uma condição usando o formulário acima para acompanhar duração e efeitos.",
+        action: canEdit ? { label: "Selecionar condição", attrs: 'data-empty-focus="sheet-condition-name"' } : undefined,
+        className: "empty-state-compact"
+      })}</section>`;
 }
 
 function renderTabCombate(): string {
@@ -4919,9 +4988,15 @@ function renderTabCombate(): string {
 
     ${renderCombatActionCatalogBox()}
     <section class="panel-card">
-      <div class="panel-header"><div><h2 class="section-title">ATAQUES &amp; MAGIAS CADASTRADOS</h2><p class="section-sub">Defina perícia, bônus, número de ataques, vantagem/desvantagem, dano e alcance. As configurações ficam salvas nesta ficha.</p></div><button id="btn-add-combat-action" type="button" class="btn btn-amber">+ Novo ataque / magia</button></div>
-      <div class="combat-actions-toolbar"><label><input type="checkbox" id="combat-actions-collapse-all" ${character.combatActionsCollapsed ? "checked" : ""}/> Ocultar detalhes dos ataques</label></div>
-      <div class="derived-list">${actionCards || '<p class="section-sub">Nenhum ataque ou magia cadastrado.</p>'}</div>
+      <div class="panel-header"><div><h2 class="section-title">ATAQUES &amp; MAGIAS CADASTRADOS</h2><p class="section-sub">Defina perícia, bônus, número de ataques, vantagem/desvantagem, dano e alcance. As configurações ficam salvas nesta ficha.</p></div>${actionCards ? `<button id="btn-add-combat-action" type="button" class="btn btn-amber">+ Novo ataque / magia</button>` : ""}</div>
+      ${actionCards
+        ? `<div class="combat-actions-toolbar"><label><input type="checkbox" id="combat-actions-collapse-all" ${character.combatActionsCollapsed ? "checked" : ""}/> Ocultar detalhes dos ataques</label></div><div class="derived-list">${actionCards}</div>`
+        : renderEmptyState({
+            icon: "⚔",
+            title: "Nenhum ataque ou magia cadastrado",
+            description: "Cadastre golpes, armas ou magias para rolar acertos e dano direto desta ficha.",
+            action: { label: "+ Novo ataque / magia", id: "btn-add-combat-action" }
+          })}
     </section>
 
     <section class="panel-card">
@@ -4930,17 +5005,22 @@ function renderTabCombate(): string {
           <h2 class="section-title">CICATRIZES PERMANENTES &amp; CONDIÇÕES</h2>
           <p class="section-sub">Gatilho de Cicatriz: sofrer dano único ≥ <strong>${stats.scarTrigger} PV</strong> (2/3 da Vida Máxima).</p>
         </div>
-        <div style="display:flex; gap:8px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button id="btn-roll-dismember" type="button" class="btn btn-dark">🎲 Tabela Desmembramento (1d6)</button>
-          <button id="btn-add-scar" type="button" class="btn btn-amber">+ Registrar Cicatriz</button>
+          ${scarsHtml ? `<button id="btn-add-scar" type="button" class="btn btn-amber">+ Registrar Cicatriz</button>` : ""}
         </div>
       </div>
 
       ${renderSheetConditionsPanel()}
 
-      <div class="item-list">
-        ${scarsHtml || `<p class="section-sub">Nenhuma cicatriz permanente registrada neste mercenário.</p>`}
-      </div>
+      ${scarsHtml
+        ? `<div class="item-list">${scarsHtml}</div>`
+        : renderEmptyState({
+            icon: "🩹",
+            title: "Nenhuma cicatriz permanente",
+            description: "Cicatrizes e mutilações registradas aqui ficam visíveis na ficha e nos resumos da mesa.",
+            action: { label: "+ Registrar Cicatriz", id: "btn-add-scar" }
+          })}
 
       <div class="section-sub" style="margin:8px 0 12px">
         <strong>GATILHO DE CICATRIZ:</strong> dano único após RD igual ou superior a ${stats.scarTrigger} PV.
@@ -5444,7 +5524,7 @@ function renderTabFeitos(): string {
           <h2 class="section-title">FEITOS ADQUIRIDOS (POR TIPO)</h2>
           <p class="section-sub">Filtre o catálogo por tipo (Iniciais, Combatente, Erudito, Arquétipo, etc.) e adicione direto do livro, ou registre um feito manual.</p>
         </div>
-        <button id="btn-add-feat" type="button" class="btn btn-dark">+ Novo Feito Manual</button>
+        ${featsHtml ? `<button id="btn-add-feat" type="button" class="btn btn-dark">+ Novo Feito Manual</button>` : ""}
       </div>
 
       ${featPicker.html}
@@ -5456,9 +5536,14 @@ function renderTabFeitos(): string {
         </div>
       </div>
 
-      <div class="item-list">
-        ${featsHtml || `<p class="section-sub">Nenhum feito registrado ainda. Escolha um feito do livro acima ou crie um feito manual.</p>`}
-      </div>
+      ${featsHtml
+        ? `<div class="item-list">${featsHtml}</div>`
+        : renderEmptyState({
+            icon: "🏆",
+            title: "Nenhum feito registrado",
+            description: "Escolha um feito do catálogo acima ou crie um feito manual para esta ficha.",
+            action: { label: "+ Novo Feito Manual", id: "btn-add-feat", className: "btn-dark" }
+          })}
     </section>
   `;
 }
@@ -5651,11 +5736,10 @@ function renderArcaneDetails(mg: MagicEntry): string {
 }
 
 function renderPowerListCards(
-  traditions: Array<"Arcana" | "Milagre" | "Pacto" | "Usurpação" | "Encarnado">,
-  emptyMsg: string
+  traditions: Array<"Arcana" | "Milagre" | "Pacto" | "Usurpação" | "Encarnado">
 ): string {
   const list = character.magics.filter((m) => traditions.includes(m.type));
-  if (list.length === 0) return `<p class="section-sub">${escapeHtml(emptyMsg)}</p>`;
+  if (list.length === 0) return "";
 
   return list
     .map(
@@ -5740,6 +5824,7 @@ function renderTabMagia(): string {
     emptyMessage: "Nenhuma fórmula arcana encontrada para essa pesquisa."
   });
   selectedMagicCatalogId = cat.resolvedSelectedId;
+  const arcaneCards = renderPowerListCards(["Arcana"]);
 
   return `
     <section class="panel-card">
@@ -5777,14 +5862,19 @@ function renderTabMagia(): string {
           <h2 class="section-title">GRIMÓRIO DE FÓRMULAS ARCANAS</h2>
           <p class="section-sub">Pesquise fórmulas existentes no livro ou registre criações próprias.</p>
         </div>
-        <button id="btn-add-mg-manual" type="button" class="btn btn-dark">+ Nova Fórmula Manual</button>
+        ${arcaneCards ? `<button id="btn-add-mg-manual" type="button" class="btn btn-dark">+ Nova Fórmula Manual</button>` : ""}
       </div>
 
       ${cat.html}
 
-      <div class="item-list">
-        ${renderPowerListCards(["Arcana"], "Nenhuma fórmula arcana no grimório ainda.")}
-      </div>
+      ${arcaneCards
+        ? `<div class="item-list">${arcaneCards}</div>`
+        : renderEmptyState({
+            icon: "📖",
+            title: "Grimório vazio",
+            description: "Adicione uma fórmula do catálogo acima ou crie uma fórmula manual para começar.",
+            action: { label: "+ Nova Fórmula Manual", id: "btn-add-mg-manual", className: "btn-dark" }
+          })}
     </section>
   `;
 }
@@ -5905,6 +5995,7 @@ function renderTabMilagres(): string {
     emptyMessage: "Nenhum milagre encontrado para essa pesquisa."
   });
   selectedMiracleCatalogId = cat.resolvedSelectedId;
+  const miracleCards = renderPowerListCards(["Milagre"]);
 
   return `
     <section class="panel-card">
@@ -5929,12 +6020,17 @@ function renderTabMilagres(): string {
       ${character.faithDeityId === "descrente" ? '<div class="faith-warning"><strong>Descrente:</strong> possui 1 milagre a menos e recebe +1 voto, +1 proibição e +1 tabu adicionais. Recebe 4 marcos livres, que se comportam como a Graça de uma divindade.</div>' : ""}
     </section>
     <section class="panel-card">
-      <div class="panel-header"><div><h2 class="section-title">MILAGRES &amp; FEITOS SAGRADOS</h2><p class="section-sub">Milagres concedidos e feitos que são milagres por si só ficam reunidos nesta mesma lista.</p></div><button id="btn-add-mir-manual" type="button" class="btn btn-dark">+ Novo Milagre Manual</button></div>
+      <div class="panel-header"><div><h2 class="section-title">MILAGRES &amp; FEITOS SAGRADOS</h2><p class="section-sub">Milagres concedidos e feitos que são milagres por si só ficam reunidos nesta mesma lista.</p></div>${miracleCards ? `<button id="btn-add-mir-manual" type="button" class="btn btn-dark">+ Novo Milagre Manual</button>` : ""}</div>
       ${cat.html}
-      <div class="item-list">
-        ${renderPowerListCards(["Milagre"], "Nenhum milagre registrado ainda.")}
-        <div class="faith-feat-list">${sacredFeatsHtml}</div>
-      </div>
+      ${miracleCards
+        ? `<div class="item-list">${miracleCards}</div>`
+        : renderEmptyState({
+            icon: "✧",
+            title: "Nenhum milagre registrado",
+            description: "Escolha um milagre do catálogo acima ou registre um milagre manual. Os feitos sagrados disponíveis aparecem abaixo.",
+            action: { label: "+ Novo Milagre Manual", id: "btn-add-mir-manual", className: "btn-dark" }
+          })}
+      <div class="faith-feat-list">${sacredFeatsHtml}</div>
     </section>
   `;
 }
@@ -6114,6 +6210,7 @@ function renderTabPactos(): string {
   const occult = character.skills.find((skill) => skill.name === "Ocultismo" || skill.name === "Ocultismo & Eixos");
   const occultValue = occult ? getSkillTotal(occult, character) : 0;
   const baseAffinity = getBasePactAffinity();
+  const hasPatrons = character.pactPatrons.length > 0;
   const activePacts = character.magics.filter((magic) => magic.type === "Pacto" && magic.ritualActive !== false).length;
   const patronsHtml = (["Infernal", "Feérico", "Encarnado", "Não definido"] as PactPatronType[]).map((groupType) => {
     const groupPatrons = character.pactPatrons.filter((patron) => patron.type === groupType);
@@ -6146,13 +6243,22 @@ function renderTabPactos(): string {
       '<div class="field-group"><label>PAGAMENTOS / TRIBUTOS GERAIS</label><textarea rows="2" data-patron-field="payments" data-patron-id="' + patron.id + '">' + escapeHtml(patron.payments) + '</textarea></div>' +
       '<div class="field-group"><label>CLÁUSULAS / HISTÓRICO / CONSEQUÊNCIAS</label><textarea rows="2" data-patron-field="notes" data-patron-id="' + patron.id + '">' + escapeHtml(patron.notes) + '</textarea></div>' +
       renderPactCatalog(patron) +
-      '<div class="panel-header"><div><h3 class="section-title">RITUAIS DESTE PATRONO</h3><p class="section-sub">Cada ritual tem seu próprio nível. Este patrono permite rituais até o nível ' + maxLevel + ' (2 níveis por nível de patrono).</p></div><button type="button" class="btn btn-dark" data-add-manual-pact="' + patron.id + '">+ Ritual manual</button></div>' +
-      '<div class="item-list">' + (rituals.length ? rituals.map((magic) => renderPactRitual(magic, patron)).join("") : '<p class="section-sub">Nenhum ritual vinculado a este patrono.</p>') + '</div></section>';
+      '<div class="panel-header"><div><h3 class="section-title">RITUAIS DESTE PATRONO</h3><p class="section-sub">Cada ritual tem seu próprio nível. Este patrono permite rituais até o nível ' + maxLevel + ' (2 níveis por nível de patrono).</p></div>' + (rituals.length ? '<button type="button" class="btn btn-dark" data-add-manual-pact="' + patron.id + '">+ Ritual manual</button>' : '') + '</div>' +
+      (rituals.length
+        ? '<div class="item-list">' + rituals.map((magic) => renderPactRitual(magic, patron)).join("") + '</div>'
+        : renderEmptyState({
+            icon: "📜",
+            title: "Nenhum ritual vinculado a este patrono",
+            description: "Adicione um ritual do catálogo acima ou registre um ritual manual para esta entidade.",
+            action: { label: "+ Ritual manual", attrs: 'data-add-manual-pact="' + escapeHtml(patron.id) + '"', className: "btn-dark" },
+            className: "empty-state-compact"
+          })) + '</section>';
       }).join("") + '</section>';
   }).join("");
 
   const unlinked = character.magics.filter((magic) => magic.type === "Pacto" && (!magic.patronId || !character.pactPatrons.some((patron) => patron.id === magic.patronId)));
   const usurpations = character.magics.filter((magic) => magic.type === "Usurpação");
+  const hasUsurpations = usurpations.length > 0;
   const families = [
     { key: "natural", label: "NATURAL" },
     { key: "fragment", label: "FRAGMENTO" },
@@ -6160,12 +6266,26 @@ function renderTabPactos(): string {
   ];
   return '<section class="panel-card"><div class="panel-header"><div><h2 class="section-title">PACTOS, PATRONOS &amp; USURPAÇÃO</h2><p class="section-sub">Ocultismo: ' + occultValue + '% • Afinidade-base: ' + baseAffinity + ' • Pactos ativos: ' + activePacts + ' / ' + baseAffinity + '</p></div><button id="btn-roll-pact-occultism" type="button" class="btn btn-crimson">🎲 Testar Ocultismo (' + occultValue + '%)</button></div>' +
     '<p class="muted-desc">Afinidade-base conforme o Manual v0.9: (Ocultismo + Persuasão + Educação) ÷ 40, arredondado para baixo. Cada patrono possui afinidade individual e nível próprio. Pela regra do manual, o nível máximo de cada ritual pactual é duas vezes o nível do patrono.</p>' +
-    '<div class="panel-header"><div><h3 class="section-title">PATRONOS E VÍNCULOS</h3><p class="section-sub">Cadastre separadamente cada entidade: Infernais, Feéricos e Encarnados.</p></div><button id="btn-add-pact-patron" type="button" class="btn btn-amber">+ Adicionar patrono</button></div></section>' +
-    (patronsHtml || '<section class="panel-card"><p class="section-sub">Nenhum patrono cadastrado. Adicione uma entidade para registrar seus pactos.</p></section>') +
+    '<div class="panel-header"><div><h3 class="section-title">PATRONOS E VÍNCULOS</h3><p class="section-sub">Cadastre separadamente cada entidade: Infernais, Feéricos e Encarnados.</p></div>' + (hasPatrons ? '<button id="btn-add-pact-patron" type="button" class="btn btn-amber">+ Adicionar patrono</button>' : '') + '</div></section>' +
+    (hasPatrons
+      ? patronsHtml
+      : renderEmptyState({
+          icon: "👁",
+          title: "Nenhum patrono cadastrado",
+          description: "Adicione uma entidade infernal, feérica ou encarnada para registrar pactos e rituais.",
+          action: { label: "+ Adicionar patrono", id: "btn-add-pact-patron" }
+        })) +
     (unlinked.length ? '<section class="panel-card"><h3 class="section-title">PACTOS ANTIGOS SEM PATRONO</h3><p class="section-sub">Os registros antigos foram preservados. Vincule-os a uma entidade ou mantenha-os sem vínculo.</p>' + unlinked.map((magic) => '<div class="list-card"><strong>' + escapeHtml(magic.name || "Ritual sem nome") + '</strong><select data-link-pact-ritual="' + magic.id + '"><option value="">Sem patrono</option>' + character.pactPatrons.map((patron) => '<option value="' + patron.id + '" ' + (magic.patronId === patron.id ? "selected" : "") + '>' + escapeHtml(patron.name || patron.type) + '</option>').join("") + '</select>' + renderPactRitual(magic) + '</div>').join("") + '</section>' : '') +
-    '<section class="panel-card"><div class="panel-header"><div><h2 class="section-title">RITUAIS DE USURPAÇÃO</h2><p class="section-sub">Progressões separadas por linhagem. O nível/afinidade de um tipo não altera os outros.</p></div><button id="btn-add-usurpation" type="button" class="btn btn-dark">+ Novo ritual</button></div>' +
+    '<section class="panel-card"><div class="panel-header"><div><h2 class="section-title">RITUAIS DE USURPAÇÃO</h2><p class="section-sub">Progressões separadas por linhagem. O nível/afinidade de um tipo não altera os outros.</p></div>' + (hasUsurpations ? '<button id="btn-add-usurpation" type="button" class="btn btn-dark">+ Novo ritual</button>' : '') + '</div>' +
     '<div class="grid-3">' + families.map((family) => '<div class="field-group"><label>AFINIDADE ' + family.label + ' (0–10)</label><input type="number" min="0" max="10" data-usurp-affinity="' + family.key + '" value="' + character.usurpationAffinities[family.key as "natural" | "fragment" | "chain"] + '" /></div>').join("") + '</div>' +
-    '<div class="item-list">' + (usurpations.length ? usurpations.map((magic) => '<article class="list-card"><div class="grid-3"><div class="field-group"><label>RITUAL</label><input type="text" data-pact-ritual-field="name" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.name) + '" /></div><div class="field-group"><label>LINHAGEM</label><select data-usurp-family="' + magic.id + '"><option value="Natural" ' + (!magic.ritualFamily || magic.ritualFamily === "Natural" ? "selected" : "") + '>Natural</option><option value="Fragmento" ' + (magic.ritualFamily === "Fragmento" ? "selected" : "") + '>Fragmento</option><option value="Corrente" ' + (magic.ritualFamily === "Corrente" ? "selected" : "") + '>Corrente</option></select></div><div class="field-group"><label>AFINIDADE DESTE RITUAL</label><input type="number" min="0" max="10" data-usurp-ritual-affinity="' + magic.id + '" value="' + (Number(magic.ritualAffinity) || 0) + '" /></div></div><div class="field-group"><label>CUSTO / EXECUÇÃO</label><input type="text" data-pact-ritual-field="cost" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.cost) + '" /></div><div class="field-group"><label>EFEITO / REGRAS</label><textarea rows="5" data-pact-ritual-field="effect" data-ritual-id="' + magic.id + '">' + escapeHtml(magic.effect) + '</textarea></div><button type="button" class="btn-danger-mini" data-delete-pact-ritual="' + magic.id + '">Remover ritual</button></article>').join("") : '<p class="section-sub">Nenhum ritual de usurpação cadastrado.</p>') + '</div></section>';
+    (hasUsurpations
+      ? '<div class="item-list">' + usurpations.map((magic) => '<article class="list-card"><div class="grid-3"><div class="field-group"><label>RITUAL</label><input type="text" data-pact-ritual-field="name" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.name) + '" /></div><div class="field-group"><label>LINHAGEM</label><select data-usurp-family="' + magic.id + '"><option value="Natural" ' + (!magic.ritualFamily || magic.ritualFamily === "Natural" ? "selected" : "") + '>Natural</option><option value="Fragmento" ' + (magic.ritualFamily === "Fragmento" ? "selected" : "") + '>Fragmento</option><option value="Corrente" ' + (magic.ritualFamily === "Corrente" ? "selected" : "") + '>Corrente</option></select></div><div class="field-group"><label>AFINIDADE DESTE RITUAL</label><input type="number" min="0" max="10" data-usurp-ritual-affinity="' + magic.id + '" value="' + (Number(magic.ritualAffinity) || 0) + '" /></div></div><div class="field-group"><label>CUSTO / EXECUÇÃO</label><input type="text" data-pact-ritual-field="cost" data-ritual-id="' + magic.id + '" value="' + escapeHtml(magic.cost) + '" /></div><div class="field-group"><label>EFEITO / REGRAS</label><textarea rows="5" data-pact-ritual-field="effect" data-ritual-id="' + magic.id + '">' + escapeHtml(magic.effect) + '</textarea></div><button type="button" class="btn-danger-mini" data-delete-pact-ritual="' + magic.id + '">Remover ritual</button></article>').join("") + '</div>'
+      : renderEmptyState({
+          icon: "🔮",
+          title: "Nenhum ritual de usurpação",
+          description: "Registre rituais das linhagens Natural, Fragmento ou Corrente para acompanhar afinidade e efeitos.",
+          action: { label: "+ Novo ritual", id: "btn-add-usurpation", className: "btn-dark" }
+        })) + '</section>';
 }
 
 function bindTabPactosEvents() {
@@ -6503,8 +6623,15 @@ function renderTabEncarnado(): string {
     </section>
 
     <section class="panel-card">
-      <div class="panel-header"><div><h2 class="section-title">ATAQUES ELEMENTAIS — PRESETS</h2><p class="section-sub">Salve configurações recorrentes de gasto, área e distância para calcular custo e dano.</p></div><button id="btn-add-inc-attack" type="button" class="btn btn-dark">+ Novo ataque</button></div>
-      ${attackCards || '<p class="section-sub">Nenhum preset criado. Adicione um ataque para salvar seus parâmetros.</p>'}
+      <div class="panel-header"><div><h2 class="section-title">ATAQUES ELEMENTAIS — PRESETS</h2><p class="section-sub">Salve configurações recorrentes de gasto, área e distância para calcular custo e dano.</p></div>${attackCards ? '<button id="btn-add-inc-attack" type="button" class="btn btn-dark">+ Novo ataque</button>' : ''}</div>
+      ${attackCards
+        ? attackCards
+        : renderEmptyState({
+            icon: "🔥",
+            title: "Nenhum ataque elemental",
+            description: "Crie presets de gasto, área e distância para calcular custo e dano dos seus ataques.",
+            action: { label: "+ Novo ataque", id: "btn-add-inc-attack", className: "btn-dark" }
+          })}
     </section>
 
 
@@ -7230,9 +7357,14 @@ function renderTabItens(): string {
 
       ${itemPickerOpen ? itemPicker.html : ""}
 
-      <div class="item-list">
-        ${itemsHtml || `<p class="section-sub">Inventário vazio. Clique em "Escolher Item do Livro" para abrir a lista e selecionar um equipamento.</p>`}
-      </div>
+      ${itemsHtml
+        ? `<div class="item-list">${itemsHtml}</div>`
+        : renderEmptyState({
+            icon: "🎒",
+            title: "Inventário vazio",
+            description: "Escolha um equipamento no catálogo do livro ou crie um item manual para começar.",
+            action: { label: "📖 Escolher Item do Livro", id: "btn-empty-pick-item" }
+          })}
     </section>
 
     <section class="panel-card">
@@ -7349,6 +7481,11 @@ function bindTabItensEvents() {
   document.getElementById("btn-toggle-item-picker")?.addEventListener("click", () => {
     itemPickerOpen = !itemPickerOpen;
     renderTabContent();
+  });
+  document.getElementById("btn-empty-pick-item")?.addEventListener("click", () => {
+    itemPickerOpen = true;
+    renderTabContent();
+    window.requestAnimationFrame(() => document.getElementById("item-catalog-picker")?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
   });
 
   document.querySelectorAll<HTMLButtonElement>("[data-toggle-item-details]").forEach((button) => {
@@ -7701,7 +7838,7 @@ function renderTabGrupo(): string {
             <input type="checkbox" data-group-token="${escapeHtml(token.id)}" ${token.inGroup ? "checked" : ""}/>
             <span><strong>${escapeHtml(token.sheet!.name || token.name)}</strong><small>${token.sheet!.characterType === "NPC" ? "NPC" : "Jogador"} · ${escapeHtml(token.sheet!.archetype || "Sem arquétipo")}</small></span>
             <em>${token.inGroup ? "No grupo" : "Fora do grupo"}</em>
-          </label>`).join("") || '<p class="section-sub">Nenhum token com ficha foi encontrado na cena.</p>'}
+          </label>`).join("") || renderEmptyState({ icon: "🎭", title: "Nenhum token com ficha na cena", description: "Adicione fichas aos tokens no mapa para incluí-los em grupos salvos.", className: "empty-state-compact" })}
       </div>
       <div class="saved-group-tools">
         <h3 class="section-title">GRUPOS SALVOS</h3>
@@ -7715,14 +7852,14 @@ function renderTabGrupo(): string {
           <button class="btn btn-secondary" id="btn-update-saved-group" type="button" ${selectedSavedGroup ? "" : "disabled"}>ATUALIZAR COM SELEÇÃO ATUAL</button>
           <button class="btn btn-danger" id="btn-delete-saved-group" type="button" ${selectedSavedGroup ? "" : "disabled"}>EXCLUIR GRUPO</button>
         </div>
-        ${selectedSavedGroup ? `<div class="saved-group-member-editor"><strong>MEMBROS DO MODELO: ${escapeHtml(selectedSavedGroup.name)}</strong><p class="section-sub">Remova integrantes salvos individualmente ou atualize o modelo usando a seleção de tokens presentes na cena.</p><div class="saved-group-member-list">${selectedSavedGroup.members.map((item,index) => { const sheet=item.metadata[TOKEN_META_KEY] as CicatrizesCharacter|undefined; const allowedIds=Array.isArray(item.metadata[EDIT_ACCESS_KEY]) ? item.metadata[EDIT_ACCESS_KEY] as string[] : []; const knownPlayerIds=Array.from(new Set([...roomPlayers.map(player=>player.id),...allowedIds])); const playerOptions=knownPlayerIds.map(id=>{const player=roomPlayers.find(entry=>entry.id===id); const label=player?.name || `Jogador desconectado (${id.slice(0,8)})`; return `<option value="${escapeHtml(id)}" ${allowedIds.includes(id) ? "selected" : ""}>${escapeHtml(label)}</option>`;}).join(""); return `<div class="saved-group-member saved-group-permission-row"><div><strong>${escapeHtml(sheet?.name || item.name || "Token sem nome")}</strong> <small>${sheet?.characterType === "NPC" ? "NPC" : "Jogador"}</small><label class="saved-group-permission-label">JOGADORES AUTORIZADOS<select multiple size="3" data-member-edit-access="${index}" aria-label="Jogadores autorizados" ${sheet?.characterType === "NPC" ? "disabled" : ""}>${playerOptions}</select></label></div><span class="saved-group-member-actions"><button type="button" class="btn btn-secondary" data-save-member-access="${index}" ${sheet?.characterType === "NPC" ? "disabled" : ""}>SALVAR ACESSO</button><button type="button" class="btn btn-secondary" data-open-saved-member="${index}">ABRIR FICHA</button><button type="button" class="btn-icon" data-remove-saved-member="${index}" title="Remover deste grupo">×</button></span></div>`; }).join("") || '<p class="section-sub">Este grupo não possui integrantes.</p>'}</div></div>` : ""}
+        ${selectedSavedGroup ? `<div class="saved-group-member-editor"><strong>MEMBROS DO MODELO: ${escapeHtml(selectedSavedGroup.name)}</strong><p class="section-sub">Remova integrantes salvos individualmente ou atualize o modelo usando a seleção de tokens presentes na cena.</p><div class="saved-group-member-list">${selectedSavedGroup.members.map((item,index) => { const sheet=item.metadata[TOKEN_META_KEY] as CicatrizesCharacter|undefined; const allowedIds=Array.isArray(item.metadata[EDIT_ACCESS_KEY]) ? item.metadata[EDIT_ACCESS_KEY] as string[] : []; const knownPlayerIds=Array.from(new Set([...roomPlayers.map(player=>player.id),...allowedIds])); const playerOptions=knownPlayerIds.map(id=>{const player=roomPlayers.find(entry=>entry.id===id); const label=player?.name || `Jogador desconectado (${id.slice(0,8)})`; return `<option value="${escapeHtml(id)}" ${allowedIds.includes(id) ? "selected" : ""}>${escapeHtml(label)}</option>`;}).join(""); return `<div class="saved-group-member saved-group-permission-row"><div><strong>${escapeHtml(sheet?.name || item.name || "Token sem nome")}</strong> <small>${sheet?.characterType === "NPC" ? "NPC" : "Jogador"}</small><label class="saved-group-permission-label">JOGADORES AUTORIZADOS<select multiple size="3" data-member-edit-access="${index}" aria-label="Jogadores autorizados" ${sheet?.characterType === "NPC" ? "disabled" : ""}>${playerOptions}</select></label></div><span class="saved-group-member-actions"><button type="button" class="btn btn-secondary" data-save-member-access="${index}" ${sheet?.characterType === "NPC" ? "disabled" : ""}>SALVAR ACESSO</button><button type="button" class="btn btn-secondary" data-open-saved-member="${index}">ABRIR FICHA</button><button type="button" class="btn-icon" data-remove-saved-member="${index}" title="Remover deste grupo">×</button></span></div>`; }).join("") || renderEmptyState({ icon: "📦", title: "Grupo sem integrantes", description: "Atualize o modelo com a seleção atual de tokens da cena.", className: "empty-state-compact" })}</div></div>` : ""}
         <p class="section-sub saved-group-note">Os modelos ficam salvos na sala, mesmo quando os tokens são removidos da cena. Colar cria cópias independentes dos tokens e das fichas.</p>
       </div>
     </section>` : "";
   return `
     <section class="group-roster">
       <div class="group-roster-header"><div><h2 class="section-title">O GRUPO</h2><p class="section-sub">Sobreviventes, aliados e criaturas que acompanham a companhia.</p></div><span class="group-member-count">${members.length} ${members.length === 1 ? "MEMBRO" : "MEMBROS"}</span></div>
-      ${cards ? `<div class="group-member-grid">${cards}</div>` : '<div class="panel-card group-empty"><strong>O grupo ainda está vazio.</strong><p>O Mestre pode adicionar personagens e NPCs pelo gerenciamento de membros.</p></div>'}
+      ${cards ? `<div class="group-member-grid">${cards}</div>` : renderEmptyState({ icon: "👥", title: "O grupo ainda está vazio", description: "O Mestre pode adicionar personagens e NPCs pelo gerenciamento de membros." })}
       ${manager}
       ${savedGroupBrowser}
     </section>`;
@@ -7746,7 +7883,7 @@ function renderTabMeusPersonagens(): string {
     const hpPercent = Math.max(0, Math.min(100, stats.hpMax > 0 ? (sheet.hpCurrent / stats.hpMax) * 100 : 0));
     return `<article class="my-character-card"><div class="group-member-portrait">${safePortrait ? `<img src="${escapeHtml(safePortrait)}" alt="Retrato"/>` : `<span>${escapeHtml((sheet.name || "?").trim().charAt(0).toUpperCase())}</span>`}</div><div class="group-member-main"><div class="group-member-heading"><h3>${escapeHtml(sheet.name || entry.member.name || "Personagem")}</h3><span class="group-member-kind player">PERSONAGEM</span></div><p class="group-member-meta">${escapeHtml(sheet.archetype || "Sem arquétipo")} · ${escapeHtml(sheet.subrace ? `${sheet.race} — ${sheet.subrace}` : sheet.race || "Raça não definida")}</p><div class="group-member-hp"><div class="group-member-hp-track"><span style="width:${hpPercent}%"></span></div><strong>${sheet.hpCurrent} / ${stats.hpMax} PV</strong></div><p class="my-character-group">Salvo em: ${escapeHtml(entry.group.name)}</p><button type="button" class="btn btn-amber" data-open-my-character-group="${escapeHtml(entry.group.id)}" data-open-my-character-id="${escapeHtml(entry.memberId)}">ABRIR FICHA</button></div></article>`;
   }).join("");
-  return `<section class="my-characters"><div class="group-roster-header"><div><h2 class="section-title">MEUS PERSONAGENS</h2><p class="section-sub">Fichas suas armazenadas nos grupos salvos, mesmo quando os tokens não estão na mesa.</p></div><span class="group-member-count">${entries.length} ${entries.length === 1 ? "FICHA" : "FICHAS"}</span></div>${cards ? `<div class="my-character-grid">${cards}</div>` : `<div class="panel-card group-empty"><strong>Nenhum personagem salvo disponível.</strong><p>Peça ao Mestre para conceder acesso à sua ficha em um grupo salvo.</p><button type="button" class="btn btn-secondary" id="btn-refresh-my-characters">ATUALIZAR LISTA</button></div>`}</section>`;
+  return `<section class="my-characters"><div class="group-roster-header"><div><h2 class="section-title">MEUS PERSONAGENS</h2><p class="section-sub">Fichas suas armazenadas nos grupos salvos, mesmo quando os tokens não estão na mesa.</p></div><span class="group-member-count">${entries.length} ${entries.length === 1 ? "FICHA" : "FICHAS"}</span></div>${cards ? `<div class="my-character-grid">${cards}</div>` : renderEmptyState({ icon: "🧙", title: "Nenhum personagem salvo disponível", description: "Peça ao Mestre para conceder acesso à sua ficha em um grupo salvo.", action: { label: "Atualizar lista", id: "btn-refresh-my-characters", className: "btn-secondary" } })}</section>`;
 }
 function bindTabMeusPersonagensEvents() {
   document.querySelectorAll<HTMLButtonElement>("[data-open-my-character-group]").forEach(button => button.addEventListener("click", () => openSavedGroupMemberById(button.dataset.openMyCharacterGroup || "", button.dataset.openMyCharacterId || "", "meus-personagens")));
@@ -8257,14 +8394,14 @@ function renderTabMesa(): string {
   return `
     <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">INICIATIVA DA MESA</h2><p class="section-sub">Jogadores consecutivos agem juntos; inimigos interrompem a sequência. Condições expiram no fim do turno do próprio alvo.</p></div><button id="btn-refresh-party" type="button" class="btn btn-dark">↻ Atualizar</button></div>
     ${playerRole === "GM" ? `<div class="turn-controls"><div><strong>${combatTurnState.active ? `Rodada ${combatTurnState.round} — turno ${combatTurnState.groupIndex + 1}/${combatTurnState.groups.length}` : "Combate não iniciado"}</strong><small>${combatTurnState.active ? `Em ação: ${activeGroup.map(id => sceneTokens.find(t => t.id === id)?.name || id).join(", ")}` : "Inicie o combate para ativar os turnos e restringir o movimento dos jogadores."}</small></div><div class="turn-buttons">${combatTurnState.active ? '<button id="btn-next-turn" type="button" class="btn btn-amber">Encerrar turno / Próximo</button><button id="btn-stop-combat" type="button" class="btn btn-dark">Encerrar combate</button>' : '<button id="btn-start-combat" type="button" class="btn btn-amber">Iniciar combate</button>'}</div></div>` : `<div class="turn-status">${combatTurnState.active ? `Rodada ${combatTurnState.round} — turno de ${activeGroup.map(id => sceneTokens.find(t => t.id === id)?.name || id).join(", ")}` : "Aguardando o Mestre iniciar o combate."}</div>`}
-    <div class="derived-list">${rows || '<p class="section-sub">Nenhum token foi adicionado à batalha. O Mestre pode adicionar tokens pelo menu de contexto do mapa.</p>'}</div></section>
+    ${rows ? `<div class="derived-list">${rows}</div>` : renderEmptyState({ icon: "⚔", title: "Nenhum token na batalha", description: "O Mestre pode adicionar tokens à iniciativa pelo menu de contexto do mapa.", className: "empty-state-compact" })}</section>
     <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">APLICAR CONDIÇÕES</h2><p class="section-sub">O Mestre pode aplicar condições em qualquer token com ficha, mesmo fora da iniciativa. Sangrando e Caído são condições personalizadas; seus efeitos devem ser descritos conforme a regra usada pela mesa.</p></div></div>
-    <div class="derived-list">${sceneTokens.filter(t=>t.hasSheet).map(t=>'<div class="derived-row"><div style="flex:1;min-width:140px"><strong class="derived-title">'+escapeHtml(t.name)+'</strong><div class="condition-list">'+((t.conditions||[]).map(c=>'<span class="condition-chip">'+escapeHtml(c.emoji)+' '+escapeHtml(c.name)+'</span>').join(''))+'</div></div>'+(playerRole==="GM"?'<div class="condition-controls"><select data-condition-name="'+escapeHtml(t.id)+'">'+CONDITION_PRESETS.map(c=>'<option value="'+escapeHtml(c.name)+'">'+c.emoji+' '+escapeHtml(c.name)+'</option>').join('')+'<option value="Sangrando">🩸 Sangrando</option><option value="Caído">⬇️ Caído</option><option value="custom">Outra condição…</option></select><input type="number" min="1" max="99" value="1" data-condition-duration="'+escapeHtml(t.id)+'" aria-label="Duração em turnos"/><input type="number" min="1" max="6" value="1" data-condition-level="'+escapeHtml(t.id)+'" aria-label="Nível da condição"/><button type="button" class="mini-d100" data-add-condition="'+escapeHtml(t.id)+'">Aplicar</button></div>':'')+'</div>').join('')||'<p class="section-sub">Nenhum token com ficha na cena.</p>'}</div></section>
+    <div class="derived-list">${sceneTokens.filter(t=>t.hasSheet).map(t=>'<div class="derived-row"><div style="flex:1;min-width:140px"><strong class="derived-title">'+escapeHtml(t.name)+'</strong><div class="condition-list">'+((t.conditions||[]).map(c=>'<span class="condition-chip">'+escapeHtml(c.emoji)+' '+escapeHtml(c.name)+'</span>').join(''))+'</div></div>'+(playerRole==="GM"?'<div class="condition-controls"><select data-condition-name="'+escapeHtml(t.id)+'">'+CONDITION_PRESETS.map(c=>'<option value="'+escapeHtml(c.name)+'">'+c.emoji+' '+escapeHtml(c.name)+'</option>').join('')+'<option value="Sangrando">🩸 Sangrando</option><option value="Caído">⬇️ Caído</option><option value="custom">Outra condição…</option></select><input type="number" min="1" max="99" value="1" data-condition-duration="'+escapeHtml(t.id)+'" aria-label="Duração em turnos"/><input type="number" min="1" max="6" value="1" data-condition-level="'+escapeHtml(t.id)+'" aria-label="Nível da condição"/><button type="button" class="mini-d100" data-add-condition="'+escapeHtml(t.id)+'">Aplicar</button></div>':'')+'</div>').join('')||renderEmptyState({ icon: "🎭", title: "Nenhum token com ficha na cena", description: "Adicione tokens com ficha para aplicar condições pela mesa.", className: "empty-state-compact" })}</div></section>
     <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">ROLADOR DE DADOS LIVRE</h2><p class="section-sub">As rolagens são compartilhadas com a sala.</p></div></div>
     <div style="display:flex;gap:8px;margin-bottom:10px"><input id="free-dice-expr" type="text" value="1d8+2" placeholder="Ex: 2d6+3, 1d10, 1d100"/><input id="free-dice-label" type="text" value="Rolagem Livre" placeholder="Descrição"/><button id="btn-roll-free" type="button" class="btn btn-amber">Rolar</button></div>
     <div style="display:flex;flex-wrap:wrap;gap:6px">${["1d4","1d6","1d8","1d10","1d12","2d6","1d100"].map(d=>`<button type="button" class="mini-d100" data-quick-dice="${d}">${d}</button>`).join("")}</div></section>
     <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">HISTÓRICO DE ROLAGENS DA SALA</h2><p class="section-sub">Últimas 25 rolagens sincronizadas entre participantes.</p></div>${playerRole === "GM" ? '<button id="btn-clear-log" type="button" class="btn btn-dark">Limpar Histórico</button>' : ""}</div>
-    <div class="derived-list">${logRows || '<p class="section-sub">Nenhuma rolagem registrada nesta sessão ainda.</p>'}</div></section>`;
+    ${logRows ? `<div class="derived-list">${logRows}</div>` : renderEmptyState({ icon: "🎲", title: "Nenhuma rolagem registrada", description: "As rolagens desta sessão aparecerão aqui automaticamente.", className: "empty-state-compact" })}</section>`;
 }
 
 

@@ -10,15 +10,15 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./style.css?v=0.14.0" />
-    <link rel="icon" type="image/svg+xml" href="./icon.svg?v=0.14.0" />
+    <link rel="stylesheet" href="./style.css?v=0.15.0" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg?v=0.15.0" />
   </head>
   <body>
     <div id="app" class="app-shell">
       <!-- BARRA SUPERIOR -->
       <header id="topbar-controls" class="topbar">
         <div class="brand">
-          <div class="brand-emblem" aria-hidden="true"><img src="./icon.svg?v=0.14.0" alt="" /></div>
+          <div class="brand-emblem" aria-hidden="true"><img src="./icon.svg?v=0.15.0" alt="" /></div>
           <div class="brand-text">
             <div class="brand-title-row">
               <h1 class="brand-title">CICATRIZES</h1>
@@ -26,7 +26,7 @@
                 Modo Local
               </span>
             </div>
-            <p class="brand-sub">FICHA OFICIAL DO MERCENÁRIO — EXTENSÃO OWLBEAR RODEO v0.14.0</p>
+            <p class="brand-sub">FICHA OFICIAL DO MERCENÁRIO — EXTENSÃO OWLBEAR RODEO v0.15.0</p>
           </div>
         </div>
 
@@ -85,8 +85,7 @@
             <button id="btn-settings" class="btn-icon" type="button" title="Configurações Discord & Backend" aria-label="Configurações Discord e backend">
               ⚙
             </button>
-            <span id="github-save-status" class="github-save-status" data-state="unknown" role="status" aria-live="polite">GitHub: não verificado</span>
-            <button id="btn-save-github" class="btn btn-amber btn-save-github" type="button" title="Gravar uma cópia desta ficha no GitHub">↑ Salvar no GitHub</button>
+            <button id="github-save-status" class="github-save-status" type="button" data-state="unknown" title="Abrir configurações de integração e backup no GitHub" aria-haspopup="dialog">GitHub: não verificado</button>
             <button id="btn-sync" class="btn-icon" type="button" title="Salvar no token agora">
               ↻
             </button>
@@ -350,7 +349,7 @@
       <div id="settings-modal" class="modal-backdrop hidden">
         <div class="modal-card">
           <div class="modal-header">
-            <h2 class="section-title">INTEGRAÇÃO DISCORD &amp; MESA</h2>
+            <h2 class="section-title">INTEGRAÇÃO DISCORD, GITHUB &amp; MESA</h2>
             <button id="btn-close-settings" class="btn-icon" type="button">✕</button>
           </div>
           <p class="muted-desc">
@@ -373,6 +372,14 @@
             <label for="bestiary-upload-key">CHAVE DE AUTORIZAÇÃO PARA SALVAR NO BESTIÁRIO</label>
             <input id="bestiary-upload-key" type="password" autocomplete="off" placeholder="Chave configurada no Render" />
             <small>Esta chave fica salva somente neste navegador. Não use seu token pessoal do GitHub aqui.</small>
+          </div>
+          <div class="settings-github-box">
+            <div class="settings-github-copy">
+              <strong class="settings-github-title">BACKUP NO GITHUB</strong>
+              <p id="github-save-status-detail" class="github-save-status-detail" data-state="unknown">GitHub: não verificado.</p>
+              <small class="muted-desc">Grava uma cópia desta ficha de jogador no repositório configurado no backend. O status também aparece na barra superior.</small>
+            </div>
+            <button id="btn-save-github" class="btn btn-amber btn-save-github" type="button" title="Gravar uma cópia desta ficha no GitHub">↑ Salvar no GitHub</button>
           </div>
           <div class="modal-actions">
             <button id="btn-test-backend" class="btn btn-dark" type="button">Testar Discord diretamente</button>
