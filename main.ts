@@ -89,6 +89,10 @@ const DISCORD_RELAY_LOCK_KEY = `${EXT_ID}/discord-relay-lock`;
 const EXTENSION_INSTANCE_ID = `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 const STORAGE_THEME = "cicatrizes_sheet_theme";
 const STORAGE_COMPACT_MODE = "cicatrizes_sheet_compact_mode";
+const SHEET_THEMES = ["ember", "forest", "steel", "parchment", "blood", "abyss", "violet", "ashen"] as const;
+const SYSTEM_THEME = "system";
+const DEFAULT_TAB_ORDER: TabId[] = ["combate", "feitos", "base", "magia", "milagres", "pactos", "itens", "encarnado", "origem", "grupo", "mesa"];
+const ONBOARDING_DONE_KEY = "cicatrizes_onboarding_done_v1";
 
 // Popovers e janelas auxiliares (ficha do token, Mesa, Meus Personagens,
 // mecanismos, bestiário) reutilizam esta mesma página. Elas podem ler a sala
@@ -323,6 +327,8 @@ document.addEventListener("DOMContentLoaded", () => {
   bindTopbarEvents();
   bindThemeSelector();
   initTableTools();
+  initHelpAndDialogs();
+  initKeyboardShortcuts();
   renderAll();
   initOwlbearSDK();
   initTravelCalendar({ registerContextMenus: !IS_AUXILIARY_WINDOW });
@@ -735,26 +741,205 @@ function initAttackEditor(tokenId: string | null) {
   });
 }
 
+function systemTheme(): string {
+  try {
+    return window.matchMedia("(prefers-color-scheme: light)").matches ? "parchment" : "ember";
+  } catch {
+    return "ember";
+  }
+}
+
+function isThemePreference(value: unknown): value is string {
+  return typeof value === "string" && (value === SYSTEM_THEME || (SHEET_THEMES as readonly string[]).includes(value));
+}
+
+function resolveSheetTheme(preference: string): string {
+  if (preference === SYSTEM_THEME) return systemTheme();
+  return (SHEET_THEMES as readonly string[]).includes(preference) ? preference : systemTheme();
+}
+
+// O tema é salvo por ficha (character.ui.theme). Fichas antigas usam o
+// último tema escolhido neste navegador como padrão.
+function getThemePreference(): string {
+  const sheetPref = character.ui?.theme;
+  if (isThemePreference(sheetPref)) return sheetPref;
+  let device = "";
+  try { device = localStorage.getItem(STORAGE_THEME) || ""; } catch { device = ""; }
+  if (isThemePreference(device)) return device;
+  return "ember";
+}
+
+function applyCurrentTheme() {
+  const preference = getThemePreference();
+  document.documentElement.dataset.theme = resolveSheetTheme(preference);
+  const selector = document.getElementById("theme-selector") as HTMLSelectElement | null;
+  if (selector && selector.value !== preference) selector.value = preference;
+}
+
+function setSheetTheme(preference: string) {
+  if (!isThemePreference(preference)) return;
+  character.ui = { ...(character.ui || {}), theme: preference };
+  try { localStorage.setItem(STORAGE_THEME, preference); } catch { /* armazenamento indisponível */ }
+  applyCurrentTheme();
+  scheduleSave();
+}
+
 function bindThemeSelector() {
   const selector = document.getElementById("theme-selector") as HTMLSelectElement | null;
   if (!selector) return;
-  const allowedThemes = ["ember", "forest", "steel", "parchment", "blood", "abyss", "violet", "ashen"];
-  const savedTheme = localStorage.getItem(STORAGE_THEME);
-  const theme = savedTheme && allowedThemes.includes(savedTheme) ? savedTheme : "ember";
+  applyCurrentTheme();
+  selector.addEventListener("change", () => setSheetTheme(selector.value));
+  try {
+    window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => {
+      if (getThemePreference() === SYSTEM_THEME) applyCurrentTheme();
+    });
+  } catch { /* navegador sem suporte a matchMedia listener */ }
+}
 
-  document.documentElement.dataset.theme = theme;
-  selector.value = theme;
-  selector.addEventListener("change", () => {
-    if (!allowedThemes.includes(selector.value)) return;
-    document.documentElement.dataset.theme = selector.value;
-    localStorage.setItem(STORAGE_THEME, selector.value);
+/* ---------- Ordem e favoritas das abas (salvas por ficha) ---------- */
+function normalizeTabPrefs(): { pinned: string[]; order: string[] } {
+  const known = new Set<string>(DEFAULT_TAB_ORDER);
+  const seen = new Set<string>();
+  const pinned: string[] = [];
+  for (const id of character.ui?.pinnedTabs || []) {
+    if (typeof id === "string" && known.has(id) && !seen.has(id)) { seen.add(id); pinned.push(id); }
+  }
+  const order: string[] = [];
+  for (const id of character.ui?.tabOrder || []) {
+    if (typeof id === "string" && known.has(id) && !seen.has(id)) { seen.add(id); order.push(id); }
+  }
+  for (const id of DEFAULT_TAB_ORDER) {
+    if (!seen.has(id)) { seen.add(id); order.push(id); }
+  }
+  return { pinned, order };
+}
+
+function getEffectiveTabOrder(): TabId[] {
+  const { pinned, order } = normalizeTabPrefs();
+  return [...pinned, ...order] as TabId[];
+}
+
+function applyTabOrder() {
+  const nav = document.querySelector<HTMLElement>(".tab-column .sheet-tabs") || document.querySelector<HTMLElement>(".sheet-tabs");
+  if (!nav) return;
+  const buttons = new Map<string, HTMLButtonElement>();
+  nav.querySelectorAll<HTMLButtonElement>(".tab-btn[data-tab]").forEach(btn => {
+    const id = btn.dataset.tab;
+    if (id) buttons.set(id, btn);
   });
+  const desired = getEffectiveTabOrder().filter(id => buttons.has(id));
+  const current = Array.from(nav.querySelectorAll<HTMLButtonElement>(".tab-btn[data-tab]")).map(btn => btn.dataset.tab || "");
+  const same = desired.length === current.length && desired.every((id, index) => current[index] === id);
+  if (!same) {
+    const organize = nav.querySelector<HTMLElement>(".tab-organize-btn");
+    for (const id of desired) {
+      const btn = buttons.get(id);
+      if (btn) nav.insertBefore(btn, organize || null);
+    }
+  }
+  const pinned = new Set(normalizeTabPrefs().pinned);
+  nav.querySelectorAll<HTMLButtonElement>(".tab-btn[data-tab]").forEach(btn => {
+    const isPinned = pinned.has(btn.dataset.tab || "");
+    btn.classList.toggle("is-pinned-tab", isPinned);
+  });
+}
+
+function tabDisplayLabel(tabId: string): string {
+  const btn = document.querySelector<HTMLButtonElement>(`.sheet-tabs .tab-btn[data-tab="${tabId}"]`);
+  const label = (btn?.textContent || tabId).trim().replace(/\s+/g, " ");
+  return btn?.title || label;
+}
+
+function renderTabsOrganizer() {
+  const list = document.getElementById("tabs-order-list");
+  if (!list) return;
+  const order = getEffectiveTabOrder();
+  const pinned = new Set(normalizeTabPrefs().pinned);
+  list.innerHTML = order.map((id, index) => {
+    const isPinned = pinned.has(id);
+    return `<div class="tabs-order-row${isPinned ? " is-pinned" : ""}">
+      <button type="button" class="tabs-order-btn${isPinned ? " is-pinned" : ""}" data-tab-pin="${escapeHtml(id)}" title="${isPinned ? "Desafixar (volta para o topo das demais)" : "Fixar no início"}" aria-pressed="${isPinned}" aria-label="${isPinned ? "Desafixar" : "Fixar"} aba ${escapeHtml(tabDisplayLabel(id))}">${isPinned ? "★" : "☆"}</button>
+      <span class="tabs-order-name">${escapeHtml(tabDisplayLabel(id))}</span>
+      ${isPinned ? '<span class="tabs-order-pin-tag">Fixada</span>' : ""}
+      <button type="button" class="tabs-order-btn" data-tab-up="${escapeHtml(id)}" title="Mover para cima" aria-label="Mover ${escapeHtml(tabDisplayLabel(id))} para cima" ${index === 0 ? "disabled" : ""}>↑</button>
+      <button type="button" class="tabs-order-btn" data-tab-down="${escapeHtml(id)}" title="Mover para baixo" aria-label="Mover ${escapeHtml(tabDisplayLabel(id))} para baixo" ${index === order.length - 1 ? "disabled" : ""}>↓</button>
+    </div>`;
+  }).join("");
+  list.querySelectorAll<HTMLButtonElement>("[data-tab-pin]").forEach(btn => btn.addEventListener("click", () => togglePinnedTab(btn.dataset.tabPin || "")));
+  list.querySelectorAll<HTMLButtonElement>("[data-tab-up]").forEach(btn => btn.addEventListener("click", () => moveTab(btn.dataset.tabUp || "", -1)));
+  list.querySelectorAll<HTMLButtonElement>("[data-tab-down]").forEach(btn => btn.addEventListener("click", () => moveTab(btn.dataset.tabDown || "", 1)));
+}
+
+function commitTabPrefs(pinned: string[], order: string[]) {
+  character.ui = { ...(character.ui || {}), pinnedTabs: pinned, tabOrder: order };
+  applyTabOrder();
+  renderTabsOrganizer();
+  scheduleSave();
+}
+
+function togglePinnedTab(tabId: string) {
+  if (!DEFAULT_TAB_ORDER.includes(tabId as TabId)) return;
+  const order = getEffectiveTabOrder().map(String);
+  const { pinned } = normalizeTabPrefs();
+  if (pinned.includes(tabId)) {
+    const nextPinned = pinned.filter(id => id !== tabId);
+    const nextOrder = [tabId, ...order.filter(id => id !== tabId && !nextPinned.includes(id))];
+    commitTabPrefs(nextPinned, nextOrder);
+  } else {
+    const nextPinned = [...pinned, tabId];
+    const nextOrder = order.filter(id => id !== tabId && !nextPinned.includes(id));
+    commitTabPrefs(nextPinned, nextOrder);
+  }
+}
+
+function moveTab(tabId: string, delta: number) {
+  const order = getEffectiveTabOrder().map(String);
+  const index = order.indexOf(tabId);
+  const target = index + delta;
+  if (index < 0 || target < 0 || target >= order.length) return;
+  const { pinned } = normalizeTabPrefs();
+  const pinnedSet = new Set(pinned);
+  const boundary = pinned.length;
+  const wasPinned = pinnedSet.has(tabId);
+  [order[index], order[target]] = [order[target], order[index]];
+  // Arrastar uma aba fixada para fora do bloco fixado a desafixa; trazer
+  // uma aba comum para dentro do bloco a fixa.
+  if (wasPinned && target >= boundary) pinnedSet.delete(tabId);
+  if (!wasPinned && target < boundary) pinnedSet.add(tabId);
+  const nextPinned = order.filter(id => pinnedSet.has(id));
+  const nextOrder = order.filter(id => !pinnedSet.has(id));
+  commitTabPrefs(nextPinned, nextOrder);
+}
+
+function resetTabPrefs() {
+  if (character.ui) {
+    delete character.ui.pinnedTabs;
+    delete character.ui.tabOrder;
+  }
+  applyTabOrder();
+  renderTabsOrganizer();
+  scheduleSave();
+}
+
+function openTabsModal() {
+  renderTabsOrganizer();
+  document.getElementById("tabs-modal")?.classList.remove("hidden");
+}
+
+function closeTabsModal() {
+  document.getElementById("tabs-modal")?.classList.add("hidden");
 }
 
 function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacter {
   const blank = createBlankCharacter();
   const merged: CicatrizesCharacter = { ...blank, ...raw };
   merged.notes = { ...blank.notes, ...(raw.notes || {}) };
+  merged.ui = {};
+  if (raw.ui && typeof raw.ui === "object") {
+    if (isThemePreference(raw.ui.theme)) merged.ui.theme = raw.ui.theme;
+    if (Array.isArray(raw.ui.tabOrder)) merged.ui.tabOrder = raw.ui.tabOrder.filter((id): id is string => typeof id === "string");
+    if (Array.isArray(raw.ui.pinnedTabs)) merged.ui.pinnedTabs = raw.ui.pinnedTabs.filter((id): id is string => typeof id === "string");
+  }
   merged.coins = { po: 0, pl: 0, pp: 0, pc: 0, ...(raw.coins || {}) };
   merged.sessionMarks = {
     skills: Array.isArray(raw.sessionMarks?.skills) ? [...raw.sessionMarks.skills] : [],
@@ -1062,7 +1247,7 @@ function initOwlbearSDK() {
     OBR.broadcast.onMessage(TRADE_CHANNEL, (event) => void receiveTrade(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.13.1", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.14.0", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -1570,7 +1755,13 @@ async function addCombatCondition(tokenId: string) {
   let emoji = "✦";
   const preset = CONDITION_PRESETS.find(c => c.name === select?.value);
   if (preset) { name = preset.name; emoji = preset.emoji; }
-  else if (select?.value === "custom" || select?.value === "Sangrando" || select?.value === "Caído") name = select.value === "custom" ? (window.prompt("Nome da condição:") || "").trim().slice(0,40) : select.value;
+  else if (select?.value === "custom" || select?.value === "Sangrando" || select?.value === "Caído") {
+    if (select.value === "custom") {
+      name = (await promptDialog({ title: "NOVA CONDIÇÃO", label: "Nome da condição", placeholder: "Ex.: Envenenado", maxLength: 40, confirmLabel: "Adicionar" }) || "").trim().slice(0, 40);
+    } else {
+      name = select.value;
+    }
+  }
   if (!name) return;
   const duration = Math.max(0, Math.min(99, Number(durationInput?.value ?? 1) || 0));
   const definition = OFFICIAL_CONDITIONS.find(condition => condition.name === name);
@@ -2577,6 +2768,309 @@ function updateLogBadge() {
 }
 
 /* =========================================================
+   DIÁLOGOS ESTILIZADOS, AJUDA, GUIA RÁPIDO E ATALHOS
+========================================================= */
+type ConfirmDialogOptions = {
+  title?: string;
+  message: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  danger?: boolean;
+  input?: { label: string; value?: string; placeholder?: string; maxLength?: number };
+};
+
+function openConfirmDialog(options: ConfirmDialogOptions): Promise<string | boolean | null> {
+  return new Promise(resolve => {
+    const modal = document.getElementById("confirm-modal");
+    const title = document.getElementById("confirm-title");
+    const message = document.getElementById("confirm-message");
+    const inputField = document.getElementById("confirm-input-field");
+    const inputLabel = document.getElementById("confirm-input-label");
+    const input = document.getElementById("confirm-input") as HTMLInputElement | null;
+    const ok = document.getElementById("confirm-ok") as HTMLButtonElement | null;
+    const cancel = document.getElementById("confirm-cancel");
+    const close = document.getElementById("confirm-close");
+    if (!modal || !title || !message || !ok) {
+      resolve(options.input ? window.prompt(options.input.label, options.input.value || "") : window.confirm(options.message));
+      return;
+    }
+    let settled = false;
+    const finish = (value: string | boolean | null) => {
+      if (settled) return;
+      settled = true;
+      modal.classList.add("hidden");
+      ok.removeEventListener("click", onOk);
+      cancel?.removeEventListener("click", onCancel);
+      close?.removeEventListener("click", onCancel);
+      modal.removeEventListener("click", onBackdrop);
+      document.removeEventListener("keydown", onKey, true);
+      resolve(value);
+    };
+    const onOk = () => finish(options.input ? (input?.value || "").trim() : true);
+    const onCancel = () => finish(options.input ? null : false);
+    const onBackdrop = (event: MouseEvent) => { if (event.target === modal) onCancel(); };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        onCancel();
+      } else if (event.key === "Enter") {
+        // Com input ou foco fora do Cancelar, Enter confirma.
+        if (options.input || document.activeElement !== cancel) {
+          event.preventDefault();
+          onOk();
+        }
+      }
+    };
+    title.textContent = options.title || "CONFIRMAR";
+    message.textContent = options.message;
+    if (options.input && inputField && input && inputLabel) {
+      inputField.hidden = false;
+      inputLabel.textContent = options.input.label;
+      input.placeholder = options.input.placeholder || "";
+      input.value = options.input.value || "";
+      input.maxLength = options.input.maxLength || 80;
+    } else if (inputField) {
+      inputField.hidden = true;
+    }
+    ok.textContent = options.confirmLabel || "Confirmar";
+    ok.classList.toggle("btn-amber", !options.danger);
+    ok.classList.toggle("btn-danger", Boolean(options.danger));
+    if (cancel) cancel.textContent = options.cancelLabel || "Cancelar";
+    modal.classList.remove("hidden");
+    window.setTimeout(() => {
+      if (options.input && input) { input.focus(); input.select(); }
+      else ok.focus();
+    }, 30);
+    ok.addEventListener("click", onOk);
+    cancel?.addEventListener("click", onCancel);
+    close?.addEventListener("click", onCancel);
+    modal.addEventListener("click", onBackdrop);
+    document.addEventListener("keydown", onKey, true);
+  });
+}
+
+async function confirmDialog(options: ConfirmDialogOptions | string): Promise<boolean> {
+  const opts = typeof options === "string" ? { message: options } : options;
+  const result = await openConfirmDialog(opts);
+  return result === true || typeof result === "string";
+}
+
+function promptDialog(options: { title?: string; label: string; value?: string; placeholder?: string; maxLength?: number; confirmLabel?: string }): Promise<string | null> {
+  return openConfirmDialog({
+    title: options.title || "INFORME UM VALOR",
+    message: "",
+    confirmLabel: options.confirmLabel || "Confirmar",
+    input: { label: options.label, value: options.value, placeholder: options.placeholder, maxLength: options.maxLength }
+  }).then(result => (typeof result === "string" ? result : null));
+}
+
+/* ---------- Prévia de importação JSON ---------- */
+let pendingImportSheet: CicatrizesCharacter | null = null;
+
+function renderImportPreview(sheet: CicatrizesCharacter): string {
+  const stats = calculateDerivedStats(sheet);
+  const portrait = sheet.notes.portraitImage || "";
+  const safePortrait = /^(https?:\/\/|data:image\/)/i.test(portrait) ? portrait : "";
+  const initial = (sheet.name || "?").trim().charAt(0).toUpperCase() || "?";
+  const kind = sheet.characterType === "NPC" ? "NPC" : "Jogador";
+  const raceLine = [sheet.race, sheet.subrace].filter(Boolean).join(" · ");
+  const powerCount = (sheet.magics?.length || 0) + (sheet.pactPatrons?.length || 0) + (sheet.incarnateAttacks?.length || 0) + (sheet.combatActions?.length || 0);
+  const currentName = character.name || "sem nome";
+  return `
+    <div class="import-preview-hero">
+      <div class="import-preview-avatar">${safePortrait ? `<img src="${escapeHtml(safePortrait)}" alt="" />` : escapeHtml(initial)}</div>
+      <div>
+        <p class="import-preview-name">${escapeHtml(sheet.name || "Sem nome")}</p>
+        <p class="import-preview-sub">${escapeHtml([raceLine, sheet.archetype, kind].filter(Boolean).join(" · "))}${sheet.player ? ` · Jogador: ${escapeHtml(sheet.player)}` : ""}</p>
+      </div>
+    </div>
+    <div class="import-preview-grid">
+      <div class="import-preview-stat"><span>Vida (HP)</span><strong>${sheet.hpCurrent} / ${stats.hpMax}</strong></div>
+      <div class="import-preview-stat"><span>Defesa total</span><strong>${stats.defesaTotal}</strong></div>
+      <div class="import-preview-stat"><span>Redução de Dano</span><strong>${sheet.armorRD || 0}</strong></div>
+      <div class="import-preview-stat"><span>Feitos</span><strong>${sheet.feats.length}</strong></div>
+      <div class="import-preview-stat"><span>Itens</span><strong>${sheet.items.length}</strong></div>
+      <div class="import-preview-stat"><span>Poderes e ações</span><strong>${powerCount}</strong></div>
+    </div>
+    <p class="import-preview-warning">Ao confirmar, a ficha atual (${escapeHtml(currentName)}) será substituída por esta importação. Exporte um backup antes se quiser mantê-la.</p>
+  `;
+}
+
+function openImportPreviewModal(sheet: CicatrizesCharacter) {
+  pendingImportSheet = sheet;
+  const body = document.getElementById("import-preview-body");
+  if (body) body.innerHTML = renderImportPreview(sheet);
+  document.getElementById("import-preview-modal")?.classList.remove("hidden");
+}
+
+function closeImportPreviewModal() {
+  pendingImportSheet = null;
+  document.getElementById("import-preview-modal")?.classList.add("hidden");
+}
+
+/* ---------- Ajuda e guia rápido ---------- */
+function openHelpModal() {
+  document.getElementById("help-modal")?.classList.remove("hidden");
+}
+
+function closeHelpModal() {
+  document.getElementById("help-modal")?.classList.add("hidden");
+}
+
+const ONBOARDING_STEPS: Array<{ icon: string; title: string; body: string }> = [
+  {
+    icon: "🗂",
+    title: "Onde sua ficha fica salva",
+    body: `<p>A ficha fica salva <strong>neste navegador</strong> (Ficha Local) ou <strong>no token do Owlbear</strong> quando um personagem está vinculado a você.</p><ul><li><strong>Exportar JSON</strong> gera um backup completo da ficha com o nome do personagem e a data.</li><li><strong>Importar JSON</strong> mostra uma prévia dos dados antes de substituir a ficha atual.</li><li>O Mestre pode gravar cópias no GitHub pelo botão <strong>Salvar no GitHub</strong>.</li></ul>`
+  },
+  {
+    icon: "✦",
+    title: "Crie e ajuste sua ficha",
+    body: `<p>Use <strong>+ Nova Ficha</strong> para abrir o assistente de criação em 10 passos ou começar de uma ficha em branco.</p><ul><li>A ordem padrão das abas começa por <strong>Combate</strong> e <strong>Feitos</strong>; tudo pode ser editado depois.</li><li>O botão <strong>✎</strong> na barra de abas fixa favoritas e reordena as abas <strong>desta ficha</strong>.</li><li>O tema visual também fica salvo por ficha — inclusive <strong>Seguir o sistema</strong>.</li></ul>`
+  },
+  {
+    icon: "🎲",
+    title: "Rolagens, bandeja e atalhos",
+    body: `<p>Role <strong>1d100</strong> direto pelo topo ou abra a <strong>Bandeja</strong> para dados de d4 a d100 com histórico e repetição.</p><ul><li>O Mestre pode enviar as rolagens ao Discord em <strong>⚙ Configurações</strong>.</li><li>Atalhos: <kbd>R</kbd> rolar 1d100, <kbd>B</kbd> bandeja, <kbd>C</kbd> modo compacto e <kbd>?</kbd> ajuda.</li><li>O resumo dos atalhos fica sempre visível na barra de controles.</li></ul>`
+  }
+];
+let onboardingStep = 0;
+
+function renderOnboardingStep() {
+  const body = document.getElementById("onboarding-body");
+  if (!body) return;
+  const total = ONBOARDING_STEPS.length;
+  const step = ONBOARDING_STEPS[onboardingStep];
+  body.innerHTML = `<div class="onboarding-illustration" aria-hidden="true">${step.icon}</div><h3>${escapeHtml(step.title)}</h3>${step.body}`;
+  const label = document.getElementById("onboarding-step-label");
+  if (label) label.textContent = `${onboardingStep + 1} de ${total}`;
+  const dots = document.getElementById("onboarding-dots");
+  if (dots) dots.innerHTML = ONBOARDING_STEPS.map((_, index) => `<span class="onboarding-dot${index === onboardingStep ? " active" : ""}"></span>`).join("");
+  const prev = document.getElementById("btn-onboarding-prev") as HTMLButtonElement | null;
+  if (prev) prev.hidden = onboardingStep === 0;
+  const next = document.getElementById("btn-onboarding-next") as HTMLButtonElement | null;
+  if (next) next.textContent = onboardingStep === total - 1 ? "Começar agora ✓" : "Próximo →";
+  const skip = document.getElementById("btn-onboarding-skip") as HTMLButtonElement | null;
+  if (skip) skip.hidden = onboardingStep === total - 1;
+}
+
+function openOnboarding(startStep = 0) {
+  onboardingStep = Math.max(0, Math.min(ONBOARDING_STEPS.length - 1, startStep));
+  renderOnboardingStep();
+  document.getElementById("onboarding-modal")?.classList.remove("hidden");
+}
+
+function closeOnboarding(markDone = true) {
+  if (markDone) {
+    try { localStorage.setItem(ONBOARDING_DONE_KEY, "1"); } catch { /* armazenamento indisponível */ }
+  }
+  document.getElementById("onboarding-modal")?.classList.add("hidden");
+}
+
+function maybeShowOnboarding() {
+  if (IS_AUXILIARY_WINDOW) return;
+  let done = false;
+  try { done = localStorage.getItem(ONBOARDING_DONE_KEY) === "1"; } catch { done = true; }
+  if (!done) openOnboarding(0);
+}
+
+function initHelpAndDialogs() {
+  document.getElementById("btn-organize-tabs")?.addEventListener("click", openTabsModal);
+  document.getElementById("btn-close-tabs-modal")?.addEventListener("click", closeTabsModal);
+  document.getElementById("btn-tabs-done")?.addEventListener("click", closeTabsModal);
+  document.getElementById("btn-tabs-reset")?.addEventListener("click", resetTabPrefs);
+  document.getElementById("tabs-modal")?.addEventListener("click", event => { if (event.target === event.currentTarget) closeTabsModal(); });
+
+  document.getElementById("btn-help")?.addEventListener("click", openHelpModal);
+  document.getElementById("btn-close-help")?.addEventListener("click", closeHelpModal);
+  document.getElementById("btn-help-close-ok")?.addEventListener("click", closeHelpModal);
+  document.getElementById("help-modal")?.addEventListener("click", event => { if (event.target === event.currentTarget) closeHelpModal(); });
+  document.getElementById("btn-help-onboarding")?.addEventListener("click", () => { closeHelpModal(); openOnboarding(0); });
+  document.getElementById("btn-help-tabs")?.addEventListener("click", () => { closeHelpModal(); openTabsModal(); });
+
+  document.getElementById("btn-onboarding-next")?.addEventListener("click", () => {
+    if (onboardingStep >= ONBOARDING_STEPS.length - 1) closeOnboarding(true);
+    else { onboardingStep++; renderOnboardingStep(); }
+  });
+  document.getElementById("btn-onboarding-prev")?.addEventListener("click", () => {
+    if (onboardingStep > 0) { onboardingStep--; renderOnboardingStep(); }
+  });
+  document.getElementById("btn-onboarding-skip")?.addEventListener("click", () => closeOnboarding(true));
+  document.getElementById("btn-onboarding-close")?.addEventListener("click", () => closeOnboarding(true));
+  document.getElementById("onboarding-modal")?.addEventListener("click", event => { if (event.target === event.currentTarget) closeOnboarding(true); });
+
+  document.getElementById("btn-close-import-preview")?.addEventListener("click", closeImportPreviewModal);
+  document.getElementById("btn-import-cancel")?.addEventListener("click", closeImportPreviewModal);
+  document.getElementById("import-preview-modal")?.addEventListener("click", event => { if (event.target === event.currentTarget) closeImportPreviewModal(); });
+  document.getElementById("btn-import-confirm")?.addEventListener("click", () => {
+    if (!pendingImportSheet) return;
+    const imported = pendingImportSheet;
+    pendingImportSheet = null;
+    document.getElementById("import-preview-modal")?.classList.add("hidden");
+    character = imported;
+    renderAll();
+    scheduleSave();
+    recordAudit("ADD", "Importação JSON", `Ficha "${character.name || "Sem Nome"}" importada`);
+    showSimpleToast("Ficha Importada", `${character.name || "Personagem"} carregada com sucesso.`);
+  });
+
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    if (document.querySelector("#confirm-modal:not(.hidden)")) return;
+    for (const id of ["help-modal", "import-preview-modal", "tabs-modal", "onboarding-modal"]) {
+      const modal = document.getElementById(id);
+      if (!modal || modal.classList.contains("hidden")) continue;
+      event.preventDefault();
+      if (id === "onboarding-modal") closeOnboarding(true);
+      else if (id === "import-preview-modal") closeImportPreviewModal();
+      else modal.classList.add("hidden");
+      break;
+    }
+  });
+
+  // Guia rápido na primeira abertura deste navegador.
+  window.setTimeout(maybeShowOnboarding, 700);
+}
+
+function initKeyboardShortcuts() {
+  document.addEventListener("keydown", event => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement | null;
+    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+    const key = event.key.toLowerCase();
+    const trigger = (id: string) => document.getElementById(id)?.click();
+    const openModals = document.querySelectorAll<HTMLElement>(".modal-backdrop:not(.hidden)");
+    if (openModals.length) {
+      const tray = document.getElementById("dice-tray-modal");
+      if (key === "b" && tray && !tray.classList.contains("hidden") && openModals.length === 1) trigger("dice-tray-close");
+      else if (event.key === "?") {
+        const help = document.getElementById("help-modal");
+        if (help && !help.classList.contains("hidden")) closeHelpModal();
+      }
+      return;
+    }
+    if (key === "r" && !event.shiftKey) {
+      if (!document.getElementById("btn-roll-d100")) return;
+      event.preventDefault();
+      trigger("btn-roll-d100");
+    } else if (key === "b" && !event.shiftKey) {
+      if (!document.getElementById("btn-dice-tray")) return;
+      event.preventDefault();
+      trigger("btn-dice-tray");
+    } else if (key === "c" && !event.shiftKey) {
+      if (!document.getElementById("btn-compact-mode")) return;
+      event.preventDefault();
+      trigger("btn-compact-mode");
+    } else if (event.key === "?") {
+      if (!document.getElementById("btn-help")) return;
+      event.preventDefault();
+      openHelpModal();
+    }
+  });
+}
+
+/* =========================================================
    EVENTOS DA BARRA SUPERIOR & ABAS
 ========================================================= */
 function bindTopbarEvents() {
@@ -2677,9 +3171,13 @@ function bindTopbarEvents() {
     const blob = new Blob([JSON.stringify(character, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    const safeName = (character.name || "ficha_cicatrizes").toLowerCase().replace(/[^a-z0-9]+/g, "_");
+    const baseName = (character.name || "ficha_cicatrizes")
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "ficha_cicatrizes";
+    const today = new Date();
+    const dateStamp = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
     a.href = url;
-    a.download = `${safeName}.json`;
+    a.download = `${baseName}_${dateStamp}.json`;
     a.click();
     URL.revokeObjectURL(url);
   });
@@ -2693,11 +3191,8 @@ function bindTopbarEvents() {
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result));
-        character = hydrateCharacter(parsed);
-        renderAll();
-        scheduleSave();
-        recordAudit("ADD", "Importação JSON", `Ficha "${character.name || "Sem Nome"}" importada`);
-        showSimpleToast("Ficha Importada", `${character.name || "Personagem"} carregado com sucesso.`);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Formato inválido");
+        openImportPreviewModal(hydrateCharacter(parsed as Partial<CicatrizesCharacter>));
       } catch {
         showSimpleToast("Erro na Importação", "Arquivo JSON inválido.");
       }
@@ -2804,7 +3299,10 @@ function bindTopbarEvents() {
    RENDERIZAÇÃO GLOBAL & KPIs
 ========================================================= */
 function renderAll() {
-  if (!updateSheetAccessState()) return;
+  const hasAccess = updateSheetAccessState();
+  applyCurrentTheme();
+  applyTabOrder();
+  if (!hasAccess) return;
   updateKPIs();
   setGithubSaveState(githubSaveState);
   void refreshGithubSaveStatus();
@@ -7428,7 +7926,14 @@ async function pasteSelectedSavedGroup() {
 
 async function deleteSelectedSavedGroup() {
   const selected = savedGroupRosters.find(group => group.id === selectedSavedGroupId);
-  if (!selected || !window.confirm(`Excluir o modelo “${selected.name}”? Os tokens que já estão na mesa não serão removidos.`)) return;
+  if (!selected) return;
+  const confirmed = await confirmDialog({
+    title: "EXCLUIR MODELO DE GRUPO",
+    message: `Excluir o modelo “${selected.name}”? Os tokens que já estão na mesa não serão removidos.`,
+    confirmLabel: "Excluir modelo",
+    danger: true
+  });
+  if (!confirmed) return;
   try {
     await persistSavedGroupRosters(savedGroupRosters.filter(group => group.id !== selected.id));
     showSimpleToast("Grupo excluído","Somente o modelo salvo foi removido; os tokens da cena foram preservados.");
@@ -8345,7 +8850,12 @@ async function saveSelectedTokenToBestiary() {
     const skillTotals = Object.fromEntries(sheet.skills.map(skill => [skill.id, getSkillTotal(skill, sheet)]));
     const craftTotals = Object.fromEntries(sheet.crafts.map(craft => [craft.id, getCraftTotal(craft, sheet)]));
     const displayName = sheet.name || tokenName;
-    if (!window.confirm("Salvar a ficha NPC \"" + displayName + "\" na pasta public/fichas/inimigos do GitHub?\\n\\nUma cópia completa será criada. A ficha no token permanecerá intacta.")) return;
+    const confirmed = await confirmDialog({
+      title: "SALVAR NPC NO GITHUB",
+      message: `Salvar a ficha NPC "${displayName}" na pasta public/fichas/inimigos do GitHub?\n\nUma cópia completa será criada. A ficha no token permanecerá intacta.`,
+      confirmLabel: "Salvar no GitHub"
+    });
+    if (!confirmed) return;
     const button = document.getElementById("btn-save-selected-bestiary") as HTMLButtonElement | null;
     if (button) button.disabled = true;
     try {
@@ -8387,7 +8897,13 @@ async function importBestiaryEnemy() {
     return;
   }
   const targetNames = targetIds.map(id => sceneTokens.find(token => token.id === id)?.name || "token").join(", ");
-  if (!window.confirm("Importar " + preset.name + " para " + targetIds.length + " token(s)? As fichas NPC selecionadas serão substituídas. Jogadores não são alterados.\n\nDestino: " + targetNames)) return;
+  const confirmed = await confirmDialog({
+    title: "IMPORTAR FICHA DO BESTIÁRIO",
+    message: `Importar ${preset.name} para ${targetIds.length} token(s)? As fichas NPC selecionadas serão substituídas. Jogadores não são alterados.\n\nDestino: ${targetNames}`,
+    confirmLabel: "Importar e substituir",
+    danger: true
+  });
+  if (!confirmed) return;
   try {
     const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
     let ficha: { schemaVersion: number; source?: string; enemy: EnemyPreset; character?: CicatrizesCharacter } | null = null;

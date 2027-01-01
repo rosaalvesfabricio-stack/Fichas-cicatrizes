@@ -235,6 +235,15 @@ export interface CicatrizesCharacter {
   faithRuleChecks?: string[];
   origin: string;
   racialPassives: string;
+  /** Preferências visuais salvas por ficha (tema e organização das abas). */
+  ui?: {
+    /** Tema visual desta ficha (inclui "system" para seguir o sistema). */
+    theme?: string;
+    /** Ordem personalizada das abas. */
+    tabOrder?: string[];
+    /** Abas fixadas no início da barra. */
+    pinnedTabs?: string[];
+  };
 
   attributes: Record<AttributeKey, number>;
 
@@ -343,7 +352,7 @@ export const ATTRIBUTE_META: { key: AttributeKey; label: string }[] = [
   { key: "INT", label: "INTELIGÊNCIA (INT)" },
   { key: "EDU", label: "EDUCAÇÃO (EDU)" },
   { key: "CAR", label: "CARISMA (CAR)" },
-  { key: "FE", label: "FÉ (FÉ)" },
+  { key: "FE", label: "FÉ (FE)" },
   { key: "TAM", label: "TAMANHO (TAM)" }
 ];
 
@@ -623,6 +632,7 @@ export function createBlankCharacter(raceName = "Humano", subraceName?: string):
     deityOrPatron: "",
     origin: "",
     racialPassives: profile.passives,
+    ui: {},
 
     attributes: initialAttrs,
 
