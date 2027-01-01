@@ -3543,6 +3543,33 @@ body.force-mobile .app-shell .mobile-menu-toggle {
   font-size: 0.67rem;
 }
 
+.app-shell .cic-calendar-strip {
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.app-shell .cic-calendar-strip:hover,
+.app-shell .cic-calendar-strip:focus-visible {
+  border-color: var(--gold-bright);
+}
+
+.app-shell .cic-calendar-strip:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.app-shell .cic-calendar-open-hint {
+  margin-left: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-gold);
+  background: linear-gradient(180deg, var(--button-dark), var(--bg-card));
+  color: var(--gold-bright);
+  font-size: 0.68rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .app-shell .cic-calendar-open {
   width: 34px;
   height: 34px;

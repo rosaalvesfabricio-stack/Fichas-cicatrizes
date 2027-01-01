@@ -2,6 +2,16 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.1 — Janela de iniciativa em popup, templates de área na ferramenta de desenho, salvar rota no mapa, Itens Equipados no topo e calendário sincronizado
+
+- **Janela de iniciativa em popup fixo**: o botão **🪟 Janela de iniciativa** (e o atalho **I**) agora abre um popup fixo à direita do mapa, com o botão **✕** fechando apenas o popup; a ordem, a rodada, os grupos e os controles de turno continuam iguais.
+- **Templates de área na ferramenta de desenho**: os templates de **cone, círculo, linha e cubo** saíram da aba Mesa e viraram um modo (**Template de Área**) dentro da ferramenta de desenho nativa, com painel próprio (`area-tool.html`) para tipo, tamanho, direção, abertura/largura e origem. Clicar no mapa posiciona a origem do template, escolher um token como origem também funciona, e o contorno/prévia destacam os tokens atingidos pela grade.
+- **Salvar rota ao confirmar**: ao concluir uma rota na régua, o botão **💾 Salvar rota** aparece direto no mapa, próximo ao último ponto, salvando a rota com nome padrão sem abrir o painel/menu; depois de salvar vira **✅ Rota salva** e pode ser clicado novamente para atualizar a mesma rota.
+- **Itens Equipados no topo do inventário**: a seção **Itens Equipados** passou para o início da aba Itens, antes de **Moedas & Inventário do Mercenário**.
+- **Botões duplicados unificados**: o botão **▦** duplicado da faixa do calendário foi removido; a faixa inteira do calendário (`#cic-calendar-strip`) agora é clicável (com Enter/Espaço) para abrir o calendário, mantendo apenas o **▦** do modo compacto na barra superior.
+- **Calendário ao avançar horas**: ao avançar o relógio (inclusive cruzando dia/mês) a grade do calendário volta ao mês do novo dia atual e atualiza o destaque **Hoje** (`is-today`), mesmo que o usuário tenha navegado para outro mês antes.
+- **Versão `0.23.1`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.0 — Condições com duração, templates de área, iniciativa em janela própria, notas, fabricação, histórico e sincronização ao vivo
 
 - **Condições com duração**: condições aplicadas a tokens/agora com `remainingTurns` decrementam automaticamente no fim do turno do próprio alvo e, ao expirar, disparam um aviso explícito (toast, registro de auditoria e rolagem no log da sala) indicando qual condição terminou.

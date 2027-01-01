@@ -454,6 +454,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initOwlbearSDK();
   initTravelCalendar({ registerContextMenus: !IS_AUXILIARY_WINDOW });
   initTravelRuler({ register: !IS_AUXILIARY_WINDOW });
+  initAreaTemplateTool();
 });
 
 /* =========================================================
@@ -1633,7 +1634,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.0", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.1", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -2230,14 +2231,60 @@ function accessibleTokenIdsForCurrentPlayer(): string[] {
     .map(t => t.id);
 }
 
-function openInitiativeWindow() {
+async function openInitiativeWindow() {
   if (!obrReady) return;
+  // Popup fixo à direita do mapa (não é um modal central): fica aberto sobre a
+  // cena, acompanha a altura da tela e pode ser fechado pelo ✕ da própria janela.
+  const width = 440;
+  let viewportWidth = window.innerWidth;
+  let viewportHeight = window.innerHeight;
+  try {
+    const vw = await OBR.viewport.getWidth();
+    const vh = await OBR.viewport.getHeight();
+    if (Number.isFinite(vw) && vw > 0) viewportWidth = vw;
+    if (Number.isFinite(vh) && vh > 0) viewportHeight = vh;
+  } catch { /* usa dimensões locais como fallback */ }
+  const height = Math.max(360, Math.min(640, viewportHeight - 96));
+  const margin = 16;
+  const left = Math.max(margin, viewportWidth - width - margin);
+  const top = Math.max(margin, Math.min(72, viewportHeight - height - margin));
+  const popoverId = `${EXT_ID}/initiative-popover`;
   const url = new URL("./index.html", window.location.href);
   url.searchParams.set("tab", "iniciativa");
-  const windowId = `${EXT_ID}/initiative-modal/${crypto.randomUUID()}`;
-  url.searchParams.set("windowId", windowId);
-  void OBR.modal.open({ id: windowId, url: url.toString(), width: 440, height: 640 })
-    .catch(error => console.error("[Cicatrizes] Não foi possível abrir a janela de iniciativa:", error));
+  url.searchParams.set("windowId", popoverId);
+  url.searchParams.set("popoverId", popoverId);
+  const popover: {
+    id: string;
+    url: string;
+    width: number;
+    height: number;
+    anchorReference: "POSITION";
+    anchorPosition: { left: number; top: number };
+    anchorOrigin: { horizontal: "LEFT"; vertical: "TOP" };
+    transformOrigin: { horizontal: "LEFT"; vertical: "TOP" };
+    disableClickAway: boolean;
+  } = {
+    id: popoverId,
+    url: url.toString(),
+    width,
+    height,
+    anchorReference: "POSITION",
+    anchorPosition: { left, top },
+    anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
+    transformOrigin: { horizontal: "LEFT", vertical: "TOP" },
+    disableClickAway: true
+  };
+  try {
+    await OBR.popover.open(popover);
+  } catch (error) {
+    // Se já estava aberto, fecha e reabre na posição atualizada da tela.
+    try { await OBR.popover.close(popoverId); } catch { /* ainda não aberto */ }
+    try {
+      await OBR.popover.open(popover);
+    } catch (retryError) {
+      console.error("[Cicatrizes] Não foi possível abrir a janela de iniciativa:", retryError || error);
+    }
+  }
 }
 
 /** Destaque local (somente na tela de cada cliente) dos tokens do grupo ativo. */
@@ -9604,6 +9651,8 @@ function renderTabItens(): string {
     .join("");
 
   return `
+    ${equippedSection}
+
     <section class="panel-card">
       <div class="panel-header">
         <div>
@@ -9636,8 +9685,6 @@ function renderTabItens(): string {
             action: { label: "📖 Escolher Item do Livro", id: "btn-empty-pick-item" }
           })}
     </section>
-
-    ${equippedSection}
 
     <section class="panel-card">
       <div class="panel-header">
@@ -10683,13 +10730,43 @@ function parseHpAdjustment(expression: string): { delta: number; formula: string
 }
 
 const AREA_TEMPLATE_PREVIEW_KEY = `${EXT_ID}/area-template-preview`;
+const DRAW_TOOL_ID = "rodeo.owlbear.tool/drawing";
+const AREA_TEMPLATE_MODE_ID = `${EXT_ID}/area-template/draw`;
+const AREA_TEMPLATE_PANEL_ID = `${EXT_ID}/area-template-panel`;
+const AREA_TEMPLATE_COMMAND_CHANNEL = `${EXT_ID}/area-template-command`;
+const AREA_TEMPLATE_STATE_CHANNEL = `${EXT_ID}/area-template-state`;
 let areaTemplateKind: AreaTemplateKind = "cone";
 let areaTemplateSize = 6;
 let areaTemplateDirection = 0;
 let areaTemplateAngle = 90;
 let areaTemplateWidth = 1.5;
 let areaTemplateOriginTokenId = "";
+let areaTemplatePointOrigin: { x: number; y: number } | null = null;
+let areaToolActive = false;
 let lastAreaTemplateResult: { result: AreaTemplateResult; originName: string; gridMeters: number; totalTokens: number } | null = null;
+
+interface AreaToolResultPayload {
+  label: string;
+  originName: string;
+  gridMeters: number;
+  totalAffected: number;
+  totalTokens: number;
+  affected: Array<{ name: string; distanceMeters: number }>;
+}
+
+interface AreaToolStatePayload {
+  active: boolean;
+  kind: AreaTemplateKind;
+  size: number;
+  direction: number;
+  angle: number;
+  width: number;
+  originTokenId: string;
+  pointOrigin: { x: number; y: number } | null;
+  tokens: Array<{ id: string; name: string }>;
+  result: AreaToolResultPayload | null;
+  updatedAt: number;
+}
 
 async function readSceneGrid(): Promise<{ gridMeters: number; cellSizeWorld: number; metric: GridMetric }> {
   let cellSizeWorld = 100;
@@ -10728,45 +10805,48 @@ function buildAreaTemplateSpec(origin: { x: number; y: number }, grid: { gridMet
   };
 }
 
-function renderAreaTemplatesSection(): string {
-  const originOptions = sceneTokens.map(t => `<option value="${escapeHtml(t.id)}" ${areaTemplateOriginTokenId === t.id ? "selected" : ""}>${escapeHtml(t.name || t.id)}</option>`).join("");
-  const kinds: AreaTemplateKind[] = ["cone", "circle", "line", "cube"];
-  const resultHtml = lastAreaTemplateResult
-    ? `<strong>${escapeHtml(lastAreaTemplateResult.result.label)}</strong> — origem: ${escapeHtml(lastAreaTemplateResult.originName)} • grade ${lastAreaTemplateResult.gridMeters.toFixed(1).replace(".", ",")} m • <strong>${lastAreaTemplateResult.result.totalAffected}</strong> de ${lastAreaTemplateResult.totalTokens} token(s) atingido(s).${lastAreaTemplateResult.result.affected.length ? `<ul class="area-template-victims">${lastAreaTemplateResult.result.affected.map(t => `<li><span>${escapeHtml(t.name)}</span><span class="panel-tag">${t.distanceMeters.toFixed(1).replace(".", ",")} m</span></li>`).join("")}</ul>` : '<span class="section-hint"> Nenhum token dentro da área.</span>'}`
-    : '<span class="section-hint">Escolha o tipo, tamanho e direção, depois calcule para destacar a área e os tokens atingidos no mapa.</span>';
-  return `
-    <section class="panel-card area-template-panel">
-      <div class="panel-header">
-        <div>
-          <h2 class="section-title">TEMPLATES DE ÁREA</h2>
-          <p class="section-sub">Cone, círculo, linha e cubo desenhados na grade da cena: os tokens atingidos são destacados e a distância de cada um é calculada pela grade (${escapeHtml(sceneTokens.length ? "medida atual da cena" : "sem tokens")}).</p>
-        </div>
-      </div>
-      <div class="area-template-controls">
-        <label class="field-group"><span>TIPO DE ÁREA</span><select id="area-template-kind">${kinds.map(k => `<option value="${k}" ${areaTemplateKind === k ? "selected" : ""}>${escapeHtml(areaTemplateKindLabel(k))}</option>`).join("")}</select></label>
-        <label class="field-group"><span>TAMANHO (m)</span><input id="area-template-size" type="number" min="0.5" step="0.5" value="${areaTemplateSize}" /></label>
-        <label class="field-group"><span>DIREÇÃO (°)</span><input id="area-template-direction" type="number" min="0" max="360" step="15" value="${areaTemplateDirection}" /></label>
-        <label class="field-group" data-area-field="angle" ${areaTemplateKind === "cone" ? "" : "hidden"}><span>ABERTURA DO CONE (°)</span><input id="area-template-angle" type="number" min="15" max="360" step="15" value="${areaTemplateAngle}" /></label>
-        <label class="field-group" data-area-field="width" ${areaTemplateKind === "line" ? "" : "hidden"}><span>LARGURA DA LINHA (m)</span><input id="area-template-width" type="number" min="0.5" step="0.5" value="${areaTemplateWidth}" /></label>
-        <label class="field-group"><span>ORIGEM (TOKEN)</span><select id="area-template-origin"><option value="">Token ativo / primeiro da cena</option>${originOptions}</select></label>
-      </div>
-      <div class="area-template-actions">
-        <button id="btn-area-template-apply" type="button" class="btn btn-amber">🎯 Calcular e destacar no mapa</button>
-        <button id="btn-area-template-clear" type="button" class="btn btn-dark">Limpar pré-visualização</button>
-      </div>
-      <div id="area-template-result" class="area-template-result">${resultHtml}</div>
-    </section>`;
+function areaTemplatePointLabel(point: { x: number; y: number }): string {
+  return `Ponto no mapa (${Math.round(point.x)}, ${Math.round(point.y)})`;
 }
 
-function updateAreaTemplateResultDom() {
-  const el = document.getElementById("area-template-result");
-  if (!el) return;
-  if (!lastAreaTemplateResult) {
-    el.innerHTML = '<span class="section-hint">Escolha o tipo, tamanho e direção, depois calcule para destacar a área e os tokens atingidos no mapa.</span>';
-    return;
+async function readAreaTemplateTokens(): Promise<Array<{ id: string; name: string }>> {
+  try {
+    const items = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
+    return items.map(item => {
+      const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+      return { id: item.id, name: sheet?.name || item.name || item.id };
+    });
+  } catch {
+    return sceneTokens.map(t => ({ id: t.id, name: t.name || t.id }));
   }
-  const r = lastAreaTemplateResult;
-  el.innerHTML = `<strong>${escapeHtml(r.result.label)}</strong> — origem: ${escapeHtml(r.originName)} • grade ${r.gridMeters.toFixed(1).replace(".", ",")} m • <strong>${r.result.totalAffected}</strong> de ${r.totalTokens} token(s) atingido(s).${r.result.affected.length ? `<ul class="area-template-victims">${r.result.affected.map(t => `<li><span>${escapeHtml(t.name)}</span><span class="panel-tag">${t.distanceMeters.toFixed(1).replace(".", ",")} m</span></li>`).join("")}</ul>` : '<span class="section-hint"> Nenhum token dentro da área.</span>'}`;
+}
+
+async function sendAreaTemplateState(tokens?: Array<{ id: string; name: string }>): Promise<void> {
+  if (!OBR.isAvailable) return;
+  try {
+    const list = tokens || await readAreaTemplateTokens();
+    const payload: AreaToolStatePayload = {
+      active: areaToolActive,
+      kind: areaTemplateKind,
+      size: areaTemplateSize,
+      direction: areaTemplateDirection,
+      angle: areaTemplateAngle,
+      width: areaTemplateWidth,
+      originTokenId: areaTemplateOriginTokenId,
+      pointOrigin: areaTemplatePointOrigin ? { ...areaTemplatePointOrigin } : null,
+      tokens: list,
+      result: lastAreaTemplateResult ? {
+        label: lastAreaTemplateResult.result.label,
+        originName: lastAreaTemplateResult.originName,
+        gridMeters: lastAreaTemplateResult.gridMeters,
+        totalAffected: lastAreaTemplateResult.result.totalAffected,
+        totalTokens: lastAreaTemplateResult.totalTokens,
+        affected: lastAreaTemplateResult.result.affected.map(t => ({ name: t.name, distanceMeters: t.distanceMeters }))
+      } : null,
+      updatedAt: Date.now()
+    };
+    await OBR.broadcast.sendMessage(AREA_TEMPLATE_STATE_CHANNEL, payload, { destination: "LOCAL" });
+  } catch { /* painel pode estar fechado */ }
 }
 
 async function clearAreaTemplatePreview() {
@@ -10777,26 +10857,50 @@ async function clearAreaTemplatePreview() {
   } catch { /* pré-visualização local opcional */ }
 }
 
-async function previewAreaTemplate(): Promise<boolean> {
-  if (!obrReady) return false;
-  const items = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
-  const originId = areaTemplateOriginTokenId || activeTokenId || sceneTokens.find(t => t.hasSheet)?.id || sceneTokens[0]?.id || "";
-  const originItem = items.find(item => item.id === originId) || items[0];
-  if (!originItem) {
-    showSimpleToast("Sem origem", "Adicione um token ao mapa para usar como origem do template.");
-    return false;
+async function clearAreaTemplateState(): Promise<void> {
+  lastAreaTemplateResult = null;
+  areaTemplatePointOrigin = null;
+  await clearAreaTemplatePreview();
+  await sendAreaTemplateState();
+}
+
+async function previewAreaTemplate(originOverride?: { x: number; y: number }): Promise<boolean> {
+  if (!OBR.isAvailable) return false;
+  let items: Item[] = [];
+  try {
+    items = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
+  } catch { items = []; }
+  let originPos: { x: number; y: number };
+  let originName: string;
+  if (originOverride) {
+    originPos = { x: Number(originOverride.x) || 0, y: Number(originOverride.y) || 0 };
+    areaTemplatePointOrigin = { ...originPos };
+    areaTemplateOriginTokenId = "";
+    originName = areaTemplatePointLabel(originPos);
+  } else if (areaTemplatePointOrigin && !areaTemplateOriginTokenId) {
+    originPos = { ...areaTemplatePointOrigin };
+    originName = areaTemplatePointLabel(originPos);
+  } else {
+    const originId = areaTemplateOriginTokenId || activeTokenId || sceneTokens.find(t => t.hasSheet)?.id || sceneTokens[0]?.id || "";
+    const originItem = items.find(item => item.id === originId) || items[0];
+    if (!originItem) {
+      showSimpleToast("Sem origem", "Adicione um token ao mapa ou clique no mapa para posicionar o template.");
+      await sendAreaTemplateState();
+      return false;
+    }
+    originPos = { x: originItem.position.x, y: originItem.position.y };
+    const originSheet = originItem.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+    originName = originSheet?.name || originItem.name || originItem.id;
   }
   const grid = await readSceneGrid();
-  const spec = buildAreaTemplateSpec(originItem.position, grid);
+  const spec = buildAreaTemplateSpec(originPos, grid);
   const tokens = items.map(item => {
     const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
     return { id: item.id, name: sheet?.name || item.name || item.id, position: item.position };
   });
   const result = evaluateAreaTemplate(spec, tokens);
-  const originSheet = originItem.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
-  const originName = originSheet?.name || originItem.name || originId;
   lastAreaTemplateResult = { result, originName, gridMeters: grid.gridMeters, totalTokens: tokens.length };
-  updateAreaTemplateResultDom();
+  await sendAreaTemplateState(tokens.map(t => ({ id: t.id, name: t.name })));
   if (!OBR.scene?.local) return true;
   try {
     await clearAreaTemplatePreview();
@@ -10855,25 +10959,128 @@ async function previewAreaTemplate(): Promise<boolean> {
   return true;
 }
 
-function bindAreaTemplateEvents() {
-  const kindSelect = document.getElementById("area-template-kind") as HTMLSelectElement | null;
-  kindSelect?.addEventListener("change", () => {
-    areaTemplateKind = (["cone", "circle", "line", "cube"] as AreaTemplateKind[]).find(k => k === kindSelect.value) || "cone";
-    document.querySelectorAll<HTMLElement>("[data-area-field]").forEach(el => {
-      const field = el.dataset.areaField;
-      el.hidden = !(field === "angle" && areaTemplateKind === "cone" || field === "width" && areaTemplateKind === "line");
-    });
+async function openAreaTemplatePanel(): Promise<void> {
+  if (!OBR.isAvailable) return;
+  const url = new URL("./area-tool.html", window.location.href);
+  url.searchParams.set("popoverId", AREA_TEMPLATE_PANEL_ID);
+  let viewportHeight = window.innerHeight || 800;
+  try {
+    const vh = await OBR.viewport.getHeight();
+    if (Number.isFinite(vh) && vh > 0) viewportHeight = vh;
+  } catch { /* usa a altura local */ }
+  const width = 372;
+  const height = Math.max(340, Math.min(640, viewportHeight - 110));
+  const popover = {
+    id: AREA_TEMPLATE_PANEL_ID,
+    url: url.toString(),
+    width,
+    height,
+    anchorReference: "POSITION" as const,
+    anchorPosition: { left: 16, top: 72 },
+    anchorOrigin: { horizontal: "LEFT" as const, vertical: "TOP" as const },
+    transformOrigin: { horizontal: "LEFT" as const, vertical: "TOP" as const },
+    disableClickAway: true
+  };
+  try {
+    await OBR.popover.open(popover);
+  } catch (error) {
+    try { await OBR.popover.close(AREA_TEMPLATE_PANEL_ID); } catch { /* ainda não aberto */ }
+    try {
+      await OBR.popover.open(popover);
+    } catch (retryError) {
+      console.error("[Cicatrizes] Não foi possível abrir o painel de templates de área:", retryError || error);
+    }
+  }
+  await sendAreaTemplateState();
+}
+
+async function activateAreaTemplateMode(): Promise<void> {
+  try {
+    await OBR.tool.activateTool(DRAW_TOOL_ID);
+  } catch (error) {
+    console.error("[Cicatrizes] Não foi possível ativar a ferramenta de desenho nativa:", error);
+  }
+  try {
+    await OBR.tool.activateMode(DRAW_TOOL_ID, AREA_TEMPLATE_MODE_ID);
+  } catch (error) {
+    console.error("[Cicatrizes] Não foi possível ativar o modo Template de Área:", error);
+    await new Promise(resolve => window.setTimeout(resolve, 150));
+    try {
+      await OBR.tool.activateMode(DRAW_TOOL_ID, AREA_TEMPLATE_MODE_ID);
+    } catch {
+      void OBR.notification.show("Abra a ferramenta de desenho e escolha o modo \"Template de Área\".", "INFO");
+    }
+  }
+}
+
+async function registerAreaTemplateTool(): Promise<void> {
+  const iconUrl = new URL("./icon.svg", window.location.href).href;
+  await OBR.tool.createMode({
+    id: AREA_TEMPLATE_MODE_ID,
+    // Aparece como um modo dentro da ferramenta de desenho nativa, como a Régua
+    // de Viagem aparece dentro da ferramenta de medida (régua).
+    icons: [{ icon: iconUrl, label: "Template de Área", filter: { activeTools: [DRAW_TOOL_ID] } }],
+    cursors: [{ cursor: "crosshair", filter: { activeTools: [DRAW_TOOL_ID] } }],
+    onActivate: () => {
+      areaToolActive = true;
+      void openAreaTemplatePanel();
+    },
+    onDeactivate: () => {
+      areaToolActive = false;
+      void OBR.popover.close(AREA_TEMPLATE_PANEL_ID).catch(() => {});
+      lastAreaTemplateResult = null;
+      areaTemplatePointOrigin = null;
+      void clearAreaTemplatePreview();
+      void sendAreaTemplateState();
+    },
+    onToolClick: (_context, event) => {
+      void previewAreaTemplate(event.pointerPosition);
+      return false;
+    },
+    onKeyDown: (_context, event) => {
+      if (event.key === "Escape") void clearAreaTemplateState();
+    }
   });
-  document.getElementById("area-template-size")?.addEventListener("input", e => { areaTemplateSize = Math.max(0.5, Number((e.target as HTMLInputElement).value) || 0.5); });
-  document.getElementById("area-template-direction")?.addEventListener("input", e => { areaTemplateDirection = Number((e.target as HTMLInputElement).value) || 0; });
-  document.getElementById("area-template-angle")?.addEventListener("input", e => { areaTemplateAngle = Math.max(1, Math.min(360, Number((e.target as HTMLInputElement).value) || 90)); });
-  document.getElementById("area-template-width")?.addEventListener("input", e => { areaTemplateWidth = Math.max(0, Number((e.target as HTMLInputElement).value) || 0); });
-  document.getElementById("area-template-origin")?.addEventListener("change", e => { areaTemplateOriginTokenId = (e.target as HTMLSelectElement).value; });
-  document.getElementById("btn-area-template-apply")?.addEventListener("click", () => { void previewAreaTemplate(); });
-  document.getElementById("btn-area-template-clear")?.addEventListener("click", () => {
-    lastAreaTemplateResult = null;
-    updateAreaTemplateResultDom();
-    void clearAreaTemplatePreview();
+}
+
+function initAreaTemplateTool(): void {
+  if (!OBR.isAvailable || IS_AUXILIARY_WINDOW) return;
+  OBR.onReady(() => {
+    void registerAreaTemplateTool().catch(error => {
+      console.error("[Cicatrizes] Falha ao registrar o modo Template de Área:", error);
+    });
+    OBR.broadcast.onMessage(AREA_TEMPLATE_COMMAND_CHANNEL, (event) => {
+      const data = (event?.data || {}) as { cmd?: string; patch?: Record<string, unknown> };
+      const cmd = data.cmd;
+      if (cmd === "ready" || cmd === "refresh") {
+        void sendAreaTemplateState();
+      } else if (cmd === "update") {
+        const patch = data.patch || {};
+        const kind = (["cone", "circle", "line", "cube"] as AreaTemplateKind[]).find(k => k === patch.kind);
+        if (kind) areaTemplateKind = kind;
+        const size = Number(patch.size);
+        if (Number.isFinite(size)) areaTemplateSize = Math.max(0.5, size);
+        const direction = Number(patch.direction);
+        if (Number.isFinite(direction)) areaTemplateDirection = direction;
+        const angle = Number(patch.angle);
+        if (Number.isFinite(angle)) areaTemplateAngle = Math.max(1, Math.min(360, angle));
+        const width = Number(patch.width);
+        if (Number.isFinite(width)) areaTemplateWidth = Math.max(0, width);
+        if (typeof patch.originTokenId === "string") {
+          areaTemplateOriginTokenId = patch.originTokenId;
+          if (areaTemplateOriginTokenId) areaTemplatePointOrigin = null;
+        }
+        const pointOrigin = areaTemplatePointOrigin && !areaTemplateOriginTokenId ? { ...areaTemplatePointOrigin } : undefined;
+        if (pointOrigin || areaTemplateOriginTokenId || lastAreaTemplateResult) void previewAreaTemplate(pointOrigin);
+        else void sendAreaTemplateState();
+      } else if (cmd === "apply") {
+        void previewAreaTemplate(areaTemplatePointOrigin && !areaTemplateOriginTokenId ? { ...areaTemplatePointOrigin } : undefined);
+      } else if (cmd === "clear") {
+        void clearAreaTemplateState();
+      } else if (cmd === "activate") {
+        void activateAreaTemplateMode();
+      }
+    });
   });
 }
 
@@ -10914,8 +11121,8 @@ function renderInitiativeWindow(): string {
 
 function bindInitiativeWindowEvents() {
   document.querySelector("[data-initiative-close]")?.addEventListener("click", () => {
-    const windowId = PAGE_QUERY.get("windowId");
-    if (windowId && obrReady) void OBR.modal.close(windowId).catch(() => {});
+    const windowId = PAGE_QUERY.get("popoverId") || PAGE_QUERY.get("windowId");
+    if (windowId && obrReady) void OBR.popover.close(windowId).catch(() => {});
     else {
       currentTab = "mesa";
       document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach(tab => tab.classList.toggle("active", tab.dataset.tab === "mesa"));
@@ -10962,7 +11169,6 @@ function renderTabMesa(): string {
       ? `<div class="turn-controls"><div><strong>${combatTurnState.active ? `Rodada ${combatTurnState.round} — turno ${combatTurnState.groupIndex + 1}/${combatTurnState.groups.length}` : "Combate não iniciado"}</strong><small>${combatTurnState.active ? `Em ação: ${activeGroup.map(id => sceneTokens.find(t => t.id === id)?.name || id).join(", ")}` : "Inicie o combate para ativar os turnos e restringir o movimento dos jogadores."}</small></div><div class="turn-buttons">${combatTurnState.active ? '<button id="btn-next-turn" type="button" class="btn btn-amber">Encerrar turno / Próximo</button><button id="btn-stop-combat" type="button" class="btn btn-dark">Encerrar combate</button>' : '<button id="btn-start-combat" type="button" class="btn btn-amber">Iniciar combate</button>'}<button id="btn-open-initiative-window" type="button" class="btn btn-dark">🪟 Janela de iniciativa</button></div></div>`
       : `<div class="turn-status"><span>${combatTurnState.active ? `Rodada ${combatTurnState.round} — turno de ${activeGroup.map(id => sceneTokens.find(t => t.id === id)?.name || id).join(", ")}` : "Aguardando o Mestre iniciar o combate."}</span><span class="turn-buttons">${combatTurnState.active ? `<button id="btn-player-pass-turn" type="button" class="btn btn-amber" ${canPassTurn ? "" : "disabled"}>Passar meu turno</button>` : ""}<button id="btn-open-initiative-window" type="button" class="btn btn-dark">🪟 Janela de iniciativa</button></span></div>`}
     ${rows ? `<div class="derived-list">${rows}</div>` : renderEmptyState({ icon: "⚔", title: "Nenhum token na batalha", description: "O Mestre pode adicionar tokens à iniciativa pelo menu de contexto do mapa.", className: "empty-state-compact" })}</section>
-    ${renderAreaTemplatesSection()}
     <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">APLICAR CONDIÇÕES</h2><p class="section-sub">O Mestre pode aplicar condições em qualquer token com ficha, mesmo fora da iniciativa. Sangrando e Caído são condições personalizadas; seus efeitos devem ser descritos conforme a regra usada pela mesa.</p></div></div>
     <div class="derived-list">${sceneTokens.filter(t=>t.hasSheet).map(t=>'<div class="derived-row"><div style="flex:1;min-width:140px"><strong class="derived-title">'+escapeHtml(t.name)+'</strong><div class="condition-list">'+((t.conditions||[]).map(c=>'<span class="condition-chip">'+escapeHtml(c.emoji)+' '+escapeHtml(c.name)+'</span>').join(''))+'</div></div>'+(playerRole==="GM"?'<div class="condition-controls"><select data-condition-name="'+escapeHtml(t.id)+'">'+CONDITION_PRESETS.map(c=>'<option value="'+escapeHtml(c.name)+'">'+c.emoji+' '+escapeHtml(c.name)+'</option>').join('')+'<option value="Sangrando">🩸 Sangrando</option><option value="Caído">⬇️ Caído</option><option value="custom">Outra condição…</option></select><input type="number" min="1" max="99" value="1" data-condition-duration="'+escapeHtml(t.id)+'" aria-label="Duração em turnos"/><input type="number" min="1" max="6" value="1" data-condition-level="'+escapeHtml(t.id)+'" aria-label="Nível da condição"/><button type="button" class="mini-d100" data-add-condition="'+escapeHtml(t.id)+'">Aplicar</button></div>':'')+'</div>').join('')||renderEmptyState({ icon: "🎭", title: "Nenhum token com ficha na cena", description: "Adicione tokens com ficha para aplicar condições pela mesa.", className: "empty-state-compact" })}</div></section>
     <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">ROLADOR DE DADOS LIVRE</h2><p class="section-sub">As rolagens são compartilhadas com a sala.</p></div></div>
@@ -12006,7 +12212,6 @@ function bindTabMesaEvents() {
   document.getElementById("btn-stop-combat")?.addEventListener("click",()=>void stopCombatTurns());
   document.getElementById("btn-player-pass-turn")?.addEventListener("click",()=>void advanceCombatTurn());
   document.getElementById("btn-open-initiative-window")?.addEventListener("click",()=>openInitiativeWindow());
-  bindAreaTemplateEvents();
   document.querySelectorAll<HTMLButtonElement>("[data-add-condition]").forEach(button=>button.addEventListener("click",()=>void addCombatCondition(button.dataset.addCondition!)));
   document.querySelectorAll<HTMLButtonElement>("[data-remove-condition]").forEach(button=>button.addEventListener("click",()=>{const [tokenId,conditionId]=button.dataset.removeCondition!.split(":");void removeCombatCondition(tokenId,conditionId);}));
   document.getElementById("btn-roll-free")?.addEventListener("click",()=>{

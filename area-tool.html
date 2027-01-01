@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Cicatrizes — Templates de Área</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
+    body {
+      background: radial-gradient(ellipse at 50% -20%, rgba(139, 79, 30, 0.2), transparent 55%), #14100d;
+      color: #f3e6d0;
+      font-family: Inter, system-ui, sans-serif;
+    }
+    .area-shell { display: flex; flex-direction: column; gap: 12px; padding: 14px; min-height: 100vh; }
+    .area-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(245, 196, 81, 0.35); }
+    .area-kicker { display: block; font-size: 9px; letter-spacing: 0.16em; font-weight: 800; color: #f5c451; margin-bottom: 4px; }
+    .area-header h1 { margin: 0 0 4px; font-family: Cinzel, Georgia, serif; font-size: 1.05rem; color: #f7d774; letter-spacing: 0.04em; }
+    .area-header p { margin: 0; font-size: 0.74rem; line-height: 1.35; color: #b9a990; }
+    .area-icon-btn { width: 32px; height: 32px; flex: 0 0 32px; display: inline-grid; place-items: center; border: 1px solid rgba(184, 137, 61, 0.5); border-radius: 8px; background: #2a2018; color: #f3e6d0; cursor: pointer; font-size: 0.85rem; }
+    .area-icon-btn:hover { border-color: #f7d774; color: #f7d774; }
+    .area-card { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid rgba(184, 137, 61, 0.32); border-radius: 12px; background: linear-gradient(145deg, rgba(37, 26, 19, 0.98), rgba(15, 11, 9, 0.99)); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35); }
+    .area-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .area-controls label { display: flex; flex-direction: column; gap: 4px; font-size: 0.64rem; font-weight: 700; letter-spacing: 0.06em; color: #b9a990; }
+    .area-controls label[hidden] { display: none; }
+    .area-controls .area-full { grid-column: 1 / -1; }
+    .area-controls select, .area-controls input { width: 100%; padding: 7px 8px; border: 1px solid rgba(184, 137, 61, 0.35); border-radius: 7px; background: #1b1410; color: #f3e6d0; font: inherit; font-size: 0.82rem; }
+    .area-controls select:focus, .area-controls input:focus { outline: 1px solid #f5c451; border-color: #f5c451; }
+    .area-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .area-btn { padding: 8px 12px; border: 1px solid rgba(184, 137, 61, 0.45); border-radius: 8px; background: linear-gradient(180deg, #2a2018, #17110d); color: #f3e6d0; font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+    .area-btn:hover { border-color: #f7d774; color: #f7d774; }
+    .area-btn-primary { background: linear-gradient(180deg, #9c6c27, #6e4a17); border-color: #f5c451; color: #fff6df; }
+    .area-result { padding: 10px; border: 1px solid rgba(184, 137, 61, 0.28); border-radius: 10px; background: rgba(0, 0, 0, 0.22); font-size: 0.78rem; line-height: 1.4; min-height: 54px; }
+    .area-result-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+    .area-result-head strong { color: #f7d774; }
+    .area-result-sub { margin: 0 0 6px; color: #cbbb9f; font-size: 0.72rem; }
+    .area-victims { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+    .area-victims li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px; border-radius: 6px; background: rgba(224, 73, 47, 0.12); }
+    .area-tag { display: inline-block; padding: 2px 6px; border-radius: 999px; background: rgba(245, 196, 81, 0.14); color: #f5c451; font-size: 0.68rem; font-weight: 700; white-space: nowrap; }
+    .area-hint { color: #b9a990; font-size: 0.74rem; }
+    .area-footnote { margin: 0; font-size: 0.68rem; line-height: 1.4; color: #9c8c75; }
+  </style>
+</head>
+<body>
+  <main class="area-shell" id="area-shell">
+    <header class="area-header">
+      <div>
+        <span class="area-kicker">CICATRIZES • FERRAMENTA DE DESENHO</span>
+        <h1>TEMPLATES DE ÁREA</h1>
+        <p id="area-tool-status">Clique no mapa para posicionar a origem do template.</p>
+      </div>
+      <button type="button" id="area-tool-close" class="area-icon-btn" title="Fechar painel" aria-label="Fechar painel">✕</button>
+    </header>
+    <section class="area-card">
+      <div class="area-controls">
+        <label><span>TIPO DE ÁREA</span>
+          <select id="area-template-kind">
+            <option value="cone">Cone</option>
+            <option value="circle">Círculo</option>
+            <option value="line">Linha</option>
+            <option value="cube">Cubo</option>
+          </select>
+        </label>
+        <label><span>TAMANHO (m)</span><input id="area-template-size" type="number" min="0.5" step="0.5" value="6" /></label>
+        <label><span>DIREÇÃO (°)</span><input id="area-template-direction" type="number" min="0" max="360" step="15" value="0" /></label>
+        <label data-area-field="angle"><span>ABERTURA DO CONE (°)</span><input id="area-template-angle" type="number" min="15" max="360" step="15" value="90" /></label>
+        <label data-area-field="width" hidden><span>LARGURA DA LINHA (m)</span><input id="area-template-width" type="number" min="0.5" step="0.5" value="1.5" /></label>
+        <label class="area-full"><span>ORIGEM</span>
+          <select id="area-template-origin"><option value="">Ponto clicado no mapa</option></select>
+        </label>
+      </div>
+      <div class="area-actions">
+        <button type="button" id="btn-area-template-apply" class="area-btn area-btn-primary">🎯 Aplicar no ponto/token de origem</button>
+        <button type="button" id="btn-area-template-clear" class="area-btn">Limpar pré-visualização</button>
+      </div>
+      <div id="area-template-result" class="area-result"><span class="area-hint">Clique no mapa para posicionar a origem do template ou escolha um token de origem acima.</span></div>
+      <p class="area-footnote">O contorno é desenhado na grade da cena e os tokens atingidos são destacados. Esc limpa a pré-visualização; sair do modo na ferramenta de desenho fecha este painel.</p>
+    </section>
+  </main>
+  <script type="module">
+    import { initAreaToolWindow } from "./area-tool";
+    initAreaToolWindow();
+  </script>
+</body>
+</html>

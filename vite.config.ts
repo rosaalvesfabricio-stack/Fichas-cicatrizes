@@ -12,7 +12,8 @@ export default defineConfig({
         chest: "chest.html",
         merchant: "merchant.html",
         ruler: "ruler.html",
-        caravan: "caravan.html"
+        caravan: "caravan.html",
+        area: "area-tool.html"
       }
     }
   }
