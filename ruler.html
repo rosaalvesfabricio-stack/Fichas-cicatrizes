@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./ruler.css?v=0.22.2" />
+  <link rel="stylesheet" href="./ruler.css?v=0.23.0" />
 </head>
 <body>
   <main class="ruler-shell" id="ruler-shell">
@@ -43,6 +43,23 @@
     <section class="ruler-card" id="ruler-trip-card">
       <h2>Comparação com o grupo</h2>
       <div id="ruler-trip-body" class="ruler-trip-body">—</div>
+    </section>
+
+    <section class="ruler-card" id="ruler-routes-card">
+      <div class="ruler-card-head">
+        <h2>Rotas salvas</h2>
+        <span class="ruler-badge" id="ruler-routes-badge">0</span>
+      </div>
+      <p class="ruler-hint">Salve a rota atual com um nome, pare para continuar depois e retome os pontos na régua de onde parou. As rotas ficam guardadas na metadata da sala.</p>
+      <div class="ruler-route-save-row">
+        <input type="text" id="ruler-route-name" maxlength="60" placeholder="Nome da rota (ex.: Estrada do Norte)" aria-label="Nome da rota" />
+        <button type="button" id="ruler-route-save" class="ruler-btn ruler-btn-amber">💾 Salvar rota</button>
+      </div>
+      <div class="ruler-route-actions">
+        <button type="button" id="ruler-route-pause" class="ruler-btn ruler-btn-dark" hidden>⏸ Parar rota e guardar pontos</button>
+      </div>
+      <div id="ruler-routes-list" class="ruler-routes-list"></div>
+      <p class="ruler-hint" id="ruler-routes-status" role="status"></p>
     </section>
 
     <section class="ruler-card" id="ruler-caravan-card">

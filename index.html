@@ -10,15 +10,15 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./style.css?v=0.22.2" />
-    <link rel="icon" type="image/svg+xml" href="./icon.svg?v=0.22.2" />
+    <link rel="stylesheet" href="./style.css?v=0.23.0" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg?v=0.23.0" />
   </head>
   <body>
     <div id="app" class="app-shell">
       <!-- BARRA SUPERIOR -->
       <header id="topbar-controls" class="topbar">
         <div class="brand">
-          <div class="brand-emblem" aria-hidden="true"><img src="./icon.svg?v=0.22.2" alt="" /></div>
+          <div class="brand-emblem" aria-hidden="true"><img src="./icon.svg?v=0.23.0" alt="" /></div>
           <div class="brand-text">
             <div class="brand-title-row">
               <h1 class="brand-title">CICATRIZES</h1>
@@ -26,7 +26,7 @@
                 Modo Local
               </span>
             </div>
-            <p class="brand-sub">FICHA OFICIAL DO MERCENÁRIO — EXTENSÃO OWLBEAR RODEO v0.22.2</p>
+            <p class="brand-sub">FICHA OFICIAL DO MERCENÁRIO — EXTENSÃO OWLBEAR RODEO v0.23.0</p>
           </div>
         </div>
 
@@ -73,6 +73,12 @@
 
 
           <div class="icon-group">
+            <button id="btn-undo" class="btn-icon" type="button" title="Desfazer edição (Ctrl+Z)" aria-label="Desfazer última edição da ficha" disabled>
+              ↶
+            </button>
+            <button id="btn-redo" class="btn-icon" type="button" title="Refazer edição (Ctrl+Y)" aria-label="Refazer edição da ficha" disabled>
+              ↷
+            </button>
             <button id="btn-print-sheet" class="btn-icon" type="button" title="Prévia de impressão / Salvar em PDF" aria-label="Imprimir ou salvar ficha em PDF">
               🖨
             </button>
@@ -99,6 +105,9 @@
             <span class="shortcut-chip"><kbd>R</kbd> Rolar 1d100</span>
             <span class="shortcut-chip"><kbd>B</kbd> Bandeja</span>
             <span class="shortcut-chip"><kbd>C</kbd> Modo compacto</span>
+            <span class="shortcut-chip"><kbd>Ctrl</kbd>+<kbd>Z</kbd> Desfazer</span>
+            <span class="shortcut-chip"><kbd>Ctrl</kbd>+<kbd>Y</kbd> Refazer</span>
+            <span class="shortcut-chip"><kbd>I</kbd> Iniciativa</span>
             <span class="shortcut-chip"><kbd>?</kbd> Ajuda</span>
           </div>
         </div>
@@ -433,6 +442,9 @@
               <li><kbd>R</kbd><span><strong>Rolar 1d100</strong><small>Rolagem livre registrada na mesa</small></span></li>
               <li><kbd>B</kbd><span><strong>Bandeja de dados</strong><small>Abre ou fecha a bandeja (d4 a d100)</small></span></li>
               <li><kbd>C</kbd><span><strong>Modo compacto</strong><small>Alterna o espaçamento da ficha</small></span></li>
+              <li><kbd>I</kbd><span><strong>Janela de iniciativa</strong><small>Abre a janela independente de ordem e turnos do combate</small></span></li>
+              <li><kbd>Ctrl</kbd>+<kbd>Z</kbd><span><strong>Desfazer</strong><small>Restaura a última edição desta ficha (também pelo botão ↶)</small></span></li>
+              <li><kbd>Ctrl</kbd>+<kbd>Y</kbd><span><strong>Refazer</strong><small>Reaplica uma edição desfeita (também pelo botão ↷)</small></span></li>
               <li><kbd>?</kbd><span><strong>Ajuda e atalhos</strong><small>Abre ou fecha esta janela</small></span></li>
               <li><kbd>Esc</kbd><span><strong>Fechar janelas</strong><small>Fecha modais e menus abertos</small></span></li>
             </ul>

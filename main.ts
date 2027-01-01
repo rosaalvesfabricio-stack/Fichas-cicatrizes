@@ -1,4 +1,6 @@
 import OBR, { Item, buildCurve, buildImage, buildImageUpload, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
+
+type ItemBoundsLike = { width: number; height: number; center: { x: number; y: number } };
 import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, getConditionEffects, normalizeAppliedConditions, TRAUMA_TREATMENT_DAYS, type AppliedCondition, type TraumaTreatment } from "./rules-engine";
 import { normalizeMechanism, rollMechanismTest, type MechanismConfig, type MechanismAction } from "./mechanisms";
 import { initTravelCalendar } from "./travel-calendar";
@@ -11,6 +13,44 @@ import { initMinionWizard, normalizeMinionEntry, getMaterialLabel } from "./mini
 import { CARAVAN_DATA_KEY, CARAVAN_KEY, normalizeCaravanData, type CaravanData } from "./caravan-data";
 import { getUnlockedMagicGuides, renderMagicGuideDetails, type MagicGuideKind } from "./magic-guides";
 import { buildPrintableSheetHtml } from "./print-sheet";
+import {
+  buildInitiativeGroups,
+  buildInitiativeView,
+  canMoveTokenDuringCombat,
+  canPlayerPassTurn,
+  currentGroupIds,
+  describeInitiativeTurn,
+  nextTurnState,
+  type InitiativeMember
+} from "./initiative";
+import {
+  areaTemplateKindLabel,
+  evaluateAreaTemplate,
+  templateOutlineWorld,
+  type AreaTemplateKind,
+  type AreaTemplateResult,
+  type AreaTemplateSpec,
+  type GridMetric
+} from "./area-templates";
+import {
+  advanceCraftingProject,
+  arcaneMagicFromProject,
+  CRAFTING_PROJECT_KINDS,
+  craftingProjectKindLabel,
+  createCraftingProject,
+  estimateDisassembly,
+  suggestedDaysRequired,
+  suggestedMaterialsCost
+} from "./crafting";
+import { HistoryRegistry } from "./history";
+import {
+  buildLiveSheetMessage,
+  isLiveSheetMessage,
+  isNewerLiveMessage,
+  liveBackendEventsUrl,
+  liveBackendPublishUrl,
+  shouldIgnoreLiveMessage
+} from "./live-sync";
 import {
   ALL_EVENT_COUNT,
   ALL_HAZARD_COUNT,
@@ -50,6 +90,8 @@ import {
   AttributeKey,
   CicatrizesCharacter,
   CombatActionEntry,
+  CraftingProject,
+  CraftingProjectKind,
   CraftSkillEntry,
   ItemEntry,
   MagicEntry,
@@ -61,8 +103,10 @@ import {
   RollLogEntry,
   SheetAuditEntry,
   calculateDerivedStats,
+  computeEquippedBonuses,
   createBlankCharacter,
   enforceRaceMinimums,
+  getEquippedShield,
   evaluateD100,
   formatSigned,
   getAttributeBonus,
@@ -111,6 +155,8 @@ const SHEET_SELECT_CHANNEL = `${EXT_ID}/select-sheet`;
 const SHEET_SYNC_CHANNEL = `${EXT_ID}/saved-sheet-sync`;
 const TRADE_CHANNEL = `${EXT_ID}/item-trade`;
 const CARAVAN_TRANSFER_CHANNEL = `${EXT_ID}/caravan-transfer`;
+const SHEET_LIVE_CHANNEL = `${EXT_ID}/sheet-live-edit`;
+const SHIELD_REACTION_CHANNEL = `${EXT_ID}/shield-reaction-request`;
 const PLAYER_META_KEY = `${EXT_ID}/player`;
 const STORAGE_LOCAL_SHEET = "cicatrizes_local_sheet_v093";
 const STORAGE_LOCAL_SHEET_LEGACY = "cicatrizes_local_sheet_v092";
@@ -159,7 +205,8 @@ type TabId =
   | "meus-personagens"
   | "mesa"
   | "mestre"
-  | "bestiary";
+  | "bestiary"
+  | "iniciativa";
 
 let currentTab: TabId = "base";
 let renderedDetailsTab: TabId | null = null;
@@ -380,7 +427,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const requestedTab = new URLSearchParams(window.location.search).get("tab");
   if (requestedTab === "bestiary") document.body.classList.add("bestiary-window-mode");
-  if (requestedTab === "mesa" || requestedTab === "mestre" || requestedTab === "grupo" || requestedTab === "meus-personagens" || requestedTab === "bestiary") {
+  if (requestedTab === "iniciativa") document.body.classList.add("initiative-window-mode");
+  if (requestedTab === "mesa" || requestedTab === "mestre" || requestedTab === "grupo" || requestedTab === "meus-personagens" || requestedTab === "bestiary" || requestedTab === "iniciativa") {
     currentTab = requestedTab;
     document.body.classList.toggle("group-window-mode", requestedTab === "grupo");
     document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((button) => {
@@ -401,6 +449,7 @@ document.addEventListener("DOMContentLoaded", () => {
     target.scrollIntoView({ block: "center", behavior: "smooth" });
     target.focus();
   });
+  resetHistoryBaseline();
   renderAll();
   initOwlbearSDK();
   initTravelCalendar({ registerContextMenus: !IS_AUXILIARY_WINDOW });
@@ -765,19 +814,71 @@ function initAttackEditor(tokenId: string | null) {
           <label class="field-group"><span>DESVANTAGENS</span><input id="attack-disadvantage-count" type="number" min="0" max="20" value="0"/></label>
           <label class="field-group"><span>BÔNUS DE DANO</span><input id="attack-damage-bonus" type="number" value="0"/></label>
         </div>
-        <label class="field-group"><span>ALVO INIMIGO</span><select id="attack-target-select"><option value="">Selecione um alvo</option>${targetRows.map(({target,distance}) => {
+        <label class="field-group"><span>ALVO DO GOLPE</span><select id="attack-target-select"><option value="">Selecione um alvo</option>${targetRows.map(({target,distance}) => {
           const sheet = hydrateCharacter(target.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
           return `<option value="${escapeHtml(target.id)}" data-distance="${distance}">${escapeHtml(sheet.name || target.name)} — ${distance.toFixed(1)} m</option>`;
         }).join("")}</select></label>
-        <button id="btn-execute-token-attack" type="button" class="btn btn-crimson" style="width:100%;justify-content:center">⚔ Executar ataque</button>
-        <p class="section-sub">Apenas inimigos adicionados à iniciativa aparecem. A distância é medida pela grade da cena.</p>`;
+        <div id="attack-progress" class="attack-progress" aria-live="polite"></div>
+        <div class="attack-execute-row">
+          <button id="btn-execute-token-attack" type="button" class="btn btn-crimson" style="flex:1;justify-content:center">⚔ Executar 1 golpe</button>
+          <button id="btn-reload-weapon" type="button" class="btn btn-dark" hidden>🔄 Recarregar</button>
+        </div>
+        <p class="section-sub">Cada golpe é rolado separadamente: escolha o alvo, execute, e troque o alvo ou mova o personagem antes do próximo golpe. Apenas inimigos adicionados à iniciativa aparecem; a distância é medida pela grade da cena.</p>`;
       const actionSelect = document.getElementById("attack-action-select") as HTMLSelectElement;
       const targetSelect = document.getElementById("attack-target-select") as HTMLSelectElement;
       const summary = document.getElementById("attack-action-summary");
+      const progressEl = document.getElementById("attack-progress");
+      const reloadButton = document.getElementById("btn-reload-weapon") as HTMLButtonElement | null;
+      const ammoState = new Map<string, number>();
+      let attacksDone = 0;
+      let currentActionId = "";
+      const ammoOf = (action: CombatActionEntry): number | null => {
+        if (!action.ammoMax || action.ammoMax <= 0) return null;
+        if (!ammoState.has(action.id)) ammoState.set(action.id, Math.max(0, Math.min(action.ammoMax, action.ammoCurrent ?? action.ammoMax)));
+        return ammoState.get(action.id)!;
+      };
+      const renderProgress = () => {
+        const action = actions.find(entry => entry.id === actionSelect.value);
+        if (!action || !progressEl) return;
+        const conditionModifiers = getActiveConditionModifiers();
+        const totalAttacks = conditionModifiers.blocksMultipleAttacks ? Math.min(1, action.attacks) : Math.max(1, action.attacks);
+        const ammo = ammoOf(action);
+        const parts: string[] = [];
+        parts.push(attacksDone >= totalAttacks
+          ? `Todos os ${totalAttacks} golpe(s) deste ataque foram executados. Escolha outro ataque ou clique para iniciar nova sequência.`
+          : `Próximo golpe: ${attacksDone + 1} de ${totalAttacks} (um golpe por vez).`);
+        if (action.grip) parts.push(`Empunhadura: ${action.grip}.`);
+        if (ammo !== null) parts.push(ammo > 0 ? `Munição: ${ammo}/${action.ammoMax} — recarga: ${action.reloadCost || "1 Ação Rápida"}.` : `Arma descarregada (0/${action.ammoMax}) — recarregue antes de atirar (${action.reloadCost || "1 Ação Rápida"}).`);
+        progressEl.textContent = parts.join(" ");
+        if (reloadButton) reloadButton.hidden = ammo === null || ammo > 0;
+        const executeButton = document.getElementById("btn-execute-token-attack") as HTMLButtonElement | null;
+        if (executeButton && !executeButton.dataset.busy) {
+          executeButton.textContent = attacksDone >= totalAttacks ? "⚔ Iniciar nova sequência" : `⚔ Executar golpe ${attacksDone + 1}/${totalAttacks}`;
+        }
+      };
+      reloadButton?.addEventListener("click", () => {
+        const action = actions.find(entry => entry.id === actionSelect.value);
+        if (!action || !action.ammoMax) return;
+        ammoState.set(action.id, action.ammoMax);
+        action.ammoCurrent = action.ammoMax;
+        void (async () => {
+          try {
+            await OBR.scene.items.updateItems([tokenId], drafts => { for (const draft of drafts) {
+              const sheet = hydrateCharacter(draft.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
+              const entry = (sheet.combatActions || []).find(item => item.id === action.id);
+              if (entry) { entry.ammoCurrent = action.ammoMax; draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(sheet)); }
+            }});
+          } catch { /* recarga apenas local */ }
+        })();
+        if (status) status.textContent = `${action.name || action.kind} recarregada (${action.ammoMax} disparos).`;
+        renderProgress();
+      });
       const refreshAction = () => {
         const action = actions.find(entry => entry.id === actionSelect.value);
         if (!action || !summary) return;
-        summary.innerHTML = `<strong>${escapeHtml(action.name || action.kind)}</strong><span>${action.automatic ? "ACERTO AUTOMÁTICO (100%)" : action.skillValue + "% + " + action.bonus} • ${action.attacks} ataque(s)</span><span>Dano: ${escapeHtml(action.damageFormula || "não definido")} • Alcance: ${action.rangeMeters} m</span>${action.description ? `<small>${escapeHtml(action.description)}</small>` : ""}`;
+        if (currentActionId !== action.id) { currentActionId = action.id; attacksDone = 0; }
+        const ammo = ammoOf(action);
+        summary.innerHTML = `<strong>${escapeHtml(action.name || action.kind)}</strong><span>${action.automatic ? "ACERTO AUTOMÁTICO (100%)" : action.skillValue + "% + " + action.bonus} • ${action.attacks} ataque(s)</span><span>Dano: ${escapeHtml(action.damageFormula || "não definido")} • Alcance: ${action.rangeMeters} m${action.grip ? ` • Empunhadura: ${escapeHtml(action.grip)}` : ""}${ammo !== null ? ` • Munição: ${ammo}/${action.ammoMax}` : ""}</span>${action.description ? `<small>${escapeHtml(action.description)}</small>` : ""}`;
         (document.getElementById("attack-advantage-count") as HTMLInputElement).value = String(action.advantageCount ?? (action.rollMode === "advantage" ? 1 : 0));
         (document.getElementById("attack-disadvantage-count") as HTMLInputElement).value = String(action.disadvantageCount ?? (action.rollMode === "disadvantage" ? 1 : 0));
         (document.getElementById("attack-damage-bonus") as HTMLInputElement).value = String(action.damageBonus || 0);
@@ -791,13 +892,31 @@ function initAttackEditor(tokenId: string | null) {
           option.textContent = `${sheet?.name || target?.name || "Inimigo"} — ${distance.toFixed(1)} m${out ? " (fora do alcance)" : ""}`;
         });
         if (targetSelect.selectedOptions[0]?.disabled) targetSelect.value = "";
+        renderProgress();
       };
-      actionSelect.addEventListener("change", refreshAction); refreshAction();
+      actionSelect.addEventListener("change", refreshAction);
+      targetSelect.addEventListener("change", () => { if (status) status.textContent = ""; });
+      refreshAction();
       document.getElementById("btn-execute-token-attack")?.addEventListener("click", async () => {
         const action = actions.find(entry => entry.id === actionSelect.value);
         const targetId = targetSelect.value;
-        if (!action || !targetId || targetSelect.selectedOptions[0]?.disabled) { if (status) status.textContent = "Selecione um inimigo dentro do alcance."; return; }
-        const button = document.getElementById("btn-execute-token-attack") as HTMLButtonElement; button.disabled = true;
+        if (!action) return;
+        const conditionModifiers = getActiveConditionModifiers();
+        const totalAttacks = conditionModifiers.blocksMultipleAttacks ? Math.min(1, action.attacks) : Math.max(1, action.attacks);
+        if (attacksDone >= totalAttacks) {
+          attacksDone = 0;
+          renderProgress();
+          if (status) status.textContent = `Nova sequência de ${totalAttacks} golpe(s) pronta para ${action.name || action.kind}.`;
+          return;
+        }
+        if (!targetId || targetSelect.selectedOptions[0]?.disabled) { if (status) status.textContent = "Selecione um alvo dentro do alcance para este golpe."; return; }
+        const sourceShield = getEquippedShield(source);
+        if (action.grip === "Duas Mãos" && sourceShield) { if (status) status.textContent = `Empunhadura de Duas Mãos incompatível com ${sourceShield.name} equipado. Desequipe o escudo ou use uma arma de uma mão.`; return; }
+        if (conditionModifiers.blocksStandardAction) { if (status) status.textContent = "Condição ativa impede Ação Padrão; ataque cancelado."; return; }
+        const ammoBefore = ammoOf(action);
+        if (ammoBefore !== null && ammoBefore <= 0) { if (status) status.textContent = `${action.name || action.kind} está descarregada. Use o botão Recarregar (${action.reloadCost || "1 Ação Rápida"}).`; renderProgress(); return; }
+        const button = document.getElementById("btn-execute-token-attack") as HTMLButtonElement;
+        button.disabled = true; button.dataset.busy = "1";
         try {
           const [targetItems] = await Promise.all([OBR.scene.items.getItems([targetId])]);
           const targetItem = targetItems[0];
@@ -806,40 +925,41 @@ function initAttackEditor(tokenId: string | null) {
           const targetSheet = hydrateCharacter(rawTarget);
           const distance = await distanceMeters(targetItem);
           if (distance > action.rangeMeters) throw new Error(`Alvo fora do alcance (${distance.toFixed(1)} m / ${action.rangeMeters} m).`);
-          const defense = calculateDerivedStats(targetSheet).defesaTotal;
+          let defense = calculateDerivedStats(targetSheet).defesaTotal;
+          const shield = getEquippedShield(targetSheet);
+          let shieldUsed = false;
+          if (shield) {
+            const useShield = await askShieldReaction(targetSheet.name || targetItem.name || "Alvo", shield);
+            if (useShield) { defense += shield.defBonus; shieldUsed = true; }
+          }
           const advantageCount = Math.max(0, Math.min(20, Number((document.getElementById("attack-advantage-count") as HTMLInputElement).value) || 0));
           const disadvantageCount = Math.max(0, Math.min(20, Number((document.getElementById("attack-disadvantage-count") as HTMLInputElement).value) || 0));
-          const conditionModifiers = getActiveConditionModifiers();
           const netRolls = Math.max(-20, Math.min(20, advantageCount - disadvantageCount - conditionModifiers.disadvantage));
           const damageBonus = Number((document.getElementById("attack-damage-bonus") as HTMLInputElement).value) || 0;
           const chance = action.automatic ? 100 : Math.max(1, Math.min(100, action.skillValue + action.bonus - defense));
-          if (conditionModifiers.blocksStandardAction) { if (status) status.textContent = "Condição ativa impede Ação Padrão; ataque cancelado."; return; }
-          const effectiveAttacks = conditionModifiers.blocksMultipleAttacks ? Math.min(1, action.attacks) : action.attacks;
           const damageFormula = action.damageFormula.trim() + (damageBonus ? `${damageBonus > 0 ? "+" : ""}${damageBonus}` : "");
-          const logs: string[] = []; const allRolls: number[] = []; let totalDamage = 0;
+          const hitNumber = attacksDone + 1;
+          let damageTotal = 0;
+          const dice = action.automatic ? [] : Array.from({length: Math.max(1, Math.abs(netRolls) + 1)}, () => Math.floor(Math.random()*100)+1);
+          const roll = action.automatic ? 0 : netRolls > 0 ? Math.min(...dice) : netRolls < 0 ? Math.max(...dice) : dice[0];
+          const outcome = action.automatic ? "SUCESSO" : (evaluateD100(roll,chance) ?? "FALHA") as NonNullable<RollLogEntry["outcome"]>;
+          const allRolls = [...dice];
+          const resultLabel = action.automatic ? "ACERTO AUTOMÁTICO (100%)" : outcome;
+          const rollLabel = action.automatic ? "" : ` [${dice.join("/")}] `;
           const scarNotifications: Array<{name:string;player:string;damage:number;hpMax:number;reason:string}> = [];
-          const rank: Record<string, number> = { "ERRO CRÍTICO":0, FALHA:1, SUCESSO:2, ÓTIMO:3, CRÍTICO:4 };
-          let best: NonNullable<RollLogEntry["outcome"]> = "FALHA";
-          for (let n=0;n<effectiveAttacks;n++) {
-            const dice = action.automatic ? [] : Array.from({length: Math.max(1, Math.abs(netRolls) + 1)}, () => Math.floor(Math.random()*100)+1);
-            const roll = action.automatic ? 0 : netRolls > 0 ? Math.min(...dice) : netRolls < 0 ? Math.max(...dice) : dice[0];
-            const outcome = action.automatic ? "SUCESSO" : (evaluateD100(roll,chance) ?? "FALHA") as NonNullable<RollLogEntry["outcome"]>; allRolls.push(...dice);
-            const resultLabel = action.automatic ? "ACERTO AUTOMÁTICO (100%)" : outcome;
-            const rollLabel = action.automatic ? "" : ` [${dice.join("/")}] `;
-            if (rank[outcome] > rank[best]) best = outcome;
-            if (["CRÍTICO","ÓTIMO","SUCESSO"].includes(outcome) && damageFormula.trim()) {
-              const damage = rollWeaponDamage(damageFormula,source);
-              if (!damage) throw new Error(`Fórmula de dano inválida: ${damageFormula}`);
-              const rd = outcome === "ÓTIMO" ? 0 : Math.max(0,targetSheet.armorRD||0);
-              const applied = Math.max(0,damage.total-rd);
-              allRolls.push(...damage.rolls);
-              const scar = evaluateAndMarkScarTrigger(targetItem, targetSheet, applied);
-              if (scar) scarNotifications.push({ name: targetSheet.name || targetItem.name || "Personagem", player: targetSheet.player || "Jogador", damage: applied, hpMax: scar.hpMax, reason: scar.reason });
-              targetSheet.hpCurrent -= applied; totalDamage += applied;
-              logs.push(`Golpe ${n+1}: ${resultLabel}${rollLabel}• dano ${applied} (RD ${rd})`);
-            } else logs.push(`Golpe ${n+1}: ${resultLabel}${rollLabel}${action.damageFormula ? "" : "• sem dano configurado"}`);
+          let logLine = `Golpe ${hitNumber}/${totalAttacks}: ${resultLabel}${rollLabel}${action.damageFormula ? "" : "• sem dano configurado"}`;
+          if (["CRÍTICO","ÓTIMO","SUCESSO"].includes(outcome) && damageFormula.trim()) {
+            const damage = rollWeaponDamage(damageFormula,source);
+            if (!damage) throw new Error(`Fórmula de dano inválida: ${damageFormula}`);
+            const rd = outcome === "ÓTIMO" ? 0 : Math.max(0, calculateDerivedStats(targetSheet).rdTotal || 0);
+            const applied = Math.max(0,damage.total-rd);
+            allRolls.push(...damage.rolls);
+            const scar = evaluateAndMarkScarTrigger(targetItem, targetSheet, applied);
+            if (scar) scarNotifications.push({ name: targetSheet.name || targetItem.name || "Personagem", player: targetSheet.player || "Jogador", damage: applied, hpMax: scar.hpMax, reason: scar.reason });
+            targetSheet.hpCurrent -= applied; damageTotal = applied;
+            logLine = `Golpe ${hitNumber}/${totalAttacks}: ${resultLabel}${rollLabel}• dano ${applied} (RD ${rd})`;
           }
-          if (totalDamage > 0) {
+          if (damageTotal > 0) {
             await OBR.scene.items.updateItems([targetId], drafts => { for (const draft of drafts) {
               const latest = hydrateCharacter(draft.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
               latest.hpCurrent = targetSheet.hpCurrent; draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latest));
@@ -848,12 +968,30 @@ function initAttackEditor(tokenId: string | null) {
             await syncAllHpBars(); await refreshSceneTokens();
             for (const scar of scarNotifications) void notifyScarTrigger(scar.name, scar.player, scar.damage, scar.hpMax, scar.reason);
           }
-          triggerRoll({ label: `${action.kind}: ${action.name} → ${targetSheet.name || targetItem.name}`,
-            formula: `Chance ${chance}% • Defesa ${defense} • Distância ${distance.toFixed(1)} m • Vantagens ${advantageCount} / Desvantagens ${disadvantageCount + conditionModifiers.disadvantage} • ${logs.join(" | ")}`,
-            rolls: allRolls, total: totalDamage, target: chance, outcome: best });
-          if (status) status.textContent = `${logs.join(" | ")}. Dano total: ${totalDamage} PV.`;
+          attacksDone = hitNumber;
+          if (ammoBefore !== null && action.ammoMax) {
+            const nextAmmo = Math.max(0, ammoBefore - 1);
+            ammoState.set(action.id, nextAmmo);
+            action.ammoCurrent = nextAmmo;
+            try {
+              await OBR.scene.items.updateItems([tokenId], drafts => { for (const draft of drafts) {
+                const sheet = hydrateCharacter(draft.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
+                const entry = (sheet.combatActions || []).find(item => item.id === action.id);
+                if (entry) { entry.ammoCurrent = nextAmmo; draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(sheet)); }
+              }});
+            } catch { /* munição mantida apenas na sessão */ }
+          }
+          const scarMessage = scarNotifications.length
+            ? ` • ⚠ GATILHO DE CICATRIZ: ${scarNotifications.map(s => `${s.name} sofreu ${s.damage} PV (limiar ${Math.ceil(s.hpMax * 2 / 3)} PV) — o Mestre conduz Ferimento/Desmembramento`).join("; ")}`
+            : "";
+          triggerRoll({
+            label: `${action.kind}: ${action.name || action.kind} → ${targetSheet.name || targetItem.name} (golpe ${hitNumber}/${totalAttacks})${shieldUsed ? " 🛡 reação de escudo" : ""}${scarNotifications.length ? " ⚠ CICATRIZ" : ""}`,
+            formula: `Chance ${chance}% • Defesa ${defense}${shieldUsed ? ` (inclui +${shield!.defBonus} do ${shield!.name})` : ""} • Distância ${distance.toFixed(1)} m • Vantagens ${advantageCount} / Desvantagens ${disadvantageCount + conditionModifiers.disadvantage} • ${logLine}${scarMessage}`,
+            rolls: allRolls, total: damageTotal, target: chance, outcome
+          });
+          if (status) status.textContent = `${logLine}. Dano: ${damageTotal} PV.${attacksDone < totalAttacks ? " Escolha o alvo do próximo golpe (ou mova o personagem) e execute novamente." : ""}${scarNotifications.length ? " ⚠ Gatilho de cicatriz ativado — o Mestre conduz o restante." : ""}`;
         } catch (error) { if (status) status.textContent = error instanceof Error ? error.message : "Falha ao executar ataque."; }
-        finally { button.disabled = false; }
+        finally { button.disabled = false; delete button.dataset.busy; renderProgress(); }
       });
     } catch (error) { if (content) content.innerHTML = `<p class="section-sub">${escapeHtml(error instanceof Error ? error.message : "Falha ao carregar ações.")}</p>`; }
   });
@@ -1146,9 +1284,38 @@ function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacte
       ...it,
       itemType: it.itemType || "Geral",
       equipped: typeof it.equipped === "boolean" ? it.equipped : false,
-      traits: Array.isArray(it.traits) ? it.traits : []
+      traits: Array.isArray(it.traits) ? it.traits : [],
+      noteKind: it.itemType === "Notas" ? String(it.noteKind || "Nota") : it.noteKind,
+      noteContent: typeof it.noteContent === "string" ? it.noteContent : undefined
     }));
+  } else {
+    merged.items = [];
   }
+  // Migração v0.23.0: antes o botão "Aplicar Defesa/RD" copiava os bônus do
+  // item para os campos manuais. Agora os bônus vêm de itens marcados como
+  // equipados; removemos apenas os valores idênticos aos do item equipado
+  // para não contar duas vezes, preservando ajustes manuais personalizados.
+  if (raw.equipAutoVersion !== 1) {
+    const items = merged.items;
+    const equippedArmor = items.find(it => it.equipped && it.itemType === "Armadura");
+    if (equippedArmor) {
+      if (Number(merged.armorDef) === Number(equippedArmor.armorDefBonus ?? 0)) merged.armorDef = 0;
+      if (Number(merged.armorRD) === Number(equippedArmor.armorRD ?? 0)) merged.armorRD = 0;
+      if (Number(merged.armorInitPenalty) === Number(equippedArmor.armorInitPenalty ?? 0)) merged.armorInitPenalty = 0;
+      if (Number(merged.armorMovePenalty) === Number(equippedArmor.armorMovePenalty ?? 0)) merged.armorMovePenalty = 0;
+    }
+    const equippedShield = items.find(it => it.equipped && it.itemType === "Escudo");
+    if (equippedShield && Number(merged.shieldDef) === Number(equippedShield.shieldDefBonus ?? 0)) merged.shieldDef = 0;
+    merged.equipAutoVersion = 1;
+  }
+  merged.craftingProjects = Array.isArray(raw.craftingProjects) ? raw.craftingProjects.map((entry) => createCraftingProject(entry)).filter(Boolean) : [];
+  merged.combatActions = (merged.combatActions || []).map((entry) => ({
+    ...entry,
+    ammoMax: entry.ammoMax === undefined ? undefined : Math.max(1, Math.floor(Number(entry.ammoMax) || 1)),
+    ammoCurrent: entry.ammoCurrent === undefined ? undefined : Math.max(0, Math.floor(Number(entry.ammoCurrent) || 0)),
+    reloadCost: typeof entry.reloadCost === "string" ? entry.reloadCost : undefined,
+    grip: entry.grip === "Duas Mãos" ? "Duas Mãos" : entry.grip === "Uma Mão" ? "Uma Mão" : undefined
+  }));
   enforceRaceMinimums(merged);
   return merged;
 }
@@ -1466,7 +1633,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.22.2", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.0", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -1906,7 +2073,13 @@ function initOwlbearSDK() {
 
     const meta = await OBR.room.getMetadata();
     const savedTurns = meta[ROOM_COMBAT_TURN_KEY] as CombatTurnState | undefined;
-    if (savedTurns && typeof savedTurns.active === "boolean" && Array.isArray(savedTurns.groups)) combatTurnState = savedTurns;
+    if (savedTurns && typeof savedTurns.active === "boolean" && Array.isArray(savedTurns.groups)) {
+      combatTurnState = savedTurns;
+      // Re-renderiza a aba já aberta (ex.: janela de iniciativa) com o estado
+      // de turno persistido na sala lido no boot.
+      if (currentTab === "mesa" || currentTab === "iniciativa") renderTabContent();
+      void syncActiveTurnHighlight();
+    }
     await syncConditionLabels(initialTokens);
     if (Array.isArray(meta[ROOM_LOG_KEY])) {
       rollLog = meta[ROOM_LOG_KEY] as RollLogEntry[];
@@ -1939,7 +2112,8 @@ function initOwlbearSDK() {
       const incomingTurns = newMeta[ROOM_COMBAT_TURN_KEY] as CombatTurnState | undefined;
       if (incomingTurns && typeof incomingTurns.active === "boolean" && Array.isArray(incomingTurns.groups)) {
         combatTurnState = incomingTurns;
-        if (currentTab === "mesa") renderTabContent();
+        if (currentTab === "mesa" || currentTab === "iniciativa") renderTabContent();
+        void syncActiveTurnHighlight();
       }
       if (Array.isArray(newMeta[ROOM_LOG_KEY])) {
         rollLog = newMeta[ROOM_LOG_KEY] as RollLogEntry[];
@@ -2000,6 +2174,31 @@ function initOwlbearSDK() {
       void receiveSavedGroupSheetSync(event.data);
     });
 
+    // Sincronização ao vivo da ficha aberta (v0.23.0): broadcast + SSE do backend.
+    OBR.broadcast.onMessage(SHEET_LIVE_CHANNEL, (event) => {
+      receiveLiveSheetEdit(event.data);
+    });
+    // Jogador pede ao Mestre para encerrar o próprio turno (o Mestre valida
+    // que o solicitante participa do grupo ativo antes de avançar).
+    OBR.broadcast.onMessage(COMBAT_TURN_REQUEST_CHANNEL, (event) => {
+      if (playerRole !== "GM" || !combatTurnState.active) return;
+      const data = event.data as { from?: string; prevRound?: number; prevGroupIndex?: number; round?: number; groupIndex?: number } | undefined;
+      if (!data?.from) return;
+      if (combatTurnState.round === data.round && combatTurnState.groupIndex === data.groupIndex) return;
+      if (combatTurnState.round !== data.prevRound || combatTurnState.groupIndex !== data.prevGroupIndex) return;
+      const active = combatTurnState.groups[combatTurnState.groupIndex] || [];
+      const authorized = active.some(id => {
+        const token = sceneTokens.find(t => t.id === id);
+        if (!token) return false;
+        return token.ownerId === data.from
+          || (token.editAccessIds || []).includes(data.from!)
+          || primarySheetAssignments[data.from!] === id;
+      });
+      if (!authorized) return;
+      void advanceCombatTurn();
+    });
+    window.setTimeout(() => connectLiveBackend(), 350);
+
     // Retoma backups pendentes assim que o app Owlbear estiver pronto.
     window.setTimeout(() => { void flushPendingGroupBackups(); }, 3500);
   });
@@ -2007,25 +2206,115 @@ function initOwlbearSDK() {
 }
 
 
+const INITIATIVE_HIGHLIGHT_KEY = `${EXT_ID}/initiative-highlight`;
+const COMBAT_TURN_REQUEST_CHANNEL = `${EXT_ID}/combat-turn-request`;
+
+function initiativeMembers(): InitiativeMember[] {
+  return sceneTokens.filter(t => t.inBattle && t.hasSheet && t.sheet).map(t => ({
+    id: t.id,
+    name: t.name,
+    npc: t.sheet!.characterType === "NPC",
+    initiative: calculateDerivedStats(t.sheet!).iniciativa,
+    ownerId: t.ownerId,
+    editAccessIds: t.editAccessIds
+  }));
+}
+
 function buildTurnGroups(): string[][] {
-  const ordered = sceneTokens.filter(t => t.inBattle && t.hasSheet && t.sheet)
-    .map(t => ({ id: t.id, npc: t.sheet!.characterType === "NPC", initiative: calculateDerivedStats(t.sheet!).iniciativa }))
-    .sort((a,b) => b.initiative-a.initiative || a.id.localeCompare(b.id));
-  const groups: string[][] = [];
-  for (const token of ordered) {
-    const last = groups[groups.length - 1];
-    const previousId = last && last[last.length - 1];
-    const previous = ordered.find(t => t.id === previousId);
-    if (!token.npc && previous && !previous.npc) last.push(token.id);
-    else groups.push([token.id]);
-  }
-  return groups;
+  return buildInitiativeGroups(initiativeMembers());
+}
+
+function accessibleTokenIdsForCurrentPlayer(): string[] {
+  return sceneTokens
+    .filter(t => t.hasSheet && canAccessCharacterSheet(t.sheet, t.ownerId, t.editAccessIds))
+    .map(t => t.id);
+}
+
+function openInitiativeWindow() {
+  if (!obrReady) return;
+  const url = new URL("./index.html", window.location.href);
+  url.searchParams.set("tab", "iniciativa");
+  const windowId = `${EXT_ID}/initiative-modal/${crypto.randomUUID()}`;
+  url.searchParams.set("windowId", windowId);
+  void OBR.modal.open({ id: windowId, url: url.toString(), width: 440, height: 640 })
+    .catch(error => console.error("[Cicatrizes] Não foi possível abrir a janela de iniciativa:", error));
+}
+
+/** Destaque local (somente na tela de cada cliente) dos tokens do grupo ativo. */
+let activeTurnHighlightQueue: Promise<void> = Promise.resolve();
+function syncActiveTurnHighlight(): Promise<void> {
+  const next = activeTurnHighlightQueue.then(async () => {
+    if (!obrReady || !OBR.scene?.local) return;
+    try {
+      const existing = await OBR.scene.local.getItems((item: Item) => Boolean(item.metadata[INITIATIVE_HIGHLIGHT_KEY]));
+      const activeIds = combatTurnState.active ? currentGroupIds(combatTurnState) : [];
+      if (!activeIds.length) {
+        if (existing.length) await OBR.scene.local.deleteItems(existing.map(item => item.id));
+        return;
+      }
+      const wanted = new Set(activeIds.map(id => `${EXT_ID}-initiative-ring-${id}`));
+      const obsolete = existing.filter(item => !wanted.has(item.id)).map(item => item.id);
+      if (obsolete.length) await OBR.scene.local.deleteItems(obsolete);
+      const existingById = new Map(existing.map(item => [item.id, item]));
+      for (const tokenId of activeIds) {
+        const id = `${EXT_ID}-initiative-ring-${tokenId}`;
+        let bounds: ItemBoundsLike;
+        try { bounds = await OBR.scene.items.getItemBounds([tokenId]); } catch { continue; }
+        if (!bounds || !Number.isFinite(bounds.width) || bounds.width <= 0) continue;
+        const size = Math.max(bounds.width, bounds.height) * 1.14;
+        const center = { x: bounds.center.x, y: bounds.center.y };
+        const signature = `${size.toFixed(1)}|${center.x.toFixed(1)}|${center.y.toFixed(1)}`;
+        if (existingById.has(id)) {
+          const current = existingById.get(id)!;
+          if (current.metadata[INITIATIVE_HIGHLIGHT_KEY] === signature) continue;
+          await OBR.scene.local.updateItems([id], drafts => {
+            for (const draft of drafts) {
+              draft.position = center;
+              if (draft.type === "SHAPE") {
+                (draft as unknown as { width: number; height: number }).width = size;
+                (draft as unknown as { width: number; height: number }).height = size;
+              }
+              draft.metadata[INITIATIVE_HIGHLIGHT_KEY] = signature;
+            }
+          });
+          continue;
+        }
+        const ring = buildShape()
+          .id(id)
+          .shapeType("CIRCLE")
+          .width(size)
+          .height(size)
+          .position(center)
+          .fillColor("#f5c451")
+          .fillOpacity(0.08)
+          .strokeColor("#f7d774")
+          .strokeOpacity(0.95)
+          .strokeWidth(Math.max(3, Math.min(10, size * 0.04)))
+          .strokeDash([10, 6])
+          .attachedTo(tokenId)
+          .layer("RULER")
+          .locked(true)
+          .disableHit(true)
+          .visible(true)
+          .metadata({ [INITIATIVE_HIGHLIGHT_KEY]: signature })
+          .build();
+        await OBR.scene.local.addItems([ring]);
+      }
+    } catch {
+      // Destaque local é opcional; falhas de cena não interrompem o combate.
+    }
+  });
+  activeTurnHighlightQueue = next.catch(() => {});
+  return activeTurnHighlightQueue;
 }
 
 async function persistCombatTurnState(next: CombatTurnState) {
   combatTurnState = { ...next, updatedAt: Date.now() };
-  await OBR.room.setMetadata({ [ROOM_COMBAT_TURN_KEY]: combatTurnState });
-  if (currentTab === "mesa") renderTabContent();
+  if (obrReady) {
+    try { await OBR.room.setMetadata({ [ROOM_COMBAT_TURN_KEY]: combatTurnState }); } catch { /* sem permissão: estado local */ }
+  }
+  if (currentTab === "mesa" || currentTab === "iniciativa") renderTabContent();
+  void syncActiveTurnHighlight();
 }
 
 async function startCombatTurns() {
@@ -2038,22 +2327,47 @@ async function startCombatTurns() {
   await persistCombatTurnState({ active: true, round: 1, groupIndex: 0, groups, updatedAt: Date.now() });
   const items = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
   for (const item of items) lastKnownTokenPositions.set(item.id, { ...item.position });
-  showSimpleToast("Combate iniciado", "O movimento dos jogadores agora segue o turno ativo.");
+  const view = buildInitiativeView({ state: combatTurnState, members: initiativeMembers() });
+  showSimpleToast("Combate iniciado", describeInitiativeTurn(view));
+  openInitiativeWindow();
+  void syncActiveTurnHighlight();
 }
 
 async function advanceCombatTurn() {
-  if (playerRole !== "GM" || !combatTurnState.active) return;
+  if (!combatTurnState.active) return;
+  if (playerRole !== "GM") {
+    // Jogador só encerra o próprio turno; o avanço é solicitado ao Mestre
+    // (que controla a metadata da sala e conduz os turnos dos inimigos).
+    const canPass = canPlayerPassTurn(combatTurnState, accessibleTokenIdsForCurrentPlayer());
+    if (!canPass) { showSimpleToast("Turno bloqueado", "Só é possível encerrar o turno quando é a vez do seu personagem."); return; }
+    const next = nextTurnState(combatTurnState);
+    try {
+      await OBR.broadcast.sendMessage(COMBAT_TURN_REQUEST_CHANNEL, {
+        from: playerId,
+        prevRound: combatTurnState.round,
+        prevGroupIndex: combatTurnState.groupIndex,
+        round: next.round,
+        groupIndex: next.groupIndex
+      });
+      showSimpleToast("Turno encerrado", "Seu turno foi passado ao Mestre.");
+    } catch {
+      showSimpleToast("Não foi possível passar o turno", "Tente novamente em instantes.");
+    }
+    return;
+  }
   const ending = combatTurnState.groups[combatTurnState.groupIndex] || [];
   for (const tokenId of ending) await decrementConditionsAtTurnEnd(tokenId);
-  let index = combatTurnState.groupIndex + 1;
-  let round = combatTurnState.round;
-  if (index >= combatTurnState.groups.length) { index = 0; round += 1; }
-  await persistCombatTurnState({ ...combatTurnState, groupIndex: index, round });
+  const next = nextTurnState(combatTurnState);
+  await persistCombatTurnState({ ...combatTurnState, groupIndex: next.groupIndex, round: next.round });
+  const view = buildInitiativeView({ state: combatTurnState, members: initiativeMembers() });
+  showSimpleToast("Turno avançado", describeInitiativeTurn(view));
+  void syncActiveTurnHighlight();
 }
 
 async function stopCombatTurns() {
   if (playerRole !== "GM" || !combatTurnState.active) return;
   await persistCombatTurnState({ active: false, round: combatTurnState.round, groupIndex: 0, groups: [], updatedAt: Date.now() });
+  await syncActiveTurnHighlight();
   showSimpleToast("Combate encerrado", "O movimento livre foi liberado.");
 }
 
@@ -2107,13 +2421,30 @@ async function removeCombatCondition(tokenId: string, conditionId: string) {
 async function decrementConditionsAtTurnEnd(tokenId: string) {
   const token = sceneTokens.find(t => t.id === tokenId);
   if (!token?.conditions?.length) return;
-  const conditions = token.conditions.map(c => ({ ...c, remainingTurns: c.remainingTurns === null ? null : c.remainingTurns - 1 }))
-    .filter(c => c.remainingTurns === null || c.remainingTurns > 0);
+  const expired: CombatCondition[] = [];
+  const conditions = token.conditions.map(c => {
+    if (c.remainingTurns === null || c.remainingTurns === undefined) return { ...c };
+    const next = c.remainingTurns - 1;
+    if (next <= 0) expired.push(c);
+    return { ...c, remainingTurns: next };
+  }).filter(c => c.remainingTurns === null || c.remainingTurns > 0);
   await OBR.scene.items.updateItems([tokenId], items => {
     for (const item of items) item.metadata[TOKEN_CONDITIONS_KEY] = conditions;
   });
   const updated = await OBR.scene.items.getItems((item: Item) => item.id === tokenId);
   await syncConditionLabels(updated);
+  if (expired.length) {
+    const tokenName = token.name || token.sheet?.name || "Token";
+    const listLabel = expired.map(c => `${c.emoji || "✦"} ${c.name}`).join(", ");
+    showSimpleToast("Condição expirada", `${tokenName}: ${listLabel} ${expired.length === 1 ? "expirou" : "expiraram"} no fim do turno.`);
+    recordAudit("MODIFY", "Condições", `Condição(ões) expirada(s) no fim do turno de ${tokenName}: ${listLabel}`);
+    triggerRoll({
+      label: `Condição expirada — ${tokenName}`,
+      formula: `${listLabel} • duração encerrada no fim do turno do alvo`,
+      rolls: [],
+      total: expired.length
+    });
+  }
 }
 
 async function syncConditionLabels(tokens: Item[]) {
@@ -2208,8 +2539,13 @@ async function enforceTurnMovement(items: Item[]) {
     if (!moved) continue;
     const token = sceneTokens.find(t => t.id === item.id);
     const immobilized = Boolean(token?.conditions?.some(condition => (getConditionEffects(condition)?.effects || []).some(effect => effect.includes("TM 0"))));
-    const allowed = Boolean(token && !immobilized && token.sheet?.characterType !== "NPC" && token.ownerId === playerId &&
-      (combatTurnState.groups[combatTurnState.groupIndex] || []).includes(item.id));
+    const accessible = Boolean(token && canAccessCharacterSheet(token.sheet, token.ownerId, token.editAccessIds));
+    const permission = canMoveTokenDuringCombat({
+      state: combatTurnState,
+      token: { id: item.id, isNpc: token?.sheet?.characterType === "NPC", accessible, immobilized },
+      player: { id: playerId, role: playerRole }
+    });
+    const allowed = permission.allowed;
     if (playerRole !== "GM" && !allowed && !movementRollbackIds.has(item.id)) {
       corrections.push({ id: item.id, position: previous });
       movementRollbackIds.add(item.id);
@@ -2506,6 +2842,7 @@ async function activateTokenFromContext(tokenId: string) {
 
     activeTokenId = token.id;
     character = hydrateCharacter(sheet);
+    resetHistoryBaseline();
     void focusViewportOnToken(token.id);
     await refreshSceneTokens();
     // refreshSceneTokens preserva activeTokenId e atualiza os seletores.
@@ -2581,7 +2918,10 @@ async function refreshSceneTokens() {
     const items = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
     sceneProps = await OBR.scene.items.getItems((item: Item) => item.layer === "PROP");
     sceneTokens = items.map((item) => {
-      const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+      const rawSheet = item.metadata[TOKEN_META_KEY] as Partial<CicatrizesCharacter> | undefined;
+      // Hidrata sempre (atributos, itens e projetos padrão) para que fichas
+      // antigas/incompletas nunca quebrem a Mesa ou a iniciativa.
+      const sheet = rawSheet ? hydrateCharacter(rawSheet) : undefined;
       return {
         id: item.id,
         name: sheet?.name || item.name || "Token sem nome",
@@ -2621,6 +2961,7 @@ async function refreshSceneTokens() {
     renderTokenSelector();
     renderAll();
     await syncAllHpBars();
+    void syncActiveTurnHighlight();
   } catch {
     // cena ainda não carregada
   }
@@ -2657,10 +2998,169 @@ function renderTokenSelector() {
   if (exportButton) exportButton.hidden = isPlayerInRoom && !activeTokenId;
 }
 
+/* =========================================================
+   HISTÓRICO (DESFAZER/REFAZER) E SINCRONIZAÇÃO AO VIVO (v0.23.0)
+========================================================= */
+const sheetHistory = new HistoryRegistry(30);
+let historyKey = "local";
+let applyingHistory = false;
+let applyingRemoteLive = false;
+let liveSendTimer: number | null = null;
+let liveBackendSource: EventSource | null = null;
+let liveBackendConnectedUrl = "";
+const liveLastTimestamps = new Map<string, number>();
+
+function currentHistoryKey(): string {
+  if (activeTokenId) return `token:${activeTokenId}`;
+  if (editingSavedGroupMember) return `member:${editingSavedGroupMember.memberId}`;
+  return "local";
+}
+
+function resetHistoryBaseline(label = "Ficha carregada") {
+  historyKey = currentHistoryKey();
+  try {
+    sheetHistory.stack(historyKey).reset(label, JSON.stringify(character));
+  } catch { /* snapshot indisponível */ }
+  updateHistoryButtons();
+}
+
+function recordHistoryStep(label = "Edição da ficha") {
+  if (applyingHistory || applyingRemoteLive) return;
+  const key = currentHistoryKey();
+  if (key !== historyKey) {
+    historyKey = key;
+    try { sheetHistory.stack(key).reset("Ficha carregada", JSON.stringify(character)); } catch { /* ignora */ }
+    updateHistoryButtons();
+    return;
+  }
+  try {
+    sheetHistory.stack(key).record(label, JSON.stringify(character));
+  } catch { /* ignora */ }
+  updateHistoryButtons();
+}
+
+function updateHistoryButtons() {
+  const stack = sheetHistory.stack(currentHistoryKey());
+  const undoBtn = document.getElementById("btn-undo") as HTMLButtonElement | null;
+  const redoBtn = document.getElementById("btn-redo") as HTMLButtonElement | null;
+  if (undoBtn) {
+    undoBtn.disabled = !stack.canUndo();
+    undoBtn.title = stack.canUndo() ? `Desfazer: ${stack.undoLabel()} (Ctrl+Z)` : "Nada para desfazer (Ctrl+Z)";
+  }
+  if (redoBtn) {
+    redoBtn.disabled = !stack.canRedo();
+    redoBtn.title = stack.canRedo() ? `Refazer: ${stack.redoLabel()} (Ctrl+Y)` : "Nada para refazer (Ctrl+Y)";
+  }
+}
+
+function applyHistorySnapshot(snapshot: string, actionLabel: string) {
+  try {
+    applyingHistory = true;
+    character = hydrateCharacter(JSON.parse(snapshot));
+    renderAll();
+    saveLocalSheet(character);
+    if (editingSavedGroupMember) void persistSavedGroupMemberSheet();
+    else void persistToOwlbearToken();
+    showSimpleToast(actionLabel, "Alteração aplicada à ficha.");
+  } catch {
+    showSimpleToast("Histórico indisponível", "Não foi possível restaurar esta versão da ficha.");
+  } finally {
+    applyingHistory = false;
+    updateHistoryButtons();
+  }
+}
+
+function undoSheetEdit() {
+  const key = currentHistoryKey();
+  if (key !== historyKey) { resetHistoryBaseline(); return; }
+  const entry = sheetHistory.stack(key).undo();
+  if (!entry) { showSimpleToast("Nada para desfazer", "Nenhuma edição anterior neste personagem."); updateHistoryButtons(); return; }
+  applyHistorySnapshot(entry.snapshot, `Desfeito: ${entry.label}`);
+}
+
+function redoSheetEdit() {
+  const key = currentHistoryKey();
+  if (key !== historyKey) { resetHistoryBaseline(); return; }
+  const entry = sheetHistory.stack(key).redo();
+  if (!entry) { showSimpleToast("Nada para refazer", "Nenhuma edição desfeita para refazer."); updateHistoryButtons(); return; }
+  applyHistorySnapshot(entry.snapshot, `Refeito: ${entry.label}`);
+}
+
+function emitLiveSheetEdit() {
+  if (!obrReady || !activeTokenId || applyingRemoteLive) return;
+  if (liveSendTimer) window.clearTimeout(liveSendTimer);
+  liveSendTimer = window.setTimeout(() => { void sendLiveSheetEdit(); }, 120);
+}
+
+async function sendLiveSheetEdit() {
+  if (!obrReady || !activeTokenId || applyingRemoteLive) return;
+  const tokenId = activeTokenId;
+  let memberId: string | undefined;
+  try {
+    const items = await OBR.scene.items.getItems([tokenId]);
+    const token = items[0];
+    if (token) memberId = sheetCopyIdentity(token) || undefined;
+  } catch { /* segue sem memberId */ }
+  const message = buildLiveSheetMessage({
+    instanceId: EXTENSION_INSTANCE_ID,
+    tokenId,
+    memberId,
+    actorName: playerName || "Jogador",
+    sheet: JSON.parse(JSON.stringify(character))
+  });
+  try { await OBR.broadcast.sendMessage(SHEET_LIVE_CHANNEL, message); } catch { /* ignora */ }
+  try {
+    const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim();
+    const roomId = String((OBR.room as unknown as { id?: string }).id || "");
+    const url = liveBackendPublishUrl(backendUrl, roomId);
+    if (url) await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(message) }).catch(() => {});
+  } catch { /* backend opcional */ }
+}
+
+function receiveLiveSheetEdit(raw: unknown) {
+  if (!isLiveSheetMessage(raw) || shouldIgnoreLiveMessage(raw, EXTENSION_INSTANCE_ID)) return;
+  const key = `${raw.tokenId || raw.memberId || "local"}`;
+  const last = liveLastTimestamps.get(key) || 0;
+  if (!isNewerLiveMessage(raw, last)) return;
+  liveLastTimestamps.set(key, raw.timestamp);
+  if (!activeTokenId || raw.tokenId !== activeTokenId) return;
+  try {
+    applyingRemoteLive = true;
+    character = hydrateCharacter(raw.sheet as Partial<CicatrizesCharacter>);
+    saveLocalSheet(character);
+    renderAll();
+  } catch { /* payload inválido */ }
+  finally { applyingRemoteLive = false; }
+  showSimpleToast("Ficha atualizada ao vivo", `${raw.actorName || "Outro dispositivo"} editou esta ficha.`);
+}
+
+function connectLiveBackend() {
+  if (!obrReady || typeof EventSource === "undefined") return;
+  const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim();
+  const roomId = String((OBR.room as unknown as { id?: string }).id || "");
+  const url = liveBackendEventsUrl(backendUrl, roomId);
+  if (!url || url === liveBackendConnectedUrl) return;
+  try { liveBackendSource?.close(); } catch { /* ignora */ }
+  liveBackendSource = null;
+  liveBackendConnectedUrl = url;
+  try {
+    const source = new EventSource(url);
+    source.onmessage = (event) => {
+      try { receiveLiveSheetEdit(JSON.parse(String(event.data || ""))); } catch { /* ignora */ }
+    };
+    source.onerror = () => { /* EventSource reconecta automaticamente */ };
+    liveBackendSource = source;
+  } catch {
+    liveBackendConnectedUrl = "";
+  }
+}
+
 function scheduleSave() {
+  recordHistoryStep();
   if (githubSaveState === "saved" && githubSavedFingerprint !== getCharacterFingerprint()) setGithubSaveState("dirty");
   else if (githubSaveState === "unknown" || githubSaveState === "error") setGithubSaveState("dirty");
   saveLocalSheet(character);
+  emitLiveSheetEdit();
   if (saveTimer) window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => {
     if (editingSavedGroupMember) void persistSavedGroupMemberSheet();
@@ -3319,6 +3819,50 @@ function showSimpleToast(title: string, msg: string) {
 }
 
 
+interface ShieldReactionInfo { name: string; defBonus: number; reaction: string }
+
+/**
+ * Pergunta, ANTES da rolagem do ataque, se o alvo usará a reação do escudo.
+ * Retorna true quando a reação é usada (o chamador soma o bônus à Defesa).
+ */
+function askShieldReaction(targetName: string, shield: ShieldReactionInfo): Promise<boolean> {
+  return new Promise((resolve) => {
+    const overlay = document.createElement("div");
+    overlay.className = "shield-reaction-overlay";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-label", "Reação de escudo");
+    overlay.innerHTML = `
+      <div class="shield-reaction-card">
+        <header class="shield-reaction-header"><span aria-hidden="true">🛡</span><strong>REAÇÃO DE ESCUDO — ANTES DA ROLAGEM</strong></header>
+        <p class="shield-reaction-target"><strong>${escapeHtml(targetName || "Alvo")}</strong> está prestes a ser atacado com <strong>${escapeHtml(shield.name || "Escudo")}</strong> equipado.</p>
+        <p class="shield-reaction-effect">${escapeHtml(shield.reaction || "Reação de bloqueio")} — bônus de <strong>+${shield.defBonus} Defesa</strong> contra este ataque.</p>
+        <p class="shield-reaction-hint">A decisão precisa ser tomada antes de rolar o ataque. Usar a reação consome a reação do turno.</p>
+        <div class="shield-reaction-actions">
+          <button type="button" class="btn btn-amber" data-shield-choice="yes">🛡 Usar reação do escudo (+${shield.defBonus} Defesa)</button>
+          <button type="button" class="btn btn-dark" data-shield-choice="no">Não usar</button>
+        </div>
+      </div>`;
+    let settled = false;
+    const finish = (choice: boolean) => {
+      if (settled) return;
+      settled = true;
+      document.removeEventListener("keydown", onKey);
+      overlay.remove();
+      resolve(choice);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); finish(false); }
+    };
+    overlay.querySelector<HTMLButtonElement>('[data-shield-choice="yes"]')?.addEventListener("click", () => finish(true));
+    overlay.querySelector<HTMLButtonElement>('[data-shield-choice="no"]')?.addEventListener("click", () => finish(false));
+    overlay.addEventListener("click", (event) => { if (event.target === overlay) finish(false); });
+    document.addEventListener("keydown", onKey);
+    document.body.appendChild(overlay);
+    overlay.querySelector<HTMLButtonElement>('[data-shield-choice="yes"]')?.focus();
+  });
+}
+
 function evaluateAndMarkScarTrigger(item: Item, sheet: CicatrizesCharacter, appliedDamage: number, failedTriggerTest = false) {
   const hpMax = calculateDerivedStats(sheet).hpMax;
   const inCombat = combatTurnState.active && item.metadata[COMBAT_META_KEY] !== undefined;
@@ -3631,9 +4175,24 @@ function initHelpAndDialogs() {
 
 function initKeyboardShortcuts() {
   document.addEventListener("keydown", event => {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     const target = event.target as HTMLElement | null;
-    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+    const typing = Boolean(target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)));
+    if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+      const combo = event.key.toLowerCase();
+      if (!typing && combo === "z" && !event.shiftKey) {
+        event.preventDefault();
+        undoSheetEdit();
+        return;
+      }
+      if (!typing && (combo === "y" || (combo === "z" && event.shiftKey))) {
+        event.preventDefault();
+        redoSheetEdit();
+        return;
+      }
+      return;
+    }
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (typing) return;
     const key = event.key.toLowerCase();
     const trigger = (id: string) => document.getElementById(id)?.click();
     const openModals = document.querySelectorAll<HTMLElement>(".modal-backdrop:not(.hidden)");
@@ -3658,6 +4217,9 @@ function initKeyboardShortcuts() {
       if (!document.getElementById("btn-compact-mode")) return;
       event.preventDefault();
       trigger("btn-compact-mode");
+    } else if (key === "i" && !event.shiftKey) {
+      event.preventDefault();
+      openInitiativeWindow();
     } else if (event.key === "?") {
       if (!document.getElementById("btn-help")) return;
       event.preventDefault();
@@ -3712,6 +4274,7 @@ function bindTopbarEvents() {
     if (val === "local" && (!obrReady || playerRole === "GM")) {
       activeTokenId = null;
       character = loadLocalSheet();
+      resetHistoryBaseline();
       renderAll();
       return;
     }
@@ -3732,6 +4295,7 @@ function bindTopbarEvents() {
         await persistToOwlbearToken(true);
         recordAudit("ADD", "Token", `Nova ficha criada para o token "${found.name}"`);
       }
+      resetHistoryBaseline();
       renderAll();
     }
   });
@@ -3749,9 +4313,10 @@ function bindTopbarEvents() {
 
   const rdValueInput = document.getElementById("kpi-rd-value") as HTMLInputElement | null;
   rdValueInput?.addEventListener("change", () => {
-    character.armorRD = Math.max(0, parseInt(rdValueInput.value, 10) || 0);
-    rdValueInput.value = String(character.armorRD);
-    recordAudit("MODIFY", "Redução de Dano", `RD definida como ${character.armorRD}`);
+    const equipRd = computeEquippedBonuses(character).armorRD;
+    character.armorRD = Math.max(0, (parseInt(rdValueInput.value, 10) || 0) - equipRd);
+    rdValueInput.value = String(character.armorRD + equipRd);
+    recordAudit("MODIFY", "Redução de Dano", `RD definida como ${character.armorRD + equipRd}`);
     scheduleSave();
   });
 
@@ -3811,6 +4376,8 @@ function bindTopbarEvents() {
   document.getElementById("btn-sync")?.addEventListener("click", () => {
     persistToOwlbearToken(true);
   });
+  document.getElementById("btn-undo")?.addEventListener("click", () => undoSheetEdit());
+  document.getElementById("btn-redo")?.addEventListener("click", () => redoSheetEdit());
   document.getElementById("btn-save-github")?.addEventListener("click", () => { void saveCharacterToGithub(); });
 
   document.getElementById("btn-mestre")?.addEventListener("click", () => {
@@ -3875,6 +4442,8 @@ function bindTopbarEvents() {
       if (obrReady && playerRole === "GM" && backendUrl) void OBR.room.setMetadata({ [ROOM_BACKEND_URL_KEY]: backendUrl }).catch(error => console.warn("[Cicatrizes] Falha ao compartilhar backend:", error));
       showSimpleToast("Integração Salva", "Webhook do Discord, backend de backups e chave do bestiário atualizados neste navegador.");
       githubStatusCheckKey = "";
+      liveBackendConnectedUrl = "";
+      connectLiveBackend();
       void refreshGithubSaveStatus();
       if (currentTab === "bestiary") void loadDynamicBestiaryOptions();
     }
@@ -3907,6 +4476,7 @@ function renderAll() {
   updateKPIs();
   setGithubSaveState(githubSaveState);
   void refreshGithubSaveStatus();
+  updateHistoryButtons();
   renderBasicColumn();
   renderTabContent();
 }
@@ -3948,7 +4518,7 @@ function updateSheetAccessState(): boolean {
       activeTokenId = accessibleToken?.id || null;
       if (accessibleToken?.sheet) {
         character = hydrateCharacter(accessibleToken.sheet);
-      } else if (currentTab !== "grupo" && currentTab !== "meus-personagens" && !editingSavedGroupMember) {
+      } else if (currentTab !== "grupo" && currentTab !== "meus-personagens" && currentTab !== "iniciativa" && !editingSavedGroupMember) {
         // Sem token acessível na cena, jogadores entram diretamente na biblioteca
         // de fichas salvas para não ficarem presos na tela "Nenhuma ficha vinculada".
         currentTab = "meus-personagens";
@@ -3959,7 +4529,7 @@ function updateSheetAccessState(): boolean {
 
   // Jogadores podem abrir a aba pública da formação e a biblioteca pessoal;
   // ferramentas de modelos salvos continuam renderizadas somente para o Mestre.
-  const hasAccess = !obrReady || playerRole === "GM" || currentTab === "grupo" || currentTab === "meus-personagens" || Boolean(editingSavedGroupMember) || Boolean(
+  const hasAccess = !obrReady || playerRole === "GM" || currentTab === "grupo" || currentTab === "meus-personagens" || currentTab === "iniciativa" || Boolean(editingSavedGroupMember) || Boolean(
     activeTokenId && sceneTokens.some(token =>
       token.id === activeTokenId && canAccessCharacterSheet(token.sheet, token.ownerId, token.editAccessIds)
     )
@@ -3992,7 +4562,7 @@ function updateKPIs() {
   setText("kpi-for-tam", `F+T: ${stats.forPlusTam}`);
 
   const rdValue = document.getElementById("kpi-rd-value") as HTMLInputElement | null;
-  if (rdValue) rdValue.value = String(character.armorRD ?? 0);
+  if (rdValue) rdValue.value = String(stats.rdTotal ?? character.armorRD ?? 0);
 }
 
 function setText(id: string, value: string) {
@@ -4213,6 +4783,10 @@ function renderTabContent() {
       root.innerHTML = renderBestiaryWindow();
       bindBestiaryWindowEvents();
       bindTabMestreEvents();
+      break;
+    case "iniciativa":
+      root.innerHTML = renderInitiativeWindow();
+      bindInitiativeWindowEvents();
       break;
   }
 
@@ -5536,6 +6110,12 @@ function renderTabCombate(): string {
         <label class="field-group"><span>TIPO DE DANO</span><input data-combat-action-field="damageType" data-action-id="${escapeHtml(action.id)}" value="${escapeHtml(action.damageType)}" placeholder="Corte, fogo, frio..."/></label>
         <label class="field-group"><span>EFEITO / DESCRIÇÃO</span><input data-combat-action-field="description" data-action-id="${escapeHtml(action.id)}" value="${escapeHtml(action.description)}" placeholder="Efeitos adicionais"/></label>
       </div>
+      <div class="grid-4">
+        <label class="field-group"><span>EMPUNHADURA</span><select data-combat-action-field="grip" data-action-id="${escapeHtml(action.id)}"><option value="" ${!action.grip ? "selected" : ""}>Livre</option><option value="Uma Mão" ${action.grip === "Uma Mão" ? "selected" : ""}>Uma Mão</option><option value="Duas Mãos" ${action.grip === "Duas Mãos" ? "selected" : ""}>Duas Mãos</option></select></label>
+        <label class="field-group"><span>MUNIÇÃO MÁX. (0 = SEM RECARGA)</span><input type="number" min="0" max="99" data-combat-action-field="ammoMax" data-action-id="${escapeHtml(action.id)}" value="${action.ammoMax ?? 0}"/></label>
+        <label class="field-group"><span>MUNIÇÃO ATUAL</span><input type="number" min="0" max="99" data-combat-action-field="ammoCurrent" data-action-id="${escapeHtml(action.id)}" value="${action.ammoCurrent ?? action.ammoMax ?? 0}"/></label>
+        <label class="field-group"><span>CUSTO DA RECARGA</span><input data-combat-action-field="reloadCost" data-action-id="${escapeHtml(action.id)}" value="${escapeHtml(action.reloadCost || "")}" placeholder="1 Ação Rápida"/></label>
+      </div>
       </div>
     </article>`).join("");
 
@@ -5624,7 +6204,7 @@ function renderTabCombate(): string {
         <div class="panel-header">
           <div>
             <h2 class="section-title">ARMADURA, ESCUDO &amp; PROTEÇÃO</h2>
-            <p class="section-sub">Defesa Total atual: ${stats.defesaTotal} • Limiar de Morte: ${stats.deathThreshold} PV</p>
+            <p class="section-sub">Defesa Total atual: ${stats.defesaTotal} • RD total: ${stats.rdTotal} • Limiar de Morte: ${stats.deathThreshold} PV${stats.equipped.armorDef || stats.equipped.shieldDef || stats.equipped.armorRD ? `<br>Itens equipados aplicam automaticamente: +${stats.equipped.armorDef} armadura, +${stats.equipped.shieldDef} escudo, RD ${stats.equipped.armorRD}. Os campos abaixo são ajustes manuais extras.` : ""}</p>
           </div>
         </div>
 
@@ -5785,14 +6365,30 @@ function bindTabCombateEvents() {
     if (targetDefInput) targetDefInput.value = String(calculateDerivedStats(hydrateCharacter(target.sheet)).defesaTotal);
   });
 
-  document.getElementById("btn-roll-attack")?.addEventListener("click", () => {
+  document.getElementById("btn-roll-attack")?.addEventListener("click", async () => {
     const selectedValue = wSelect?.value || "";
     const savedAction = selectedValue.startsWith("act:") ? (character.combatActions || []).find(entry => entry.id === selectedValue.slice(4)) : undefined;
     const selectedCraft = character.crafts.find((entry) => entry.id === selectedValue);
     const automaticHit = selectedCraft?.attackMode === "automatic";
     const atkSkill = parseInt(skillInp?.value || "50", 10);
-    const targetDef = parseInt(targetDefInput?.value || "0", 10);
+    let targetDef = parseInt(targetDefInput?.value || "0", 10);
     const mod = parseInt((document.getElementById("atk-mod") as HTMLInputElement)?.value || "0", 10);
+    lastAttackTargetId = targetSelect?.value || "";
+    let shieldUsedNote = "";
+    // Reação de escudo: pergunta ANTES de rolar o ataque quando o alvo tem escudo equipado.
+    const targetToken = lastAttackTargetId ? sceneTokens.find(entry => entry.id === lastAttackTargetId) : undefined;
+    const targetSheetForShield = targetToken?.sheet ? hydrateCharacter(targetToken.sheet) : undefined;
+    const targetShield = targetSheetForShield ? getEquippedShield(targetSheetForShield) : null;
+    if (targetShield) {
+      const useShield = await askShieldReaction(targetSheetForShield?.name || targetToken?.name || "Alvo", targetShield);
+      if (useShield) {
+        targetDef += targetShield.defBonus;
+        if (targetDefInput) targetDefInput.value = String(targetDef);
+        shieldUsedNote = ` • 🛡 Reação de ${targetShield.name} usada (+${targetShield.defBonus} Defesa)`;
+      } else {
+        shieldUsedNote = ` • Reação de ${targetShield.name} não usada`;
+      }
+    }
     const chanceFinal = automaticHit ? 100 : atkSkill + (savedAction?.bonus || 0) - targetDef + mod;
     const advantageCount = Math.max(0, Math.min(20, Number((document.getElementById("atk-advantage-count") as HTMLInputElement | null)?.value) || 0));
     const disadvantageCount = Math.max(0, Math.min(20, Number((document.getElementById("atk-disadvantage-count") as HTMLInputElement | null)?.value) || 0));
@@ -5807,13 +6403,12 @@ function bindTabCombateEvents() {
       else if (chanceFinal > 0 && roll <= chanceFinal) outcome = "SUCESSO";
     }
     lastAttackOutcome = outcome;
-    lastAttackTargetId = targetSelect?.value || "";
     if (damageButton) damageButton.disabled = !["CRÍTICO", "ÓTIMO", "SUCESSO"].includes(outcome);
     triggerRoll({
       label: automaticHit ? "Ataque em área (acerto automático 100%)" : `Ataque (Chance ${chanceFinal}%)`,
       formula: automaticHit
-        ? `Acerto automático (100%)${lastAttackTargetId ? " • Alvo: " + (sceneTokens.find((entry) => entry.id === lastAttackTargetId)?.name || "Token") : ""}`
-        : `${dice.length}d100 [${dice.join(", ")}] ${netRolls > 0 ? "com vantagem" : netRolls < 0 ? "com desvantagem" : "normal"} vs ${chanceFinal}%${lastAttackTargetId ? " • Alvo: " + (sceneTokens.find((entry) => entry.id === lastAttackTargetId)?.name || "Token") : ""}`,
+        ? `Acerto automático (100%)${lastAttackTargetId ? " • Alvo: " + (sceneTokens.find((entry) => entry.id === lastAttackTargetId)?.name || "Token") : ""}${shieldUsedNote}`
+        : `${dice.length}d100 [${dice.join(", ")}] ${netRolls > 0 ? "com vantagem" : netRolls < 0 ? "com desvantagem" : "normal"} vs ${chanceFinal}%${lastAttackTargetId ? " • Alvo: " + (sceneTokens.find((entry) => entry.id === lastAttackTargetId)?.name || "Token") : ""}${shieldUsedNote}`,
       rolls: dice, total: automaticHit ? 100 : roll, target: chanceFinal, outcome
     });
   });
@@ -5847,7 +6442,7 @@ function bindTabCombateEvents() {
           continue;
         }
         const targetSheet = hydrateCharacter(raw);
-        const rd = lastAttackOutcome === "ÓTIMO" ? 0 : Math.max(0, targetSheet.armorRD || 0);
+        const rd = lastAttackOutcome === "ÓTIMO" ? 0 : Math.max(0, calculateDerivedStats(targetSheet).rdTotal || 0);
         const appliedDamage = Math.max(0, rolledDamage.total - rd);
         const scar = evaluateAndMarkScarTrigger(targetItem, targetSheet, appliedDamage);
         if (scar) scarNotifications.push({ name: targetSheet.name || targetItem.name || "Personagem", player: targetSheet.player || "Jogador", damage: appliedDamage, hpMax: scar.hpMax, reason: scar.reason });
@@ -5868,11 +6463,15 @@ function bindTabCombateEvents() {
       }
     }
 
+    const scarMessage = scarNotifications.length
+      ? ` | ⚠ GATILHO DE CICATRIZ: ${scarNotifications.map(s => `${s.name} sofreu ${s.damage} PV (limiar ${Math.ceil(s.hpMax * 2 / 3)} PV) — o Mestre conduz Ferimento/Desmembramento`).join("; ")}`
+      : "";
     triggerRoll({
-      label: `Dano de ataque${results.length ? ` • ${results.length} alvo(s)` : ""}`,
-      formula: `${rolledDamage.formula} = ${rolledDamage.total}${results.length ? ` | ${results.join("; ")}` : ""}`,
+      label: `Dano de ataque${results.length ? ` • ${results.length} alvo(s)` : ""}${scarNotifications.length ? " ⚠ CICATRIZ" : ""}`,
+      formula: `${rolledDamage.formula} = ${rolledDamage.total}${results.length ? ` | ${results.join("; ")}` : ""}${scarMessage}`,
       rolls: rolledDamage.rolls, total: rolledDamage.total
     });
+    if (scarNotifications.length) showSimpleToast("Gatilho de Cicatriz", `${scarNotifications.map(s => s.name).join(", ")} sofreu dano suficiente para gerar cicatriz. O Mestre deve conduzir o restante.`);
     if (damageButton) damageButton.disabled = true;
   });
 
@@ -5953,6 +6552,10 @@ function bindTabCombateEvents() {
       else if (field === "damageBonus") action.damageBonus = Number(input.value) || 0;
       else if (field === "kind") action.kind = input.value === "Magia" ? "Magia" : "Ataque";
       else if (field === "rollMode") { action.rollMode = input.value === "advantage" || input.value === "disadvantage" ? input.value : "normal"; action.advantageCount = action.rollMode === "advantage" ? 1 : 0; action.disadvantageCount = action.rollMode === "disadvantage" ? 1 : 0; }
+      else if (field === "grip") action.grip = input.value === "Duas Mãos" ? "Duas Mãos" : input.value === "Uma Mão" ? "Uma Mão" : undefined;
+      else if (field === "ammoMax") { const max = Math.max(0, Math.min(99, Math.floor(Number(input.value) || 0))); action.ammoMax = max > 0 ? max : undefined; if (max > 0 && (action.ammoCurrent === undefined || action.ammoCurrent > max)) action.ammoCurrent = max; if (max === 0) action.ammoCurrent = undefined; }
+      else if (field === "ammoCurrent") { const cur = Math.max(0, Math.min(99, Math.floor(Number(input.value) || 0))); action.ammoCurrent = action.ammoMax ? Math.min(action.ammoMax, cur) : cur; }
+      else if (field === "reloadCost") action.reloadCost = input.value.trim().slice(0, 60) || undefined;
       else if (field === "name" || field === "damageFormula" || field === "damageType" || field === "description") action[field] = input.value;
       scheduleSave();
     };
@@ -6772,6 +7375,225 @@ function renderMinionsSection(): string {
 /* ---------------------------------------------------------
    ABA 4: MAGIA ARCANA
 --------------------------------------------------------- */
+function craftSkillTarget(craftId: string): { name: string; target: number } {
+  const craft = character.crafts.find(entry => entry.id === craftId);
+  if (!craft) return { name: "Ofício", target: 50 };
+  return { name: craft.name || craft.type || "Ofício", target: getCraftTotal(craft, character) };
+}
+
+function renderCraftingSection(): string {
+  const projects = character.craftingProjects || [];
+  const craftOptions = character.crafts
+    .slice()
+    .sort((a, b) => (a.type === "Ofício" ? -1 : 0) - (b.type === "Ofício" ? -1 : 0) || a.name.localeCompare(b.name, "pt-BR"))
+    .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name || c.type || "Ofício")} — ${escapeHtml(c.type)} (${getCraftTotal(c, character)}%)</option>`)
+    .join("");
+  const projectsHtml = projects.length
+    ? projects.map(project => {
+        const total = Math.max(1, project.daysRequired);
+        const pct = Math.max(0, Math.min(100, Math.round((project.daysWorked / total) * 100)));
+        const done = project.status === "concluído";
+        return `
+          <article class="list-card crafting-project-card${done ? " is-done" : ""}">
+            <div class="crafting-project-head">
+              <div>
+                <span class="item-type-badge badge-geral">${escapeHtml(craftingProjectKindLabel(project.kind))}</span>
+                <strong>${escapeHtml(project.name || "Projeto sem nome")}</strong>
+                ${done ? '<span class="panel-tag">CONCLUÍDO</span>' : '<span class="panel-tag">EM ANDAMENTO</span>'}
+              </div>
+              <button type="button" class="btn-danger-mini" data-crafting-remove="${escapeHtml(project.id)}" title="Remover projeto">✕</button>
+            </div>
+            <div class="crafting-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${project.daysWorked}"><span style="width:${pct}%"></span></div>
+            <div class="crafting-project-meta">
+              <span>📅 ${project.daysWorked}/${project.daysRequired} dia(s) (${pct}%)</span>
+              <span>🪙 Materiais: ${project.materialsCostPo} PO</span>
+              <span>🎯 Ofício: ${escapeHtml(project.craftName)} ${project.difficulty}%</span>
+              <span>✨ Margem acumulada: ${project.marginTotal}</span>
+            </div>
+            ${project.effect ? `<p class="section-sub">${escapeHtml(project.effect)}</p>` : ""}
+            ${project.kind === "arcana" && (project.formulaCost || project.formulaEffect) ? `<p class="section-sub">✦ Fórmula: custo ${project.formulaCost ?? 0} • ${escapeHtml(project.formulaEffect || "")}</p>` : ""}
+            ${!done ? `<button type="button" class="btn btn-amber" data-crafting-roll="${escapeHtml(project.id)}">🎲 Testar Ofício (1 dia de trabalho)</button>` : `<span class="section-hint">${project.kind === "arcana" ? "Fórmula arcana adicionada ao grimório." : "Item adicionado ao inventário."}</span>`}
+          </article>`;
+      }).join("")
+    : '<p class="section-sub">Nenhum projeto de fabricação ainda. Crie um projeto acima para começar.</p>';
+  const disassembleOptions = character.items.length
+    ? character.items.map(it => {
+        const est = estimateDisassembly(it);
+        return `<option value="${escapeHtml(it.id)}">${escapeHtml(it.name || "Item sem nome")} (${escapeHtml(it.itemType)}${Number(it.qty) > 1 ? ` ×${it.qty}` : ""}) — recupera ~${est.recoveredPo} PO</option>`;
+      }).join("")
+    : '<option value="">Nenhum item no inventário</option>';
+  return `
+    <section class="panel-card crafting-panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">OFICINA DE FABRICAÇÃO &amp; DESMANCHE</h2>
+          <p class="section-sub">Projetos de armas, poções, melhorias e fórmulas arcanas: cada teste de Ofício representa 1 dia de trabalho; sucessos rendem margem que acelera o prazo. Concluir um projeto de fórmula arcana adiciona a fórmula ao grimório; os demais geram itens no inventário.</p>
+        </div>
+      </div>
+      <div class="crafting-new-grid">
+        <label class="field-group"><span>NOME DO PROJETO / ITEM</span><input id="craft-new-name" type="text" placeholder="Ex.: Espada Longa / Poção de Cura / Fórmula de Luz" /></label>
+        <label class="field-group"><span>TIPO DE PROJETO</span><select id="craft-new-kind">${CRAFTING_PROJECT_KINDS.map(entry => `<option value="${entry.id}">${escapeHtml(entry.label)}</option>`).join("")}</select></label>
+        <label class="field-group"><span>CUSTO DE MATERIAIS (PO)</span><input id="craft-new-cost" type="number" min="0" step="1" value="${suggestedMaterialsCost("arma")}" /></label>
+        <label class="field-group"><span>DIAS NECESSÁRIOS</span><input id="craft-new-days" type="number" min="1" max="365" step="1" value="${suggestedDaysRequired("arma")}" /></label>
+        <label class="field-group"><span>OFÍCIO USADO</span><select id="craft-new-craft">${craftOptions || '<option value="">Sem Ofício cadastrado (50%)</option>'}</select></label>
+        <label class="field-group"><span>DIFICULDADE (%; vazio = total do Ofício)</span><input id="craft-new-difficulty" type="number" min="1" max="100" step="1" placeholder="Automático" /></label>
+        <label class="field-group crafting-span-2"><span>EFEITO / DESCRIÇÃO</span><input id="craft-new-effect" type="text" placeholder="Dano, efeito da poção, melhoria ou efeito da fórmula arcana" /></label>
+        <label class="field-group" data-craft-arcana hidden><span>CUSTO DA FÓRMULA (opcional)</span><input id="craft-new-formula-cost" type="number" min="0" step="1" placeholder="Ex.: 2" /></label>
+      </div>
+      <div class="area-template-actions">
+        <button id="btn-create-crafting-project" type="button" class="btn btn-amber">＋ Criar projeto</button>
+      </div>
+      <div class="crafting-project-list">${projectsHtml}</div>
+      <div class="crafting-disassemble">
+        <h3 class="derived-title">♻ DESMANCHE DE ITENS</h3>
+        <p class="section-sub">Desmanchar recupera parte do valor do item em PO conforme o tipo (armas 50%, armaduras/escudos 40%, gerais 30%). Itens com quantidade maior que 1 consomem apenas uma unidade.</p>
+        <div class="crafting-disassemble-row">
+          <select id="craft-disassemble-item">${disassembleOptions}</select>
+          <button id="btn-disassemble-item" type="button" class="btn btn-dark">♻ Desmanchar e receber PO</button>
+        </div>
+      </div>
+    </section>`;
+}
+
+function bindCraftingSectionEvents() {
+  const kindSelect = document.getElementById("craft-new-kind") as HTMLSelectElement | null;
+  const costInput = document.getElementById("craft-new-cost") as HTMLInputElement | null;
+  const daysInput = document.getElementById("craft-new-days") as HTMLInputElement | null;
+  let lastKind: CraftingProjectKind = "arma";
+  kindSelect?.addEventListener("change", () => {
+    const kind = (CRAFTING_PROJECT_KINDS.find(entry => entry.id === kindSelect.value)?.id || "arma") as CraftingProjectKind;
+    if (kind !== lastKind) {
+      if (costInput) costInput.value = String(suggestedMaterialsCost(kind));
+      if (daysInput) daysInput.value = String(suggestedDaysRequired(kind));
+      lastKind = kind;
+    }
+    document.querySelectorAll<HTMLElement>("[data-craft-arcana]").forEach(el => { el.hidden = kind !== "arcana"; });
+  });
+
+  document.getElementById("btn-create-crafting-project")?.addEventListener("click", () => {
+    const name = (document.getElementById("craft-new-name") as HTMLInputElement | null)?.value.trim() || "";
+    if (!name) { showSimpleToast("Nome obrigatório", "Informe o nome do projeto ou item."); return; }
+    const kind = (CRAFTING_PROJECT_KINDS.find(entry => entry.id === kindSelect?.value)?.id || "arma") as CraftingProjectKind;
+    const cost = Math.max(0, Math.floor(Number((document.getElementById("craft-new-cost") as HTMLInputElement | null)?.value) || 0));
+    const days = Math.max(1, Math.min(365, Math.floor(Number(daysInput?.value) || 1)));
+    const craftId = (document.getElementById("craft-new-craft") as HTMLSelectElement | null)?.value || "";
+    const craftInfo = craftSkillTarget(craftId);
+    const difficultyRaw = (document.getElementById("craft-new-difficulty") as HTMLInputElement | null)?.value || "";
+    const difficulty = difficultyRaw.trim() ? Math.max(1, Math.min(100, Math.round(Number(difficultyRaw) || 0))) : craftInfo.target;
+    const effect = (document.getElementById("craft-new-effect") as HTMLInputElement | null)?.value.trim() || "";
+    if (cost > 0) {
+      const available = Number(character.coins?.po) || 0;
+      if (available < cost) {
+        showSimpleToast("PO insuficiente", `O projeto custa ${cost} PO em materiais, mas há apenas ${available} PO.`);
+        return;
+      }
+      character.coins.po = available - cost;
+    }
+    const formulaCostRaw = (document.getElementById("craft-new-formula-cost") as HTMLInputElement | null)?.value || "";
+    const project = createCraftingProject({
+      name,
+      kind,
+      materialsCostPo: cost,
+      daysRequired: days,
+      craftName: craftInfo.name,
+      difficulty,
+      effect,
+      formulaCost: kind === "arcana" && formulaCostRaw.trim() ? Math.max(0, Math.floor(Number(formulaCostRaw) || 0)) : undefined,
+      formulaEffect: kind === "arcana" ? effect : undefined
+    });
+    character.craftingProjects = [...(character.craftingProjects || []), project];
+    renderTabContent();
+    scheduleSave();
+    recordAudit("ADD", "Fabricação", `Projeto "${project.name}" (${craftingProjectKindLabel(project.kind)}) criado — ${project.materialsCostPo} PO em materiais, ${project.daysRequired} dia(s)`);
+    showSimpleToast("Projeto criado", `${project.name} — ${project.daysRequired} dia(s) de trabalho com ${project.craftName} (${project.difficulty}%).`);
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-crafting-roll]").forEach(button => {
+    button.addEventListener("click", () => {
+      const id = button.dataset.craftingRoll || "";
+      const project = (character.craftingProjects || []).find(entry => entry.id === id);
+      if (!project) return;
+      if (project.status === "concluído") { showSimpleToast("Projeto concluído", "Este projeto já foi finalizado."); return; }
+      const roll = Math.floor(Math.random() * 100) + 1;
+      const target = Math.max(1, Math.min(100, Number(project.difficulty) || 50));
+      const advanced = advanceCraftingProject(project, roll, target);
+      const updated: CraftingProject = { ...advanced.project, daysWorked: Math.max(0, Math.min(advanced.project.daysRequired, advanced.project.daysWorked)) };
+      let rewardMessage = "";
+      if (advanced.completedNow) {
+        if (updated.kind === "arcana") {
+          const magic = arcaneMagicFromProject(updated);
+          const existingIndex = character.magics.findIndex(entry => entry.id === magic.id);
+          if (existingIndex >= 0) character.magics[existingIndex] = magic;
+          else character.magics.push(magic);
+          updated.resultMagicId = magic.id;
+          rewardMessage = `Fórmula arcana "${magic.name}" adicionada ao grimório.`;
+        } else {
+          const itemId = `it_craft_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+          character.items.push({
+            id: itemId,
+            name: updated.name,
+            itemType: updated.kind === "arma" ? "Arma" : "Geral",
+            qty: 1,
+            weight: updated.kind === "arma" ? "2 kg" : "—",
+            charges: "—",
+            notes: `Fabricado por ${updated.craftName} (margem acumulada ${updated.marginTotal}).${updated.effect ? ` ${updated.effect}` : ""}`,
+            equipped: false,
+            craftValuePo: Math.round(updated.materialsCostPo * 2)
+          });
+          updated.resultItemId = itemId;
+          rewardMessage = `"${updated.name}" adicionado ao inventário.`;
+        }
+      }
+      character.craftingProjects = (character.craftingProjects || []).map(entry => entry.id === updated.id ? updated : entry);
+      renderTabContent();
+      scheduleSave();
+      const usedCraft = character.crafts.find(entry => entry.name === updated.craftName);
+      const craftTotal = usedCraft ? getCraftTotal(usedCraft, character) : target;
+      triggerRoll({
+        label: `OFÍCIO (${craftingProjectKindLabel(updated.kind)}): ${updated.name}`,
+        formula: `${updated.craftName} ${craftTotal}% — rolagem ${roll} • ${advanced.test.outcome} • ${advanced.test.success ? `margem +${advanced.test.margin} (avançou ${advanced.test.daysAdvanced} dia(s))` : "sem progresso além do dia trabalhado"} • Progresso ${updated.daysWorked}/${updated.daysRequired} dia(s)${rewardMessage ? ` • ${rewardMessage}` : ""}`,
+        rolls: [roll],
+        total: roll,
+        target: craftTotal,
+        outcome: advanced.test.outcome
+      });
+      recordAudit("MODIFY", "Fabricação", `${updated.name}: teste de ${updated.craftName} = ${roll} (${advanced.test.outcome}); progresso ${updated.daysWorked}/${updated.daysRequired}${rewardMessage ? `; ${rewardMessage}` : ""}`);
+      showSimpleToast(advanced.completedNow ? "Projeto concluído!" : advanced.test.success ? "Progresso no projeto" : "Falha no teste de Ofício",
+        advanced.completedNow ? rewardMessage : `${updated.daysWorked}/${updated.daysRequired} dia(s). ${advanced.test.success ? `Margem +${advanced.test.margin}.` : "O dia foi consumido sem acelerar o projeto."}`);
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-crafting-remove]").forEach(button => {
+    button.addEventListener("click", () => {
+      const id = button.dataset.craftingRemove || "";
+      const project = (character.craftingProjects || []).find(entry => entry.id === id);
+      if (!project) return;
+      character.craftingProjects = (character.craftingProjects || []).filter(entry => entry.id !== id);
+      renderTabContent();
+      scheduleSave();
+      recordAudit("REMOVE", "Fabricação", `Projeto "${project.name}" removido`);
+      showSimpleToast("Projeto removido", `${project.name} foi removido da oficina.`);
+    });
+  });
+
+  document.getElementById("btn-disassemble-item")?.addEventListener("click", () => {
+    const select = document.getElementById("craft-disassemble-item") as HTMLSelectElement | null;
+    const itemId = select?.value || "";
+    const item = character.items.find(entry => entry.id === itemId);
+    if (!item) { showSimpleToast("Nenhum item selecionado", "Escolha um item do inventário para desmanchar."); return; }
+    const result = estimateDisassembly(item);
+    if (result.recoveredPo <= 0) { showSimpleToast("Sem valor de desmanche", "Defina um valor de referência (PO) para o item antes de desmanchar."); return; }
+    const qty = Math.max(1, Number(item.qty) || 1);
+    if (qty > 1) item.qty = qty - 1;
+    else character.items = character.items.filter(entry => entry.id !== itemId);
+    character.coins.po = (Number(character.coins.po) || 0) + result.recoveredPo;
+    renderTabContent();
+    scheduleSave();
+    recordAudit("MODIFY", "Desmanche", `"${item.name}" desmanchado: recuperados ${result.recoveredPo} PO (${Math.round(result.recoveryRate * 100)}% de ${result.valuePo} PO)`);
+    showSimpleToast("Item desmanchado", `${item.name}: ${result.recoveredPo} PO recuperados (${Math.round(result.recoveryRate * 100)}%).`);
+  });
+}
+
 function renderTabMagia(): string {
   const stats = calculateDerivedStats(character);
   const arcanoSkill = character.skills.find((s) => s.name === "Arcano");
@@ -6858,6 +7680,8 @@ function renderTabMagia(): string {
           })}
     </section>
 
+    ${renderCraftingSection()}
+
     ${renderMinionsSection()}
   `;
 }
@@ -6925,6 +7749,8 @@ function bindTabMagiaEvents() {
   document.querySelectorAll<HTMLElement>("[data-open-arcane-wizard]").forEach((button) => {
     button.addEventListener("click", () => arcaneWizard?.open());
   });
+
+  bindCraftingSectionEvents();
 
   document.querySelectorAll<HTMLElement>("[data-open-minion-wizard]").forEach((button) => {
     button.addEventListener("click", () => minionWizard?.open());
@@ -8084,6 +8910,33 @@ function renderItemSpecificFields(it: ItemEntry): string {
     `;
   }
 
+  if (it.itemType === "Notas") {
+    const kind = it.noteKind || "Nota";
+    const content = it.noteContent || "";
+    return `
+      <div class="grid-2">
+        <div class="field-group">
+          <label>TIPO DE DOCUMENTO</label>
+          <select data-it-field="noteKind" data-it-id="${it.id}">
+            ${["Carta", "Livro", "Diário", "Nota", "Outro"].map((option) => `<option value="${option}" ${kind === option ? "selected" : ""}>${option}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field-group">
+          <label>VALOR DE REFERÊNCIA (PO) — DESMANCHE/FABRICAÇÃO</label>
+          <input type="number" min="0" data-it-field="craftValuePo" data-it-id="${it.id}" value="${it.craftValuePo ?? 0}" />
+        </div>
+      </div>
+      <div class="field-group">
+        <label>CONTEÚDO ESCREVÍVEL / LEGÍVEL</label>
+        <textarea class="resizable-description note-content-input" rows="6" data-it-field="noteContent" data-it-id="${it.id}" placeholder="Escreva aqui a carta, o livro, o diário ou a anotação...">${escapeHtml(content)}</textarea>
+      </div>
+      <details class="note-reader">
+        <summary>📖 Modo leitura</summary>
+        <div class="note-reader-body" data-note-reader="${escapeHtml(it.id)}">${content ? escapeHtml(content).replace(/\n/g, "<br>") : "<em>Documento em branco.</em>"}</div>
+      </details>
+    `;
+  }
+
   return "";
 }
 
@@ -8593,7 +9446,7 @@ function getCatalogItemPickerEntry(it: CatalogItem): CatalogPickerEntry {
 }
 
 function renderTabItens(): string {
-  const itemPickerPills: CatalogPickerPill[] = (["Todos", "Arma", "Armadura", "Escudo", "Geral"] as Array<"Todos" | ItemKind>).map((type) => ({
+  const itemPickerPills: CatalogPickerPill[] = (["Todos", "Arma", "Armadura", "Escudo", "Geral", "Notas"] as Array<"Todos" | ItemKind>).map((type) => ({
     value: type,
     label: type,
     count: type === "Todos" ? ITEM_CATALOG.length : ITEM_CATALOG.filter((item) => item.itemType === type).length
@@ -8633,6 +9486,47 @@ function renderTabItens(): string {
   });
   selectedItemCatalogId = itemPicker.resolvedSelectedId;
 
+  const equipStats = calculateDerivedStats(character);
+  const equippedItemsHtml = equipStats.equipped.equippedArmor
+    .concat(equipStats.equipped.equippedShields, equipStats.equipped.equippedWeapons)
+    .map((it) => {
+      const parts: string[] = [];
+      if (it.itemType === "Armadura") {
+        parts.push(`Def +${it.armorDefBonus ?? 0}`);
+        if (it.armorRD) parts.push(`RD ${it.armorRD}`);
+        if (it.armorInitPenalty) parts.push(`Inic ${it.armorInitPenalty}`);
+        if (it.armorMovePenalty) parts.push(`Mov ${it.armorMovePenalty} m`);
+      } else if (it.itemType === "Escudo") {
+        parts.push(`Def +${it.shieldDefBonus ?? 0}`);
+        if (it.shieldBlockReaction) parts.push(it.shieldBlockReaction);
+        if (it.shieldMovePenalty) parts.push(`Mov ${it.shieldMovePenalty} m`);
+      } else if (it.itemType === "Arma") {
+        parts.push(it.damage || "dano não definido");
+        if (it.traits?.length) parts.push(it.traits.slice(0, 4).join(", "));
+      }
+      return `<span class="equipped-item-chip"><strong>${escapeHtml(it.name || "Item")}</strong> <small>${escapeHtml(it.itemType)} · ${escapeHtml(parts.join(" • "))}</small></span>`;
+    }).join("");
+  const equippedSection = `
+    <section class="panel-card equipped-panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">ITENS EQUIPADOS</h2>
+          <p class="section-sub">Armas, armaduras e escudos marcados como equipados aplicam automaticamente bônus e penalidades à ficha — inclusive na Defesa Total, RD, Iniciativa e Movimento.</p>
+        </div>
+      </div>
+      <div class="equipped-summary">
+        <span class="equipped-stat">🛡 Armadura: <strong>+${equipStats.equipped.armorDef} Def</strong>${equipStats.equipped.armorRD ? ` · <strong>RD ${equipStats.equipped.armorRD}</strong>` : ""}</span>
+        <span class="equipped-stat">🛡 Escudo: <strong>+${equipStats.equipped.shieldDef} Def</strong></span>
+        <span class="equipped-stat">❤ Defesa Total: <strong>${equipStats.defesaTotal}</strong></span>
+        <span class="equipped-stat">⚡ Iniciativa: <strong>${equipStats.iniciativa}</strong></span>
+        <span class="equipped-stat">👣 Movimento: <strong>${equipStats.movimento.toLocaleString("pt-BR")} m</strong></span>
+      </div>
+      ${equipStats.equipped.equippedArmor.length || equipStats.equipped.equippedShields.length || equipStats.equipped.equippedWeapons.length
+        ? `<div class="equipped-item-list">${equippedItemsHtml}</div>`
+        : '<p class="section-sub">Nenhum item equipado ainda. Use o botão “🛡 Equipar” em uma arma, armadura ou escudo do inventário.</p>'}
+      ${equipStats.equipped.equippedShields.length ? `<p class="section-hint equipped-reaction-hint">Reação de escudo disponível: <strong>${escapeHtml(equipStats.equipped.equippedShields[0].shieldBlockReaction || "Reação de bloqueio")}</strong> — ao ser alvo de um ataque, o sistema pergunta antes da rolagem se a reação será usada.</p>` : ""}
+    </section>`;
+
   const itemsHtml = character.items
     .map((it) => {
       const badgeClass =
@@ -8642,22 +9536,26 @@ function renderTabItens(): string {
           ? "badge-armadura"
           : it.itemType === "Escudo"
           ? "badge-escudo"
+          : it.itemType === "Notas"
+          ? "badge-notas"
           : "badge-geral";
 
       const isCollapsed = collapsedItemIds.has(it.id);
+      const isEquipable = it.itemType === "Armadura" || it.itemType === "Escudo" || it.itemType === "Arma";
 
       return `
-        <div class="list-card">
+        <div class="list-card${it.equipped ? " item-equipped" : ""}">
           <div class="list-card-header">
             <div style="display:flex; align-items:center; gap:8px;">
               <span class="item-type-badge ${badgeClass}">${escapeHtml(it.itemType)}</span>
               <strong style="font-size:0.84rem;">${escapeHtml(it.name || "Item sem nome")}</strong>
+              ${it.equipped ? '<span class="panel-tag item-equipped-tag">EQUIPADO</span>' : ""}
             </div>
             <div style="display:flex; align-items:center; gap:8px;">
               ${
-                it.itemType === "Armadura" || it.itemType === "Escudo"
-                  ? `<button type="button" class="mini-d100" data-equip-item="${it.id}" title="Aplicar bônus de defesa/RD desta peça na aba Combate">
-                      🛡 Aplicar Defesa/RD na Ficha
+                isEquipable
+                  ? `<button type="button" class="mini-d100${it.equipped ? " is-equipped" : ""}" data-equip-item="${it.id}" aria-pressed="${it.equipped ? "true" : "false"}" title="${it.equipped ? "Desequipar e remover os bônus automáticos" : "Equipar e aplicar automaticamente os bônus à ficha"}">
+                      ${it.equipped ? "✓ Equipado — Desequipar" : "🛡 Equipar"}
                     </button>`
                   : ""
               }
@@ -8681,6 +9579,7 @@ function renderTabItens(): string {
                 <option value="Armadura" ${it.itemType === "Armadura" ? "selected" : ""}>Armadura</option>
                 <option value="Escudo" ${it.itemType === "Escudo" ? "selected" : ""}>Escudo</option>
                 <option value="Geral" ${it.itemType === "Geral" ? "selected" : ""}>Geral / Suporte / Relíquia</option>
+                <option value="Notas" ${it.itemType === "Notas" ? "selected" : ""}>Notas / Carta / Livro</option>
               </select>
             </div>
             <div class="field-group">
@@ -8737,6 +9636,8 @@ function renderTabItens(): string {
             action: { label: "📖 Escolher Item do Livro", id: "btn-empty-pick-item" }
           })}
     </section>
+
+    ${equippedSection}
 
     <section class="panel-card">
       <div class="panel-header">
@@ -8814,6 +9715,11 @@ function addCatalogItemToInventory(catItem: CatalogItem) {
     newEntry.shieldBlockReaction = catItem.shieldData.blockReaction;
     newEntry.shieldFamilyAbility = catItem.shieldData.familyAbility;
     newEntry.shieldMovePenalty = catItem.shieldData.movePenalty;
+  } else if (catItem.itemType === "Notas") {
+    const kindMatch = String(catItem.subcategory || "").match(/(Carta|Livro|Diário|Nota)/i);
+    newEntry.noteKind = kindMatch ? kindMatch[1] : "Nota";
+    newEntry.noteContent = "";
+    newEntry.craftValuePo = 0;
   }
 
   character.items.push(newEntry);
@@ -8919,10 +9825,14 @@ function bindTabItensEvents() {
       const val = (el as HTMLInputElement).value;
 
       if (field === "itemType") {
-        const itemType = (["Arma", "Armadura", "Escudo", "Geral"] as const).find((type) => type === val);
+        const itemType = (["Arma", "Armadura", "Escudo", "Geral", "Notas"] as const).find((type) => type === val);
         if (!itemType) return;
         it.itemType = itemType;
         if (it.itemType === "Arma" && !it.traits) it.traits = [];
+        if (it.itemType === "Notas") {
+          if (!it.noteKind) it.noteKind = "Nota";
+          if (typeof it.noteContent !== "string") it.noteContent = "";
+        }
         renderTabContent();
       } else {
         switch (field) {
@@ -8988,6 +9898,19 @@ function bindTabItensEvents() {
             break;
           case "notes":
             it.notes = val;
+            break;
+          case "noteKind":
+            it.noteKind = val || "Nota";
+            break;
+          case "noteContent": {
+            it.noteContent = val;
+            const card = el.closest(".list-card");
+            const reader = card?.querySelector<HTMLElement>("[data-note-reader]");
+            if (reader) reader.innerHTML = val ? escapeHtml(val).replace(/\n/g, "<br>") : "<em>Documento em branco.</em>";
+            break;
+          }
+          case "craftValuePo":
+            it.craftValuePo = Math.max(0, parseFloat(val) || 0);
             break;
           default:
             return;
@@ -9085,21 +10008,23 @@ function bindTabItensEvents() {
     btn.addEventListener("click", () => {
       const it = character.items.find((i) => i.id === btn.dataset.equipItem);
       if (!it) return;
-      if (it.itemType === "Armadura") {
-        character.armorDef = it.armorDefBonus ?? 0;
-        character.armorRD = it.armorRD ?? 0;
-        character.armorInitPenalty = it.armorInitPenalty ?? 0;
-        character.armorMovePenalty = it.armorMovePenalty ?? 0;
-        updateKPIs();
-        scheduleSave();
-        recordAudit("MODIFY", "Equipamento", `Armadura "${it.name}" aplicada (Def +${character.armorDef}, RD ${character.armorRD})`);
-        showSimpleToast("Armadura Equipada", `Defesa +${character.armorDef} e RD ${character.armorRD} aplicados.`);
-      } else if (it.itemType === "Escudo") {
-        character.shieldDef = it.shieldDefBonus ?? 0;
-        updateKPIs();
-        scheduleSave();
-        recordAudit("MODIFY", "Equipamento", `Escudo "${it.name}" aplicado (Def +${character.shieldDef})`);
-        showSimpleToast("Escudo Equipado", `Defesa de Escudo +${character.shieldDef} aplicada.`);
+      if (it.itemType !== "Armadura" && it.itemType !== "Escudo" && it.itemType !== "Arma") return;
+      it.equipped = !it.equipped;
+      const stats = calculateDerivedStats(character);
+      updateKPIs();
+      renderTabContent();
+      scheduleSave();
+      if (it.equipped) {
+        const details = it.itemType === "Armadura"
+          ? `Def +${it.armorDefBonus ?? 0}${it.armorRD ? `, RD ${it.armorRD}` : ""}`
+          : it.itemType === "Escudo"
+            ? `Def +${it.shieldDefBonus ?? 0}${it.shieldBlockReaction ? ` · ${it.shieldBlockReaction}` : ""}`
+            : (it.damage || "arma equipada");
+        recordAudit("MODIFY", "Equipamento", `Item "${it.name}" equipado (${details})`);
+        showSimpleToast("Item Equipado", `${it.name || it.itemType}: ${details}. Defesa Total ${stats.defesaTotal}.`);
+      } else {
+        recordAudit("MODIFY", "Equipamento", `Item "${it.name}" desequipado`);
+        showSimpleToast("Item Desequipado", `${it.name || it.itemType} removido dos Itens Equipados. Defesa Total ${stats.defesaTotal}.`);
       }
     });
   });
@@ -9479,6 +10404,7 @@ function openSavedGroupMemberById(groupId: string, memberId: string, returnTab: 
   editingSavedGroupMember = { groupId: group.id, memberId, displayName: sheet.name || member.name || "Integrante", returnTab };
   activeTokenId = null;
   character = hydrateCharacter(JSON.parse(JSON.stringify(sheet)) as CicatrizesCharacter);
+  resetHistoryBaseline();
   currentTab = "base";
   document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach(tab => tab.classList.toggle("active", tab.dataset.tab === "base"));
   ensureSavedGroupEditBanner(); renderAll();
@@ -9756,9 +10682,255 @@ function parseHpAdjustment(expression: string): { delta: number; formula: string
   return { delta: sign * rolled.total, formula: clean, rolls: rolled.rolls };
 }
 
+const AREA_TEMPLATE_PREVIEW_KEY = `${EXT_ID}/area-template-preview`;
+let areaTemplateKind: AreaTemplateKind = "cone";
+let areaTemplateSize = 6;
+let areaTemplateDirection = 0;
+let areaTemplateAngle = 90;
+let areaTemplateWidth = 1.5;
+let areaTemplateOriginTokenId = "";
+let lastAreaTemplateResult: { result: AreaTemplateResult; originName: string; gridMeters: number; totalTokens: number } | null = null;
+
+async function readSceneGrid(): Promise<{ gridMeters: number; cellSizeWorld: number; metric: GridMetric }> {
+  let cellSizeWorld = 100;
+  let gridMeters = 1.5;
+  let metric: GridMetric = "chebyshev";
+  try {
+    const dpi = await OBR.scene.grid.getDpi();
+    if (Number.isFinite(dpi) && dpi > 0) cellSizeWorld = dpi;
+  } catch { /* usa padrão */ }
+  try {
+    const scale = await OBR.scene.grid.getScale();
+    const unit = String(scale?.parsed?.unit || "").toLowerCase();
+    const factors: Record<string, number> = { m: 1, meter: 1, meters: 1, metro: 1, metros: 1, km: 1000, cm: 0.01, mm: 0.001, ft: 0.3048, feet: 0.3048, foot: 0.3048, in: 0.0254 };
+    const mult = Number(scale?.parsed?.multiplier) || 0;
+    if (mult > 0) gridMeters = mult * (factors[unit] ?? 1);
+  } catch { /* usa padrão */ }
+  try {
+    const measurement = await OBR.scene.grid.getMeasurement();
+    if (measurement === "EUCLIDEAN" || measurement === "ALTERNATING") metric = "euclidean";
+    else if (measurement === "MANHATTAN") metric = "manhattan";
+  } catch { /* usa padrão */ }
+  return { gridMeters, cellSizeWorld, metric };
+}
+
+function buildAreaTemplateSpec(origin: { x: number; y: number }, grid: { gridMeters: number; cellSizeWorld: number; metric: GridMetric }): AreaTemplateSpec {
+  return {
+    kind: areaTemplateKind,
+    origin,
+    sizeMeters: Math.max(0.5, Number(areaTemplateSize) || 0.5),
+    directionDeg: Number(areaTemplateDirection) || 0,
+    angleDeg: Math.max(1, Math.min(360, Number(areaTemplateAngle) || 90)),
+    widthMeters: Math.max(0, Number(areaTemplateWidth) || grid.gridMeters),
+    gridMeters: grid.gridMeters,
+    cellSizeWorld: grid.cellSizeWorld,
+    metric: grid.metric
+  };
+}
+
+function renderAreaTemplatesSection(): string {
+  const originOptions = sceneTokens.map(t => `<option value="${escapeHtml(t.id)}" ${areaTemplateOriginTokenId === t.id ? "selected" : ""}>${escapeHtml(t.name || t.id)}</option>`).join("");
+  const kinds: AreaTemplateKind[] = ["cone", "circle", "line", "cube"];
+  const resultHtml = lastAreaTemplateResult
+    ? `<strong>${escapeHtml(lastAreaTemplateResult.result.label)}</strong> — origem: ${escapeHtml(lastAreaTemplateResult.originName)} • grade ${lastAreaTemplateResult.gridMeters.toFixed(1).replace(".", ",")} m • <strong>${lastAreaTemplateResult.result.totalAffected}</strong> de ${lastAreaTemplateResult.totalTokens} token(s) atingido(s).${lastAreaTemplateResult.result.affected.length ? `<ul class="area-template-victims">${lastAreaTemplateResult.result.affected.map(t => `<li><span>${escapeHtml(t.name)}</span><span class="panel-tag">${t.distanceMeters.toFixed(1).replace(".", ",")} m</span></li>`).join("")}</ul>` : '<span class="section-hint"> Nenhum token dentro da área.</span>'}`
+    : '<span class="section-hint">Escolha o tipo, tamanho e direção, depois calcule para destacar a área e os tokens atingidos no mapa.</span>';
+  return `
+    <section class="panel-card area-template-panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">TEMPLATES DE ÁREA</h2>
+          <p class="section-sub">Cone, círculo, linha e cubo desenhados na grade da cena: os tokens atingidos são destacados e a distância de cada um é calculada pela grade (${escapeHtml(sceneTokens.length ? "medida atual da cena" : "sem tokens")}).</p>
+        </div>
+      </div>
+      <div class="area-template-controls">
+        <label class="field-group"><span>TIPO DE ÁREA</span><select id="area-template-kind">${kinds.map(k => `<option value="${k}" ${areaTemplateKind === k ? "selected" : ""}>${escapeHtml(areaTemplateKindLabel(k))}</option>`).join("")}</select></label>
+        <label class="field-group"><span>TAMANHO (m)</span><input id="area-template-size" type="number" min="0.5" step="0.5" value="${areaTemplateSize}" /></label>
+        <label class="field-group"><span>DIREÇÃO (°)</span><input id="area-template-direction" type="number" min="0" max="360" step="15" value="${areaTemplateDirection}" /></label>
+        <label class="field-group" data-area-field="angle" ${areaTemplateKind === "cone" ? "" : "hidden"}><span>ABERTURA DO CONE (°)</span><input id="area-template-angle" type="number" min="15" max="360" step="15" value="${areaTemplateAngle}" /></label>
+        <label class="field-group" data-area-field="width" ${areaTemplateKind === "line" ? "" : "hidden"}><span>LARGURA DA LINHA (m)</span><input id="area-template-width" type="number" min="0.5" step="0.5" value="${areaTemplateWidth}" /></label>
+        <label class="field-group"><span>ORIGEM (TOKEN)</span><select id="area-template-origin"><option value="">Token ativo / primeiro da cena</option>${originOptions}</select></label>
+      </div>
+      <div class="area-template-actions">
+        <button id="btn-area-template-apply" type="button" class="btn btn-amber">🎯 Calcular e destacar no mapa</button>
+        <button id="btn-area-template-clear" type="button" class="btn btn-dark">Limpar pré-visualização</button>
+      </div>
+      <div id="area-template-result" class="area-template-result">${resultHtml}</div>
+    </section>`;
+}
+
+function updateAreaTemplateResultDom() {
+  const el = document.getElementById("area-template-result");
+  if (!el) return;
+  if (!lastAreaTemplateResult) {
+    el.innerHTML = '<span class="section-hint">Escolha o tipo, tamanho e direção, depois calcule para destacar a área e os tokens atingidos no mapa.</span>';
+    return;
+  }
+  const r = lastAreaTemplateResult;
+  el.innerHTML = `<strong>${escapeHtml(r.result.label)}</strong> — origem: ${escapeHtml(r.originName)} • grade ${r.gridMeters.toFixed(1).replace(".", ",")} m • <strong>${r.result.totalAffected}</strong> de ${r.totalTokens} token(s) atingido(s).${r.result.affected.length ? `<ul class="area-template-victims">${r.result.affected.map(t => `<li><span>${escapeHtml(t.name)}</span><span class="panel-tag">${t.distanceMeters.toFixed(1).replace(".", ",")} m</span></li>`).join("")}</ul>` : '<span class="section-hint"> Nenhum token dentro da área.</span>'}`;
+}
+
+async function clearAreaTemplatePreview() {
+  if (!obrReady || !OBR.scene?.local) return;
+  try {
+    const existing = await OBR.scene.local.getItems((item: Item) => Boolean(item.metadata[AREA_TEMPLATE_PREVIEW_KEY]));
+    if (existing.length) await OBR.scene.local.deleteItems(existing.map(item => item.id));
+  } catch { /* pré-visualização local opcional */ }
+}
+
+async function previewAreaTemplate(): Promise<boolean> {
+  if (!obrReady) return false;
+  const items = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
+  const originId = areaTemplateOriginTokenId || activeTokenId || sceneTokens.find(t => t.hasSheet)?.id || sceneTokens[0]?.id || "";
+  const originItem = items.find(item => item.id === originId) || items[0];
+  if (!originItem) {
+    showSimpleToast("Sem origem", "Adicione um token ao mapa para usar como origem do template.");
+    return false;
+  }
+  const grid = await readSceneGrid();
+  const spec = buildAreaTemplateSpec(originItem.position, grid);
+  const tokens = items.map(item => {
+    const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+    return { id: item.id, name: sheet?.name || item.name || item.id, position: item.position };
+  });
+  const result = evaluateAreaTemplate(spec, tokens);
+  const originSheet = originItem.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+  const originName = originSheet?.name || originItem.name || originId;
+  lastAreaTemplateResult = { result, originName, gridMeters: grid.gridMeters, totalTokens: tokens.length };
+  updateAreaTemplateResultDom();
+  if (!OBR.scene?.local) return true;
+  try {
+    await clearAreaTemplatePreview();
+    const outline = templateOutlineWorld(spec);
+    const additions: Item[] = [];
+    if (outline.length >= 3) {
+      const origin = outline[0];
+      const points = outline.map(p => ({ x: p.x - origin.x, y: p.y - origin.y }));
+      additions.push(buildCurve()
+        .id(`${EXT_ID}-area-template-outline`)
+        .position(origin)
+        .points(points)
+        .closed(true)
+        .fillColor("#f5c451")
+        .fillOpacity(0.18)
+        .strokeColor("#f7d774")
+        .strokeOpacity(0.95)
+        .strokeWidth(4)
+        .strokeDash([12, 8])
+        .tension(0)
+        .layer("DRAWING")
+        .locked(true)
+        .disableHit(true)
+        .disableAutoZIndex(true)
+        .visible(true)
+        .metadata({ [AREA_TEMPLATE_PREVIEW_KEY]: "outline" })
+        .build());
+    }
+    for (const affected of result.affected) {
+      let bounds: ItemBoundsLike;
+      try { bounds = await OBR.scene.items.getItemBounds([affected.id]); } catch { continue; }
+      if (!bounds || !Number.isFinite(bounds.width) || bounds.width <= 0) continue;
+      const size = Math.max(bounds.width, bounds.height) * 1.22;
+      additions.push(buildShape()
+        .id(`${EXT_ID}-area-template-ring-${affected.id}`)
+        .shapeType("CIRCLE")
+        .width(size)
+        .height(size)
+        .position({ x: bounds.center.x, y: bounds.center.y })
+        .fillColor("#e0492f")
+        .fillOpacity(0.14)
+        .strokeColor("#ff8a70")
+        .strokeOpacity(0.95)
+        .strokeWidth(Math.max(4, Math.min(12, size * 0.05)))
+        .layer("RULER")
+        .locked(true)
+        .disableHit(true)
+        .visible(true)
+        .metadata({ [AREA_TEMPLATE_PREVIEW_KEY]: `ring:${affected.id}` })
+        .build());
+    }
+    if (additions.length) await OBR.scene.local.addItems(additions);
+  } catch {
+    // O resultado em texto permanece disponível mesmo se o desenho local falhar.
+  }
+  return true;
+}
+
+function bindAreaTemplateEvents() {
+  const kindSelect = document.getElementById("area-template-kind") as HTMLSelectElement | null;
+  kindSelect?.addEventListener("change", () => {
+    areaTemplateKind = (["cone", "circle", "line", "cube"] as AreaTemplateKind[]).find(k => k === kindSelect.value) || "cone";
+    document.querySelectorAll<HTMLElement>("[data-area-field]").forEach(el => {
+      const field = el.dataset.areaField;
+      el.hidden = !(field === "angle" && areaTemplateKind === "cone" || field === "width" && areaTemplateKind === "line");
+    });
+  });
+  document.getElementById("area-template-size")?.addEventListener("input", e => { areaTemplateSize = Math.max(0.5, Number((e.target as HTMLInputElement).value) || 0.5); });
+  document.getElementById("area-template-direction")?.addEventListener("input", e => { areaTemplateDirection = Number((e.target as HTMLInputElement).value) || 0; });
+  document.getElementById("area-template-angle")?.addEventListener("input", e => { areaTemplateAngle = Math.max(1, Math.min(360, Number((e.target as HTMLInputElement).value) || 90)); });
+  document.getElementById("area-template-width")?.addEventListener("input", e => { areaTemplateWidth = Math.max(0, Number((e.target as HTMLInputElement).value) || 0); });
+  document.getElementById("area-template-origin")?.addEventListener("change", e => { areaTemplateOriginTokenId = (e.target as HTMLSelectElement).value; });
+  document.getElementById("btn-area-template-apply")?.addEventListener("click", () => { void previewAreaTemplate(); });
+  document.getElementById("btn-area-template-clear")?.addEventListener("click", () => {
+    lastAreaTemplateResult = null;
+    updateAreaTemplateResultDom();
+    void clearAreaTemplatePreview();
+  });
+}
+
+function renderInitiativeWindow(): string {
+  const view = buildInitiativeView({ state: combatTurnState, members: initiativeMembers() });
+  const activeIds = view.active ? currentGroupIds(combatTurnState) : [];
+  const canPass = playerRole !== "GM" && canPlayerPassTurn(combatTurnState, accessibleTokenIdsForCurrentPlayer());
+  const groupsHtml = view.groups.map(group => `
+    <li class="initiative-window-group${group.active ? " is-active" : ""}${group.enemyGroup ? " is-enemy" : ""}">
+      <span class="initiative-window-index">${group.index + 1}</span>
+      <div class="initiative-window-names">
+        ${group.names.map((name, idx) => `<strong>${escapeHtml(name || "Sem nome")}${group.active && playerRole !== "GM" && activeIds.includes(group.ids[idx]) ? ' <span class="panel-tag">VOCÊ</span>' : ""}</strong>`).join("")}
+      </div>
+      <span class="initiative-window-side"><span class="panel-tag">${group.enemyGroup ? "INIMIGOS" : "JOGADORES"}</span><span class="initiative-window-init" title="Iniciativa">⚡ ${group.initiative}</span>${group.active ? '<span class="turn-active-tag">VEZ</span>' : ""}</span>
+    </li>`).join("");
+  return `
+    <div class="initiative-window">
+      <header class="initiative-window-header">
+        <div>
+          <span class="bestiary-kicker">CICATRIZES • COMBATE</span>
+          <h2 class="section-title">ORDEM DE INICIATIVA</h2>
+          <p class="section-sub">${escapeHtml(describeInitiativeTurn(view))}</p>
+        </div>
+        <button type="button" class="btn-icon" data-initiative-close title="Fechar janela" aria-label="Fechar janela">✕</button>
+      </header>
+      ${view.groups.length ? `<ol class="initiative-window-list">${groupsHtml}</ol>` : '<p class="section-sub">Nenhum combatente na iniciativa. O Mestre deve adicionar tokens à batalha.</p>'}
+      <footer class="initiative-window-actions">
+        ${view.active
+          ? playerRole === "GM"
+            ? '<button type="button" class="btn btn-amber" data-initiative-next>Encerrar turno / Próximo</button><button type="button" class="btn btn-dark" data-initiative-stop>Encerrar combate</button>'
+            : `<button type="button" class="btn btn-amber" data-initiative-next ${canPass ? "" : "disabled"}>Passar meu turno</button><span class="section-hint">${canPass ? "Você está no grupo ativo e pode encerrar o próprio turno." : "Aguarde a sua vez para agir."}</span>`
+          : playerRole === "GM"
+            ? '<button type="button" class="btn btn-amber" data-initiative-start>Iniciar combate</button><span class="section-hint">Somente o Mestre inicia e encerra os turnos.</span>'
+            : '<p class="section-sub">Aguardando o Mestre iniciar o combate.</p>'}
+      </footer>
+    </div>`;
+}
+
+function bindInitiativeWindowEvents() {
+  document.querySelector("[data-initiative-close]")?.addEventListener("click", () => {
+    const windowId = PAGE_QUERY.get("windowId");
+    if (windowId && obrReady) void OBR.modal.close(windowId).catch(() => {});
+    else {
+      currentTab = "mesa";
+      document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach(tab => tab.classList.toggle("active", tab.dataset.tab === "mesa"));
+      renderAll();
+    }
+  });
+  document.querySelector("[data-initiative-start]")?.addEventListener("click", () => void startCombatTurns());
+  document.querySelector("[data-initiative-next]")?.addEventListener("click", () => void advanceCombatTurn());
+  document.querySelector("[data-initiative-stop]")?.addEventListener("click", () => void stopCombatTurns());
+}
+
 function renderTabMesa(): string {
   if (playerRole === "GM" && !bestiaryCatalogLoaded && !bestiaryCatalogLoading) void loadDynamicBestiaryOptions();
-  const activeGroup = combatTurnState.groups[combatTurnState.groupIndex] || [];
+  const activeGroup = currentGroupIds(combatTurnState);
+  const canPassTurn = playerRole !== "GM" && canPlayerPassTurn(combatTurnState, accessibleTokenIdsForCurrentPlayer());
   const rows = sceneTokens.filter(t => t.inBattle && t.hasSheet && t.sheet).map(t => {
     const s=t.sheet!;
     const st=calculateDerivedStats(s);
@@ -9775,7 +10947,7 @@ function renderTabMesa(): string {
     return { initiative:st.iniciativa, html:`
       <div class="derived-row initiative-row ${combatTurnState.active && active ? "initiative-active-turn" : ""}">
         <div class="initiative-info"><span class="derived-title">${escapeHtml(s.name || t.name)} <span class="panel-tag">${npc ? "NPC" : "JOGADOR"}</span>${combatTurnState.active && active ? '<span class="turn-active-tag">TURNO ATIVO</span>' : ""}</span>
-        <span class="derived-formula">Iniciativa: <strong>${st.iniciativa}</strong>${canSee ? ` | ${hpControl} | Defesa: ${st.defesaTotal} | RD: ${s.armorRD || 0}${s.rdDamageType ? ` (${escapeHtml(s.rdDamageType)})` : ""}` : " | Dados vitais ocultos"}</span>
+        <span class="derived-formula">Iniciativa: <strong>${st.iniciativa}</strong>${canSee ? ` | ${hpControl} | Defesa: ${st.defesaTotal} | RD: ${st.rdTotal || 0}${s.rdDamageType ? ` (${escapeHtml(s.rdDamageType)})` : ""}` : " | Dados vitais ocultos"}</span>
         ${conditionHtml ? `<div class="condition-list">${conditionHtml}</div>` : ""}${conditionControl}</div>
         ${playerRole === "GM" || !npc ? `<button type="button" class="mini-d100" data-open-party-token="${escapeHtml(t.id)}">Abrir Ficha</button>` : ""}
       </div>`};
@@ -9786,8 +10958,11 @@ function renderTabMesa(): string {
     <div style="display:flex;align-items:center;gap:8px"><strong style="font-size:1rem;color:var(--gold-bright)">${r.total}</strong>${r.outcome ? `<span class="panel-tag">${r.outcome}</span>` : ""}</div></div>`).join("");
   return `
     <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">INICIATIVA DA MESA</h2><p class="section-sub">Jogadores consecutivos agem juntos; inimigos interrompem a sequência. Condições expiram no fim do turno do próprio alvo.</p></div><button id="btn-refresh-party" type="button" class="btn btn-dark">↻ Atualizar</button></div>
-    ${playerRole === "GM" ? `<div class="turn-controls"><div><strong>${combatTurnState.active ? `Rodada ${combatTurnState.round} — turno ${combatTurnState.groupIndex + 1}/${combatTurnState.groups.length}` : "Combate não iniciado"}</strong><small>${combatTurnState.active ? `Em ação: ${activeGroup.map(id => sceneTokens.find(t => t.id === id)?.name || id).join(", ")}` : "Inicie o combate para ativar os turnos e restringir o movimento dos jogadores."}</small></div><div class="turn-buttons">${combatTurnState.active ? '<button id="btn-next-turn" type="button" class="btn btn-amber">Encerrar turno / Próximo</button><button id="btn-stop-combat" type="button" class="btn btn-dark">Encerrar combate</button>' : '<button id="btn-start-combat" type="button" class="btn btn-amber">Iniciar combate</button>'}</div></div>` : `<div class="turn-status">${combatTurnState.active ? `Rodada ${combatTurnState.round} — turno de ${activeGroup.map(id => sceneTokens.find(t => t.id === id)?.name || id).join(", ")}` : "Aguardando o Mestre iniciar o combate."}</div>`}
+    ${playerRole === "GM"
+      ? `<div class="turn-controls"><div><strong>${combatTurnState.active ? `Rodada ${combatTurnState.round} — turno ${combatTurnState.groupIndex + 1}/${combatTurnState.groups.length}` : "Combate não iniciado"}</strong><small>${combatTurnState.active ? `Em ação: ${activeGroup.map(id => sceneTokens.find(t => t.id === id)?.name || id).join(", ")}` : "Inicie o combate para ativar os turnos e restringir o movimento dos jogadores."}</small></div><div class="turn-buttons">${combatTurnState.active ? '<button id="btn-next-turn" type="button" class="btn btn-amber">Encerrar turno / Próximo</button><button id="btn-stop-combat" type="button" class="btn btn-dark">Encerrar combate</button>' : '<button id="btn-start-combat" type="button" class="btn btn-amber">Iniciar combate</button>'}<button id="btn-open-initiative-window" type="button" class="btn btn-dark">🪟 Janela de iniciativa</button></div></div>`
+      : `<div class="turn-status"><span>${combatTurnState.active ? `Rodada ${combatTurnState.round} — turno de ${activeGroup.map(id => sceneTokens.find(t => t.id === id)?.name || id).join(", ")}` : "Aguardando o Mestre iniciar o combate."}</span><span class="turn-buttons">${combatTurnState.active ? `<button id="btn-player-pass-turn" type="button" class="btn btn-amber" ${canPassTurn ? "" : "disabled"}>Passar meu turno</button>` : ""}<button id="btn-open-initiative-window" type="button" class="btn btn-dark">🪟 Janela de iniciativa</button></span></div>`}
     ${rows ? `<div class="derived-list">${rows}</div>` : renderEmptyState({ icon: "⚔", title: "Nenhum token na batalha", description: "O Mestre pode adicionar tokens à iniciativa pelo menu de contexto do mapa.", className: "empty-state-compact" })}</section>
+    ${renderAreaTemplatesSection()}
     <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">APLICAR CONDIÇÕES</h2><p class="section-sub">O Mestre pode aplicar condições em qualquer token com ficha, mesmo fora da iniciativa. Sangrando e Caído são condições personalizadas; seus efeitos devem ser descritos conforme a regra usada pela mesa.</p></div></div>
     <div class="derived-list">${sceneTokens.filter(t=>t.hasSheet).map(t=>'<div class="derived-row"><div style="flex:1;min-width:140px"><strong class="derived-title">'+escapeHtml(t.name)+'</strong><div class="condition-list">'+((t.conditions||[]).map(c=>'<span class="condition-chip">'+escapeHtml(c.emoji)+' '+escapeHtml(c.name)+'</span>').join(''))+'</div></div>'+(playerRole==="GM"?'<div class="condition-controls"><select data-condition-name="'+escapeHtml(t.id)+'">'+CONDITION_PRESETS.map(c=>'<option value="'+escapeHtml(c.name)+'">'+c.emoji+' '+escapeHtml(c.name)+'</option>').join('')+'<option value="Sangrando">🩸 Sangrando</option><option value="Caído">⬇️ Caído</option><option value="custom">Outra condição…</option></select><input type="number" min="1" max="99" value="1" data-condition-duration="'+escapeHtml(t.id)+'" aria-label="Duração em turnos"/><input type="number" min="1" max="6" value="1" data-condition-level="'+escapeHtml(t.id)+'" aria-label="Nível da condição"/><button type="button" class="mini-d100" data-add-condition="'+escapeHtml(t.id)+'">Aplicar</button></div>':'')+'</div>').join('')||renderEmptyState({ icon: "🎭", title: "Nenhum token com ficha na cena", description: "Adicione tokens com ficha para aplicar condições pela mesa.", className: "empty-state-compact" })}</div></section>
     <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">ROLADOR DE DADOS LIVRE</h2><p class="section-sub">As rolagens são compartilhadas com a sala.</p></div></div>
@@ -10829,6 +12004,9 @@ function bindTabMesaEvents() {
   document.getElementById("btn-start-combat")?.addEventListener("click",()=>void startCombatTurns());
   document.getElementById("btn-next-turn")?.addEventListener("click",()=>void advanceCombatTurn());
   document.getElementById("btn-stop-combat")?.addEventListener("click",()=>void stopCombatTurns());
+  document.getElementById("btn-player-pass-turn")?.addEventListener("click",()=>void advanceCombatTurn());
+  document.getElementById("btn-open-initiative-window")?.addEventListener("click",()=>openInitiativeWindow());
+  bindAreaTemplateEvents();
   document.querySelectorAll<HTMLButtonElement>("[data-add-condition]").forEach(button=>button.addEventListener("click",()=>void addCombatCondition(button.dataset.addCondition!)));
   document.querySelectorAll<HTMLButtonElement>("[data-remove-condition]").forEach(button=>button.addEventListener("click",()=>{const [tokenId,conditionId]=button.dataset.removeCondition!.split(":");void removeCombatCondition(tokenId,conditionId);}));
   document.getElementById("btn-roll-free")?.addEventListener("click",()=>{
