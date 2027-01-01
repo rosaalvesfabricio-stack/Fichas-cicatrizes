@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./ruler.css?v=0.20.0" />
+  <link rel="stylesheet" href="./ruler.css?v=0.21.0" />
 </head>
 <body>
   <main class="ruler-shell" id="ruler-shell">
@@ -15,7 +15,7 @@
       <div>
         <p class="ruler-eyebrow">RÉGUA DE VIAGEM</p>
         <h1>Distância &amp; Tempo</h1>
-        <p class="ruler-sub" id="ruler-sub">Abra a ferramenta de medida (régua) e escolha o modo Régua de Viagem.</p>
+        <p class="ruler-sub" id="ruler-sub">Abra a ferramenta de medida (régua) e escolha o modo Régua de Viagem. Clique para adicionar pontos; ✅ conclui, 🗑 cancela.</p>
       </div>
       <span class="ruler-stamp" id="ruler-tool-state">ATIVA</span>
     </header>
@@ -40,6 +40,23 @@
     <section class="ruler-card" id="ruler-trip-card">
       <h2>Comparação com o grupo</h2>
       <div id="ruler-trip-body" class="ruler-trip-body">—</div>
+    </section>
+
+    <section class="ruler-card" id="ruler-caravan-card">
+      <div class="ruler-card-head">
+        <h2>Caravana do grupo</h2>
+        <span class="ruler-badge" id="ruler-caravan-badge">—</span>
+      </div>
+      <label class="ruler-caravan-picker" id="ruler-caravan-picker" hidden>
+        <span>CARAVANA ATIVA</span>
+        <select id="ruler-caravan-select"></select>
+      </label>
+      <div id="ruler-caravan-body" class="ruler-caravan-body"><p class="ruler-hint">Carregando…</p></div>
+      <div class="ruler-caravan-actions" id="ruler-caravan-actions" hidden>
+        <button type="button" id="ruler-caravan-confirm" class="ruler-btn">Confirmar viagem</button>
+        <button type="button" id="ruler-caravan-cancel" class="ruler-btn ruler-btn-dark">Cancelar rota</button>
+      </div>
+      <p class="ruler-hint" id="ruler-caravan-notice" role="status"></p>
     </section>
 
     <section class="ruler-card" id="ruler-terrain-card">
@@ -127,7 +144,7 @@
       <button type="button" id="ruler-activate" class="ruler-btn">Ativar régua</button>
       <button type="button" id="ruler-clear" class="ruler-btn ruler-btn-dark">Limpar medição</button>
     </footer>
-    <p class="ruler-footnote">A Régua de Viagem funciona como um modo da ferramenta de medida (régua) nativa do Owlbear: clique para marcar vários pontos (zigzag), duplo clique ou Enter conclui, Backspace desfaz o último ponto e Esc cancela. A distância usa a escala e o tipo de medição da grade; o tempo considera o ritmo do grupo (16 / 24 / 32 km por dia ou ritmos personalizados) e os terrenos atravessados. Disponível para o Mestre e para os jogadores.</p>
+    <p class="ruler-footnote">A Régua de Viagem funciona como um modo da ferramenta de medida (régua) nativa do Owlbear, no estilo Bendy Ruler: clique para marcar vários pontos (zigzag), use os botões ✅/🗑 no mapa (ou duplo clique / Enter para concluir e Esc para cancelar), Backspace desfaz o último ponto. A distância usa a escala e o tipo de medição da grade; o tempo considera o ritmo do grupo (16 / 24 / 32 km por dia ou ritmos personalizados) e os terrenos atravessados. Com uma caravana criada em um token de montaria, concluir a rota gera o botão <strong>Confirmar viagem</strong> em cada parada: confirmar move a caravana, desconta o custo diário da caixa e faz o calendário avançar pelo tempo do trecho. Disponível para o Mestre e para os jogadores.</p>
   </main>
   <script type="module">
     import { initRulerWindow } from "./ruler.ts";

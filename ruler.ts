@@ -3,6 +3,7 @@ import type { Item, Popover, Vector2 } from "@owlbear-rodeo/sdk";
 import {
   DEFAULT_CONFIG,
   DEFAULT_DATE,
+  advanceRoomCalendar,
   formatDate,
   getFestivalsOn,
   getPico,
@@ -11,6 +12,20 @@ import {
   type CalendarConfig,
   type CampaignDate
 } from "./travel-calendar";
+import {
+  CARAVAN_ACTIVE_KEY,
+  CARAVAN_DATA_KEY,
+  CARAVAN_KEY,
+  caravanLegCost,
+  coinsToPo,
+  deductCoins,
+  formatCoins,
+  formatPo,
+  normalizeCaravanData,
+  payCaravanCost,
+  type CaravanData,
+  type Coins
+} from "./caravan-data";
 import {
   PACES_KEY,
   PACE_CATEGORY_LABEL,
@@ -107,7 +122,51 @@ export interface RulerPayload {
     expected: number;
     days: Array<{ day: number; label: string }>;
   };
+  /** Caravana ativa vinculada a um token de montaria (v0.21.0). */
+  caravan?: RulerCaravanPayload | null;
+  /** Rota da caravana criada pela régua e suas paradas pendentes. */
+  caravanRoute?: RulerCaravanRoutePayload | null;
+  /** Última mensagem da caravana (confirmações/erros) para o painel. */
+  caravanNotice?: string;
   updatedAt: number;
+}
+
+export interface RulerCaravanOption {
+  tokenId: string;
+  name: string;
+  moneyPo: number;
+  coins: Coins;
+  costPerDay: number;
+}
+
+export interface RulerCaravanPayload {
+  tokenId: string;
+  name: string;
+  moneyPo: number;
+  coins: Coins;
+  costPerDay: number;
+  options: RulerCaravanOption[];
+}
+
+export interface RulerCaravanRoutePayload {
+  active: boolean;
+  completed: boolean;
+  totalStops: number;
+  nextStop: number;
+  completedStops: number;
+  nextLegKm: number;
+  nextLegDays: number;
+  nextLegDurationLabel: string;
+  nextLegCostPo: number;
+  nextLegCostPerDay: number;
+  nextLegCostSource: "caravan" | "trip" | "free";
+  sufficient: boolean;
+  shortfallPo: number;
+  nextArrivalShort: string;
+  nextArrivalFull: string;
+  caravanTokenId: string;
+  caravanName: string;
+  canConfirm: boolean;
 }
 
 interface TerrainMeta {
@@ -636,6 +695,7 @@ interface MeasureState {
 
 interface TripLike {
   id?: string;
+  tokenId?: string;
   origin?: string;
   destination?: string;
   totalKm?: number;
@@ -643,6 +703,10 @@ interface TripLike {
   pace?: TravelPace;
   terrain?: TerrainLevel;
   status?: string;
+  travelers?: number;
+  costPerTravelerDay?: number;
+  mountCostPerDay?: number;
+  otherCostPerDay?: number;
 }
 
 let rulerRole: "GM" | "PLAYER" = "PLAYER";
@@ -680,6 +744,462 @@ function previewLabelId(): string {
   if (!previewOwnerId) previewOwnerId = OBR.player.id || "player";
   previewLabelIdCache = `${EXT_ID}/ruler-label-${previewOwnerId}`;
   return previewLabelIdCache;
+}
+
+/* ---------------------------------------------------------
+   CARAVANA DO GRUPO E ROTA CONFIRMÁVEL (v0.21.0)
+--------------------------------------------------------- */
+interface CaravanEntry {
+  tokenId: string;
+  name: string;
+  data: CaravanData;
+  position: Pt;
+}
+
+interface CaravanRouteState {
+  id: string;
+  caravanTokenId: string;
+  points: Pt[];
+  legKm: number[];
+  legDays: number[];
+  /** Índice do próximo ponto de parada a confirmar (1 = primeira parada). */
+  nextStopIndex: number;
+  completed: boolean;
+  pace: TravelPace;
+  terrain: TerrainLevel;
+  createdAt: number;
+}
+
+let caravanCache: { list: CaravanEntry[]; at: number } | null = null;
+let localCaravanSelection = "";
+let caravanRouteState: CaravanRouteState | null = null;
+let caravanRouteBuildSeq = 0;
+let lastCaravanNotice = "";
+let keepButtonReady = false;
+let cancelButtonReady = false;
+let caravanConfirmButtonReady = false;
+
+function rulerOwnerId(): string {
+  if (!previewOwnerId) previewOwnerId = OBR.player.id || "player";
+  return previewOwnerId;
+}
+function keepButtonId(): string { return `${EXT_ID}/ruler-keep-${rulerOwnerId()}`; }
+function cancelButtonId(): string { return `${EXT_ID}/ruler-cancel-${rulerOwnerId()}`; }
+function caravanConfirmButtonId(): string { return `${EXT_ID}/ruler-caravan-confirm-${rulerOwnerId()}`; }
+
+async function readCaravanList(force = false): Promise<CaravanEntry[]> {
+  if (!force && caravanCache && Date.now() - caravanCache.at < 400) return caravanCache.list;
+  let list: CaravanEntry[] = [];
+  try {
+    if (!(await OBR.scene.isReady())) return [];
+    const items = await OBR.scene.items.getItems(item => {
+      const meta = item.metadata as Record<string, unknown> | undefined;
+      return Boolean(meta && (meta[CARAVAN_DATA_KEY] || meta[CARAVAN_KEY] === true));
+    });
+    list = items
+      .map(item => {
+        const meta = item.metadata as Record<string, unknown>;
+        if (!meta[CARAVAN_DATA_KEY] && meta[CARAVAN_KEY] !== true) return null;
+        const data = normalizeCaravanData(meta[CARAVAN_DATA_KEY], item.id, item.name || "Caravana do grupo");
+        const pos = item.position || { x: 0, y: 0 };
+        return {
+          tokenId: item.id,
+          name: (item.name || data.name || "Caravana do grupo").slice(0, 80),
+          data,
+          position: { x: Number(pos.x) || 0, y: Number(pos.y) || 0 }
+        } as CaravanEntry;
+      })
+      .filter((entry): entry is CaravanEntry => Boolean(entry));
+  } catch {
+    list = [];
+  }
+  caravanCache = { list, at: Date.now() };
+  return list;
+}
+
+async function resolveActiveCaravan(meta?: Record<string, unknown>, force = false): Promise<{ list: CaravanEntry[]; active: CaravanEntry | null }> {
+  const list = await readCaravanList(force);
+  const metadata = meta || await OBR.room.getMetadata().catch(() => ({} as Record<string, unknown>));
+  const stored = typeof metadata[CARAVAN_ACTIVE_KEY] === "string" ? metadata[CARAVAN_ACTIVE_KEY] as string : "";
+  const desired = localCaravanSelection || stored;
+  const active = list.find(entry => entry.tokenId === desired) || list[0] || null;
+  return { list, active };
+}
+
+function activeTripForCaravan(trips: TripLike[], tokenId: string): TripLike | null {
+  return trips.find(trip => Boolean(trip)
+    && trip.tokenId === tokenId
+    && trip.status !== "completed"
+    && Number(trip.totalKm) > 0
+    && Number(trip.coveredKm) < Number(trip.totalKm)) || null;
+}
+
+function tripDailyCostOf(trip: TripLike | null): number {
+  if (!trip) return 0;
+  return Math.max(0,
+    Math.max(0, Number(trip.travelers) || 0) * Math.max(0, Number(trip.costPerTravelerDay) || 0)
+    + Math.max(0, Number(trip.mountCostPerDay) || 0)
+    + Math.max(0, Number(trip.otherCostPerDay) || 0));
+}
+
+function buildCaravanPayload(list: CaravanEntry[], active: CaravanEntry | null): RulerCaravanPayload | null {
+  if (!active) return null;
+  return {
+    tokenId: active.tokenId,
+    name: active.name,
+    moneyPo: coinsToPo(active.data.coins),
+    coins: { ...active.data.coins },
+    costPerDay: active.data.costPerDay,
+    options: list.map(entry => ({
+      tokenId: entry.tokenId,
+      name: entry.name,
+      moneyPo: coinsToPo(entry.data.coins),
+      coins: { ...entry.data.coins },
+      costPerDay: entry.data.costPerDay
+    }))
+  };
+}
+
+function effectiveCaravanDailyCost(active: CaravanEntry, trips: TripLike[]): { dailyCost: number; source: "caravan" | "trip" | "free" } {
+  if (active.data.costPerDay > 0) return { dailyCost: active.data.costPerDay, source: "caravan" };
+  const trip = activeTripForCaravan(trips, active.tokenId);
+  const tripCost = tripDailyCostOf(trip);
+  if (tripCost > 0) return { dailyCost: tripCost, source: "trip" };
+  return { dailyCost: 0, source: "free" };
+}
+
+function buildCaravanRoutePayload(
+  route: CaravanRouteState | null,
+  active: CaravanEntry | null,
+  config: CalendarConfig,
+  date: CampaignDate,
+  trips: TripLike[],
+  isGM: boolean
+): RulerCaravanRoutePayload | null {
+  if (!route || !active || route.caravanTokenId !== active.tokenId) return null;
+  const totalStops = Math.max(1, route.points.length - 1);
+  const completed = route.completed || route.nextStopIndex >= route.points.length;
+  const stopIndex = completed ? totalStops : clamp(route.nextStopIndex, 1, totalStops);
+  const legKm = route.legKm[stopIndex - 1] || 0;
+  const legDays = route.legDays[stopIndex - 1] || 0;
+  const { dailyCost, source } = effectiveCaravanDailyCost(active, trips);
+  const costPo = completed ? 0 : caravanLegCost(dailyCost, legDays);
+  const deduction = deductCoins(active.data.coins, costPo);
+  let arrivalShort = "—";
+  let arrivalFull = "—";
+  if (!completed && legDays > 0) {
+    const arrival = shiftCalendarDate(config, date, legDays * config.hoursPerDay * 60);
+    const formatted = formatDate(config, arrival);
+    arrivalShort = `${formatted.date} · ${formatted.yearLabel} · ${formatted.time}`;
+    arrivalFull = formatted.full;
+  }
+  return {
+    active: true,
+    completed,
+    totalStops,
+    nextStop: stopIndex,
+    completedStops: completed ? totalStops : stopIndex - 1,
+    nextLegKm: completed ? 0 : legKm,
+    nextLegDays: completed ? 0 : legDays,
+    nextLegDurationLabel: completed ? "—" : formatDurationDays(legDays, config.hoursPerDay),
+    nextLegCostPo: costPo,
+    nextLegCostPerDay: dailyCost,
+    nextLegCostSource: source,
+    sufficient: deduction.sufficient,
+    shortfallPo: deduction.shortfallPo,
+    nextArrivalShort: arrivalShort,
+    nextArrivalFull: arrivalFull,
+    caravanTokenId: route.caravanTokenId,
+    caravanName: active.name,
+    canConfirm: !completed && isGM && Boolean(active.tokenId)
+  };
+}
+
+async function syncMeasureButtons(point: Pt, create = false): Promise<void> {
+  if (!OBR.scene?.local) return;
+  const keepId = keepButtonId();
+  const cancelId = cancelButtonId();
+  const keepPos = { x: point.x - 45, y: point.y - 40 };
+  const cancelPos = { x: point.x + 45, y: point.y - 40 };
+  try {
+    if (create || !keepButtonReady || !cancelButtonReady) {
+      const keep = buildLabel()
+        .id(keepId)
+        .name("Régua de Viagem — concluir rota")
+        .layer("CONTROL")
+        .position(keepPos)
+        .plainText("✅")
+        .fontSize(30)
+        .pointerHeight(0)
+        .pointerWidth(0)
+        .build();
+      const cancel = buildLabel()
+        .id(cancelId)
+        .name("Régua de Viagem — cancelar rota")
+        .layer("CONTROL")
+        .position(cancelPos)
+        .plainText("🗑️")
+        .fontSize(30)
+        .pointerHeight(0)
+        .pointerWidth(0)
+        .build();
+      try { await OBR.scene.local.deleteItems([keepId, cancelId]); } catch { /* ainda não existe */ }
+      await OBR.scene.local.addItems([keep, cancel]);
+      keepButtonReady = true;
+      cancelButtonReady = true;
+    } else {
+      await OBR.scene.local.updateItems([keepId, cancelId], (drafts) => {
+        for (const draft of drafts) {
+          draft.position = draft.id === keepId ? keepPos : cancelPos;
+        }
+      });
+    }
+  } catch (error) {
+    keepButtonReady = false;
+    cancelButtonReady = false;
+    console.error("[Cicatrizes] Não foi possível posicionar os botões da régua:", error);
+  }
+}
+
+async function removeMeasureButtons(): Promise<void> {
+  const had = keepButtonReady || cancelButtonReady;
+  keepButtonReady = false;
+  cancelButtonReady = false;
+  if (!had) return;
+  try {
+    if (OBR.scene?.local) await OBR.scene.local.deleteItems([keepButtonId(), cancelButtonId()]);
+  } catch { /* ignora */ }
+}
+
+async function removeCaravanConfirmButton(): Promise<void> {
+  const had = caravanConfirmButtonReady;
+  caravanConfirmButtonReady = false;
+  if (!had) return;
+  try {
+    if (OBR.scene?.local) await OBR.scene.local.deleteItems([caravanConfirmButtonId()]);
+  } catch { /* ignora */ }
+}
+
+async function syncCaravanConfirmButton(): Promise<void> {
+  const route = caravanRouteState;
+  const show = rulerActive
+    && rulerRole === "GM"
+    && Boolean(route)
+    && route!.nextStopIndex >= 1
+    && route!.nextStopIndex < route!.points.length
+    && !route!.completed
+    && Boolean(OBR.scene?.local);
+  if (!show || !route) {
+    await removeCaravanConfirmButton();
+    return;
+  }
+  const stop = route.points[route.nextStopIndex];
+  const totalStops = route.points.length - 1;
+  const text = `✅ Confirmar viagem (${route.nextStopIndex}/${totalStops})`;
+  const pos = { x: stop.x, y: stop.y - 72 };
+  try {
+    if (caravanConfirmButtonReady) {
+      await OBR.scene.local.updateItems([caravanConfirmButtonId()], (drafts) => {
+        for (const draft of drafts) {
+          draft.position = pos;
+          const label = draft as unknown as { text?: { plainText?: string } };
+          if (label.text) label.text.plainText = text;
+        }
+      });
+    } else {
+      const button = buildLabel()
+        .id(caravanConfirmButtonId())
+        .name("Caravana — confirmar viagem")
+        .layer("CONTROL")
+        .position(pos)
+        .plainText(text)
+        .fontFamily("Inter")
+        .fontSize(24)
+        .fontWeight(800)
+        .fillColor("#eafff0")
+        .backgroundColor("#143a22")
+        .backgroundOpacity(0.96)
+        .cornerRadius(9)
+        .padding(8)
+        .pointerDirection("DOWN")
+        .pointerWidth(10)
+        .pointerHeight(10)
+        .build();
+      try { await OBR.scene.local.deleteItems([caravanConfirmButtonId()]); } catch { /* ainda não existe */ }
+      await OBR.scene.local.addItems([button]);
+      caravanConfirmButtonReady = true;
+    }
+  } catch (error) {
+    caravanConfirmButtonReady = false;
+    console.error("[Cicatrizes] Não foi possível desenhar o botão de confirmar viagem:", error);
+  }
+}
+
+/** Cria a rota da caravana a partir dos pontos concluídos na régua. */
+async function beginCaravanRoute(): Promise<void> {
+  const seq = ++caravanRouteBuildSeq;
+  if (rulerRole !== "GM") return;
+  if (!rulerMeasure || rulerMeasure.measuring || rulerMeasure.points.length < 2) return;
+  const points = rulerMeasure.points.map(point => ({ x: point.x, y: point.y }));
+  try {
+    const meta = await OBR.room.getMetadata().catch(() => ({} as Record<string, unknown>));
+    const { active } = await resolveActiveCaravan(meta, true);
+    if (seq !== caravanRouteBuildSeq) return;
+    if (!active) return;
+    const grid = await readGridInfo();
+    if (!grid.ok) return;
+    const segmentPairs: Array<[Pt, Pt]> = [];
+    for (let i = 1; i < points.length; i++) segmentPairs.push([points[i - 1], points[i]]);
+    const gridDistances = await Promise.all(segmentPairs.map(async ([a, b]) => {
+      try { return Number(await OBR.scene.grid.getDistance(a, b)) || 0; } catch { return 0; }
+    }));
+    const segmentKms = gridDistances.map(distance => Math.max(0, distance * grid.metersPerUnit) / 1000);
+    const totalKm = segmentKms.reduce((sum, km) => sum + km, 0);
+    if (!(totalKm > 0.00001)) return;
+    const settings = normalizeSettings(meta[SETTINGS_KEY]);
+    const customPaces = normalizeCustomPaces(meta[PACES_KEY]);
+    const trips = Array.isArray((meta[TRAVEL_KEY] as { trips?: TripLike[] } | undefined)?.trips)
+      ? (meta[TRAVEL_KEY] as { trips: TripLike[] }).trips
+      : [];
+    const activeTrip = trips.find(trip => Boolean(trip) && trip.status !== "completed" && Number(trip.totalKm) > 0 && Number(trip.coveredKm) < Number(trip.totalKm)) || null;
+    let paceId: string = normalizePaceId(settings.pace, customPaces);
+    let baseTerrain: TerrainLevel = settings.terrain;
+    if (activeTrip && settings.followTrip) {
+      paceId = normalizePaceId(activeTrip.pace, customPaces);
+      baseTerrain = activeTrip.terrain === "difficult" || activeTrip.terrain === "very-difficult" ? activeTrip.terrain : "normal";
+    }
+    const paceKm = findPace(paceId, customPaces).kmPerDay;
+    let zoneItems: Item[] = [];
+    try {
+      if (await OBR.scene.isReady()) {
+        zoneItems = await OBR.scene.items.getItems(item => Boolean(item.metadata?.[TERRAIN_KEY]));
+      }
+    } catch { zoneItems = []; }
+    const zones = buildTerrainZones(zoneItems);
+    const legDays = segmentKms.map((km, index) => analyzeRoutePolyline([points[index], points[index + 1]], [km], baseTerrain, paceKm, zones).weightedDays);
+    if (seq !== caravanRouteBuildSeq) return;
+    if (!rulerMeasure || rulerMeasure.measuring || rulerMeasure.points.length !== points.length) return;
+    caravanRouteState = {
+      id: crypto.randomUUID(),
+      caravanTokenId: active.tokenId,
+      points,
+      legKm: segmentKms,
+      legDays,
+      nextStopIndex: 1,
+      completed: false,
+      pace: paceId,
+      terrain: baseTerrain,
+      createdAt: Date.now()
+    };
+    lastCaravanNotice = `Rota pronta para ${active.name}: ${segmentKms.length === 1 ? "1 parada" : `${segmentKms.length} paradas`}. Confirme cada parada no mapa ou aqui no painel.`;
+    await syncCaravanConfirmButton();
+    await runRulerRecompute();
+  } catch (error) {
+    console.error("[Cicatrizes] Não foi possível preparar a rota da caravana:", error);
+  }
+}
+
+/** Confirma a próxima parada: move a caravana, desconta o custo e faz o calendário avançar. */
+async function confirmCaravanLeg(): Promise<boolean> {
+  if (rulerRole !== "GM") {
+    lastCaravanNotice = "Somente o Mestre pode confirmar a viagem da caravana.";
+    void OBR.notification.show(lastCaravanNotice, "WARNING");
+    return false;
+  }
+  const route = caravanRouteState;
+  if (!route || route.completed) return false;
+  const stopIndex = route.nextStopIndex;
+  if (stopIndex < 1 || stopIndex >= route.points.length) return false;
+  const stopPoint = route.points[stopIndex];
+  const legKm = route.legKm[stopIndex - 1] || 0;
+  const legDays = route.legDays[stopIndex - 1] || 0;
+  try {
+    if (!(await OBR.scene.isReady())) throw new Error("A cena ainda não está pronta.");
+    const token = (await OBR.scene.items.getItems(item => item.id === route.caravanTokenId))[0];
+    if (!token) throw new Error("O token da caravana não está mais na cena.");
+    const data = normalizeCaravanData(token.metadata[CARAVAN_DATA_KEY], token.id, token.name || "Caravana do grupo");
+    const meta = await OBR.room.getMetadata().catch(() => ({} as Record<string, unknown>));
+    const trips = Array.isArray((meta[TRAVEL_KEY] as { trips?: TripLike[] } | undefined)?.trips)
+      ? (meta[TRAVEL_KEY] as { trips: TripLike[] }).trips
+      : [];
+    const entry: CaravanEntry = { tokenId: token.id, name: token.name || data.name || "Caravana do grupo", data, position: stopPoint };
+    const { dailyCost } = effectiveCaravanDailyCost(entry, trips);
+    const costPo = caravanLegCost(dailyCost, legDays);
+    const paid = payCaravanCost(data, costPo);
+    const paidData = paid.data;
+    await OBR.scene.items.updateItems([token.id], (drafts) => {
+      for (const draft of drafts) {
+        draft.position = { x: stopPoint.x, y: stopPoint.y };
+        draft.metadata[CARAVAN_KEY] = true;
+        draft.metadata[CARAVAN_DATA_KEY] = paidData;
+      }
+    });
+    const applied = (await OBR.scene.items.getItems(item => item.id === token.id))[0];
+    if (applied) {
+      const appliedData = normalizeCaravanData(applied.metadata[CARAVAN_DATA_KEY], applied.id, token.name || "Caravana do grupo");
+      if (appliedData.updatedAt !== paidData.updatedAt) {
+        throw new Error("O Owlbear não confirmou a gravação da caravana.");
+      }
+    }
+    caravanCache = null;
+    const calendar = await loadCalendarForRuler();
+    const config = calendar.config;
+    let arrivalLabel = "";
+    if (legDays > 0) {
+      const minutes = Math.max(1, Math.round(legDays * config.hoursPerDay * config.minutesPerHour));
+      const advanced = await advanceRoomCalendar(minutes);
+      arrivalLabel = formatDate(advanced.config, advanced.date).full;
+    }
+    route.nextStopIndex = stopIndex + 1;
+    route.completed = route.nextStopIndex >= route.points.length;
+    const totalStops = route.points.length - 1;
+    const parts: string[] = [];
+    if (costPo > 0) {
+      parts.push(paid.result.sufficient
+        ? `Caixa: -${formatPo(paid.result.paidPo)} PO`
+        : `Caixa insuficiente: pagos ${formatPo(paid.result.paidPo)} PO, faltaram ${formatPo(paid.result.shortfallPo)} PO`);
+    } else {
+      parts.push("Sem custo diário configurado");
+    }
+    if (legDays > 0) parts.push(`Calendário avançou ${formatDurationDays(legDays, config.hoursPerDay)}`);
+    const endText = route.completed
+      ? "Destino final alcançado!"
+      : `Próxima parada: ${route.nextStopIndex} de ${totalStops}.`;
+    lastCaravanNotice = `${data.name}: parada ${stopIndex} de ${totalStops} confirmada (${fmtKm(legKm)} km; ${parts.join(" · ")}).${arrivalLabel ? ` Chegada: ${arrivalLabel}.` : ""} ${endText}`;
+    void OBR.notification.show(lastCaravanNotice, paid.result.sufficient ? "SUCCESS" : "WARNING");
+    await syncCaravanConfirmButton();
+    await runRulerRecompute();
+    return true;
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao confirmar parada da caravana:", error);
+    lastCaravanNotice = error instanceof Error ? error.message : "Falha ao confirmar viagem da caravana.";
+    void OBR.notification.show(lastCaravanNotice, "ERROR");
+    await runRulerRecompute();
+    return false;
+  }
+}
+
+async function cancelCaravanRoute(): Promise<void> {
+  if (!caravanRouteState) return;
+  caravanRouteState = null;
+  caravanRouteBuildSeq++;
+  lastCaravanNotice = "Rota da caravana dispensada sem mover o token.";
+  await removeCaravanConfirmButton();
+  await runRulerRecompute();
+}
+
+async function setActiveCaravan(tokenId: string): Promise<void> {
+  localCaravanSelection = tokenId || "";
+  if (caravanRouteState && caravanRouteState.caravanTokenId !== tokenId) {
+    caravanRouteState = null;
+    lastCaravanNotice = "Caravana ativa alterada: rota anterior dispensada.";
+    await removeCaravanConfirmButton();
+  }
+  if (rulerRole === "GM") {
+    try { await OBR.room.setMetadata({ [CARAVAN_ACTIVE_KEY]: localCaravanSelection }); } catch { /* jogador/erro */ }
+  }
+  caravanCache = null;
+  await runRulerRecompute();
 }
 
 async function readGridInfo(useCache = false): Promise<GridInfo> {
@@ -752,6 +1272,9 @@ async function computeRulerPayload(): Promise<RulerPayload> {
   const travelRaw = meta[TRAVEL_KEY] as { trips?: TripLike[] } | undefined;
   const trips = Array.isArray(travelRaw?.trips) ? travelRaw!.trips! : [];
   const activeTrip = trips.find(trip => trip && trip.status !== "completed" && Number(trip.totalKm) > 0 && Number(trip.coveredKm) < Number(trip.totalKm)) || null;
+  const { list: caravanList, active: activeCaravan } = await resolveActiveCaravan(meta);
+  const caravanPayload = buildCaravanPayload(caravanList, activeCaravan);
+  const caravanRoutePayload = buildCaravanRoutePayload(caravanRouteState, activeCaravan, config, date, trips, isGM);
 
   let paceId: string = normalizePaceId(settings.pace, customPaces);
   let baseTerrain: TerrainLevel = settings.terrain;
@@ -798,6 +1321,9 @@ async function computeRulerPayload(): Promise<RulerPayload> {
     zones: [],
     trip: buildTripPayload(activeTrip, 0),
     risks: { enabled: settings.risksEnabled, factors: [], checks: 0, chance: settings.riskChance, expected: 0, days: [] },
+    caravan: caravanPayload,
+    caravanRoute: caravanRoutePayload,
+    caravanNotice: lastCaravanNotice,
     updatedAt: Date.now()
   };
 
@@ -1140,11 +1666,20 @@ function schedulePreviewSync(immediate = false): void {
 --------------------------------------------------------- */
 async function startMeasurement(point: Vector2, free = false): Promise<void> {
   rulerActive = true;
+  caravanRouteBuildSeq++;
+  if (caravanRouteState) {
+    caravanRouteState = null;
+    lastCaravanNotice = "Nova medição iniciada: rota anterior dispensada.";
+  } else {
+    lastCaravanNotice = "";
+  }
+  await removeCaravanConfirmButton();
   await removeRulerPreview();
   const snapped = await snapPoint(point, free);
   rulerMeasure = { points: [snapped], measuring: true };
   pointerWorld = null;
   draggingMeasure = false;
+  void syncMeasureButtons(snapped, true);
   void syncRulerPreview();
   void runRulerRecompute();
 }
@@ -1158,6 +1693,7 @@ async function addMeasurementPoint(point: Vector2, free = false): Promise<void> 
   if (last && Math.hypot(snapped.x - last.x, snapped.y - last.y) < 0.75) return;
   pts.push(snapped);
   pointerWorld = null;
+  void syncMeasureButtons(snapped);
   schedulePreviewSync(true);
   void runRulerRecompute();
 }
@@ -1168,8 +1704,10 @@ function finishMeasurement(): void {
   rulerMeasure.measuring = false;
   pointerWorld = null;
   draggingMeasure = false;
+  void removeMeasureButtons();
   schedulePreviewSync(true);
   void runRulerRecompute();
+  void beginCaravanRoute();
 }
 
 async function undoMeasurementPoint(): Promise<void> {
@@ -1177,6 +1715,8 @@ async function undoMeasurementPoint(): Promise<void> {
   if (rulerMeasure.points.length > 1) {
     rulerMeasure.points.pop();
     pointerWorld = null;
+    const last = rulerMeasure.points[rulerMeasure.points.length - 1];
+    if (last) void syncMeasureButtons(last);
     schedulePreviewSync(true);
     await runRulerRecompute();
   } else {
@@ -1185,9 +1725,14 @@ async function undoMeasurementPoint(): Promise<void> {
 }
 
 async function clearMeasurement(): Promise<void> {
+  caravanRouteBuildSeq++;
+  caravanRouteState = null;
+  lastCaravanNotice = "";
   rulerMeasure = null;
   pointerWorld = null;
   draggingMeasure = false;
+  await removeMeasureButtons();
+  await removeCaravanConfirmButton();
   await removeRulerPreview();
   await runRulerRecompute();
 }
@@ -1244,20 +1789,43 @@ async function registerRulerTool(): Promise<void> {
       rulerActive = true;
       void openRulerPopover();
       if (rulerMeasure && !rulerMeasure.measuring) schedulePreviewSync(true);
+      void syncCaravanConfirmButton();
       void runRulerRecompute();
     },
     onDeactivate: () => {
       rulerActive = false;
       draggingMeasure = false;
       pointerWorld = null;
+      void removeMeasureButtons();
+      void removeCaravanConfirmButton();
       if (rulerMeasure) {
-        if (rulerMeasure.points.length < 2) rulerMeasure = null;
-        else rulerMeasure.measuring = false;
+        if (rulerMeasure.measuring) {
+          if (rulerMeasure.points.length < 2) rulerMeasure = null;
+          else rulerMeasure.measuring = false;
+        }
+        if (rulerMeasure && !rulerMeasure.measuring) schedulePreviewSync(true);
+        else void removeRulerPreview();
+      } else {
+        void removeRulerPreview();
       }
-      void removeRulerPreview();
       void runRulerRecompute();
     },
     onToolClick: async (_context, event) => {
+      const targetId = event.target?.id;
+      if (targetId) {
+        if (targetId === cancelButtonId()) {
+          if (rulerMeasure?.measuring) await clearMeasurement();
+          return false;
+        }
+        if (targetId === keepButtonId()) {
+          if (rulerMeasure?.measuring) finishMeasurement();
+          return false;
+        }
+        if (targetId === caravanConfirmButtonId()) {
+          await confirmCaravanLeg();
+          return false;
+        }
+      }
       rulerActive = true;
       if (!rulerMeasure || !rulerMeasure.measuring) {
         await startMeasurement(event.pointerPosition, event.altKey);
@@ -1298,11 +1866,11 @@ async function registerRulerTool(): Promise<void> {
       if (!last || Math.hypot(snapped.x - last.x, snapped.y - last.y) > 0.75) pts.push(snapped);
       draggingMeasure = false;
       if (pts.length >= 2) {
-        rulerMeasure.measuring = false;
-        pointerWorld = null;
+        finishMeasurement();
+      } else {
+        schedulePreviewSync(true);
+        void runRulerRecompute();
       }
-      schedulePreviewSync(true);
-      void runRulerRecompute();
     },
     onToolDragCancel: () => {
       draggingMeasure = false;
@@ -1455,6 +2023,17 @@ async function cleanupStaleRulerPreview(): Promise<void> {
   }
 }
 
+async function cleanupStaleRulerButtons(): Promise<void> {
+  keepButtonReady = false;
+  cancelButtonReady = false;
+  caravanConfirmButtonReady = false;
+  try {
+    if (OBR.scene?.local) await OBR.scene.local.deleteItems([keepButtonId(), cancelButtonId(), caravanConfirmButtonId()]);
+  } catch {
+    /* ignora */
+  }
+}
+
 export function initTravelRuler(options: { register?: boolean } = {}): void {
   if (!OBR.isAvailable) return;
   if (options.register === false) return;
@@ -1462,6 +2041,7 @@ export function initTravelRuler(options: { register?: boolean } = {}): void {
     try {
       rulerRole = await OBR.player.getRole();
       await cleanupStaleRulerPreview();
+      await cleanupStaleRulerButtons();
       await registerRulerTool();
       await registerTerrainContextMenus();
       OBR.broadcast.onMessage(READY_CHANNEL, () => {
@@ -1469,16 +2049,22 @@ export function initTravelRuler(options: { register?: boolean } = {}): void {
         else void runRulerRecompute();
       });
       OBR.broadcast.onMessage(COMMAND_CHANNEL, (event) => {
-        const cmd = (event.data as { cmd?: string } | null)?.cmd;
+        const data = (event.data || {}) as { cmd?: string; tokenId?: string };
+        const cmd = data.cmd;
         if (cmd === "clear") void clearMeasurement();
         else if (cmd === "activate") void activateTravelMeasureMode();
         else if (cmd === "refresh") scheduleRulerRecompute(0);
+        else if (cmd === "confirm-caravan") void confirmCaravanLeg();
+        else if (cmd === "cancel-caravan-route") void cancelCaravanRoute();
+        else if (cmd === "set-caravan") void setActiveCaravan(typeof data.tokenId === "string" ? data.tokenId : "");
       });
       OBR.room.onMetadataChange(() => {
+        caravanCache = null;
         if (lastRulerPayload || rulerMeasure || rulerPopoverWanted) scheduleRulerRecompute(90);
       });
       OBR.scene.items.onChange((items) => {
         if (rulerMeasure && !rulerMeasure.measuring) zonesCache = null;
+        if (!rulerMeasure?.measuring) caravanCache = null;
         const hasTerrain = items.some(item => Boolean(item.metadata?.[TERRAIN_KEY]));
         if (hasTerrain !== lastTerrainPresence) {
           lastTerrainPresence = hasTerrain;
@@ -1763,6 +2349,65 @@ function renderPanel(): void {
     }
   }
 
+  const caravanBadge = byIdPanel("ruler-caravan-badge");
+  const caravanPicker = byIdPanel("ruler-caravan-picker");
+  const caravanSelect = byIdPanel<HTMLSelectElement>("ruler-caravan-select");
+  const caravanBody = byIdPanel("ruler-caravan-body");
+  const caravanActions = byIdPanel("ruler-caravan-actions");
+  const caravanConfirm = byIdPanel<HTMLButtonElement>("ruler-caravan-confirm");
+  const caravanCancel = byIdPanel<HTMLButtonElement>("ruler-caravan-cancel");
+  const caravanNotice = byIdPanel("ruler-caravan-notice");
+  const caravan = payload?.caravan || null;
+  const caravanRoute = payload?.caravanRoute || null;
+  if (caravanBadge) {
+    caravanBadge.textContent = caravan ? "ATIVA" : "SEM CARAVANA";
+    caravanBadge.classList.toggle("is-on", Boolean(caravan));
+  }
+  if (caravanPicker && caravanSelect) {
+    const options = caravan?.options || [];
+    caravanPicker.hidden = options.length === 0;
+    const signature = options.map(option => [option.tokenId, option.name, option.moneyPo, option.costPerDay].join(":")).join("|") + "#" + (caravan?.tokenId || "");
+    if (caravanPicker.dataset.signature !== signature) {
+      caravanSelect.innerHTML = options.map(option => `<option value="${panelEsc(option.tokenId)}">${panelEsc(option.name)} · ${panelEsc(formatPo(option.moneyPo))} PO</option>`).join("");
+      caravanPicker.dataset.signature = signature;
+    }
+    if (document.activeElement !== caravanSelect) caravanSelect.value = caravan?.tokenId || options[0]?.tokenId || "";
+  }
+  if (caravanBody) {
+    if (!payload) {
+      caravanBody.innerHTML = `<p class="ruler-hint">Aguardando dados da sala…</p>`;
+    } else if (!caravan) {
+      caravanBody.innerHTML = `<p class="ruler-hint">Nenhuma caravana criada. Em um token de montaria, clique com o botão direito e escolha <strong>Criar caravana</strong> para abrir o menu do grupo (itens, dinheiro e custos).</p>`;
+    } else {
+      const rows: string[] = [];
+      rows.push(`<div class="ruler-caravan-row"><span>Caravana</span><strong>${panelEsc(caravan.name)}</strong></div>`);
+      rows.push(`<div class="ruler-caravan-row"><span>Caixa</span><strong>${panelEsc(formatPo(caravan.moneyPo))} PO</strong></div>`);
+      rows.push(`<div class="ruler-caravan-row"><span>Moedas</span><strong>${panelEsc(formatCoins(caravan.coins))}</strong></div>`);
+      rows.push(`<div class="ruler-caravan-row"><span>Custo diário</span><strong>${caravan.costPerDay > 0 ? `${panelEsc(formatPo(caravan.costPerDay))} PO` : "Não definido no token"}</strong></div>`);
+      if (caravanRoute) {
+        if (caravanRoute.completed) {
+          rows.push(`<div class="ruler-caravan-row is-ok"><span>Rota da caravana</span><strong>Viagem concluída (${caravanRoute.totalStops} ${caravanRoute.totalStops === 1 ? "parada" : "paradas"})</strong></div>`);
+        } else {
+          rows.push(`<div class="ruler-caravan-row"><span>Próxima parada</span><strong>${caravanRoute.nextStop} de ${caravanRoute.totalStops}</strong></div>`);
+          rows.push(`<div class="ruler-caravan-row"><span>Trecho até a parada</span><strong>${panelEsc(fmtKm(caravanRoute.nextLegKm, 2))} km · ${panelEsc(caravanRoute.nextLegDurationLabel)}</strong></div>`);
+          rows.push(`<div class="ruler-caravan-row"><span>Chegada prevista</span><strong>${panelEsc(caravanRoute.nextArrivalShort)}</strong></div>`);
+          const costSource = caravanRoute.nextLegCostSource === "trip" ? " (custo da expedição)" : "";
+          rows.push(`<div class="ruler-caravan-row"><span>Custo automático do trecho${panelEsc(costSource)}</span><strong>${panelEsc(formatPo(caravanRoute.nextLegCostPo))} PO</strong></div>`);
+          rows.push(`<div class="ruler-caravan-row ${caravanRoute.sufficient ? "is-ok" : "is-warn"}"><span>Caixa para o trecho</span><strong>${caravanRoute.sufficient ? "Suficiente" : `Insuficiente (faltam ${panelEsc(formatPo(caravanRoute.shortfallPo))} PO)`}</strong></div>`);
+        }
+      } else {
+        rows.push(`<p class="ruler-hint">Desenhe a rota multipontos na régua e conclua com ✅. Cada ponto de parada gera o botão <strong>Confirmar viagem</strong> para mover a caravana, descontar moedas automaticamente e fazer o calendário avançar.</p>`);
+      }
+      caravanBody.innerHTML = rows.join("");
+    }
+  }
+  if (caravanActions) {
+    caravanActions.hidden = !caravanRoute;
+    if (caravanConfirm) caravanConfirm.disabled = !caravanRoute || !caravanRoute.canConfirm;
+    if (caravanCancel) caravanCancel.disabled = !caravanRoute;
+  }
+  if (caravanNotice) caravanNotice.textContent = payload?.caravanNotice || "";
+
   const barsEl = byIdPanel("ruler-terrain-bars");
   if (barsEl && payload) {
     const km = payload.terrainKm;
@@ -1887,8 +2532,8 @@ async function savePanelSettings(patch: Partial<RulerSettings>): Promise<void> {
   }
 }
 
-function sendPanelCommand(cmd: string): void {
-  void OBR.broadcast.sendMessage(COMMAND_CHANNEL, { cmd }, { destination: "LOCAL" }).catch(() => {});
+function sendPanelCommand(cmd: string, extra: Record<string, unknown> = {}): void {
+  void OBR.broadcast.sendMessage(COMMAND_CHANNEL, { cmd, ...extra }, { destination: "LOCAL" }).catch(() => {});
 }
 
 function rollPanelRisks(): void {
@@ -1940,6 +2585,12 @@ export function initRulerWindow(): void {
       sendPanelCommand("clear");
     });
     byIdPanel("ruler-roll-risks")?.addEventListener("click", () => rollPanelRisks());
+    byIdPanel<HTMLSelectElement>("ruler-caravan-select")?.addEventListener("change", (event) => {
+      const tokenId = (event.target as HTMLSelectElement).value || "";
+      sendPanelCommand("set-caravan", { tokenId });
+    });
+    byIdPanel("ruler-caravan-confirm")?.addEventListener("click", () => sendPanelCommand("confirm-caravan"));
+    byIdPanel("ruler-caravan-cancel")?.addEventListener("click", () => sendPanelCommand("cancel-caravan-route"));
 
     byIdPanel<HTMLInputElement>("ruler-set-risks")?.addEventListener("change", (event) => {
       void savePanelSettings({ risksEnabled: (event.target as HTMLInputElement).checked });

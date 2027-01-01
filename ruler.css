@@ -516,3 +516,54 @@ body { min-height: 100vh; }
   cursor: pointer;
 }
 .ruler-mini-btn.is-danger { color: #ff9b86; border-color: rgba(255, 120, 90, 0.45); }
+
+/* v0.21.0 — caravana do grupo e rota confirmável */
+.ruler-caravan-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+  font: 700 0.58rem var(--sans);
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.ruler-caravan-picker[hidden] { display: none; }
+.ruler-caravan-picker select {
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-input);
+  color: var(--text);
+  font: 0.74rem var(--sans);
+}
+.ruler-caravan-body {
+  display: grid;
+  gap: 5px;
+  font: 0.72rem var(--sans);
+  color: var(--text);
+}
+.ruler-caravan-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px dashed rgba(255, 196, 92, 0.14);
+}
+.ruler-caravan-row:last-child { border-bottom: 0; }
+.ruler-caravan-row span { color: var(--muted); }
+.ruler-caravan-row strong { text-align: right; }
+.ruler-caravan-row.is-warn strong { color: #ffb38a; }
+.ruler-caravan-row.is-ok strong { color: #9de3a6; }
+.ruler-caravan-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.ruler-caravan-actions[hidden] { display: none; }
+.ruler-caravan-actions .ruler-btn { flex: 1; margin-top: 0; }
+.ruler-caravan-body .ruler-hint { margin: 0; }
+#ruler-caravan-notice { margin-top: 6px; }
+#ruler-caravan-notice:empty { display: none; }
