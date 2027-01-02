@@ -413,6 +413,27 @@ function tokenFootprintPoints(token: PlateTokenLike): PlatePoint[] {
 }
 
 /**
+ * Critério de "entrar na área" (v0.23.19): verdadeiro quando o CENTRO do
+ * token está dentro da área da placa ou cruza a área no caminho entre
+ * `previousCenter` e a posição atual. A borda/corpo do token pode encostar
+ * ou sobrepor a placa sem acionar; o acionamento acontece quando o centro
+ * do token entra na área, para o token atravessar a borda e ficar preso
+ * dentro dela (e não parado do lado de fora, só encostando).
+ */
+export function tokenCenterEntersPressurePlate(
+  plateItem: PlateShapeLike,
+  token: PlateTokenLike,
+  previousCenter?: PlatePoint
+): boolean {
+  const center = { x: toNumber(token.position?.x), y: toNumber(token.position?.y) };
+  if (pressurePlateContainsPoint(plateItem, center)) return true;
+  if (previousCenter && (Math.abs(previousCenter.x - center.x) > 0.01 || Math.abs(previousCenter.y - center.y) > 0.01)) {
+    return pressurePlateIntersectsSegment(plateItem, previousCenter, center);
+  }
+  return false;
+}
+
+/**
  * Verdadeiro quando o token está sobre a placa ou cruza a placa no caminho
  * entre `previousCenter` e a posição atual (arraste contínuo).
  */

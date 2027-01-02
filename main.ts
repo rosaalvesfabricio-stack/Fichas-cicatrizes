@@ -9,7 +9,8 @@ import {
   PRESSURE_PLATE_EFFECTS,
   normalizePressurePlate,
   pressurePlateEffectLabel,
-  tokenTouchesPressurePlate,
+  pressurePlateContainsPoint,
+  pressurePlateIntersectsSegment,
   type PlateShapeLike,
   type PlateTokenLike,
   type PressurePlateConfig,
@@ -379,7 +380,7 @@ let pressurePlateRenderTimer: number | null = null;
 const pressurePlateConfigs = new Map<string, PressurePlateConfig>();
 const plateOverlapState = new Map<string, PlateOverlapState>();
 const lastPlateTokenPositions = new Map<string, { x: number; y: number }>();
-// v0.23.18: o modo de arraste seguro vive na pagina de fundo persistente
+// v0.23.19: o modo de arraste seguro vive na pagina de fundo persistente
 // (pressure-plate-drag.ts). Aqui ficam apenas a ponte de estado (para o
 // fallback por onChange nao disparar duas vezes) e o receptor do acionamento.
 const PRESSURE_PLATE_DRAG_TRIGGER_CHANNEL = `${EXT_ID}/pressure-plate-drag-trigger`;
@@ -2151,7 +2152,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.18", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.19", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -2626,7 +2627,7 @@ function initOwlbearSDK() {
 
       // v0.23.16: durante o arraste o Owlbear atualiza a camada local antes de
       // soltar o token. Misturar essas posicoes com a cena compartilhada permite
-      // acionar a placa assim que o token passa por cima, sem precisar soltar.
+      // acionar a placa assim que o centro do token entra na area, sem soltar.
       try {
         (OBR.scene as unknown as { local?: { onChange?: (cb: (items: Item[]) => void) => void } }).local?.onChange?.((localItems) => {
           if (playerRole !== "GM" || !pressurePlatePrimed || !Array.isArray(localItems)) return;
@@ -14088,6 +14089,17 @@ function plateShapeSnapshot(shape: Item): PlateShapeLike {
   };
 }
 
+// v0.23.19: "entrar na área" é o CENTRO do token entrar na placa (ou cruzar a
+// placa no caminho). A borda do token pode encostar/sobrepor a placa sem
+// acionar; assim o token atravessa a borda e fica preso dentro da área.
+function pressurePlatePosition(pose: PlateTokenLike): { x: number; y: number } {
+  return { x: Number(pose.position?.x) || 0, y: Number(pose.position?.y) || 0 };
+}
+
+function pressurePlateCenterInside(shape: PlateShapeLike, pose: PlateTokenLike): boolean {
+  return pressurePlateContainsPoint(shape, pressurePlatePosition(pose));
+}
+
 function syncPressurePlateSceneItems(items: Item[]): { shapesChanged: boolean; targetsChanged: boolean } {
   const shapes = items.filter(isPlateShapeItem);
   const targets = items.filter(isPressurePlateTargetItem);
@@ -14116,7 +14128,7 @@ function syncPressurePlateSceneItems(items: Item[]): { shapesChanged: boolean; t
     for (const token of tokens) {
       const key = plateKey(shape.id, token.id);
       if (!plateOverlapState.has(key)) {
-        plateOverlapState.set(key, { overlapped: tokenTouchesPressurePlate(snapshot, plateTokenPose(token)), triggered: false });
+        plateOverlapState.set(key, { overlapped: pressurePlateCenterInside(snapshot, plateTokenPose(token)), triggered: false });
       }
     }
   }
@@ -14149,7 +14161,7 @@ function primePressurePlates(items: Item[]): void {
     const snapshot = plateShapeSnapshot(shape);
     for (const token of tokens) {
       plateOverlapState.set(plateKey(shape.id, token.id), {
-        overlapped: tokenTouchesPressurePlate(snapshot, plateTokenPose(token)),
+        overlapped: pressurePlateCenterInside(snapshot, plateTokenPose(token)),
         triggered: false
       });
     }
@@ -14200,7 +14212,7 @@ async function evaluatePressurePlateMoves(
       if (!tokenId) continue;
       const key = plateKey(plateId, tokenId);
       const current = move.token.position!;
-      const nowOn = tokenTouchesPressurePlate(shape, move.token);
+      const nowOn = pressurePlateContainsPoint(shape, current);
       let state = plateOverlapState.get(key);
       if (!state) {
         state = { overlapped: nowOn, triggered: false };
@@ -14208,8 +14220,8 @@ async function evaluatePressurePlateMoves(
         if (!move.previous) continue;
       }
       const moved = Boolean(move.previous && (Math.abs(move.previous.x - current.x) > 0.01 || Math.abs(move.previous.y - current.y) > 0.01));
-      const touched = moved && move.previous ? tokenTouchesPressurePlate(shape, move.token, move.previous) : nowOn;
-      const touching = nowOn || touched;
+      const crossed = moved && move.previous ? pressurePlateIntersectsSegment(shape, move.previous, current) : false;
+      const touching = nowOn || crossed;
       const next: PlateOverlapState = { overlapped: nowOn, triggered: state.triggered };
       const config = pressurePlateConfigs.get(plateId) || null;
       const allowedTurn = !combatTurnState.active || currentGroupIds(combatTurnState).includes(tokenId);
@@ -14221,7 +14233,9 @@ async function evaluatePressurePlateMoves(
         const result = await triggerPressurePlateEffect(plateId, tokenId, config);
         await applyPressurePlateTriggerResult(plateId, config, result);
       }
-      if (!touching) next.triggered = false;
+      // v0.23.19: "triggered" vale enquanto o centro do token permanece dentro
+      // da área; ao sair, uma nova entrada volta a acionar a placa.
+      if (!nowOn) next.triggered = false;
       plateOverlapState.set(key, next);
     }
   }
@@ -14246,7 +14260,7 @@ async function applyPressurePlateTriggerResult(plateId: string, config: Pressure
 }
 
 /* =========================================================
-   PONTE DO ARRASTE SEGURO DAS PLACAS DE PRESSÃO (v0.23.18)
+   PONTE DO ARRASTE SEGURO DAS PLACAS DE PRESSÃO (v0.23.19)
    O modo de ferramenta e o arraste acontecem na página de fundo
    (pressure-plate-drag.ts). Esta página só executa o efeito quando a
    página de fundo avisa que o token tocou a placa durante o arraste.
@@ -14569,7 +14583,7 @@ function renderPressurePlateSection(): string {
     <div class="panel-header">
       <div>
         <h2 class="section-title">PLACAS DE PRESSÃO E MECANISMOS</h2>
-        <p class="section-sub">Desenhe uma forma no mapa (retângulo, círculo, curva, caminho ou linha) e transforme-a em uma placa. O efeito dispara quando um token passa por cima — inclusive durante o arraste, sem precisar parar.</p>
+        <p class="section-sub">Desenhe uma forma no mapa (retângulo, círculo, curva, caminho ou linha) e transforme-a em uma placa. O efeito dispara quando o centro do token entra na área da placa — inclusive durante o arraste: o token atravessa a borda, entra na área e fica travado ali (efeito Prender), sem precisar soltar.</p>
       </div>
       <button id="btn-refresh-pressure-plates" type="button" class="btn btn-dark">Atualizar formas</button>
     </div>

@@ -1,18 +1,21 @@
 /**
- * Arraste seguro das placas de pressão (v0.23.18).
+ * Arraste seguro das placas de pressão (v0.23.19).
  *
  * O modo de ferramenta precisa viver na página de fundo (persistente). A página
  * da Action é fechada quando a ficha abre no popover grande e, além disso, o
  * Owlbear arrasta tokens tanto pela ferramenta "Mover" quanto por "Selecionar".
  * Aqui registramos um modo para cada uma dessas ferramentas e assumimos o
  * arraste dos tokens: cada movimento atualiza o token via interação e verifica
- * o contato com as placas; no primeiro toque o gesto para naquele ponto e o
- * efeito é aplicado pela janela principal da ficha via broadcast.
+ * a entrada na área das placas. O critério (v0.23.19) é o CENTRO do token:
+ * a borda pode encostar/sobrepor a placa sem acionar; quando o centro do token
+ * entra na área, o gesto para naquele ponto (já dentro da área) e o efeito é
+ * aplicado pela janela principal da ficha via broadcast, travando o token ali.
  */
 import OBR, { Item, ToolEvent, buildShape } from "@owlbear-rodeo/sdk";
 import {
   normalizePressurePlate,
-  tokenTouchesPressurePlate,
+  pressurePlateContainsPoint,
+  tokenCenterEntersPressurePlate,
   type PlateShapeLike,
   type PlateTokenLike,
   type PressurePlateConfig
@@ -342,27 +345,23 @@ async function getGridSnap(item: Item): Promise<PressurePlateGridSnap> {
   }
 }
 
-function firstContactT(
+function firstCenterContactT(
   shape: PlateShapeLike,
-  pose: PlateTokenLike,
   from: { x: number; y: number },
   to: { x: number; y: number }
 ): number {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const distance = Math.hypot(dx, dy);
-  if (distance <= 0.01) return 1;
-  const poseAt = (t: number): PlateTokenLike => ({
-    ...pose,
-    position: { x: from.x + dx * t, y: from.y + dy * t }
-  });
-  if (tokenTouchesPressurePlate(shape, poseAt(0))) return 0;
-  const steps = Math.max(16, Math.min(400, Math.ceil(distance / 3)));
+  if (distance <= 0.01) return pressurePlateContainsPoint(shape, to) ? 0 : 1;
+  const centerAt = (t: number) => ({ x: from.x + dx * t, y: from.y + dy * t });
+  if (pressurePlateContainsPoint(shape, centerAt(0))) return 0;
+  const steps = Math.max(24, Math.min(600, Math.ceil(distance / 2)));
   let lastFalse = 0;
   let firstTrue = -1;
   for (let i = 1; i <= steps; i++) {
     const t = i / steps;
-    if (tokenTouchesPressurePlate(shape, poseAt(t))) {
+    if (pressurePlateContainsPoint(shape, centerAt(t))) {
       firstTrue = t;
       break;
     }
@@ -371,9 +370,9 @@ function firstContactT(
   if (firstTrue < 0) return 1;
   let lo = lastFalse;
   let hi = firstTrue;
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 12; i++) {
     const mid = (lo + hi) / 2;
-    if (tokenTouchesPressurePlate(shape, poseAt(mid))) hi = mid;
+    if (pressurePlateContainsPoint(shape, centerAt(mid))) hi = mid;
     else lo = mid;
   }
   return hi;
@@ -446,8 +445,7 @@ function seedLocalStates(state: PressurePlateDragState): void {
       const entry = state.entries.get(id);
       if (!entry) continue;
       const key = plateKey(plate.id, id);
-      const startPose = { ...entry.pose, position: { ...entry.start } };
-      const nowOn = tokenTouchesPressurePlate(plate.shape, startPose);
+      const nowOn = pressurePlateContainsPoint(plate.shape, entry.start);
       state.localOverlap.set(key, { overlapped: nowOn, triggered: nowOn });
     }
   }
@@ -470,21 +468,18 @@ function findTrigger(
       if (!moved) continue;
       const key = plateKey(plate.id, id);
       const currentState = state.localOverlap.get(key) || {
-        overlapped: tokenTouchesPressurePlate(plate.shape, { ...entry.pose, position: from }),
+        overlapped: pressurePlateContainsPoint(plate.shape, from),
         triggered: false
       };
-      const poseTo: PlateTokenLike = { ...entry.pose, position: to };
-      const nowOn = tokenTouchesPressurePlate(plate.shape, poseTo);
-      const touching = tokenTouchesPressurePlate(plate.shape, poseTo, from);
-      if (touching && !currentState.overlapped && !currentState.triggered) {
+      const entered = tokenCenterEntersPressurePlate(plate.shape, { ...entry.pose, position: to }, from);
+      if (entered && !currentState.overlapped && !currentState.triggered) {
         return {
           plateId: plate.id,
           tokenId: id,
           config,
-          t: firstContactT(plate.shape, entry.pose, from, to)
+          t: firstCenterContactT(plate.shape, from, to)
         };
       }
-      void nowOn;
     }
   }
   return null;
@@ -503,14 +498,11 @@ function updateLocalStates(
       const from = entry.current;
       const key = plateKey(plate.id, id);
       const existing = state.localOverlap.get(key) || {
-        overlapped: tokenTouchesPressurePlate(plate.shape, { ...entry.pose, position: from }),
+        overlapped: pressurePlateContainsPoint(plate.shape, from),
         triggered: false
       };
-      const poseTo: PlateTokenLike = { ...entry.pose, position: to };
-      const nowOn = tokenTouchesPressurePlate(plate.shape, poseTo);
-      const touching = tokenTouchesPressurePlate(plate.shape, poseTo, from);
-      const next = { overlapped: nowOn, triggered: existing.triggered };
-      if (!nowOn && !touching) next.triggered = false;
+      const nowOn = pressurePlateContainsPoint(plate.shape, to);
+      const next = { overlapped: nowOn, triggered: nowOn ? existing.triggered : false };
       state.localOverlap.set(key, next);
     }
   }
