@@ -2,10 +2,11 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
-## Versão 0.23.10 — Ficha abre na aba Mesa
+## Versão 0.23.11 — Janela da ficha abre maior e aba inicial restaurada
 
-- **Abertura padrão na aba Mesa**: ao abrir a ficha pela ação principal do Owlbear, a extensão agora já exibe a aba **MESA** (iniciativa, condições, rolagens e ferramentas da mesa, com a faixa do calendário da campanha visível) em vez de **OFÍCIOS & ARMAS**. As demais abas continuam funcionando normalmente, e aberturas direcionadas (como a ficha de um token específico em `?tab=base`) permanecem na aba solicitada.
-- **Versão `0.23.10`** em manifestos, package, README, HTMLs e URLs de cache.
+- **Tamanho da janela da ficha**: a janela principal da ficha agora reaplica os limites máximos de largura e altura (`2400 × 1800`) toda vez que é aberta, inclusive após a animação de abertura do Owlbear, em vez de depender do último tamanho salvo pelo navegador. Assim ela abre preenchendo o espaço disponível da tela, como na visualização maior.
+- **Abertura padrão restaurada**: a mudança da v0.23.10 foi desfeita; a ficha volta a abrir na aba **OFÍCIOS & ARMAS**.
+- **Versão `0.23.11`** em manifestos, package, README, HTMLs e URLs de cache.
 
 ## Versão 0.23.9 — Spawn do bestiário corrigido e atalho Shift+Espaço global
 

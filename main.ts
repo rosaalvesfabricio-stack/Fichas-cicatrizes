@@ -227,7 +227,7 @@ type TabId =
   | "bestiary"
   | "iniciativa";
 
-let currentTab: TabId = "mesa";
+let currentTab: TabId = "base";
 let renderedDetailsTab: TabId | null = null;
 let character: CicatrizesCharacter = loadLocalSheet();
 let activeTokenId: string | null = null;
@@ -474,11 +474,10 @@ document.addEventListener("DOMContentLoaded", () => {
   window.addEventListener("resize", syncResponsiveMode, { passive: true });
 
   const requestedTab = new URLSearchParams(window.location.search).get("tab");
-  const allowedRequestedTabs: TabId[] = ["base", "combate", "feitos", "magia", "milagres", "pactos", "itens", "encarnado", "origem", "grupo", "meus-personagens", "mesa", "mestre", "bestiary", "iniciativa"];
   if (requestedTab === "bestiary") document.body.classList.add("bestiary-window-mode");
   if (requestedTab === "iniciativa") document.body.classList.add("initiative-window-mode");
-  if (requestedTab && (allowedRequestedTabs as string[]).includes(requestedTab)) {
-    currentTab = requestedTab as TabId;
+  if (requestedTab === "mesa" || requestedTab === "mestre" || requestedTab === "grupo" || requestedTab === "meus-personagens" || requestedTab === "bestiary" || requestedTab === "iniciativa") {
+    currentTab = requestedTab;
     document.body.classList.toggle("group-window-mode", requestedTab === "grupo" && !compactLeftMode);
     document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((button) => {
       button.classList.toggle("active", button.dataset.tab === requestedTab);
@@ -1627,11 +1626,46 @@ function initOwlbearSDK() {
     if (groupsTab) groupsTab.hidden = false;
 
     if (!IS_AUXILIARY_WINDOW) {
+      // A janela principal pode ser redimensionada pelo usuário e o Owlbear
+      // pode restaurar o último tamanho ao reabrir. Reaplicar os limites a cada
+      // abertura garante que a ficha abra sempre no tamanho grande configurado.
+      const MAIN_ACTION_WIDTH = 2400;
+      const MAIN_ACTION_HEIGHT = 1800;
+      const applyMainActionSize = async (reason: string) => {
+        try {
+          await OBR.action.setWidth(MAIN_ACTION_WIDTH);
+        } catch (error) {
+          console.warn("[Cicatrizes] Não foi possível ajustar a largura do painel:", error);
+        }
+        try {
+          await OBR.action.setHeight(MAIN_ACTION_HEIGHT);
+        } catch (error) {
+          console.warn("[Cicatrizes] Não foi possível ajustar a altura do painel:", error);
+        }
+        try {
+          const [actualWidth, actualHeight] = await Promise.all([
+            OBR.action.getWidth(),
+            OBR.action.getHeight()
+          ]);
+          console.info(`[Cicatrizes] Dimensões do painel (${reason}):`, actualWidth, "x", actualHeight);
+        } catch {
+          // Dimensões indisponíveis neste ambiente.
+        }
+      };
+      const applyMainActionSizeOnOpen = (reason: string) => {
+        void applyMainActionSize(reason);
+        // Reaplica após o término da animação de abertura do popover.
+        window.setTimeout(() => void applyMainActionSize(`${reason}+180ms`), 180);
+      };
+
       // Ao fechar a ficha pelo botão lateral (inclusive por clique fora),
       // encerra popovers auxiliares da extensão. Sem isso, um iframe auxiliar
       // pode continuar sobre a mesa e interceptar cliques nas ferramentas do Owlbear.
       OBR.action.onOpenChange((isOpen) => {
-        if (isOpen) return;
+        if (isOpen) {
+          applyMainActionSizeOnOpen("abertura");
+          return;
+        }
         const popoverIds = [
           HP_EDITOR_POPOVER_ID,
           `${EXT_ID}/attack-popover`,
@@ -1648,17 +1682,7 @@ function initOwlbearSDK() {
       // manifest.json define limites máximos; a Action API ajusta o tamanho
       // efetivo do popover aberto. Aplicar aqui evita depender do tamanho padrão
       // escolhido pelo Owlbear ao carregar a extensão.
-      try {
-        await OBR.action.setWidth(1600);
-        await OBR.action.setHeight(1400);
-        const [actualWidth, actualHeight] = await Promise.all([
-          OBR.action.getWidth(),
-          OBR.action.getHeight()
-        ]);
-        console.info("[Cicatrizes] Dimensões do painel:", actualWidth, "x", actualHeight);
-      } catch (error) {
-        console.warn("[Cicatrizes] Não foi possível ajustar o tamanho do painel:", error);
-      }
+      applyMainActionSizeOnOpen("carregamento");
     }
 
     const pill = document.getElementById("obr-status-pill");
@@ -1702,7 +1726,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.10", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.11", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
