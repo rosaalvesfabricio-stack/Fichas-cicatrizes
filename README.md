@@ -2,6 +2,15 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.22 - Fichas legadas (v0.9) migradas e tela inicial protegida
+
+- **Fichas antigas salvas em formato legado (v0.9) não travam mais a extensão:** feitos, cicatrizes, montaria e notas gravados como texto passam a ser convertidos automaticamente para o formato atual ao carregar a ficha, preservando todo o conteúdo (feitos com nome, categoria, pré-requisito e efeito; cicatrizes; história; marcos, armas, equipamento, magia, fé e pactos legados vão para as notas).
+- **Notas corrompidas recuperadas:** quando as notas antigas tinham sido espalhadas em caracteres por índice, o texto original é reconstruído e guardado em História, sem chaves numéricas.
+- **Outros campos legados:** perícias personalizadas antigas (`customSkills`) viram perícias de Ofício/Armas; ajuste antigo de vida (`hpMaxAdjust`) vira Bônus de HP; origem, divindade, moedas e fé são normalizadas; o texto legado de "Nenhuma Cicatriz" é preservado nas notas.
+- **Tela inicial à prova de falha de renderização:** um erro ao renderizar a ficha ou uma aba agora é registrado e exibido sem impedir a inicialização do Owlbear SDK, do calendário, da régua e das áreas — e as demais abas continuam acessíveis.
+- **Correção automática do armazenamento:** a ficha local migrada é regravada já normalizada, de forma idempotente (recarregar não duplica textos legados).
+- **Versão `0.23.22`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.21 - Área da placa igual à forma desenhada e arraste seguro na ferramenta Mover
 
 - **Área de acionamento corrigida:** a área da placa agora corresponde exatamente à forma desenhada pelo Mestre. No Owlbear, a posição de um retângulo é o canto superior esquerdo (não o centro), por isso a área ficava deslocada meia largura/altura para cima e para a esquerda. A correção cobre retângulo (canto superior esquerdo, com rotação e escala), círculo e hexágono (centro), triângulo (vértice superior), curva (centro do traçado, incluindo curvas abertas) e linha. A mesma área corrigida vale para o arraste seguro e para o fallback por mudança de cena.

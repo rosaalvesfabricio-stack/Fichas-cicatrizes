@@ -614,7 +614,11 @@ document.addEventListener("DOMContentLoaded", () => {
     target.focus();
   });
   resetHistoryBaseline();
-  renderAll();
+  try {
+    renderAll();
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao renderizar a ficha inicial:", error);
+  }
   initOwlbearSDK();
   initTravelCalendar({ registerContextMenus: !IS_AUXILIARY_WINDOW });
   initTravelRuler({ register: !IS_AUXILIARY_WINDOW });
@@ -1659,32 +1663,358 @@ function closeTabsModal() {
   document.getElementById("tabs-modal")?.classList.add("hidden");
 }
 
+// Migração de fichas legadas (v0.9): converte campos que antes eram texto livre
+// para as estruturas atuais, preservando todo o conteúdo do jogador.
+const LEGACY_NOTE_FIELDS = [
+  "concept", "vowsAndTaboos", "contacts", "backstory",
+  "creatureDescription", "creatureNature", "creatureBehavior", "creatureOrigin", "creatureTactics",
+  "creatureDailyLife", "creatureDiet", "creatureReproduction", "creatureSocial", "creatureTerritory",
+  "creatureSigns", "imagePrompt"
+] as const;
+
+function legacyText(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function reconstructLegacyNotesText(rawNotes: unknown): string {
+  if (typeof rawNotes === "string") return rawNotes;
+  if (!rawNotes || typeof rawNotes !== "object" || Array.isArray(rawNotes)) return "";
+  const record = rawNotes as Record<string, unknown>;
+  const numericKeys = Object.keys(record)
+    .filter((key) => /^\d+$/.test(key))
+    .sort((a, b) => Number(a) - Number(b));
+  if (!numericKeys.length || numericKeys[0] !== "0") return "";
+  return numericKeys.map((key) => (typeof record[key] === "string" ? record[key] : "")).join("");
+}
+
+function appendLegacyNoteSection(notes: CicatrizesCharacter["notes"], heading: string, text: unknown): void {
+  const body = legacyText(text).trim();
+  if (!body) return;
+  const existing = notes.backstory || "";
+  if (existing.includes(heading)) return;
+  notes.backstory = existing ? `${existing}\n\n${heading}\n${body}` : `${heading}\n${body}`;
+}
+
+function normalizeCharacterNotes(rawNotes: unknown, blankNotes: CicatrizesCharacter["notes"], legacy: Record<string, unknown>): CicatrizesCharacter["notes"] {
+  const notes: CicatrizesCharacter["notes"] = { ...blankNotes };
+  if (rawNotes && typeof rawNotes === "object" && !Array.isArray(rawNotes)) {
+    const record = rawNotes as Record<string, unknown>;
+    for (const key of LEGACY_NOTE_FIELDS) {
+      if (typeof record[key] === "string") {
+        (notes as unknown as Record<string, string>)[key] = record[key] as string;
+      }
+    }
+    if (typeof record.portraitImage === "string") notes.portraitImage = record.portraitImage;
+  }
+  const legacyNotesText = reconstructLegacyNotesText(rawNotes).trim();
+  if (legacyNotesText && !notes.backstory.trim()) notes.backstory = legacyNotesText;
+  if (!notes.concept.trim()) notes.concept = legacyText(legacy.concept);
+  if (!String(notes.imagePrompt || "").trim() && legacyText(legacy.imagePrompt)) notes.imagePrompt = legacyText(legacy.imagePrompt);
+  return notes;
+}
+
+function normalizeFeatCategory(value: unknown): FeatCategory {
+  const raw = legacyText(value).trim();
+  if (!raw) return "Geral";
+  const exact = FEAT_CATEGORIES.find((category) => category.toLowerCase() === raw.toLowerCase());
+  if (exact) return exact;
+  const normalized = raw.toLowerCase();
+  if (normalized.includes("arquétipo") || normalized.includes("arquetipo")) return "Arquétipo";
+  if (normalized.includes("combatente")) return "Combatente";
+  if (normalized.includes("batedor")) return "Batedor";
+  if (normalized.includes("social")) return "Social";
+  if (normalized.includes("sagrado") || normalized.includes("milagre") || normalized.includes("fé")) return "Sagrado";
+  if (normalized.includes("encarnado")) return "Encarnado";
+  if (normalized.includes("erudito")) return "Erudito";
+  if (normalized.includes("arcano") || normalized.includes("magia")) return "Arcano";
+  if (normalized.includes("inicial") || normalized.includes("dinheiro") || normalized.includes("origem") || normalized.includes("linhagem")) return "Iniciais";
+  return "Geral";
+}
+
+function splitLegacyHeadEffect(body: string): { head: string; effect: string } {
+  let depth = 0;
+  for (let index = 0; index < body.length; index++) {
+    const char = body[index];
+    if (char === "[" || char === "(") depth++;
+    else if ((char === "]" || char === ")") && depth > 0) depth--;
+    else if (char === ":" && depth === 0) {
+      return { head: body.slice(0, index).trim(), effect: body.slice(index + 1).trim() };
+    }
+  }
+  return { head: body.trim(), effect: "" };
+}
+
+function normalizeFeatEntry(raw: unknown, fallbackIndex: number): CicatrizesCharacter["feats"][number] | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const entry = raw as Record<string, unknown>;
+  return {
+    id: typeof entry.id === "string" && entry.id.trim() ? entry.id : `ft_migrado_${fallbackIndex}`,
+    name: legacyText(entry.name) || legacyText(entry.title),
+    category: normalizeFeatCategory(entry.category),
+    prereq: legacyText(entry.prereq) || legacyText(entry.requirements),
+    effect: legacyText(entry.effect) || legacyText(entry.description)
+  };
+}
+
+function parseLegacyFeatText(text: string): CicatrizesCharacter["feats"] {
+  const entries: CicatrizesCharacter["feats"] = [];
+  let section = "";
+  const addEntry = (body: string) => {
+    const { head, effect } = splitLegacyHeadEffect(body);
+    if (!head) return;
+    let name = head;
+    let meta = "";
+    const bracketMatch = head.match(/^(.*?)\s*\[([^\]]+)\]$/);
+    const parenMatch = !bracketMatch ? head.match(/^(.*?)\s*\(([^)]+)\)$/) : null;
+    if (bracketMatch) {
+      name = bracketMatch[1].trim();
+      meta = bracketMatch[2].trim();
+    } else if (parenMatch) {
+      name = parenMatch[1].trim();
+      meta = parenMatch[2].trim();
+    }
+    if (!name) return;
+    let category: FeatCategory = "Geral";
+    if (/iniciais/i.test(section)) category = "Iniciais";
+    else if (section) category = normalizeFeatCategory(section);
+    if (/arqu[ée]tipo/i.test(meta)) {
+      category = "Arquétipo";
+    } else {
+      const marcosCategory = meta.match(/marcos?\s+de\s+([A-Za-zÀ-ÿ]+)/i);
+      if (marcosCategory) category = normalizeFeatCategory(marcosCategory[1]);
+      else if (/dinheiro|origem|linhagem|inicial/i.test(meta)) category = "Iniciais";
+    }
+    const prereqMatch = meta.match(/pr[ée]-?requisito\s*:\s*([^;)]+)/i);
+    const prereq = prereqMatch ? prereqMatch[1].trim() : "";
+    const idBase = name
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 40) || "feito";
+    entries.push({ id: `ft_legado_${entries.length}_${idBase}`, name, category, prereq, effect });
+  };
+  const plainLines: string[] = [];
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (/^[•\-*]\s+/.test(line)) {
+      addEntry(line.replace(/^[•\-*]\s+/, ""));
+    } else if (line.length <= 80 && !/:$/.test(line) && !/[.]$/.test(line)) {
+      section = line;
+    } else {
+      plainLines.push(line);
+    }
+  }
+  if (!entries.length && plainLines.length) {
+    entries.push({
+      id: "ft_legado_0",
+      name: "Feitos (registro legado)",
+      category: "Geral",
+      prereq: "",
+      effect: plainLines.join("\n")
+    });
+  }
+  return entries;
+}
+
+function normalizeFeatEntries(rawFeats: unknown): CicatrizesCharacter["feats"] {
+  if (typeof rawFeats === "string") return parseLegacyFeatText(rawFeats);
+  if (!Array.isArray(rawFeats)) return [];
+  const entries: CicatrizesCharacter["feats"] = [];
+  rawFeats.forEach((rawEntry, index) => {
+    if (typeof rawEntry === "string") {
+      const parsed = parseLegacyFeatText(rawEntry.includes("\n") ? rawEntry : `• ${rawEntry}`);
+      parsed.forEach((entry, parsedIndex) => {
+        entries.push({ ...entry, id: `ft_migrado_${index}_${parsedIndex}` });
+      });
+      return;
+    }
+    const entry = normalizeFeatEntry(rawEntry, index);
+    if (entry) entries.push(entry);
+  });
+  return entries;
+}
+
+function normalizeScarEntry(raw: unknown, fallbackIndex: number): CicatrizesCharacter["scars"][number] | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const entry = raw as Record<string, unknown>;
+  return {
+    id: typeof entry.id === "string" && entry.id.trim() ? entry.id : `sc_migrado_${fallbackIndex}`,
+    title: legacyText(entry.title) || legacyText(entry.name),
+    location: legacyText(entry.location),
+    effect: legacyText(entry.effect) || legacyText(entry.description) || legacyText(entry.notes)
+  };
+}
+
+function normalizeScarEntries(rawScars: unknown): { entries: CicatrizesCharacter["scars"]; legacyText: string } {
+  if (typeof rawScars === "string") {
+    const text = rawScars.trim();
+    if (!text) return { entries: [], legacyText: "" };
+    const bullets = text.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^[•\-*]\s+/.test(line));
+    if (bullets.length) {
+      const entries: CicatrizesCharacter["scars"] = [];
+      for (const line of bullets) {
+        const body = line.replace(/^[•\-*]\s+/, "");
+        const { head, effect } = splitLegacyHeadEffect(body);
+        if (!head && !effect) continue;
+        entries.push({
+          id: `sc_legado_${entries.length}`,
+          title: head || "Cicatriz (registro legado)",
+          location: "",
+          effect: effect || ""
+        });
+      }
+      return { entries, legacyText: "" };
+    }
+    if (/^nenhuma\b|^sem\s/i.test(text)) return { entries: [], legacyText: text };
+    return {
+      entries: [{ id: "sc_legado_0", title: "Cicatriz (registro legado)", location: "", effect: text }],
+      legacyText: ""
+    };
+  }
+  if (!Array.isArray(rawScars)) return { entries: [], legacyText: "" };
+  const entries: CicatrizesCharacter["scars"] = [];
+  rawScars.forEach((rawEntry, index) => {
+    if (typeof rawEntry === "string") {
+      const textEntry = rawEntry.trim();
+      if (!textEntry) return;
+      entries.push({
+        id: `sc_migrado_${index}`,
+        title: "Cicatriz (registro legado)",
+        location: "",
+        effect: textEntry
+      });
+      return;
+    }
+    const entry = normalizeScarEntry(rawEntry, index);
+    if (entry) entries.push(entry);
+  });
+  return { entries, legacyText: "" };
+}
+
+function normalizeCraftEntry(raw: unknown, fallbackIndex: number): CicatrizesCharacter["crafts"][number] | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const entry = raw as Record<string, unknown>;
+  const attrRaw = legacyText(entry.attr ?? entry.attribute).toUpperCase().replace("FÉ", "FE");
+  const attr = ATTRIBUTE_META.some((meta) => meta.key === attrRaw) ? attrRaw as AttributeKey : "";
+  const typeRaw = legacyText(entry.type);
+  let type: CraftSkillEntry["type"];
+  if (typeRaw === "Arma" || typeRaw === "Escudo" || typeRaw === "Instrumento") type = typeRaw;
+  else if (typeRaw === "Ofício" || typeRaw === "Oficio") type = "Ofício";
+  else type = Number(entry.base) > 0 ? "Arma" : "Ofício";
+  const craft: CraftSkillEntry = {
+    id: typeof entry.id === "string" && entry.id.trim() ? entry.id : `cr_migrado_${fallbackIndex}`,
+    name: legacyText(entry.name),
+    type,
+    attr,
+    points: Math.max(0, Number(entry.points) || 0),
+    bonus: Number(entry.bonus ?? entry.temporary) || 0,
+    notes: legacyText(entry.notes)
+  };
+  if (typeof entry.includeBD === "boolean") craft.includeBD = entry.includeBD;
+  if (typeof entry.attackSourceKey === "string") craft.attackSourceKey = entry.attackSourceKey;
+  if (typeof entry.attackDamage === "string") craft.attackDamage = entry.attackDamage;
+  if (entry.attackMode === "normal" || entry.attackMode === "automatic") craft.attackMode = entry.attackMode;
+  return craft;
+}
+
+function normalizeMount(rawMount: unknown, blankMount: CicatrizesCharacter["mount"]): CicatrizesCharacter["mount"] {
+  if (rawMount && typeof rawMount === "object" && !Array.isArray(rawMount)) {
+    const mount = rawMount as Record<string, unknown>;
+    return {
+      name: legacyText(mount.name),
+      type: legacyText(mount.type),
+      hpCurrent: Math.max(0, Number(mount.hpCurrent) || 0),
+      hpMax: Math.max(0, Number(mount.hpMax) || 0),
+      rd: Math.max(0, Number(mount.rd) || 0),
+      move: legacyText(mount.move) || blankMount.move,
+      saddleReserve: Math.max(0, Number(mount.saddleReserve) || 0)
+    };
+  }
+  if (typeof rawMount === "string") {
+    const text = rawMount.trim();
+    return { ...blankMount, name: /^nenhuma\b|^sem\s/i.test(text) ? "" : text };
+  }
+  return { ...blankMount };
+}
+
 function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacter {
   const blank = createBlankCharacter();
+  const rawRecord = raw as Record<string, unknown>;
   const merged: CicatrizesCharacter = { ...blank, ...raw };
-  merged.notes = { ...blank.notes, ...(raw.notes || {}) };
+  const rawAttributes = raw.attributes && typeof raw.attributes === "object"
+    ? raw.attributes as unknown as Record<string, unknown>
+    : {};
+  const attributes = { ...blank.attributes };
+  for (const { key } of ATTRIBUTE_META) {
+    const rawValue = key === "FE" && rawAttributes.FE === undefined ? rawAttributes["FÉ"] : rawAttributes[key];
+    const value = Number(rawValue);
+    if (Number.isFinite(value)) attributes[key] = value;
+  }
+  merged.attributes = attributes;
+  const rawMarcos = raw.marcos && typeof raw.marcos === "object" ? raw.marcos as Record<string, unknown> : {};
+  merged.marcos = { ...blank.marcos };
+  for (const key of Object.keys(blank.marcos) as Array<keyof CicatrizesCharacter["marcos"]>) {
+    const value = Number(rawMarcos[key]);
+    if (Number.isFinite(value)) merged.marcos[key] = Math.max(0, Math.floor(value));
+  }
+  merged.mount = normalizeMount(raw.mount, blank.mount);
+  const scarsResult = normalizeScarEntries(raw.scars);
+  merged.scars = scarsResult.entries;
+  merged.feats = normalizeFeatEntries(raw.feats);
+  merged.notes = normalizeCharacterNotes(raw.notes, blank.notes, rawRecord);
+  if (scarsResult.legacyText) appendLegacyNoteSection(merged.notes, "CICATRIZES (registro legado)", scarsResult.legacyText);
+  appendLegacyNoteSection(merged.notes, "MARCOS DE EVOLUÇÃO (registro legado)", rawRecord.marks);
+  appendLegacyNoteSection(merged.notes, "ARMAS (registro legado)", rawRecord.weapons);
+  appendLegacyNoteSection(merged.notes, "EQUIPAMENTO (registro legado)", rawRecord.equipment);
+  appendLegacyNoteSection(merged.notes, "MAGIA (registro legado)", rawRecord.magicNotes);
+  appendLegacyNoteSection(merged.notes, "FÉ (registro legado)", rawRecord.faithNotes);
+  appendLegacyNoteSection(merged.notes, "PACTOS (registro legado)", rawRecord.pacts);
+  if (!merged.deityOrPatron) merged.deityOrPatron = legacyText(rawRecord.deityPatron);
+  if (!merged.origin) merged.origin = legacyText(rawRecord.originRegion);
+  if ((raw.hpBonus === undefined || Number(raw.hpBonus) === 0) && Number.isFinite(Number(rawRecord.hpMaxAdjust))) {
+    const legacyHpAdjust = Math.floor(Number(rawRecord.hpMaxAdjust));
+    if (legacyHpAdjust > 0) merged.hpBonus = legacyHpAdjust;
+  }
   merged.ui = {};
   if (raw.ui && typeof raw.ui === "object") {
     if (isThemePreference(raw.ui.theme)) merged.ui.theme = raw.ui.theme;
     if (Array.isArray(raw.ui.tabOrder)) merged.ui.tabOrder = raw.ui.tabOrder.filter((id): id is string => typeof id === "string");
     if (Array.isArray(raw.ui.pinnedTabs)) merged.ui.pinnedTabs = raw.ui.pinnedTabs.filter((id): id is string => typeof id === "string");
   }
-  merged.coins = { po: 0, pl: 0, pp: 0, pc: 0, ...(raw.coins || {}) };
+  const rawCoins = raw.coins && typeof raw.coins === "object" && !Array.isArray(raw.coins)
+    ? raw.coins as unknown as Record<string, unknown>
+    : {};
+  merged.coins = {
+    po: Math.max(0, Math.floor(Number(rawCoins.po) || 0)),
+    pl: Math.max(0, Math.floor(Number(rawCoins.pl) || 0)),
+    pp: Math.max(0, Math.floor(Number(rawCoins.pp) || 0)),
+    pc: Math.max(0, Math.floor(Number(rawCoins.pc) || 0))
+  };
+  if (Array.isArray(raw.faithRuleChecks)) {
+    merged.faithRuleChecks = raw.faithRuleChecks.filter((entry): entry is string => typeof entry === "string");
+  } else if (raw.faithRuleChecks !== undefined) {
+    merged.faithRuleChecks = [];
+  }
   merged.negativeHpBonus = Math.max(0, Math.floor(Number(raw.negativeHpBonus) || 0));
   merged.sessionMarks = {
     skills: Array.isArray(raw.sessionMarks?.skills) ? [...raw.sessionMarks.skills] : [],
     crafts: Array.isArray(raw.sessionMarks?.crafts) ? [...raw.sessionMarks.crafts] : [],
     craftNotes: typeof raw.sessionMarks?.craftNotes === "string" ? raw.sessionMarks.craftNotes : ""
   };
-  merged.pactPatrons = Array.isArray(raw.pactPatrons) ? raw.pactPatrons.map((entry) => ({
-    id: String(entry.id || ("pat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6))),
-    name: String(entry.name || ""),
-    type: (["Infernal", "Feérico", "Encarnado", "Não definido"].includes(entry.type) ? entry.type : "Não definido") as PactPatronType,
-    level: Math.max(1, Math.min(5, Number(entry.level) || 1)),
-    affinity: Math.max(0, Math.min(10, Number(entry.affinity) || 0)),
-    payments: String(entry.payments || ""),
-    notes: String(entry.notes || "")
-  })) : [];
+  merged.pactPatrons = Array.isArray(raw.pactPatrons) ? raw.pactPatrons
+    .filter((entry) => entry && typeof entry === "object")
+    .map((entry) => ({
+      id: String(entry.id || ("pat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6))),
+      name: String(entry.name || ""),
+      type: (["Infernal", "Feérico", "Encarnado", "Não definido"].includes(entry.type) ? entry.type : "Não definido") as PactPatronType,
+      level: Math.max(1, Math.min(5, Number(entry.level) || 1)),
+      affinity: Math.max(0, Math.min(10, Number(entry.affinity) || 0)),
+      payments: String(entry.payments || ""),
+      notes: String(entry.notes || "")
+    })) : [];
   if (!merged.pactPatrons.length && (raw.pactTitle || raw.pactPayments)) {
     merged.pactPatrons.push({
       id: "pat_legacy",
@@ -1701,10 +2031,15 @@ function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacte
     fragment: Math.max(0, Math.min(10, Number(raw.usurpationAffinities?.fragment) || 0)),
     chain: Math.max(0, Math.min(10, Number(raw.usurpationAffinities?.chain) || 0))
   };
-  merged.magics = Array.isArray(raw.magics) ? raw.magics.map((entry) => ({ ...entry })) : [];
+  merged.magics = Array.isArray(raw.magics)
+    ? raw.magics.filter((entry) => entry && typeof entry === "object").map((entry) => ({ ...entry }))
+    : [];
+  merged.incarnateAttacks = Array.isArray(raw.incarnateAttacks)
+    ? raw.incarnateAttacks.filter((entry) => entry && typeof entry === "object")
+    : [];
   merged.minions = Array.isArray(raw.minions) ? raw.minions.map((entry) => normalizeMinionEntry(entry)).filter((entry): entry is MinionEntry => Boolean(entry)) : [];
   merged.combatActionsCollapsed = raw.combatActionsCollapsed === true;
-  merged.combatActions = Array.isArray(raw.combatActions) ? raw.combatActions.map((entry) => ({
+  merged.combatActions = Array.isArray(raw.combatActions) ? raw.combatActions.filter((entry) => entry && typeof entry === "object").map((entry) => ({
     id: String(entry.id || ("act_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6))),
     name: String(entry.name || ""), kind: entry.kind === "Magia" ? "Magia" : "Ataque",
     skillValue: Number.isFinite(Number(entry.skillValue)) ? Math.max(0, Math.min(100, Number(entry.skillValue))) : 50, bonus: Number(entry.bonus) || 0,
@@ -1738,7 +2073,9 @@ function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacte
     "Religião & Cultos": "Religião",
     "Visão / Percepção": "Visão"
   };
-  const savedSkills = Array.isArray(raw.skills) ? raw.skills : [];
+  const savedSkills = Array.isArray(raw.skills)
+    ? raw.skills.filter((saved) => saved && typeof saved === "object")
+    : [];
   const officialSkills = createBlankCharacter().skills;
   const needsPointCostMigration = raw.pointCostVersion !== 2;
   merged.skills = officialSkills.map((official) => {
@@ -1754,23 +2091,43 @@ function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacte
       tempBonus: matches.reduce((total, saved) => total + (Number(saved.tempBonus) || 0), 0)
     };
   });
-  merged.crafts = Array.isArray(raw.crafts) ? raw.crafts.map((craft) => ({
-    ...craft,
-    points: needsPointCostMigration
-      ? getPointsSpentForIncrease(0, Number(craft.points) || 0)
-      : Math.max(0, Number(craft.points) || 0)
-  })) : [];
+  const migratedCrafts: CraftSkillEntry[] = [];
+  if (Array.isArray(raw.crafts)) {
+    for (const craft of raw.crafts) {
+      const normalized = normalizeCraftEntry(craft, migratedCrafts.length);
+      if (!normalized) continue;
+      if (needsPointCostMigration) normalized.points = getPointsSpentForIncrease(0, normalized.points);
+      migratedCrafts.push(normalized);
+    }
+  }
+  // Fichas legadas (v0.9) guardavam perícias personalizadas (armas/ofícios)
+  // em customSkills; trazemos para a aba Perícias de Ofício sem duplicar.
+  if (Array.isArray(rawRecord.customSkills)) {
+    for (const custom of rawRecord.customSkills) {
+      const normalized = normalizeCraftEntry(custom, migratedCrafts.length);
+      if (!normalized || !normalized.name.trim()) continue;
+      const duplicate = migratedCrafts.some((existing) =>
+        existing.type === normalized.type &&
+        normalizeCatalogSearch(existing.name) === normalizeCatalogSearch(normalized.name)
+      );
+      if (!duplicate) migratedCrafts.push(normalized);
+    }
+  }
+  merged.crafts = migratedCrafts;
   merged.pointCostVersion = 2;
 
   if (Array.isArray(merged.items)) {
-    merged.items = merged.items.map((it) => ({
-      ...it,
-      itemType: it.itemType || "Geral",
-      equipped: typeof it.equipped === "boolean" ? it.equipped : false,
-      traits: Array.isArray(it.traits) ? it.traits : [],
-      noteKind: it.itemType === "Notas" ? String(it.noteKind || "Nota") : it.noteKind,
-      noteContent: typeof it.noteContent === "string" ? it.noteContent : undefined
-    }));
+    merged.items = merged.items
+      .filter((it) => it && typeof it === "object")
+      .map((it) => ({
+        ...it,
+        name: typeof it.name === "string" ? it.name : "",
+        itemType: it.itemType || "Geral",
+        equipped: typeof it.equipped === "boolean" ? it.equipped : false,
+        traits: Array.isArray(it.traits) ? it.traits : [],
+        noteKind: it.itemType === "Notas" ? String(it.noteKind || "Nota") : it.noteKind,
+        noteContent: typeof it.noteContent === "string" ? it.noteContent : undefined
+      }));
   } else {
     merged.items = [];
   }
@@ -1825,7 +2182,10 @@ function loadLocalSheet(): CicatrizesCharacter {
       const raw = localStorage.getItem(key);
       if (raw) {
         const loaded = hydrateCharacter(JSON.parse(raw));
-        if (key !== STORAGE_LOCAL_SHEET) saveLocalSheet(loaded);
+        const normalized = JSON.stringify(loaded);
+        if (key !== STORAGE_LOCAL_SHEET || normalized !== raw) {
+          try { localStorage.setItem(STORAGE_LOCAL_SHEET, normalized); } catch { /* quota */ }
+        }
         return loaded;
       }
     } catch {
@@ -2185,7 +2545,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.21", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.22", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -4143,7 +4503,11 @@ async function refreshSceneTokens() {
     }
 
     renderTokenSelector();
-    renderAll();
+    try {
+      renderAll();
+    } catch (error) {
+      console.error("[Cicatrizes] Falha ao renderizar a ficha da cena:", error);
+    }
     await syncAllHpBars();
     void syncActiveTurnHighlight();
     void syncCombatTurnLocks();
@@ -5894,61 +6258,76 @@ function syncDamageAttacksToCrafts() {
   const damageFormula = (text: string) =>
     text.match(/\b\d+d(?:4|6|8|10|12|20)(?:\s*[+-]\s*(?:\d+d(?:4|6|8|10|12|20)|\d+))?(?:\s*\+\s*BD)?/i)?.[0] || "";
 
-  for (const item of character.items || []) {
-    if (item.itemType !== "Arma" || !item.name.trim()) continue;
-    const alreadyHasManualSkill = character.crafts.some((craft) =>
+  const items = Array.isArray(character.items) ? character.items : [];
+  const feats = Array.isArray(character.feats) ? character.feats : [];
+  const magics = Array.isArray(character.magics) ? character.magics : [];
+  const attacks = Array.isArray(character.incarnateAttacks) ? character.incarnateAttacks : [];
+  const existingCrafts = Array.isArray(character.crafts) ? character.crafts : [];
+  character.crafts = existingCrafts;
+
+  for (const item of items) {
+    const itemName = typeof item?.name === "string" ? item.name.trim() : "";
+    if (item?.itemType !== "Arma" || !itemName) continue;
+    const alreadyHasManualSkill = existingCrafts.some((craft) =>
       !craft.attackSourceKey && craft.type === "Arma" &&
-      craft.name.trim().toLocaleLowerCase() === item.name.trim().toLocaleLowerCase()
+      String(craft.name || "").trim().toLocaleLowerCase() === itemName.toLocaleLowerCase()
     );
     if (alreadyHasManualSkill) continue;
     sources.push({
-      key: `item:${item.id}`, name: item.name, type: "Arma",
+      key: `item:${item.id || itemName}`, name: itemName, type: "Arma",
       attr: item.weaponAttr || "FOR", damage: item.damage || "",
-      notes: [item.damageType, item.range, ...(item.traits || [])].filter(Boolean).join(" • "),
-      automatic: isArea([item.range, item.notes, ...(item.traits || [])].join(" "))
+      notes: [item.damageType, item.range, ...(Array.isArray(item.traits) ? item.traits : [])].filter(Boolean).join(" • "),
+      automatic: isArea([item.range, item.notes, ...(Array.isArray(item.traits) ? item.traits : [])].join(" "))
     });
   }
 
-  for (const feat of character.feats || []) {
+  for (const feat of feats) {
+    const featName = typeof feat?.name === "string" ? feat.name.trim() : "";
+    if (!featName) continue;
+    const featEffect = typeof feat.effect === "string" ? feat.effect : "";
+    const featPrereq = typeof feat.prereq === "string" ? feat.prereq : "";
     // Rolagens de moedas (ex.: "4d6 + 20 PO" de Feitos de Dinheiro) não são dano.
-    const text = `${feat.effect || ""} ${feat.prereq || ""}`.replace(
+    const text = `${featEffect} ${featPrereq}`.replace(
       /\b\d+d(?:4|6|8|10|12|20)(?:\s*[+-]\s*(?:\d+d(?:4|6|8|10|12|20)|\d+))?\s*(?:PO|PP|PL|PC)\b/gi,
       ""
     );
-    if (!feat.name.trim() || !hasDamage(text)) continue;
+    if (!hasDamage(text)) continue;
     const automatic = isArea(text);
     sources.push({
-      key: `feat:${feat.id}`, name: feat.name, type: "Ofício", attr: "",
+      key: `feat:${feat.id || featName}`, name: featName, type: "Ofício", attr: "",
       damage: damageFormula(text),
-      notes: `${automatic ? "ACERTO AUTOMÁTICO (100%) — efeito em área; não exige teste de acerto. " : ""}${feat.effect || ""}`,
+      notes: `${automatic ? "ACERTO AUTOMÁTICO (100%) — efeito em área; não exige teste de acerto. " : ""}${featEffect}`,
       automatic
     });
   }
 
-  for (const magic of character.magics || []) {
+  for (const magic of magics) {
+    const magicName = typeof magic?.name === "string" ? magic.name.trim() : "";
+    if (!magicName) continue;
     const text = [magic.damage, magic.effect, magic.area, magic.range].filter(Boolean).join(" • ");
-    if (!magic.name.trim() || !hasDamage(text)) continue;
+    if (!hasDamage(text)) continue;
     const automatic = isArea(`${magic.area || ""} ${magic.effect || ""}`);
     const attr: CraftSkillEntry["attr"] =
       magic.type === "Arcana" || magic.type === "Usurpação" ? "INT" :
       magic.type === "Milagre" ? "FE" : "CAR";
     sources.push({
-      key: `magic:${magic.id}`, name: magic.name, type: "Ofício", attr,
+      key: `magic:${magic.id || magicName}`, name: magicName, type: "Ofício", attr,
       damage: damageFormula(text),
       notes: `${automatic ? "ACERTO AUTOMÁTICO (100%) — efeito em área; não exige teste de acerto. " : ""}${text}`,
       automatic
     });
   }
 
-  for (const attack of character.incarnateAttacks || []) {
-    if (!attack.name.trim()) continue;
+  for (const attack of attacks) {
+    const attackName = typeof attack?.name === "string" ? attack.name.trim() : "";
+    if (!attackName) continue;
     const stats = getIncarnateAttackStats(attack);
     if (stats.damage === "Sem dano definido") continue;
     const automatic = (attack.areaBand || 0) > 0;
     const areaLabel = INCARNATE_AREA_BANDS[statsAreaIndex(attack.areaBand)].label;
     const distanceLabel = INCARNATE_DISTANCE_BANDS[statsDistanceIndex(attack.distanceBand)].label;
     sources.push({
-      key: `incarnate:${attack.id}`, name: attack.name, type: "Ofício", attr: "CAR",
+      key: `incarnate:${attack.id || attackName}`, name: attackName, type: "Ofício", attr: "CAR",
       damage: stats.damage,
       notes: `${automatic ? "ACERTO AUTOMÁTICO (100%) — efeito em área; não exige teste de acerto. " : ""}Dano elemental: ${stats.damage} • Área: ${areaLabel} • Distância: ${distanceLabel} • EE: ${stats.totalCost}${attack.notes ? ` • ${attack.notes}` : ""}`,
       automatic
@@ -5956,10 +6335,10 @@ function syncDamageAttacksToCrafts() {
   }
 
   const sourceKeys = new Set(sources.map((source) => source.key));
-  const retainedCrafts = character.crafts.filter((craft) =>
+  const retainedCrafts = existingCrafts.filter((craft) =>
     !craft.attackSourceKey || sourceKeys.has(craft.attackSourceKey)
   );
-  if (retainedCrafts.length !== character.crafts.length) changed = true;
+  if (retainedCrafts.length !== existingCrafts.length) changed = true;
   character.crafts = retainedCrafts;
   for (const source of sources) {
     const existing = character.crafts.find((craft) => craft.attackSourceKey === source.key);
@@ -5991,7 +6370,11 @@ function syncDamageAttacksToCrafts() {
 function renderTabContent() {
   const root = document.getElementById("tab-content");
   if (!root) return;
-  syncDamageAttacksToCrafts();
+  try {
+    syncDamageAttacksToCrafts();
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao sincronizar ataques com perícias:", error);
+  }
 
   // A renderização substitui o HTML da aba; guarda o campo ativo e a posição
   // do cursor para que buscas e filtros não percam o foco a cada tecla.
@@ -6022,68 +6405,80 @@ function renderTabContent() {
   }
   renderedDetailsTab = currentTab;
 
-  switch (currentTab) {
-    case "base":
-      root.innerHTML = renderTabCrafts();
-      bindTabCraftEvents();
-      break;
-    case "combate":
-      root.innerHTML = renderTabCombate();
-      bindTabCombateEvents();
-      break;
-    case "feitos":
-      root.innerHTML = renderTabFeitos();
-      bindTabFeitosEvents();
-      break;
-    case "magia":
-      root.innerHTML = renderTabMagia();
-      bindTabMagiaEvents();
-      break;
-    case "milagres":
-      root.innerHTML = renderTabMilagres();
-      bindTabMilagresEvents();
-      break;
-    case "pactos":
-      root.innerHTML = renderTabPactos();
-      bindTabPactosEvents();
-      break;
-    case "encarnado":
-      root.innerHTML = renderTabEncarnado();
-      bindTabEncarnadoEvents();
-      break;
-    case "itens":
-      root.innerHTML = renderTabItens();
-      bindTabItensEvents();
-      break;
-    case "origem":
-      root.innerHTML = renderTabOrigem();
-      bindTabOrigemEvents();
-      break;
-    case "grupo":
-      root.innerHTML = renderTabGrupo();
-      bindTabGrupoEvents();
-      break;
-    case "meus-personagens":
-      root.innerHTML = renderTabMeusPersonagens();
-      bindTabMeusPersonagensEvents();
-      break;
-    case "mesa":
-      root.innerHTML = renderTabMesa();
-      bindTabMesaEvents();
-      break;
-    case "mestre":
-      root.innerHTML = renderTabMestre();
-      bindTabMestreEvents();
-      break;
-    case "bestiary":
-      root.innerHTML = renderBestiaryWindow();
-      bindBestiaryWindowEvents();
-      bindTabMestreEvents();
-      break;
-    case "iniciativa":
-      root.innerHTML = renderInitiativeWindow();
-      bindInitiativeWindowEvents();
-      break;
+  try {
+    switch (currentTab) {
+      case "base":
+        root.innerHTML = renderTabCrafts();
+        bindTabCraftEvents();
+        break;
+      case "combate":
+        root.innerHTML = renderTabCombate();
+        bindTabCombateEvents();
+        break;
+      case "feitos":
+        root.innerHTML = renderTabFeitos();
+        bindTabFeitosEvents();
+        break;
+      case "magia":
+        root.innerHTML = renderTabMagia();
+        bindTabMagiaEvents();
+        break;
+      case "milagres":
+        root.innerHTML = renderTabMilagres();
+        bindTabMilagresEvents();
+        break;
+      case "pactos":
+        root.innerHTML = renderTabPactos();
+        bindTabPactosEvents();
+        break;
+      case "encarnado":
+        root.innerHTML = renderTabEncarnado();
+        bindTabEncarnadoEvents();
+        break;
+      case "itens":
+        root.innerHTML = renderTabItens();
+        bindTabItensEvents();
+        break;
+      case "origem":
+        root.innerHTML = renderTabOrigem();
+        bindTabOrigemEvents();
+        break;
+      case "grupo":
+        root.innerHTML = renderTabGrupo();
+        bindTabGrupoEvents();
+        break;
+      case "meus-personagens":
+        root.innerHTML = renderTabMeusPersonagens();
+        bindTabMeusPersonagensEvents();
+        break;
+      case "mesa":
+        root.innerHTML = renderTabMesa();
+        bindTabMesaEvents();
+        break;
+      case "mestre":
+        root.innerHTML = renderTabMestre();
+        bindTabMestreEvents();
+        break;
+      case "bestiary":
+        root.innerHTML = renderBestiaryWindow();
+        bindBestiaryWindowEvents();
+        bindTabMestreEvents();
+        break;
+      case "iniciativa":
+        root.innerHTML = renderInitiativeWindow();
+        bindInitiativeWindowEvents();
+        break;
+    }
+  } catch (error) {
+    console.error(`[Cicatrizes] Falha ao renderizar a aba "${currentTab}":`, error);
+    root.innerHTML = `<section class="panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">Não foi possível exibir esta aba</h2>
+          <p class="section-sub">Os dados da ficha continuam salvos. Troque de aba ou reabra a janela; se o erro persistir, exporte um backup em JSON.</p>
+        </div>
+      </div>
+    </section>`;
   }
 
   root.querySelectorAll<HTMLElement>("[data-keep-scroll]").forEach((el) => {
