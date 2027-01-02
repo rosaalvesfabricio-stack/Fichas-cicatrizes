@@ -1,4 +1,4 @@
-import OBR, { Item, buildCurve, buildImage, buildImageUpload, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
+import OBR, { Item, buildCurve, buildImage, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
 
 type ItemBoundsLike = { width: number; height: number; center: { x: number; y: number } };
 import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, getConditionEffects, normalizeAppliedConditions, TRAUMA_TREATMENT_DAYS, type AppliedCondition, type TraumaTreatment } from "./rules-engine";
@@ -190,6 +190,7 @@ const IS_AUXILIARY_WINDOW = PAGE_QUERY.has("tokenId")
   || PAGE_QUERY.has("windowId")
   || PAGE_QUERY.has("propId")
   || PAGE_QUERY.has("tab")
+  || PAGE_QUERY.get("compactLeft") === "1"
   || PAGE_QUERY.get("hpEditor") === "1"
   || PAGE_QUERY.get("attackEditor") === "1";
 
@@ -418,10 +419,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // O tamanho inicial do iframe pode ser menor que o tamanho final do popover.
   // Reavalia o modo responsivo sempre que o Owlbear redimensionar a janela.
+  const compactLeftMode = PAGE_QUERY.get("compactLeft") === "1";
+  if (compactLeftMode) document.body.classList.add("compact-left-mode");
   const syncResponsiveMode = () => {
     document.body.classList.toggle(
       "force-mobile",
-      window.matchMedia("(max-width: 768px)").matches
+      compactLeftMode || window.matchMedia("(max-width: 768px)").matches
     );
   };
   syncResponsiveMode();
@@ -432,7 +435,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (requestedTab === "iniciativa") document.body.classList.add("initiative-window-mode");
   if (requestedTab === "mesa" || requestedTab === "mestre" || requestedTab === "grupo" || requestedTab === "meus-personagens" || requestedTab === "bestiary" || requestedTab === "iniciativa") {
     currentTab = requestedTab;
-    document.body.classList.toggle("group-window-mode", requestedTab === "grupo");
+    document.body.classList.toggle("group-window-mode", requestedTab === "grupo" && !compactLeftMode);
     document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((button) => {
       button.classList.toggle("active", button.dataset.tab === requestedTab);
     });
@@ -596,6 +599,12 @@ function initTableTools() {
     compactEnabled = !document.body.classList.contains("compact-mode");
     applyCompactMode(compactEnabled);
   });
+
+  // Ficha compacta fixa no lado esquerdo (atalho: M), com o layout da versão mobile.
+  const compactLeftButton = document.getElementById("btn-compact-left");
+  compactLeftButton?.setAttribute("aria-pressed", String(document.body.classList.contains("compact-left-mode")));
+  compactLeftButton?.addEventListener("click", () => void toggleCompactLeftSheet());
+  document.getElementById("btn-compact-left-exit")?.addEventListener("click", () => void toggleCompactLeftSheet());
 
   // Prévia de impressão / PDF: monta o documento A4 em um iframe isolado.
   const printModal = document.getElementById("print-preview-modal");
@@ -1661,7 +1670,7 @@ function initOwlbearSDK() {
       primarySheetAssignments = (joinRoomMetadata[ROOM_PRIMARY_SHEETS_KEY] || {}) as Record<string,string>;
       updateGmButtonVisibility();
       if (!IS_AUXILIARY_WINDOW) await focusInitialViewOnOpen();
-      if (currentTab === "mesa" || currentTab === "mestre" || currentTab === "bestiary") renderTabContent();
+      if (currentTab === "mesa" || currentTab === "mestre" || currentTab === "bestiary" || currentTab === "itens") renderTabContent();
     } catch {
       // fallback
     }
@@ -1688,7 +1697,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.3", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.4", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -2291,7 +2300,92 @@ const INITIATIVE_POPOVER_COMPACT_WIDTH = 440;
 const INITIATIVE_POPOVER_COMPACT_HEIGHT = 160;
 /** Recuo extra à direita para a janela não cobrir as ferramentas laterais do Owlbear. */
 const INITIATIVE_POPOVER_RIGHT_MARGIN = 72;
+const COMPACT_LEFT_POPOVER_ID = `${EXT_ID}/compact-sheet-popover`;
+const COMPACT_LEFT_WIDTH = 430;
 let initiativeWindowCompact = false;
+
+/** Abre uma janela compacta da ficha fixa no lado esquerdo da tela, no layout mobile. */
+async function openCompactLeftSheet() {
+  if (!obrReady) return;
+  let viewportWidth = window.innerWidth;
+  let viewportHeight = window.innerHeight;
+  try {
+    const [vw, vh] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+    if (Number.isFinite(vw) && vw > 0) viewportWidth = vw;
+    if (Number.isFinite(vh) && vh > 0) viewportHeight = vh;
+  } catch { /* usa dimensões locais como fallback */ }
+  const width = Math.max(320, Math.min(COMPACT_LEFT_WIDTH, viewportWidth - 24));
+  const margin = 12;
+  const topOffset = 72;
+  const height = Math.max(420, Math.min(1400, viewportHeight - topOffset - margin));
+  const left = margin;
+  const top = Math.max(margin, Math.min(topOffset, viewportHeight - height - margin));
+  const url = new URL("./index.html", window.location.href);
+  url.searchParams.set("compactLeft", "1");
+  url.searchParams.set("popoverId", COMPACT_LEFT_POPOVER_ID);
+  if (activeTokenId) url.searchParams.set("tokenId", activeTokenId);
+  if (currentTab && currentTab !== "bestiary" && currentTab !== "iniciativa") url.searchParams.set("tab", currentTab);
+  const popover: {
+    id: string;
+    url: string;
+    width: number;
+    height: number;
+    anchorReference: "POSITION";
+    anchorPosition: { left: number; top: number };
+    anchorOrigin: { horizontal: "LEFT"; vertical: "TOP" };
+    transformOrigin: { horizontal: "LEFT"; vertical: "TOP" };
+    disableClickAway: boolean;
+  } = {
+    id: COMPACT_LEFT_POPOVER_ID,
+    url: url.toString(),
+    width,
+    height,
+    anchorReference: "POSITION",
+    anchorPosition: { left, top },
+    anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
+    transformOrigin: { horizontal: "LEFT", vertical: "TOP" },
+    disableClickAway: true
+  };
+  try {
+    await OBR.popover.open(popover);
+  } catch (error) {
+    try { await OBR.popover.close(COMPACT_LEFT_POPOVER_ID); } catch { /* ainda não aberto */ }
+    await OBR.popover.open(popover);
+  }
+  // Só fecha a janela atual depois que a compacta abriu, para não interromper este script.
+  const currentPopoverId = PAGE_QUERY.get("popoverId");
+  if (currentPopoverId && currentPopoverId !== COMPACT_LEFT_POPOVER_ID) {
+    try { await OBR.popover.close(currentPopoverId); } catch { /* já fechado */ }
+  } else if (!currentPopoverId) {
+    try { await OBR.action.close(); } catch { /* sem Action disponível */ }
+  }
+}
+
+async function toggleCompactLeftSheet() {
+  const compactLeftButton = document.getElementById("btn-compact-left");
+  const isLocal = !obrReady;
+  if (isLocal) {
+    const enabled = !document.body.classList.contains("compact-left-mode");
+    document.body.classList.toggle("compact-left-mode", enabled);
+    document.body.classList.toggle("force-mobile", enabled || window.matchMedia("(max-width: 768px)").matches);
+    compactLeftButton?.setAttribute("aria-pressed", String(enabled));
+    return;
+  }
+  if (document.body.classList.contains("compact-left-mode")) {
+    const ownPopoverId = PAGE_QUERY.get("popoverId");
+    if (!ownPopoverId) {
+      document.body.classList.remove("compact-left-mode");
+      compactLeftButton?.setAttribute("aria-pressed", "false");
+      return;
+    }
+    // Reabre o painel principal antes de fechar a janela compacta para não
+    // interromper este script no meio da troca.
+    try { await OBR.action.open(); } catch { /* sem Action disponível */ }
+    try { await OBR.popover.close(ownPopoverId); } catch { /* já fechado */ }
+    return;
+  }
+  await openCompactLeftSheet();
+}
 
 async function openInitiativeWindow() {
   if (!obrReady) return;
@@ -4200,7 +4294,7 @@ const ONBOARDING_STEPS: Array<{ icon: string; title: string; body: string }> = [
   {
     icon: "🎲",
     title: "Rolagens, bandeja e atalhos",
-    body: `<p>Role <strong>1d100</strong> direto pelo topo ou abra a <strong>Bandeja</strong> para dados de d4 a d100 com histórico e repetição.</p><ul><li>O Mestre pode enviar as rolagens ao Discord em <strong>⚙ Configurações</strong>.</li><li>Atalhos: <kbd>Espaço</kbd> focar seu token, <kbd>R</kbd> rolar 1d100, <kbd>B</kbd> bandeja, <kbd>C</kbd> modo compacto e <kbd>?</kbd> ajuda.</li><li>O resumo dos atalhos fica sempre visível na barra de controles.</li></ul>`
+    body: `<p>Role <strong>1d100</strong> direto pelo topo ou abra a <strong>Bandeja</strong> para dados de d4 a d100 com histórico e repetição.</p><ul><li>O Mestre pode enviar as rolagens ao Discord em <strong>⚙ Configurações</strong>.</li><li>Atalhos: <kbd>Espaço</kbd> focar seu token, <kbd>R</kbd> rolar 1d100, <kbd>B</kbd> bandeja, <kbd>C</kbd> modo compacto, <kbd>M</kbd> ficha compacta à esquerda, <kbd>I</kbd> iniciativa e <kbd>?</kbd> ajuda.</li><li>O resumo dos atalhos fica sempre visível na barra de controles.</li></ul>`
   }
 ];
 let onboardingStep = 0;
@@ -4350,6 +4444,10 @@ function initKeyboardShortcuts() {
       if (!document.getElementById("btn-compact-mode")) return;
       event.preventDefault();
       trigger("btn-compact-mode");
+    } else if (key === "m" && !event.shiftKey) {
+      if (!document.getElementById("btn-compact-left")) return;
+      event.preventDefault();
+      trigger("btn-compact-left");
     } else if (key === "i" && !event.shiftKey) {
       event.preventDefault();
       openInitiativeWindow();
@@ -9578,7 +9676,15 @@ function getCatalogItemPickerEntry(it: CatalogItem): CatalogPickerEntry {
   };
 }
 
+function canUseBookItemCatalog(): boolean {
+  // Em modo local (sem Owlbear) o editor é do próprio usuário; conectado à sala,
+  // apenas o Mestre pode trazer itens direto do livro para a ficha.
+  return !OBR.isAvailable || (obrReady && playerRole === "GM");
+}
+
 function renderTabItens(): string {
+  const bookCatalogAllowed = canUseBookItemCatalog();
+  const itemPickerVisible = bookCatalogAllowed && itemPickerOpen;
   const itemPickerPills: CatalogPickerPill[] = (["Todos", "Arma", "Armadura", "Escudo", "Geral", "Notas"] as Array<"Todos" | ItemKind>).map((type) => ({
     value: type,
     label: type,
@@ -9743,7 +9849,9 @@ function renderTabItens(): string {
       <div class="panel-header">
         <div>
           <h2 class="section-title">MOEDAS &amp; INVENTÁRIO DO MERCENÁRIO</h2>
-          <p class="section-sub">Abra a lista do livro e clique no item desejado para adicioná-lo com seus campos específicos (Arma, Armadura, Escudo ou Geral).</p>
+          <p class="section-sub">${bookCatalogAllowed
+            ? "Abra a lista do livro e clique no item desejado para adicioná-lo com seus campos específicos (Arma, Armadura, Escudo ou Geral)."
+            : "Adicione itens manualmente ou peça ao Mestre para enviar equipamentos do livro."}</p>
         </div>
         <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
           <label class="bonus-inline" title="Peça de Platina (PL)">PL ◆ <input id="coin-pl" type="number" min="0" value="${character.coins.pl ?? 0}" /></label>
@@ -9751,24 +9859,26 @@ function renderTabItens(): string {
           <label class="bonus-inline" title="Peça de Prata (PP)">PP ◐ <input id="coin-pp" type="number" min="0" value="${character.coins.pp}" /></label>
           <label class="bonus-inline" title="Peça de Cobre (PC)">PC ○ <input id="coin-pc" type="number" min="0" value="${character.coins.pc}" /></label>
           <button id="btn-send-money" type="button" class="btn btn-dark" title="Enviar dinheiro para outro jogador">↗ Enviar Dinheiro</button>
-          <button id="btn-toggle-item-picker" type="button" class="btn btn-amber">
-            ${itemPickerOpen ? "▲ Fechar Lista do Livro" : "📖 Escolher Item do Livro"}
-          </button>
+          ${bookCatalogAllowed ? `<button id="btn-toggle-item-picker" type="button" class="btn btn-amber">
+            ${itemPickerVisible ? "▲ Fechar Lista do Livro" : "📖 Escolher Item do Livro"}
+          </button>` : ""}
           <button id="btn-add-item" type="button" class="btn btn-dark">+ Criar Item Manual</button>
         </div>
       </div>
 
       ${renderTransferPanel()}
 
-      ${itemPickerOpen ? itemPicker.html : ""}
+      ${itemPickerVisible ? itemPicker.html : ""}
 
       ${itemsHtml
         ? `<div class="item-list">${itemsHtml}</div>`
         : renderEmptyState({
             icon: "🎒",
             title: "Inventário vazio",
-            description: "Escolha um equipamento no catálogo do livro ou crie um item manual para começar.",
-            action: { label: "📖 Escolher Item do Livro", id: "btn-empty-pick-item" }
+            description: bookCatalogAllowed
+              ? "Escolha um equipamento no catálogo do livro ou crie um item manual para começar."
+              : "Seu inventário está vazio. Crie um item manual ou peça ao Mestre para enviar equipamentos do livro.",
+            action: bookCatalogAllowed ? { label: "📖 Escolher Item do Livro", id: "btn-empty-pick-item" } : undefined
           })}
     </section>
 
@@ -9818,6 +9928,10 @@ function renderTabItens(): string {
 }
 
 function addCatalogItemToInventory(catItem: CatalogItem) {
+  if (!canUseBookItemCatalog()) {
+    showSimpleToast("Acesso restrito", "Somente o Mestre pode adicionar itens do livro ao inventário dos jogadores.");
+    return;
+  }
   const newEntry: ItemEntry = {
     id: `it_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
     name: catItem.name,
@@ -9889,10 +10003,18 @@ function bindTabItensEvents() {
   document.getElementById("btn-confirm-trade")?.addEventListener("click", () => void sendTrade());
 
   document.getElementById("btn-toggle-item-picker")?.addEventListener("click", () => {
+    if (!canUseBookItemCatalog()) {
+      showSimpleToast("Acesso restrito", "Somente o Mestre pode adicionar itens do livro ao inventário.");
+      return;
+    }
     itemPickerOpen = !itemPickerOpen;
     renderTabContent();
   });
   document.getElementById("btn-empty-pick-item")?.addEventListener("click", () => {
+    if (!canUseBookItemCatalog()) {
+      showSimpleToast("Acesso restrito", "Somente o Mestre pode adicionar itens do livro ao inventário.");
+      return;
+    }
     itemPickerOpen = true;
     renderTabContent();
     window.requestAnimationFrame(() => document.getElementById("item-catalog-picker")?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
@@ -9921,6 +10043,10 @@ function bindTabItensEvents() {
     },
     onSelect: (id) => { selectedItemCatalogId = id; },
     onAdd: () => {
+      if (!canUseBookItemCatalog()) {
+        showSimpleToast("Acesso restrito", "Somente o Mestre pode adicionar itens do livro ao inventário.");
+        return;
+      }
       const found = ITEM_CATALOG.find((i) => i.id === selectedItemCatalogId);
       if (found) addCatalogItemToInventory(found);
     }
@@ -11961,13 +12087,29 @@ function createEnemyCharacter(enemy: EnemyPreset): CicatrizesCharacter {
 }
 
 let selectedBestiaryDocument: (EnemyCatalogDocument & { character?: CicatrizesCharacter; savedAt?: string }) | null = null;
+let selectedBestiaryId = "";
 let bestiaryPortraitDraft = "";
 let selectedBestiaryImage: { url: string; width: number; height: number; mime: string } | null = null;
 function renderBestiaryWindow(): string {
   if (!obrReady) return '<section class="panel-card"><p class="section-sub">Autenticando acesso ao bestiário...</p></section>';
   if (playerRole !== "GM") return '<section class="panel-card"><h2 class="section-title">ACESSO RESTRITO</h2><p class="section-sub">O bestiário é exclusivo do Mestre.</p></section>';
   const entries=getBestiaryOptions();
-  const options=entries.map(entry=>'<option value="'+escapeHtml(entry.id)+'">'+escapeHtml(entry.name)+'</option>').join("");
+  const activeBestiaryId = selectedBestiaryDocument?.enemy.id || selectedBestiaryId || entries[0]?.id || "";
+  const options=entries.map(entry=>'<option value="'+escapeHtml(entry.id)+'"'+(entry.id===activeBestiaryId?' selected':'')+'>'+escapeHtml(entry.name)+'</option>').join("");
+  const activeDoc = selectedBestiaryDocument && selectedBestiaryDocument.enemy.id === activeBestiaryId ? selectedBestiaryDocument : null;
+  const selectedBestiaryName = activeDoc ? escapeHtml(activeDoc.enemy.name) : "Selecione uma criatura";
+  const selectedBestiaryMeta = activeDoc
+    ? escapeHtml([activeDoc.enemy.classification, activeDoc.enemy.creatureType || "Tipo não informado", activeDoc.enemy.category || "Categoria não informada", "Calamidade: " + activeDoc.enemy.calamity].join(" • "))
+    : "A ficha e o retrato aparecerão aqui.";
+  const draftPreview = bestiaryPortraitDraft || "";
+  const previewImg = draftPreview
+    ? '<img id="bestiary-preview-img" alt="Retrato da criatura" src="'+escapeHtml(draftPreview)+'"/>'
+    : '<img id="bestiary-preview-img" alt="Retrato da criatura" hidden/>';
+  const previewEmpty = draftPreview
+    ? '<span id="bestiary-preview-empty" hidden>SEM RETRATO</span>'
+    : '<span id="bestiary-preview-empty">SEM RETRATO</span>';
+  const portraitUrlValue = draftPreview.startsWith("http") ? escapeHtml(draftPreview) : "";
+  const spawnDisabledAttr = draftPreview ? "" : " disabled";
   const targets=sceneTokens.filter(token=>!token.sheet||token.sheet.characterType==="NPC").map(token=>'<label class="hp-bar-setting"><input type="checkbox" data-enemy-target="'+escapeHtml(token.id)+'"/><span><strong>'+escapeHtml(token.name)+'</strong><small>'+(token.sheet?"NPC — ficha será substituída":"Sem ficha")+'</small></span></label>').join("");
   return '<div class="bestiary-window"><header class="bestiary-window-header"><div><span class="bestiary-kicker">CICATRIZES • FERRAMENTAS DO MESTRE</span><h1 class="section-title">BESTIÁRIO</h1><p class="section-sub">Consulte, importe, atualize retratos e invoque criaturas diretamente na cena.</p></div><div class="bestiary-header-actions"><span class="panel-tag">SOMENTE MESTRE</span><button id="btn-bestiary-settings" class="btn btn-dark" type="button">⚙ Configurar GitHub</button><button id="btn-close-bestiary" class="btn-close-sheet" type="button">✕ Fechar</button></div></header>'+
   '<section class="panel-card bestiary-search-panel"><div class="panel-header"><div><h2 class="section-title">CATÁLOGO DE CRIATURAS</h2><p class="section-sub">Pesquise por nome, categoria, tipo ou calamidade.</p></div><span class="panel-tag" id="gm-enemy-total">'+entries.length+' FICHAS</span></div>'+
@@ -11978,14 +12120,14 @@ function renderBestiaryWindow(): string {
   '<div class="panel-actions bestiary-filter-actions"><span id="gm-enemy-count">'+entries.length+' de '+entries.length+' fichas encontradas</span><button id="btn-clear-bestiary-filters" type="button" class="btn btn-dark">Limpar filtros</button></div>'+
   '<div class="bestiary-workspace"><div class="bestiary-picker-column"><label class="field-group"><span>FICHA DO BESTIÁRIO</span><select id="gm-enemy-preset" size="12">'+options+'</select></label>'+
   '<section class="panel-card bestiary-existing-import"><h3 class="section-title">IMPORTAR EM TOKENS EXISTENTES</h3><p class="section-sub">Substitui apenas NPCs marcados abaixo. Tokens de jogadores são protegidos.</p><div class="derived-list bestiary-target-list">'+(targets||'<p class="section-sub">Nenhum token NPC disponível.</p>')+'</div><button id="btn-import-bestiary" type="button" class="btn btn-dark">Importar nos tokens selecionados</button></section></div>'+
-  '<div class="bestiary-detail-column"><section class="panel-card bestiary-creature-preview"><div class="panel-header"><div><h2 id="bestiary-selected-name" class="section-title">Selecione uma criatura</h2><p id="bestiary-selected-meta" class="section-sub">A ficha e o retrato aparecerão aqui.</p></div></div>'+
-  '<div class="bestiary-preview-layout"><div class="bestiary-image-preview"><img id="bestiary-preview-img" alt="Retrato da criatura" hidden/><span id="bestiary-preview-empty">SEM RETRATO</span></div><div class="bestiary-portrait-editor">'+
-  '<label class="field-group"><span>LINK DIRETO DA IMAGEM (HTTPS)</span><input id="bestiary-portrait-url" type="url" placeholder="https://site.com/imagem.jpg"/></label><p class="section-sub">Use um endereço direto de imagem (JPG, PNG, WebP ou GIF). A imagem fica vinculada à ficha, sem precisar ser enviada ao Owlbear.</p><p class="section-sub" id="bestiary-image-search-wrap"></p>'+
-  '<div class="panel-actions"><label for="bestiary-portrait-file" class="btn btn-dark">Importar PNG/WebP para Owlbear</label><input id="bestiary-portrait-file" type="file" accept="image/png,image/webp,image/jpeg" hidden/><button id="btn-bestiary-pick-library" type="button" class="btn btn-dark">Escolher da biblioteca Owlbear</button></div>'+
+  '<div class="bestiary-detail-column"><section class="panel-card bestiary-creature-preview"><div class="panel-header"><div><h2 id="bestiary-selected-name" class="section-title">'+selectedBestiaryName+'</h2><p id="bestiary-selected-meta" class="section-sub">'+selectedBestiaryMeta+'</p></div></div>'+
+  '<div class="bestiary-preview-layout"><div class="bestiary-image-preview">'+previewImg+previewEmpty+'</div><div class="bestiary-portrait-editor">'+
+  '<label class="field-group"><span>LINK DIRETO DA IMAGEM (HTTPS)</span><input id="bestiary-portrait-url" type="url" value="'+portraitUrlValue+'" placeholder="https://site.com/imagem.jpg"/></label><p class="section-sub">Use um endereço direto de imagem (JPG, PNG, WebP ou GIF). A imagem fica vinculada à ficha, sem precisar ser enviada ao Owlbear.</p><p class="section-sub" id="bestiary-image-search-wrap"></p>'+
+  '<div class="panel-actions"><label for="bestiary-portrait-file" class="btn btn-dark">Importar imagem do computador</label><input id="bestiary-portrait-file" type="file" accept="image/png,image/webp,image/jpeg" hidden/><button id="btn-bestiary-pick-library" type="button" class="btn btn-dark">Escolher da biblioteca Owlbear</button></div>'+
   '<div class="panel-actions"><button id="btn-bestiary-use-url" type="button" class="btn btn-dark">Usar link HTTPS</button><a class="btn btn-dark" href="https://forgottenadventures.piwigo.com/index?/category/1351-fa_topdown_tokens" target="_blank" rel="noopener noreferrer">Abrir Forgotten Adventures</a></div>'+
   '<div class="panel-actions"><button id="btn-bestiary-save-portrait" type="button" class="btn btn-amber">Salvar retrato na ficha</button><button id="btn-bestiary-remove-portrait" type="button" class="btn-danger-mini">Remover retrato</button></div><p id="bestiary-portrait-status" class="section-sub" role="status">A imagem salva será usada no retrato da ficha e no token spawnado.</p></div></div></section>'+
   '<section class="panel-card bestiary-spawn-panel"><div class="panel-header"><div><h2 class="section-title">ADICIONAR À MESA</h2><p class="section-sub">Cria tokens NPC vinculados à ficha e usando exatamente o retrato salvo acima.</p></div><span class="panel-tag">SPAWN DIRETO</span></div>'+
-  '<div class="field-grid" style="grid-template-columns:minmax(120px,180px) 1fr;align-items:end"><label class="field-group"><span>QUANTIDADE</span><input id="bestiary-spawn-count" type="number" min="1" max="5" step="1" value="1"/></label><button id="btn-spawn-bestiary" type="button" class="btn btn-amber" disabled>✦ Spawnar criatura na mesa</button></div><p class="section-sub">Os tokens serão colocados próximos ao centro da sua visão. Cada um recebe uma ficha NPC independente.</p></section>'+
+  '<div class="field-grid" style="grid-template-columns:minmax(120px,180px) 1fr;align-items:end"><label class="field-group"><span>QUANTIDADE</span><input id="bestiary-spawn-count" type="number" min="1" max="5" step="1" value="1"/></label><button id="btn-spawn-bestiary" type="button" class="btn btn-amber"'+spawnDisabledAttr+'>✦ Spawnar criatura na mesa</button></div><p class="section-sub">Os tokens serão colocados próximos ao centro da sua visão. Cada um recebe uma ficha NPC independente.</p></section>'+
   '<section class="panel-card bestiary-save-panel"><div class="panel-header"><div><h2 class="section-title">SALVAR TOKEN NO BESTIÁRIO</h2><p class="section-sub">Selecione exatamente um token NPC no mapa para criar uma cópia no catálogo do GitHub.</p></div></div><button id="btn-save-selected-bestiary" type="button" class="btn btn-dark">Salvar token selecionado no GitHub</button></section></div></div></section></div>' + renderTabMestre();
 }
 function normalizeBestiaryDocument(raw: EnemyCatalogDocument | null): EnemyCatalogDocument | null {
@@ -12018,6 +12160,7 @@ async function loadBestiaryDocument(id: string): Promise<EnemyCatalogDocument | 
 async function showBestiarySelection() {
   const id=(document.getElementById("gm-enemy-preset") as HTMLSelectElement|null)?.value||"",name=document.getElementById("bestiary-selected-name"),meta=document.getElementById("bestiary-selected-meta");
   const image=document.getElementById("bestiary-preview-img") as HTMLImageElement|null,empty=document.getElementById("bestiary-preview-empty"),url=document.getElementById("bestiary-portrait-url") as HTMLInputElement|null,spawn=document.getElementById("btn-spawn-bestiary") as HTMLButtonElement|null;
+  selectedBestiaryId=id;
   if(!id){selectedBestiaryDocument=null;bestiaryPortraitDraft="";if(name)name.textContent="Nenhuma ficha encontrada";if(image)image.hidden=true;if(empty)empty.hidden=false;if(spawn)spawn.disabled=true;return;}
   if(name)name.textContent="Carregando criatura…";
   try{const doc=await loadBestiaryDocument(id);if(!doc||doc.schemaVersion!==1||doc.enemy?.id!==id)throw new Error("Ficha não encontrada ou inválida.");selectedBestiaryDocument=doc;
@@ -12033,13 +12176,71 @@ function setBestiaryPortraitDraft(value: string) {
   bestiaryPortraitDraft=value;const image=document.getElementById("bestiary-preview-img") as HTMLImageElement|null,empty=document.getElementById("bestiary-preview-empty"),spawn=document.getElementById("btn-spawn-bestiary") as HTMLButtonElement|null,url=document.getElementById("bestiary-portrait-url") as HTMLInputElement|null;
   if(image){image.src=value;image.hidden=!value;}if(empty)empty.hidden=Boolean(value);if(spawn)spawn.disabled=!value;if(url&&url.value!==value)url.value=value.startsWith("http")?value:"";
 }
-async function compressBestiaryPortrait(file: File): Promise<string> {
+async function compressBestiaryPortrait(file: File): Promise<{ dataUrl: string; width: number; height: number }> {
   if(!file.type.startsWith("image/"))throw new Error("Selecione um arquivo de imagem.");
   const source=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error("Não foi possível ler a imagem."));reader.onload=()=>resolve(String(reader.result||""));reader.readAsDataURL(file);});
   const image=new Image();await new Promise<void>((resolve,reject)=>{image.onload=()=>resolve();image.onerror=()=>reject(new Error("Imagem inválida ou não suportada."));image.src=source;});
   const max=700,scale=Math.min(1,max/Math.max(image.width,image.height)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
   const context=canvas.getContext("2d");if(!context)throw new Error("Não foi possível processar a imagem.");context.drawImage(image,0,0,canvas.width,canvas.height);
-  const result=canvas.toDataURL("image/jpeg",0.7);if(result.length>500000)throw new Error("Imagem muito grande após compressão. Escolha uma imagem menor.");return result;
+  const dataUrl=canvas.toDataURL("image/jpeg",0.7);if(dataUrl.length>500000)throw new Error("Imagem muito grande após compressão. Escolha uma imagem menor.");return { dataUrl, width: canvas.width, height: canvas.height };
+}
+async function getViewportCenterWorldPoint(): Promise<{ x: number; y: number }> {
+  let width = typeof window !== "undefined" && Number(window.innerWidth) > 0 ? Number(window.innerWidth) : 1200;
+  let height = typeof window !== "undefined" && Number(window.innerHeight) > 0 ? Number(window.innerHeight) : 800;
+  try {
+    const [vw, vh] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+    if (Number.isFinite(Number(vw)) && Number(vw) > 0) width = Number(vw);
+    if (Number.isFinite(Number(vh)) && Number(vh) > 0) height = Number(vh);
+  } catch { /* usa dimensões locais como fallback */ }
+  const screenCenter = { x: width / 2, y: height / 2 };
+  // A transformação do viewport é: tela = mundo × escala + posição.
+  // O centro da visão do Mestre é o inverso aplicado ao centro da tela.
+  try {
+    const inverse = await OBR.viewport.inverseTransformPoint(screenCenter);
+    if (Number.isFinite(Number(inverse?.x)) && Number.isFinite(Number(inverse?.y))) {
+      return { x: Number(inverse.x), y: Number(inverse.y) };
+    }
+  } catch { /* fallback manual abaixo */ }
+  try {
+    const [position, scaleRaw] = await Promise.all([OBR.viewport.getPosition(), OBR.viewport.getScale()]);
+    const scale = Number(scaleRaw) > 0 ? Number(scaleRaw) : 1;
+    return {
+      x: (screenCenter.x - Number(position?.x || 0)) / scale,
+      y: (screenCenter.y - Number(position?.y || 0)) / scale
+    };
+  } catch {
+    return { x: 0, y: 0 };
+  }
+}
+function detectImageMime(portrait: string): string {
+  if (portrait.startsWith("data:")) return portrait.match(/^data:([^;]+)/)?.[1] || "image/png";
+  if (/\.webp(?:$|\?)/i.test(portrait)) return "image/webp";
+  if (/\.jpe?g(?:$|\?)/i.test(portrait)) return "image/jpeg";
+  if (/\.gif(?:$|\?)/i.test(portrait)) return "image/gif";
+  return "image/png";
+}
+async function resolveBestiaryPortraitDimensions(portrait: string): Promise<{ width: number; height: number; mime: string }> {
+  const mime = detectImageMime(portrait);
+  if (selectedBestiaryImage?.url === portrait && selectedBestiaryImage.width > 0 && selectedBestiaryImage.height > 0) {
+    return { width: selectedBestiaryImage.width, height: selectedBestiaryImage.height, mime: selectedBestiaryImage.mime || mime };
+  }
+  return await new Promise(resolve => {
+    const probe = new Image();
+    let settled = false;
+    const finish = (loaded: boolean) => {
+      if (settled) return;
+      settled = true;
+      const width = loaded ? (probe.naturalWidth || probe.width) : 0;
+      const height = loaded ? (probe.naturalHeight || probe.height) : 0;
+      // Sem crossOrigin: links externos sem CORS continuam válidos para exibir o token.
+      // Se a imagem não carregar, usa dimensões padrão em vez de impedir o spawn.
+      resolve(width > 0 && height > 0 ? { width, height, mime } : { width: 100, height: 100, mime });
+    };
+    probe.onload = () => finish(true);
+    probe.onerror = () => finish(false);
+    window.setTimeout(() => finish(false), 8000);
+    probe.src = portrait;
+  });
 }
 async function saveBestiaryPortrait() {
   if(playerRole!=="GM"||!selectedBestiaryDocument)return;
@@ -12053,34 +12254,33 @@ async function saveBestiaryPortrait() {
   }catch(error){if(status)status.textContent=error instanceof Error?error.message:"Falha ao salvar retrato.";}finally{if(button)button.disabled=false;}
 }
 async function spawnBestiaryCreature() {
-  if(playerRole!=="GM"||!obrReady||!selectedBestiaryDocument)return;
-  const doc=selectedBestiaryDocument,sheet=applyEnemyLoreToSheet(doc.character?hydrateCharacter(doc.character):createEnemyCharacter(doc.enemy),doc.enemy);
-  const portrait=String(bestiaryPortraitDraft||sheet.notes.portraitImage||doc.enemy.portraitImage||"");
-  if(!portrait||/rosaalvesfabricio-stack\.github\.io\/Fichas-cicatrizes\/tokens\/.*\.svg/i.test(portrait)){
-    showSimpleToast("Imagem necessária","Importe um PNG/WebP do Forgotten Adventures para a biblioteca Owlbear ou selecione uma imagem já enviada.");
-    return;
-  }
-  sheet.notes.portraitImage=portrait;
-  const countInput=document.getElementById("bestiary-spawn-count") as HTMLInputElement|null,count=Math.max(1,Math.min(5,Math.floor(Number(countInput?.value)||1)));
+  if(playerRole!=="GM"||!obrReady)return;
+  const doc=selectedBestiaryDocument;
+  if(!doc){showSimpleToast("Selecione uma criatura","Escolha uma ficha do bestiário antes de spawnar.");return;}
+  const enemy=doc.enemy;
   try {
-    let width=0,height=0,mime="image/png";
-    if(selectedBestiaryImage?.url===portrait){
-      width=selectedBestiaryImage.width;height=selectedBestiaryImage.height;mime=selectedBestiaryImage.mime||"image/png";
-    } else {
-      const probe=new Image();probe.crossOrigin="anonymous";
-      await new Promise<void>((resolve,reject)=>{probe.onload=()=>resolve();probe.onerror=()=>reject(new Error("A imagem não pôde ser carregada. Selecione novamente pela biblioteca Owlbear para usar o endereço armazenado pelo Owlbear."));probe.src=portrait;});
-      width=probe.naturalWidth||probe.width;height=probe.naturalHeight||probe.height;
-      mime=portrait.startsWith("data:")?(portrait.match(/^data:([^;]+)/)?.[1]||"image/png"):(/\.webp(?:$|\?)/i.test(portrait)?"image/webp":/\.jpe?g(?:$|\?)/i.test(portrait)?"image/jpeg":"image/png");
+    const baseSheet=doc.character?hydrateCharacter(doc.character):createEnemyCharacter(enemy);
+    const sheet=applyEnemyLoreToSheet(baseSheet,enemy);
+    const portrait=String(bestiaryPortraitDraft||sheet.notes.portraitImage||enemy.portraitImage||"").trim();
+    if(!portrait||/rosaalvesfabricio-stack\.github\.io\/Fichas-cicatrizes\/tokens\/.*\.svg/i.test(portrait)){
+      showSimpleToast("Imagem necessária","Importe uma imagem do computador, selecione na biblioteca Owlbear ou informe um link HTTPS.");
+      return;
     }
-    if(!width||!height)throw new Error("Dimensões do retrato inválidas.");
-    const center=await OBR.viewport.getPosition();
-    const tokenSheet=hydrateCharacter({...sheet,name:doc.enemy.name,characterType:"NPC",notes:{...sheet.notes,portraitImage:portrait},showHpBar:false,hideHpBarForPlayers:true});
+    sheet.notes.portraitImage=portrait;
+    const countInput=document.getElementById("bestiary-spawn-count") as HTMLInputElement|null,count=Math.max(1,Math.min(5,Math.floor(Number(countInput?.value)||1)));
+    const {width,height,mime}=await resolveBestiaryPortraitDimensions(portrait);
+    const center=await getViewportCenterWorldPoint();
+    const tokenSheet=hydrateCharacter({...sheet,name:enemy.name,characterType:"NPC",notes:{...sheet.notes,portraitImage:portrait},showHpBar:false,hideHpBarForPlayers:true});
     const items:Item[]=[];
+    const cols=Math.ceil(Math.sqrt(count)),rows=Math.ceil(count/cols),step=165;
     for(let i=0;i<count;i++){
-      const label=doc.enemy.name+(count>1?" "+(i+1):"");
+      const label=enemy.name+(count>1?" "+(i+1):"");
+      const col=i%cols,row=Math.floor(i/cols);
+      const offsetX=count>1?(col-(cols-1)/2)*step:0;
+      const offsetY=count>1?(row-(rows-1)/2)*step:0;
       items.push(buildImage({width,height,mime,url:portrait},{dpi:Math.max(width,height),offset:{x:width/2,y:height/2}})
         .name(label).plainText(label).textItemType("LABEL")
-        .position({x:center.x,y:center.y})
+        .position({x:center.x+offsetX,y:center.y+offsetY})
         .layer("CHARACTER")
         .metadata({[TOKEN_META_KEY]:JSON.parse(JSON.stringify(tokenSheet)),[TOKEN_GROUP_KEY]:false})
         .build());
@@ -12088,8 +12288,8 @@ async function spawnBestiaryCreature() {
     await OBR.scene.items.addItems(items);
     await OBR.player.select(items.map(item=>item.id),true);
     await refreshSceneTokens();await syncAllHpBars();
-    void recordAudit("ADD","Spawn do bestiário",count+" token(s) de "+doc.enemy.name+" adicionados ao centro da visão do Mestre.");
-    showSimpleToast("Criatura adicionada",count+" token(s) de "+doc.enemy.name+" criados exatamente no centro da sua visão, usando o retrato da ficha.");
+    void recordAudit("ADD","Spawn do bestiário",count+" token(s) de "+enemy.name+" adicionados ao centro da visão do Mestre.");
+    showSimpleToast("Criatura adicionada",count+" token(s) de "+enemy.name+" criados no centro da sua visão, usando o retrato da ficha.");
   } catch(error) {
     showSimpleToast("Falha no spawn",error instanceof Error?error.message:"Não foi possível adicionar a criatura.");
   }
@@ -12111,10 +12311,13 @@ async function chooseBestiaryImageFromLibrary(defaultSearch = ""): Promise<void>
 
 async function importBestiaryImageToOwlbear(file: File): Promise<void> {
   if(!file.type.startsWith("image/"))throw new Error("Selecione um PNG, WebP ou JPEG.");
-  const data=await file.arrayBuffer();
-  const safeFile=new File([data],file.name,{type:file.type});
-  await OBR.assets.uploadImages([buildImageUpload(safeFile).build()],"CHARACTER");
-  await chooseBestiaryImageFromLibrary(file.name);
+  // Guarda a imagem comprimida diretamente na ficha (data URL), sem depender
+  // da biblioteca do Owlbear nem de CORS para conseguir spawnar o token.
+  const compressed=await compressBestiaryPortrait(file);
+  selectedBestiaryImage={url:compressed.dataUrl,width:compressed.width,height:compressed.height,mime:"image/jpeg"};
+  setBestiaryPortraitDraft(compressed.dataUrl);
+  const status=document.getElementById("bestiary-portrait-status");
+  if(status)status.textContent="Imagem do computador carregada. Salve o retrato para guardar na ficha; o spawn usará esta imagem.";
 }
 
 function bindBestiaryWindowEvents() {
@@ -12144,7 +12347,8 @@ function bindBestiaryWindowEvents() {
   document.getElementById("btn-bestiary-pick-library")?.addEventListener("click",()=>void chooseBestiaryImageFromLibrary(selectedBestiaryDocument?.enemy.name||""));
   document.getElementById("bestiary-portrait-file")?.addEventListener("change",async event=>{const input=event.currentTarget as HTMLInputElement,file=input.files?.[0];if(!file)return;const status=document.getElementById("bestiary-portrait-status");try{await importBestiaryImageToOwlbear(file);}catch(error){if(status)status.textContent=error instanceof Error?error.message:"Não foi possível importar a imagem para o Owlbear.";}input.value="";});
   document.getElementById("btn-bestiary-remove-portrait")?.addEventListener("click",()=>{setBestiaryPortraitDraft("");const status=document.getElementById("bestiary-portrait-status");if(status)status.textContent="Retrato personalizado marcado para remoção. Salve para voltar ao token circular padrão.";});
-  void loadDynamicBestiaryOptions().then(()=>void showBestiarySelection());
+  if (bestiaryCatalogLoaded && !bestiaryCatalogLoading) void showBestiarySelection();
+  else void loadDynamicBestiaryOptions().then(()=>void showBestiarySelection());
 }
 
 function normalizeBestiaryText(value: string): string {
@@ -12184,7 +12388,7 @@ function refreshBestiarySelect(): void {
   });
   const selected = select.value;
   select.innerHTML = filtered.map(entry => '<option value="' + escapeHtml(entry.id) + '">' + escapeHtml(entry.name) + ' — ' + escapeHtml(entry.creatureType) + ' / ' + escapeHtml(entry.calamity) + '</option>').join("");
-  if (filtered.some(entry => entry.id === selected)) select.value = selected;
+  select.value = filtered.some(entry => entry.id === selected) ? selected : (filtered[0]?.id || "");
   const count = document.getElementById("gm-enemy-count");
   if (count) count.textContent = filtered.length + " de " + all.length + " fichas encontradas";
   const badge = document.getElementById("gm-enemy-total");
@@ -12265,10 +12469,15 @@ async function saveSelectedTokenToBestiary() {
       return;
     }
     const tokenName = String(token.name || sheet.name || "Inimigo");
-    const stats = calculateDerivedStats(sheet);
-    const skillTotals = Object.fromEntries(sheet.skills.map(skill => [skill.id, getSkillTotal(skill, sheet)]));
-    const craftTotals = Object.fromEntries(sheet.crafts.map(craft => [craft.id, getCraftTotal(craft, sheet)]));
-    const displayName = sheet.name || tokenName;
+    const tokenImageUrl = (token as Item & { image?: { url?: string } }).image?.url || "";
+    const tokenPortrait = /^(https?:\/\/|data:image\/)/i.test(tokenImageUrl) ? tokenImageUrl : "";
+    const sheetForSave: CicatrizesCharacter = tokenPortrait
+      ? { ...sheet, notes: { ...sheet.notes, portraitImage: tokenPortrait } }
+      : sheet;
+    const stats = calculateDerivedStats(sheetForSave);
+    const skillTotals = Object.fromEntries(sheetForSave.skills.map(skill => [skill.id, getSkillTotal(skill, sheetForSave)]));
+    const craftTotals = Object.fromEntries(sheetForSave.crafts.map(craft => [craft.id, getCraftTotal(craft, sheetForSave)]));
+    const displayName = sheetForSave.name || tokenName;
     const confirmed = await confirmDialog({
       title: "SALVAR NPC NO GITHUB",
       message: `Salvar a ficha NPC "${displayName}" na pasta public/fichas/inimigos do GitHub?\n\nUma cópia completa será criada. A ficha no token permanecerá intacta.`,
@@ -12281,7 +12490,7 @@ async function saveSelectedTokenToBestiary() {
       const response = await fetch(backendUrl + "/api/bestiary", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + uploadKey },
-        body: JSON.stringify({ tokenName, character: sheet, stats, skillTotals, craftTotals })
+        body: JSON.stringify({ tokenName, character: sheetForSave, stats, skillTotals, craftTotals })
       });
       const result = await response.json().catch(() => ({})) as { ok?: boolean; name?: string; path?: string; error?: string };
       if (!response.ok || !result.ok) throw new Error(result.error || "O backend recusou a gravação.");

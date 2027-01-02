@@ -2,6 +2,14 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.4 — Itens do livro somente para o Mestre, ficha compacta à esquerda, spawn no centro da visão e retratos do bestiário
+
+- **Itens direto do livro bloqueados para jogadores**: a seção de itens só exibe o botão **📖 Escolher Item do Livro** e a lista do catálogo quando o usuário é o Mestre (ou está em modo local); jogadores continuam podendo adicionar itens manualmente, mas não conseguem puxar itens do livro pela interface nem pelos guardas internos.
+- **Ficha compacta fixa à esquerda**: novo botão **◧** na barra superior e atalho **M** abrem a ficha em uma janela compacta encostada no lado esquerdo da tela, usando o mesmo layout da versão mobile; o botão **⤢ Expandir ficha** (ou **M**) volta ao painel principal.
+- **Spawn do bestiário no centro da visão do Mestre**: os tokens criados pelo bestiário agora usam o ponto central da câmera atual (considerando escala, posição e dimensões da tela), em vez de aparecerem longe; múltiplos spawns são organizados em grade ao redor desse centro.
+- **Tokens com imagem personalizada**: imagens importadas do computador são comprimidas e salvas direto na ficha como data URL (sem depender da biblioteca do Owlbear ou de CORS), o retrato do token salvo também é registrado no bestiário, links externos são usados sem `crossOrigin` e o spawn continua funcionando com dimensões padrão mesmo se a imagem não puder ser medida. O backend passou a armazenar e servir o `portraitImage` dos inimigos.
+- **Versão `0.23.4`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.3 — Barra de espaço foca o próprio token
 
 - **Atalho `Espaço`**: com o painel da ficha em foco, pressionar a barra de espaço centraliza a visão no seu token. Para jogadores, prioriza o token da ficha aberta e depois a ficha principal definida pelo Mestre, o token criado pelo jogador ou o primeiro token de personagem acessível; para o Mestre, prioriza o token selecionado no mapa, depois o da ficha aberta, a ficha principal ou o token próprio. O atalho não dispara enquanto você digita, com Shift, ao repetir a tecla ou com modais abertos.
