@@ -2185,7 +2185,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.20", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.21", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -14144,7 +14144,7 @@ function plateShapeSnapshot(shape: Item): PlateShapeLike {
     scale?: { x?: number; y?: number }; width?: number; height?: number; shapeType?: string;
     points?: Array<{ x?: number; y?: number }>; commands?: unknown; closed?: boolean;
     startPosition?: { x?: number; y?: number }; endPosition?: { x?: number; y?: number };
-    style?: { strokeWidth?: number };
+    style?: { strokeWidth?: number; closed?: boolean };
   };
   return {
     type: raw.type,
@@ -14159,7 +14159,7 @@ function plateShapeSnapshot(shape: Item): PlateShapeLike {
     closed: raw.closed,
     startPosition: raw.startPosition ? { x: Number(raw.startPosition.x) || 0, y: Number(raw.startPosition.y) || 0 } : undefined,
     endPosition: raw.endPosition ? { x: Number(raw.endPosition.x) || 0, y: Number(raw.endPosition.y) || 0 } : undefined,
-    style: { strokeWidth: Number(raw.style?.strokeWidth) || 0 }
+    style: { strokeWidth: Number(raw.style?.strokeWidth) || 0, closed: raw.style?.closed }
   };
 }
 
@@ -14657,7 +14657,7 @@ function renderPressurePlateSection(): string {
     <div class="panel-header">
       <div>
         <h2 class="section-title">PLACAS DE PRESSÃO E MECANISMOS</h2>
-        <p class="section-sub">Desenhe uma forma no mapa (retângulo, círculo, curva, caminho ou linha) e transforme-a em uma placa. O efeito dispara quando o centro do token entra na área da placa — inclusive durante o arraste: o token atravessa a borda, entra na área e fica travado ali (efeito Prender), sem precisar soltar.</p>
+        <p class="section-sub">Desenhe uma forma no mapa (retângulo, círculo, curva, caminho ou linha) e transforme-a em uma placa. A área de acionamento acompanha exatamente a forma desenhada. O efeito dispara quando o centro do token entra na área da placa — inclusive durante o arraste: o token atravessa a borda, entra na área e fica travado ali (efeito Prender), sem precisar soltar. Na ferramenta Mover (e Selecionar) padrão do Owlbear, o arraste seguro é ativado automaticamente enquanto houver placa ativa.</p>
       </div>
       <button id="btn-refresh-pressure-plates" type="button" class="btn btn-dark">Atualizar formas</button>
     </div>

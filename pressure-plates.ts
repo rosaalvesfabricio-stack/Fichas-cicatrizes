@@ -92,7 +92,7 @@ export type PlateShapeLike = {
   closed?: boolean;
   startPosition?: PlatePoint;
   endPosition?: PlatePoint;
-  style?: { strokeWidth?: number };
+  style?: { strokeWidth?: number; closed?: boolean };
 };
 
 const toNumber = (value: unknown, fallback = 0): number => {
@@ -217,6 +217,16 @@ export function plateDistanceToSegment(point: PlatePoint, a: PlatePoint, b: Plat
   return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy));
 }
 
+function pointInPolygonOrNear(polygon: PlatePoint[], point: PlatePoint, tolerance: number): boolean {
+  if (platePointInPolygon(polygon, point)) return true;
+  for (let i = 0; i < polygon.length; i++) {
+    const a = polygon[i];
+    const b = polygon[(i + 1) % polygon.length];
+    if (plateDistanceToSegment(point, a, b) <= tolerance) return true;
+  }
+  return false;
+}
+
 function nearSubpaths(subpaths: PlatePoint[][], point: PlatePoint, tolerance: number): boolean {
   for (const poly of subpaths) {
     for (let i = 1; i < poly.length; i++) {
@@ -273,43 +283,55 @@ function buildPlateGeometry(item: PlateShapeLike): PlateGeometry | null {
     const width = Math.max(1, toNumber(item.width, 1));
     const height = Math.max(1, toNumber(item.height, 1));
     const halfW = width / 2;
-    const halfH = height / 2;
     const shapeType = String(item.shapeType || "RECTANGLE").toUpperCase();
+    const absSx = Math.abs(toNumber(item.scale?.x, 1)) || 1;
+    const absSy = Math.abs(toNumber(item.scale?.y, 1)) || 1;
     const tol = localTolerance(baseTolerance);
-    const containsLocal = (local: PlatePoint): boolean => {
-      if (shapeType === "RECTANGLE") return Math.abs(local.x) <= halfW + tol && Math.abs(local.y) <= halfH + tol;
-      if (shapeType === "CIRCLE") {
-        const nx = local.x / (halfW + tol);
-        const ny = local.y / (halfH + tol);
-        return nx * nx + ny * ny <= 1;
-      }
-      if (shapeType === "TRIANGLE") {
-        return platePointInPolygon([
-          { x: 0, y: -halfH - tol },
-          { x: -halfW - tol, y: halfH + tol },
-          { x: halfW + tol, y: halfH + tol }
-        ], local);
-      }
-      if (shapeType === "HEXAGON") {
-        return platePointInPolygon([
-          { x: 0, y: -halfH - tol },
-          { x: halfW + tol, y: -halfH / 2 },
-          { x: halfW + tol, y: halfH / 2 },
-          { x: 0, y: halfH + tol },
-          { x: -halfW - tol, y: halfH / 2 },
-          { x: -halfW - tol, y: -halfH / 2 }
-        ], local);
-      }
-      const nx = local.x / (halfW + tol);
-      const ny = local.y / (halfH + tol);
-      return nx * nx + ny * ny <= 1;
+    const pos = { x: toNumber(item.position?.x), y: toNumber(item.position?.y) };
+    const extent = Math.max(width * absSx, height * absSy);
+    // No OBR a origem local varia por tipo de forma:
+    // - RECTANGLE: position é o canto superior esquerdo (0..width, 0..height);
+    // - CIRCLE: position é o centro; raio = menor dimensão / 2;
+    // - HEXAGON: position é o centro (hexágono regular apontando para cima);
+    // - TRIANGLE: position é o vértice superior (topo-centro), base abaixo.
+    if (shapeType === "CIRCLE") {
+      const radius = Math.min(width * absSx, height * absSy) / 2 + baseTolerance;
+      const containsWorld = (world: PlatePoint): boolean => {
+        const dx = world.x - pos.x;
+        const dy = world.y - pos.y;
+        return dx * dx + dy * dy <= radius * radius;
+      };
+      return { kind: "shape", extent, containsWorld };
+    }
+    let polygon: PlatePoint[];
+    if (shapeType === "TRIANGLE") {
+      polygon = [
+        { x: 0, y: 0 },
+        { x: halfW, y: height },
+        { x: -halfW, y: height }
+      ];
+    } else if (shapeType === "HEXAGON") {
+      polygon = [
+        Math.PI / 2,
+        Math.PI / 6,
+        -Math.PI / 6,
+        -Math.PI / 2,
+        (-5 * Math.PI) / 6,
+        (5 * Math.PI) / 6
+      ].map(angle => ({ x: Math.cos(angle) * halfW, y: Math.sin(angle) * halfW }));
+    } else {
+      polygon = [
+        { x: 0, y: 0 },
+        { x: width, y: 0 },
+        { x: width, y: height },
+        { x: 0, y: height }
+      ];
+    }
+    const containsWorld = (world: PlatePoint): boolean => {
+      const local = plateWorldToLocal(item, world);
+      return pointInPolygonOrNear(polygon, local, tol);
     };
-    return {
-      kind: "shape",
-      extent: Math.max(width, height),
-      containsLocal,
-      containsWorld: (world: PlatePoint) => containsLocal(plateWorldToLocal(item, world))
-    };
+    return { kind: "shape", extent, containsWorld };
   }
 
   let subpaths: PlatePoint[][] = [];
@@ -325,15 +347,25 @@ function buildPlateGeometry(item: PlateShapeLike): PlateGeometry | null {
     subpaths = parsePlatePathSubpaths(item.commands);
   } else if (type === "CURVE") {
     const points = Array.isArray(item.points) ? item.points : [];
-    if (points.length > 1) subpaths = [points.map(point => ({ x: toNumber(point.x), y: toNumber(point.y) }))];
+    if (points.length > 1) {
+      const mapped = points.map(point => ({ x: toNumber(point.x), y: toNumber(point.y) }));
+      const curveBounds = pointsBoundsCenter(mapped);
+      // No OBR a CURVE gira/escala em torno do centro do próprio traçado e
+      // `position` é a posição final desse centro; os pontos são relativos a ele.
+      subpaths = [mapped.map(point => ({ x: point.x - curveBounds.center.x, y: point.y - curveBounds.center.y }))];
+    }
   }
   if (!subpaths.length) return null;
   const allPoints = subpaths.flat();
   const bounds = pointsBoundsCenter(allPoints);
   const curveTol = type === "CURVE" ? baseTolerance + Math.max(8, strokeWidth) : baseTolerance;
-  const absolute = usesAbsolutePoints(allPoints, item, curveTol + 8);
+  // CURVE já está no referencial local (relativo ao centro do traçado).
+  const absolute = type === "CURVE" ? false : usesAbsolutePoints(allPoints, item, curveTol + 8);
   const tol = localTolerance(curveTol);
-  const closed = type === "CURVE" ? item.closed !== false : true;
+  const closed =
+    type === "CURVE"
+      ? item.closed !== false && item.style?.closed !== false
+      : true;
   const containsWorld = (world: PlatePoint): boolean => {
     if (absolute) {
       return (closed && platePointInSubpaths(subpaths, world)) || nearSubpaths(subpaths, world, curveTol);
