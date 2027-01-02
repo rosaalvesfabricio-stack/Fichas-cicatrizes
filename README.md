@@ -2,6 +2,17 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.16 - Placas no arraste, ataques múltiplos, tema do calendário, guia elemental e vida negativa
+
+- **Placas de pressão durante o arraste:** a placa agora é acionada assim que o token passa por cima, mesmo sem soltar (cruzamento das posições locais do arraste com a cena compartilhada). O efeito "Prender" continua aplicando apenas as condições oficiais do sistema (`Agarrado` ou `Restrito`).
+- **Trava por condição:** token com `Agarrado` ou `Restrito` fica `locked` na hora — inclusive o token do turno ativo e o do Mestre — e não pode ser movido; ao remover a condição, a trava original é restaurada.
+- **Ataques múltiplos:** o editor de combate e o popover de ataque mostram uma caixa por golpe (1º, 2º, 3º…) com chance de acerto, vantagens e desvantagens individuais. Golpes extras começam com 1 desvantagem por padrão. O painel manual resume a penalidade de cada golpe.
+- **Token do turno ativo:** corrigido o retorno do token à posição anterior ao mover durante o próprio turno.
+- **Tema do calendário:** o calendário/viagem agora segue o tema da ficha (parchment, cinza, brasas etc.), inclusive quando aberto em janela separada ou recarregado.
+- **Guia da Magia Elemental (Herdeiro / Meio Encarnado):** novo guia em cartões sobre Energia Elemental, estilos, elementos, BDE, custos, recuperação e registro, exibido na criação de ficha e na aba Meio-Encarnado.
+- **Condições automáticas de vida:** Morrendo e Morto são aplicadas/removidas automaticamente conforme os PV atuais; o limiar de morte considera o novo bônus **Vida Negativa (Bônus)** na seção de bônus da ficha.
+- **Versão `0.23.16`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.15 - Correção do erro de cena 4002 (armazenamento seguro)
 
 - **Corrige o `Scene error: 4002 Decode error`** que podia aparecer ao abrir a sala depois da v0.23.14: valores grandes salvos pela extensão (principalmente grupos salvos com fichas/retratos) eram gravados de uma vez no metadata da cena e podiam passar do limite de registro/mensagem do Owlbear, derrubando a conexão da cena.

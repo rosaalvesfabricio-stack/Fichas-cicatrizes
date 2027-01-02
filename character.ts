@@ -331,6 +331,12 @@ export interface CombatActionEntry {
   reloadCost?: string;
   /** Empunhadura da arma no ataque (ex.: "Uma Mão", "Duas Mãos"). */
   grip?: "Uma Mão" | "Duas Mãos";
+  /**
+   * Modificadores individuais por golpe quando a ação tem mais de um ataque.
+   * Índice 0 = 1º ataque; índices extras (2º, 3º...) assumem desvantagem 1
+   * quando não configurados.
+   */
+  attackModifiers?: Array<{ advantageCount?: number; disadvantageCount?: number }>;
 }
 
 export interface CicatrizesCharacter {
@@ -363,6 +369,8 @@ export interface CicatrizesCharacter {
 
   hpCurrent: number;
   hpBonus: number;
+  /** Bônus de vida negativa adicional antes de morrer (amplia o limiar de morte). */
+  negativeHpBonus: number;
   hideHpBarForPlayers: boolean;
   showHpBar: boolean;
   characterType: "PLAYER" | "NPC";
@@ -757,6 +765,7 @@ export function createBlankCharacter(raceName = "Humano", subraceName?: string):
 
     hpCurrent: 10,
     hpBonus: 0,
+    negativeHpBonus: 0,
     hideHpBarForPlayers: false,
     showHpBar: false,
     characterType: "NPC",
@@ -1009,7 +1018,8 @@ export function calculateDerivedStats(char: CicatrizesCharacter) {
   const divisor = porte === "Pequeno" ? 12 : porte === "Grande" ? 8 : 10;
   const baseHp = Math.max(1, Math.floor((a.CON + a.TAM) / divisor));
   const hpMax = Math.max(1, baseHp + (char.hpBonus || 0));
-  const deathThreshold = -Math.ceil(hpMax / 3);
+  const negativeHpBonus = Math.max(0, Math.floor(Number(char.negativeHpBonus) || 0));
+  const deathThreshold = -Math.ceil(hpMax / 3) - negativeHpBonus;
   const scarTrigger = Math.ceil((hpMax * 2) / 3);
 
   const defesaBase = Math.floor(a.DES / 20);

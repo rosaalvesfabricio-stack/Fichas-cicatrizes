@@ -2,7 +2,7 @@ import OBR, { Item, buildCurve, buildImage, buildLabel, buildShape, buildText } 
 import { focusOwnTokenFromOwlbear } from "./focus-token";
 
 type ItemBoundsLike = { width: number; height: number; center: { x: number; y: number } };
-import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, getConditionEffects, normalizeAppliedConditions, TRAUMA_TREATMENT_DAYS, type AppliedCondition, type TraumaTreatment } from "./rules-engine";
+import { AUTO_LIFE_CONDITION_IDS, OFFICIAL_CONDITIONS, conditionImmobilizes, consolidateConditions, evaluateScarTrigger, getConditionEffects, normalizeAppliedConditions, TRAUMA_TREATMENT_DAYS, type AppliedCondition, type TraumaTreatment } from "./rules-engine";
 import { normalizeMechanism, rollMechanismTest, type MechanismConfig, type MechanismAction } from "./mechanisms";
 import {
   PRESSURE_PLATE_CONDITIONS,
@@ -373,6 +373,7 @@ let pressurePlateTargets: Item[] = [];
 let pressurePlateSceneSignature = "";
 let pressurePlateTargetSignature = "";
 let pressurePlatePrimed = false;
+let lastSharedSceneItems: Item[] = [];
 let pressurePlateQueue: Promise<void> = Promise.resolve();
 let pressurePlateRenderTimer: number | null = null;
 const pressurePlateConfigs = new Map<string, PressurePlateConfig>();
@@ -853,6 +854,7 @@ function initHpEditor(tokenId: string | null) {
               draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latest));
             }
           });
+          await syncAutomaticLifeConditions(tokenId);
           if (status) status.textContent = `Vida salva: ${current} / ${maximum} PV`;
         } catch (error) {
           if (status) status.textContent = error instanceof Error ? error.message : "Não foi possível salvar o HP deste token.";
@@ -1151,6 +1153,7 @@ function initAttackEditor(tokenId: string | null) {
           <label class="field-group"><span>DESVANTAGENS</span><input id="attack-disadvantage-count" type="number" min="0" max="20" value="0"/></label>
           <label class="field-group"><span>BÔNUS DE DANO</span><input id="attack-damage-bonus" type="number" value="0"/></label>
         </div>
+        <div id="attack-modifiers-list" class="attack-modifiers-list"></div>
         <label class="field-group"><span>ALVO DO GOLPE</span><select id="attack-target-select"><option value="">Selecione um alvo</option>${targetRows.map(({target,distance}) => {
           const sheet = hydrateCharacter(target.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
           return `<option value="${escapeHtml(target.id)}" data-distance="${distance}">${escapeHtml(sheet.name || target.name)} — ${distance.toFixed(1)} m</option>`;
@@ -1165,20 +1168,72 @@ function initAttackEditor(tokenId: string | null) {
       const targetSelect = document.getElementById("attack-target-select") as HTMLSelectElement;
       const summary = document.getElementById("attack-action-summary");
       const progressEl = document.getElementById("attack-progress");
+      const modifiersList = document.getElementById("attack-modifiers-list");
       const reloadButton = document.getElementById("btn-reload-weapon") as HTMLButtonElement | null;
       const ammoState = new Map<string, number>();
       let attacksDone = 0;
       let currentActionId = "";
+      let modifierSaveTimer: number | null = null;
       const ammoOf = (action: CombatActionEntry): number | null => {
         if (!action.ammoMax || action.ammoMax <= 0) return null;
         if (!ammoState.has(action.id)) ammoState.set(action.id, Math.max(0, Math.min(action.ammoMax, action.ammoCurrent ?? action.ammoMax)));
         return ammoState.get(action.id)!;
+      };
+      const persistActionModifiers = (action: CombatActionEntry) => {
+        if (!obrReady) return;
+        try {
+          void Promise.resolve(OBR.scene.items.updateItems([tokenId], drafts => {
+            for (const draft of drafts) {
+              const sheet = hydrateCharacter(draft.metadata[TOKEN_META_KEY] as CicatrizesCharacter);
+              const entry = (sheet.combatActions || []).find(item => item.id === action.id);
+              if (!entry) continue;
+              entry.advantageCount = action.advantageCount;
+              entry.disadvantageCount = action.disadvantageCount;
+              entry.rollMode = action.rollMode;
+              entry.attackModifiers = Array.isArray(action.attackModifiers) ? JSON.parse(JSON.stringify(action.attackModifiers)) : undefined;
+              draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(sheet));
+            }
+          })).catch(() => {});
+        } catch { /* persistencia opcional */ }
+      };
+      const schedulePersistActionModifiers = (action: CombatActionEntry) => {
+        if (modifierSaveTimer !== null) window.clearTimeout(modifierSaveTimer);
+        modifierSaveTimer = window.setTimeout(() => { modifierSaveTimer = null; persistActionModifiers(action); }, 250);
+      };
+      const syncTopModifierInputs = (action: CombatActionEntry, index: number) => {
+        const total = Math.max(1, Math.floor(Number(action.attacks) || 1));
+        const safeIndex = index >= total ? 0 : Math.max(0, index);
+        const mod = getAttackModifier(action, safeIndex);
+        const advEl = document.getElementById("attack-advantage-count") as HTMLInputElement | null;
+        const disEl = document.getElementById("attack-disadvantage-count") as HTMLInputElement | null;
+        if (advEl) advEl.value = String(mod.advantageCount);
+        if (disEl) disEl.value = String(mod.disadvantageCount);
+      };
+      const renderAttackModifierList = (action: CombatActionEntry, currentIndex: number) => {
+        if (!modifiersList) return;
+        const conditionModifiers = getActiveConditionModifiers();
+        const total = conditionModifiers.blocksMultipleAttacks ? Math.min(1, action.attacks) : Math.max(1, action.attacks);
+        if (total <= 1) { modifiersList.innerHTML = ""; return; }
+        const rows = Array.from({ length: total }, (_, index) => {
+          const mod = getAttackModifier(action, index);
+          const chance = action.automatic ? "100%" : Math.max(0, Math.min(100, (Number(action.skillValue) || 0) + (Number(action.bonus) || 0))) + "%";
+          return `<div class="attack-modifier-row ${index === currentIndex ? "is-current" : ""}" data-attack-mod-row="${index}">
+            <div class="attack-modifier-title"><strong>${index + 1}º ataque</strong><span>Acerto: ${chance} • ${escapeHtml(describeAttackRollModifier(mod))}</span></div>
+            <div class="attack-modifier-inputs">
+              <label>Vantagens <input type="number" min="0" max="20" data-pop-attack-mod-field="advantageCount" data-pop-attack-mod-index="${index}" value="${mod.advantageCount}"/></label>
+              <label>Desvantagens <input type="number" min="0" max="20" data-pop-attack-mod-field="disadvantageCount" data-pop-attack-mod-index="${index}" value="${mod.disadvantageCount}"/></label>
+            </div>
+          </div>`;
+        }).join("");
+        modifiersList.innerHTML = `<div class="combat-attack-modifiers"><div class="combat-attack-modifiers-head">MODIFICADORES POR ATAQUE</div>${rows}</div>`;
       };
       const renderProgress = () => {
         const action = actions.find(entry => entry.id === actionSelect.value);
         if (!action || !progressEl) return;
         const conditionModifiers = getActiveConditionModifiers();
         const totalAttacks = conditionModifiers.blocksMultipleAttacks ? Math.min(1, action.attacks) : Math.max(1, action.attacks);
+        syncTopModifierInputs(action, attacksDone);
+        renderAttackModifierList(action, attacksDone >= totalAttacks ? -1 : attacksDone);
         const ammo = ammoOf(action);
         const parts: string[] = [];
         parts.push(attacksDone >= totalAttacks
@@ -1216,8 +1271,8 @@ function initAttackEditor(tokenId: string | null) {
         if (currentActionId !== action.id) { currentActionId = action.id; attacksDone = 0; }
         const ammo = ammoOf(action);
         summary.innerHTML = `<strong>${escapeHtml(action.name || action.kind)}</strong><span>${action.automatic ? "ACERTO AUTOMÁTICO (100%)" : action.skillValue + "% + " + action.bonus} • ${action.attacks} ataque(s)</span><span>Dano: ${escapeHtml(action.damageFormula || "não definido")} • Alcance: ${action.rangeMeters} m${action.grip ? ` • Empunhadura: ${escapeHtml(action.grip)}` : ""}${ammo !== null ? ` • Munição: ${ammo}/${action.ammoMax}` : ""}</span>${action.description ? `<small>${escapeHtml(action.description)}</small>` : ""}`;
-        (document.getElementById("attack-advantage-count") as HTMLInputElement).value = String(action.advantageCount ?? (action.rollMode === "advantage" ? 1 : 0));
-        (document.getElementById("attack-disadvantage-count") as HTMLInputElement).value = String(action.disadvantageCount ?? (action.rollMode === "disadvantage" ? 1 : 0));
+        syncTopModifierInputs(action, 0);
+        renderAttackModifierList(action, 0);
         (document.getElementById("attack-damage-bonus") as HTMLInputElement).value = String(action.damageBonus || 0);
         Array.from(targetSelect.options).forEach(option => {
           if (!option.value) return;
@@ -1233,6 +1288,44 @@ function initAttackEditor(tokenId: string | null) {
       };
       actionSelect.addEventListener("change", refreshAction);
       targetSelect.addEventListener("change", () => { if (status) status.textContent = ""; });
+      modifiersList?.addEventListener("input", (event) => {
+        const input = (event.target as HTMLElement | null)?.closest?.("[data-pop-attack-mod-field]") as HTMLInputElement | null;
+        if (!input) return;
+        const action = actions.find(entry => entry.id === actionSelect.value);
+        if (!action) return;
+        const index = Math.max(0, Math.floor(Number(input.dataset.popAttackModIndex) || 0));
+        const field = input.dataset.popAttackModField === "advantageCount" ? "advantageCount" : "disadvantageCount";
+        setAttackModifier(action, index, field, Number(input.value) || 0);
+        const total = getActiveConditionModifiers().blocksMultipleAttacks ? Math.min(1, action.attacks) : Math.max(1, action.attacks);
+        if (index === Math.min(attacksDone, total - 1)) syncTopModifierInputs(action, attacksDone);
+        const mod = getAttackModifier(action, index);
+        const row = input.closest(".attack-modifier-row");
+        const desc = row?.querySelector(".attack-modifier-title span");
+        if (desc) desc.textContent = `Acerto: ${action.automatic ? "100%" : Math.max(0, Math.min(100, (Number(action.skillValue) || 0) + (Number(action.bonus) || 0))) + "%"} • ${describeAttackRollModifier(mod)}`;
+        schedulePersistActionModifiers(action);
+      });
+      modifiersList?.addEventListener("change", (event) => {
+        const input = (event.target as HTMLElement | null)?.closest?.("[data-pop-attack-mod-field]") as HTMLInputElement | null;
+        if (!input) return;
+        const action = actions.find(entry => entry.id === actionSelect.value);
+        if (!action) return;
+        const total = getActiveConditionModifiers().blocksMultipleAttacks ? Math.min(1, action.attacks) : Math.max(1, action.attacks);
+        renderAttackModifierList(action, attacksDone >= total ? -1 : attacksDone);
+      });
+      const handleTopModifierInput = (field: "advantageCount" | "disadvantageCount") => {
+        const action = actions.find(entry => entry.id === actionSelect.value);
+        if (!action) return;
+        const conditionModifiers = getActiveConditionModifiers();
+        const total = conditionModifiers.blocksMultipleAttacks ? Math.min(1, action.attacks) : Math.max(1, action.attacks);
+        const index = attacksDone >= total ? 0 : Math.max(0, attacksDone);
+        const elId = field === "advantageCount" ? "attack-advantage-count" : "attack-disadvantage-count";
+        const value = Math.max(0, Math.min(20, Number((document.getElementById(elId) as HTMLInputElement | null)?.value) || 0));
+        setAttackModifier(action, index, field, value);
+        renderAttackModifierList(action, attacksDone >= total ? -1 : attacksDone);
+        schedulePersistActionModifiers(action);
+      };
+      document.getElementById("attack-advantage-count")?.addEventListener("input", () => handleTopModifierInput("advantageCount"));
+      document.getElementById("attack-disadvantage-count")?.addEventListener("input", () => handleTopModifierInput("disadvantageCount"));
       refreshAction();
       document.getElementById("btn-execute-token-attack")?.addEventListener("click", async () => {
         const action = actions.find(entry => entry.id === actionSelect.value);
@@ -1307,6 +1400,7 @@ function initAttackEditor(tokenId: string | null) {
             await refreshSceneTokens();
             await syncAllHpBars();
             broadcastHpBarRefresh();
+            await syncAutomaticLifeConditions(targetId);
             for (const scar of scarNotifications) void notifyScarTrigger(scar.name, scar.player, scar.damage, scar.hpMax, scar.reason);
           }
           attacksDone = hitNumber;
@@ -1366,11 +1460,23 @@ function getThemePreference(): string {
   return "ember";
 }
 
+let sheetThemeChannel: BroadcastChannel | null = null;
+function broadcastSheetTheme(preference: string) {
+  try {
+    if (!sheetThemeChannel && typeof BroadcastChannel !== "undefined") sheetThemeChannel = new BroadcastChannel("cicatrizes-sheet-theme");
+    sheetThemeChannel?.postMessage({ theme: preference, at: Date.now() });
+  } catch { /* BroadcastChannel indisponível */ }
+}
+
 function applyCurrentTheme() {
   const preference = getThemePreference();
   document.documentElement.dataset.theme = resolveSheetTheme(preference);
   const selector = document.getElementById("theme-selector") as HTMLSelectElement | null;
   if (selector && selector.value !== preference) selector.value = preference;
+  // Mantém o tema da ficha também no armazenamento local para que o calendário
+  // aberto em outra janela já carregue com a mesma paleta.
+  try { localStorage.setItem(STORAGE_THEME, preference); } catch { /* armazenamento indisponível */ }
+  broadcastSheetTheme(preference);
 }
 
 function setSheetTheme(preference: string) {
@@ -1538,6 +1644,7 @@ function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacte
     if (Array.isArray(raw.ui.pinnedTabs)) merged.ui.pinnedTabs = raw.ui.pinnedTabs.filter((id): id is string => typeof id === "string");
   }
   merged.coins = { po: 0, pl: 0, pp: 0, pc: 0, ...(raw.coins || {}) };
+  merged.negativeHpBonus = Math.max(0, Math.floor(Number(raw.negativeHpBonus) || 0));
   merged.sessionMarks = {
     skills: Array.isArray(raw.sessionMarks?.skills) ? [...raw.sessionMarks.skills] : [],
     crafts: Array.isArray(raw.sessionMarks?.crafts) ? [...raw.sessionMarks.crafts] : [],
@@ -1581,7 +1688,16 @@ function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacte
     damageType: String(entry.damageType || ""), description: String(entry.description || ""), automatic: entry.automatic === true,
     advantageCount: Math.max(0, Math.min(20, Math.floor(Number(entry.advantageCount) || (entry.rollMode === "advantage" ? 1 : 0)))),
     disadvantageCount: Math.max(0, Math.min(20, Math.floor(Number(entry.disadvantageCount) || (entry.rollMode === "disadvantage" ? 1 : 0)))),
-    damageBonus: Number(entry.damageBonus) || 0, sourceCraftId: typeof entry.sourceCraftId === "string" ? entry.sourceCraftId : undefined
+    damageBonus: Number(entry.damageBonus) || 0,
+    attackModifiers: Array.isArray(entry.attackModifiers) ? entry.attackModifiers.map((mod) => {
+      const out: { advantageCount?: number; disadvantageCount?: number } = {};
+      if (mod && typeof mod === "object") {
+        if (mod.advantageCount !== undefined && mod.advantageCount !== null) out.advantageCount = Math.max(0, Math.min(20, Math.floor(Number(mod.advantageCount) || 0)));
+        if (mod.disadvantageCount !== undefined && mod.disadvantageCount !== null) out.disadvantageCount = Math.max(0, Math.min(20, Math.floor(Number(mod.disadvantageCount) || 0)));
+      }
+      return out;
+    }) : undefined,
+    sourceCraftId: typeof entry.sourceCraftId === "string" ? entry.sourceCraftId : undefined
   })) : [];
 
   // Migra fichas antigas para os 27 nomes oficiais, preservando pontos e bônus
@@ -2026,7 +2142,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.15", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.16", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -2458,6 +2574,7 @@ function initOwlbearSDK() {
       activeTokenId = selection[0];
     }
     OBR.scene.items.onChange((items) => {
+      lastSharedSceneItems = items;
       // O texto exibido sobre o token é a fonte prioritária para o nome da ficha.
       void syncSheetNamesFromTokenText(items);
 
@@ -2470,6 +2587,7 @@ function initOwlbearSDK() {
       void enforceTurnMovement(items);
       void syncCombatTurnLocks();
       if (playerRole === "GM") {
+        scheduleAutomaticLifeConditions();
         const plateSceneChange = syncPressurePlateSceneItems(items);
         if ((plateSceneChange.shapesChanged || plateSceneChange.targetsChanged) && currentTab === "mestre") schedulePressurePlateRender();
         queuePressurePlateCheck(items);
@@ -2493,8 +2611,24 @@ function initOwlbearSDK() {
 
     // Também cobre tokens que já estavam na sala antes de abrir a extensão.
     const initialSceneItems = await OBR.scene.items.getItems();
+    lastSharedSceneItems = initialSceneItems;
     if (playerRole === "GM") {
       try { primePressurePlates(initialSceneItems); } catch (error) { console.warn("[Cicatrizes] Falha ao preparar as placas de pressão:", error); }
+
+      // v0.23.16: durante o arraste o Owlbear atualiza a camada local antes de
+      // soltar o token. Misturar essas posicoes com a cena compartilhada permite
+      // acionar a placa assim que o token passa por cima, sem precisar soltar.
+      try {
+        (OBR.scene as unknown as { local?: { onChange?: (cb: (items: Item[]) => void) => void } }).local?.onChange?.((localItems) => {
+          if (playerRole !== "GM" || !pressurePlatePrimed || !Array.isArray(localItems)) return;
+          const localById = new Map(localItems.map(item => [item.id, item]));
+          const merged = lastSharedSceneItems.map(item => localById.get(item.id) || item);
+          for (const localItem of localItems) {
+            if (!lastSharedSceneItems.some(item => item.id === localItem.id)) merged.push(localItem);
+          }
+          queuePressurePlateCheck(merged);
+        });
+      } catch { /* SDK sem evento local de arraste */ }
     }
     const initialTokens = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
     await ensureCharacterSheets(initialTokens);
@@ -2509,6 +2643,7 @@ function initOwlbearSDK() {
     void syncActiveTurnHighlight();
     void syncCombatTurnLocks();
     await syncConditionLabels(initialTokens);
+    scheduleAutomaticLifeConditions();
     const initialLog = await readSharedValue(ROOM_LOG_KEY, meta);
     if (Array.isArray(initialLog)) {
       rollLog = initialLog as RollLogEntry[];
@@ -2529,7 +2664,7 @@ function initOwlbearSDK() {
       if (currentTab === "meus-personagens") renderTabContent();
       // Migração v0.23.14: libera o limite de 16 kB da sala movendo grupos
       // grandes para o metadata da cena (fica apenas um ponteiro na sala).
-      // v0.23.15: só migra quando a sala ainda guarda o valor inteiro; se ela
+      // v0.23.16: só migra quando a sala ainda guarda o valor inteiro; se ela
       // já tem o ponteiro (ou os grupos já vieram da cena), não regrava nada
       // a cada abertura — regravar grupos enormes no boot era o que derrubava
       // a conexão da cena com "4002 Decode error".
@@ -3177,6 +3312,7 @@ async function addCombatCondition(tokenId: string) {
   await refreshSceneTokens();
   const updated = await OBR.scene.items.getItems((item: Item) => item.id === tokenId);
   await syncConditionLabels(updated);
+  void syncCombatTurnLocks();
 }
 
 async function removeCombatCondition(tokenId: string, conditionId: string) {
@@ -3191,6 +3327,7 @@ async function removeCombatCondition(tokenId: string, conditionId: string) {
   await refreshSceneTokens();
   const updated = await OBR.scene.items.getItems((item: Item) => item.id === tokenId);
   await syncConditionLabels(updated);
+  void syncCombatTurnLocks();
 }
 
 async function decrementConditionsAtTurnEnd(tokenId: string) {
@@ -3208,6 +3345,7 @@ async function decrementConditionsAtTurnEnd(tokenId: string) {
   });
   const updated = await OBR.scene.items.getItems((item: Item) => item.id === tokenId);
   await syncConditionLabels(updated);
+  void syncCombatTurnLocks();
   if (expired.length) {
     const tokenName = token.name || token.sheet?.name || "Token";
     const listLabel = expired.map(c => `${c.emoji || "✦"} ${c.name}`).join(", ");
@@ -3322,7 +3460,7 @@ async function enforceTurnMovementInternal(items: Array<{ id: string; layer?: st
     const moved = Math.abs(previous.x - current.x) > 0.01 || Math.abs(previous.y - current.y) > 0.01;
     if (!moved) continue;
     const token = sceneTokens.find(t => t.id === item.id);
-    const immobilized = Boolean(token?.conditions?.some(condition => (getConditionEffects(condition)?.effects || []).some(effect => effect.includes("TM 0"))));
+    const immobilized = Boolean(token?.conditions?.some(condition => conditionImmobilizes(condition)));
     const accessible = Boolean(token && canAccessCharacterSheet(token.sheet, token.ownerId, token.editAccessIds));
     const inActiveTurn = activeIds.includes(item.id);
     const permission = canMoveTokenDuringCombat({
@@ -3330,7 +3468,9 @@ async function enforceTurnMovementInternal(items: Array<{ id: string; layer?: st
       token: { id: item.id, isNpc: token?.sheet?.characterType === "NPC", accessible, immobilized },
       player: { id: playerId, role: playerRole }
     });
-    const allowed = inActiveTurn && permission.allowed;
+    // Condições com TM 0 (Agarrado/Restrito) imobilizam o token para todos,
+    // inclusive para o Mestre: o token fica travado (locked) e não passeia pelo mapa.
+    const allowed = inActiveTurn && permission.allowed && !immobilized;
     if (!allowed && !movementRollbackIds.has(item.id)) {
       // v0.23.2: tokens fora do turno voltam à posição anterior para todos os
       // papéis (inclusive o Mestre). A trava evita que o próprio rollback
@@ -3356,6 +3496,7 @@ async function enforceTurnMovementInternal(items: Array<{ id: string; layer?: st
 // trava é preservado em metadata e restaurado quando o token entra no turno
 // ativo ou quando o combate termina.
 const TURN_LOCK_META_KEY = `${EXT_ID}/combat-turn-lock`;
+type LockMarker = { originalLocked?: boolean; lockedAt?: number; turn?: boolean; condition?: boolean };
 let combatLockQueue: Promise<void> = Promise.resolve();
 function syncCombatTurnLocks(): Promise<void> {
   const next = combatLockQueue.then(() => syncCombatTurnLocksInternal());
@@ -3383,18 +3524,34 @@ async function syncCombatTurnLocksInternal() {
     const active = Boolean(combatTurnState.active);
     const tokens = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
     const shouldLockIds = new Set(tokenIdsToLockOutsideTurn(combatTurnState, tokens.map(token => token.id)));
+    const hasImmobilizingCondition = (item: { metadata: Record<string, unknown> }) =>
+      normalizeAppliedConditions(item.metadata[TOKEN_CONDITIONS_KEY]).some(condition => conditionImmobilizes(condition));
     const changes = tokens.filter((token) => {
-      const marker = token.metadata[TURN_LOCK_META_KEY] as { originalLocked?: boolean } | undefined;
-      if (shouldLockIds.has(token.id)) return !token.locked || !marker;
+      const marker = token.metadata[TURN_LOCK_META_KEY] as LockMarker | undefined;
+      const turn = active && shouldLockIds.has(token.id);
+      const condition = hasImmobilizingCondition(token);
+      if (turn || condition) {
+        if (!token.locked || !marker) return true;
+        if (!marker.turn !== !turn || !marker.condition !== !condition) return true;
+        return false;
+      }
       return Boolean(marker);
     });
     if (!changes.length) return;
     await OBR.scene.items.updateItems(changes.map(token => token.id), (drafts) => {
       for (const draft of drafts) {
-        const marker = draft.metadata[TURN_LOCK_META_KEY] as { originalLocked?: boolean; lockedAt?: number } | undefined;
-        const shouldLock = active && shouldLockIds.has(draft.id);
-        if (shouldLock) {
-          if (!marker) draft.metadata[TURN_LOCK_META_KEY] = { originalLocked: Boolean(draft.locked), lockedAt: Date.now() };
+        const marker = draft.metadata[TURN_LOCK_META_KEY] as LockMarker | undefined;
+        const turn = active && shouldLockIds.has(draft.id);
+        const condition = hasImmobilizingCondition(draft);
+        if (turn || condition) {
+          if (!marker) {
+            draft.metadata[TURN_LOCK_META_KEY] = { originalLocked: Boolean(draft.locked), lockedAt: Date.now(), turn, condition };
+          } else {
+            marker.turn = turn;
+            marker.condition = condition;
+            if (typeof marker.originalLocked !== "boolean") marker.originalLocked = false;
+            marker.lockedAt = marker.lockedAt || Date.now();
+          }
           draft.locked = true;
         } else if (marker) {
           draft.locked = Boolean(marker.originalLocked);
@@ -3404,6 +3561,82 @@ async function syncCombatTurnLocksInternal() {
     });
   } catch (error) {
     console.warn("[Cicatrizes] Não foi possível travar os tokens fora do turno:", error);
+  }
+}
+
+// v0.23.16: condicoes automaticas de vida (Morrendo/Morto) conforme os PV.
+// Regra: PV <= limiar de morte => Morto; PV <= 0 e acima do limiar => Morrendo;
+// PV > 0 remove as duas. O limiar inclui o bonus de vida negativa.
+let automaticLifeConditionsTimer: number | null = null;
+function scheduleAutomaticLifeConditions(): void {
+  if (!obrReady || playerRole !== "GM" || IS_ATTACK_EDITOR_WINDOW || IS_HP_EDITOR_WINDOW) return;
+  if (automaticLifeConditionsTimer !== null) return;
+  automaticLifeConditionsTimer = window.setTimeout(() => {
+    automaticLifeConditionsTimer = null;
+    void syncAllAutomaticLifeConditions();
+  }, 160);
+}
+
+async function syncAllAutomaticLifeConditions(): Promise<void> {
+  if (!obrReady || playerRole !== "GM" || !OBR.scene?.items) return;
+  try {
+    const items = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
+    for (const item of items) await syncAutomaticLifeConditions(item.id, item);
+  } catch { /* cena indisponivel */ }
+}
+
+function desiredLifeConditionId(sheet: CicatrizesCharacter): "morrendo" | "morto" | null {
+  const hp = Number(sheet.hpCurrent);
+  const safeHp = Number.isFinite(hp) ? hp : 0;
+  const threshold = calculateDerivedStats(sheet).deathThreshold;
+  if (safeHp <= threshold) return "morto";
+  if (safeHp <= 0) return "morrendo";
+  return null;
+}
+
+async function syncAutomaticLifeConditions(tokenId: string, providedItem?: Item): Promise<void> {
+  if (!obrReady || !OBR.scene?.items || !tokenId) return;
+  try {
+    let token = providedItem;
+    if (!token) {
+      const found = await OBR.scene.items.getItems([tokenId]);
+      token = found[0];
+    }
+    if (!token) return;
+    const rawSheet = token.metadata[TOKEN_META_KEY] as Partial<CicatrizesCharacter> | undefined;
+    if (!rawSheet) return;
+    const sheet = hydrateCharacter(rawSheet);
+    const desiredId = desiredLifeConditionId(sheet);
+    const current = normalizeAppliedConditions(token.metadata[TOKEN_CONDITIONS_KEY]);
+    const hasDying = current.some(condition => condition.definitionId === AUTO_LIFE_CONDITION_IDS[0]);
+    const hasDead = current.some(condition => condition.definitionId === AUTO_LIFE_CONDITION_IDS[1]);
+    if (desiredId === "morrendo" && hasDying && !hasDead) return;
+    if (desiredId === "morto" && hasDead && !hasDying) return;
+    if (desiredId === null && !hasDying && !hasDead) return;
+    let next = current.filter(condition => condition.definitionId !== AUTO_LIFE_CONDITION_IDS[0] && condition.definitionId !== AUTO_LIFE_CONDITION_IDS[1]);
+    if (desiredId) {
+      const definition = OFFICIAL_CONDITIONS.find(condition => condition.id === desiredId);
+      if (definition) {
+        next.push({
+          id: "cond_auto_" + desiredId,
+          definitionId: definition.id,
+          name: definition.name,
+          emoji: definition.emoji,
+          level: 1,
+          remainingTurns: null,
+          createdAt: Date.now()
+        });
+      }
+    }
+    next = consolidateConditions(next);
+    await OBR.scene.items.updateItems([tokenId], drafts => {
+      for (const draft of drafts) draft.metadata[TOKEN_CONDITIONS_KEY] = JSON.parse(JSON.stringify(next));
+    });
+    const updated = await OBR.scene.items.getItems([tokenId]);
+    await syncConditionLabels(updated);
+    void syncCombatTurnLocks();
+  } catch (error) {
+    console.warn("[Cicatrizes] Falha ao sincronizar condicoes de vida:", error);
   }
 }
 
@@ -3418,6 +3651,7 @@ async function updateTokenHp(tokenId: string, current: number, maximum: number) 
     }
   });
   await refreshSceneTokens();
+  await syncAutomaticLifeConditions(tokenId);
 }
 
 function broadcastHpBarRefresh() {
@@ -3849,6 +4083,8 @@ async function refreshSceneTokens() {
     renderAll();
     await syncAllHpBars();
     void syncActiveTurnHighlight();
+    void syncCombatTurnLocks();
+    scheduleAutomaticLifeConditions();
   } catch {
     // cena ainda não carregada
   }
@@ -4511,6 +4747,7 @@ async function persistToOwlbearToken(notify = false) {
       }
       item.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(sheetSnapshot));
     });
+    await syncAutomaticLifeConditions(tokenId);
     // v0.22.2: propaga a ficha para as demais cópias do mesmo integrante já
     // presentes na cena (ex.: tokens colados pelo gerenciador de grupos).
     const memberId = sheetCopyIdentity(latestToken);
@@ -6015,6 +6252,17 @@ function renderTabBase(): string {
 
           <div class="derived-row">
             <div class="derived-info">
+              <span class="derived-title">Vida Negativa (Bônus)</span>
+              <span class="derived-formula">PV negativos extras antes de morrer (além do limiar padrão)</span>
+            </div>
+            <div class="derived-right">
+              <label class="bonus-inline">Bônus: <input id="d-neg-hp-bonus" type="number" min="0" step="1" value="${character.negativeHpBonus || 0}" /></label>
+              <span id="d-death-total" class="derived-total val-red">${stats.deathThreshold}</span>
+            </div>
+          </div>
+
+          <div class="derived-row">
+            <div class="derived-info">
               <span class="derived-title">Defesa Base / Total</span>
               <span class="derived-formula">piso(DES/20) + Armadura (${character.armorDef}) + Escudo (${character.shieldDef}) + Bônus</span>
             </div>
@@ -6264,20 +6512,25 @@ function bindTabBaseEvents() {
     });
   });
 
-  const bindNum = (id: string, key: "hpBonus" | "defBonus" | "initBonus" | "moveBonus") => {
+  const bindNum = (id: string, key: "hpBonus" | "negativeHpBonus" | "defBonus" | "initBonus" | "moveBonus") => {
     const el = document.getElementById(id) as HTMLInputElement | null;
     el?.addEventListener("input", () => {
-      character[key] = parseFloat(el.value) || 0;
+      character[key] = key === "negativeHpBonus"
+        ? Math.max(0, Math.floor(parseFloat(el.value) || 0))
+        : (parseFloat(el.value) || 0);
       updateKPIs();
       const stats = calculateDerivedStats(character);
       setText("d-hp-total", String(stats.hpMax));
+      setText("d-death-total", String(stats.deathThreshold));
       setText("d-def-total", `${stats.defesaBase}/${stats.defesaTotal}`);
       setText("d-init-total", String(stats.iniciativa));
       setText("d-move-total", `${String(stats.movimento).replace(".", ",")} m`);
       scheduleSave();
+      if (key === "hpBonus" || key === "negativeHpBonus") scheduleAutomaticLifeConditions();
     });
   };
   bindNum("d-hp-bonus", "hpBonus");
+  bindNum("d-neg-hp-bonus", "negativeHpBonus");
   bindNum("d-def-bonus", "defBonus");
   bindNum("d-init-bonus", "initBonus");
   bindNum("d-move-bonus", "moveBonus");
@@ -7027,6 +7280,76 @@ function renderSheetConditionsPanel(): string {
       })}</section>`;
 }
 
+function clampAttackModifier(value: unknown, fallback = 0): number {
+  const n = Number(value);
+  return Math.max(0, Math.min(20, Math.floor(Number.isFinite(n) ? n : fallback)));
+}
+
+function baseAttackModifiers(action: CombatActionEntry): { advantageCount: number; disadvantageCount: number } {
+  const advantage = action.advantageCount ?? (action.rollMode === "advantage" ? 1 : 0);
+  const disadvantage = action.disadvantageCount ?? (action.rollMode === "disadvantage" ? 1 : 0);
+  return { advantageCount: clampAttackModifier(advantage), disadvantageCount: clampAttackModifier(disadvantage) };
+}
+
+/** Modificador individual de cada golpe: o 1º usa os valores-base da ação; os extras usam a lista ou desvantagem 1 por padrão. */
+function getAttackModifier(action: CombatActionEntry, attackIndex: number): { advantageCount: number; disadvantageCount: number } {
+  const base = baseAttackModifiers(action);
+  if (attackIndex <= 0) return base;
+  const entry = action.attackModifiers?.[attackIndex];
+  return {
+    advantageCount: clampAttackModifier(entry?.advantageCount ?? 0),
+    disadvantageCount: clampAttackModifier(entry?.disadvantageCount ?? Math.max(1, base.disadvantageCount))
+  };
+}
+
+function setAttackModifier(action: CombatActionEntry, attackIndex: number, field: "advantageCount" | "disadvantageCount", value: unknown): void {
+  const next = clampAttackModifier(value);
+  if (attackIndex <= 0) {
+    if (field === "advantageCount") action.advantageCount = next;
+    else action.disadvantageCount = next;
+    return;
+  }
+  if (!Array.isArray(action.attackModifiers)) action.attackModifiers = [];
+  while (action.attackModifiers.length <= attackIndex) action.attackModifiers.push({});
+  action.attackModifiers[attackIndex] = { ...(action.attackModifiers[attackIndex] || {}), [field]: next };
+}
+
+function describeAttackRollModifier(mod: { advantageCount: number; disadvantageCount: number }): string {
+  const net = mod.advantageCount - mod.disadvantageCount;
+  const count = Math.abs(net);
+  if (net > 0) return `${count} ${count === 1 ? "vantagem" : "vantagens"} — rola ${count + 1}d100, usa o menor`;
+  if (net < 0) return `${count} ${count === 1 ? "desvantagem" : "desvantagens"} — rola ${count + 1}d100, usa o maior`;
+  return "rolagem normal (1d100)";
+}
+
+function renderCombatAttackModifierRows(action: CombatActionEntry): string {
+  const total = Math.max(1, Math.floor(Number(action.attacks) || 1));
+  if (total <= 1) return "";
+  const rows = Array.from({ length: total }, (_, index) => {
+    const mod = getAttackModifier(action, index);
+    const chance = action.automatic ? "100% (automático)" : `${Math.max(0, Math.min(100, (Number(action.skillValue) || 0) + (Number(action.bonus) || 0)))}%`;
+    return `<div class="attack-modifier-row ${index === 0 ? "is-first" : ""}" data-attack-mod-row="${index}">
+      <div class="attack-modifier-title"><strong>${index + 1}º ataque</strong><span>Acerto: ${chance} • ${escapeHtml(describeAttackRollModifier(mod))}</span></div>
+      <div class="attack-modifier-inputs">
+        <label>Vantagens <input type="number" min="0" max="20" data-attack-mod-field="advantageCount" data-attack-mod-index="${index}" data-action-id="${escapeHtml(action.id)}" value="${mod.advantageCount}"/></label>
+        <label>Desvantagens <input type="number" min="0" max="20" data-attack-mod-field="disadvantageCount" data-attack-mod-index="${index}" data-action-id="${escapeHtml(action.id)}" value="${mod.disadvantageCount}"/></label>
+      </div>
+    </div>`;
+  }).join("");
+  return `<div class="combat-attack-modifiers"><div class="combat-attack-modifiers-head">MODIFICADORES POR ATAQUE</div>${rows}</div>`;
+}
+
+function renderManualAttackModifierSummary(action: CombatActionEntry): string {
+  const total = Math.max(1, Math.floor(Number(action.attacks) || 1));
+  if (total <= 1) return "";
+  const rows = Array.from({ length: total }, (_, index) => {
+    const mod = getAttackModifier(action, index);
+    const chance = action.automatic ? "100% (automático)" : `${Math.max(0, Math.min(100, (Number(action.skillValue) || 0) + (Number(action.bonus) || 0)))}%`;
+    return `<div class="attack-modifier-row ${index === 0 ? "is-first" : ""}"><div class="attack-modifier-title"><strong>${index + 1}º ataque</strong><span>Acerto: ${chance} • ${escapeHtml(describeAttackRollModifier(mod))}</span></div></div>`;
+  }).join("");
+  return `<div class="combat-attack-modifiers"><div class="combat-attack-modifiers-head">MODIFICADORES POR ATAQUE</div>${rows}</div>`;
+}
+
 function renderTabCombate(): string {
   const stats = calculateDerivedStats(character);
 
@@ -7076,6 +7399,7 @@ function renderTabCombate(): string {
         <label class="field-group"><span>VANTAGENS</span><input type="number" min="0" max="20" data-combat-action-field="advantageCount" data-action-id="${escapeHtml(action.id)}" value="${action.advantageCount ?? (action.rollMode==="advantage"?1:0)}"/></label>
         <label class="field-group"><span>DESVANTAGENS</span><input type="number" min="0" max="20" data-combat-action-field="disadvantageCount" data-action-id="${escapeHtml(action.id)}" value="${action.disadvantageCount ?? (action.rollMode==="disadvantage"?1:0)}"/></label>
       </div>
+      ${renderCombatAttackModifierRows(action)}
       <div class="grid-2">
         <label class="field-group"><span>DANO (FÓRMULA)</span><input data-combat-action-field="damageFormula" data-action-id="${escapeHtml(action.id)}" value="${escapeHtml(action.damageFormula)}" placeholder="1d8+BD"/></label>
         <label class="field-group"><span>BÔNUS FIXO DE DANO</span><input type="number" data-combat-action-field="damageBonus" data-action-id="${escapeHtml(action.id)}" value="${action.damageBonus || 0}"/></label>
@@ -7151,6 +7475,7 @@ function renderTabCombate(): string {
           <div class="field-group"><label>DESVANTAGENS</label><input id="atk-disadvantage-count" type="number" min="0" max="20" value="0"/></div>
           <div class="field-group"><label>BÔNUS DE DANO</label><input id="atk-damage-bonus" type="number" value="0"/></div>
         </div>
+        <div id="atk-attack-modifiers" class="attack-modifiers-list"></div>
         <div class="field-group" style="margin-bottom: 10px;">
           <label>ALVO DO TESTE DE ATAQUE (OPCIONAL)</label>
           <select id="atk-target-token"><option value="">Sem alvo selecionado</option>${targetOptions}</select>
@@ -7307,15 +7632,20 @@ function bindTabCombateEvents() {
       const action = (character.combatActions || []).find(entry => entry.id === selected.slice(4));
       if (!action) return;
       if (skillInp) skillInp.value = String(action.skillValue);
-      if (advantageInput) advantageInput.value = String(action.advantageCount ?? (action.rollMode === "advantage" ? 1 : 0));
-      if (disadvantageInput) disadvantageInput.value = String(action.disadvantageCount ?? (action.rollMode === "disadvantage" ? 1 : 0));
+      const baseMod = getAttackModifier(action, 0);
+      if (advantageInput) advantageInput.value = String(baseMod.advantageCount);
+      if (disadvantageInput) disadvantageInput.value = String(baseMod.disadvantageCount);
       if (damageBonusInput) damageBonusInput.value = String(action.damageBonus || 0);
       if (damageFormulaInput) damageFormulaInput.value = action.damageFormula;
+      const manualMods = document.getElementById("atk-attack-modifiers");
+      if (manualMods) manualMods.innerHTML = renderManualAttackModifierSummary(action);
       return;
     }
     if (advantageInput) advantageInput.value = "0";
     if (disadvantageInput) disadvantageInput.value = "0";
     if (damageBonusInput) damageBonusInput.value = "0";
+    const manualModsClear = document.getElementById("atk-attack-modifiers");
+    if (manualModsClear) manualModsClear.innerHTML = "";
     if (selected.startsWith("inc:")) {
       const attack = character.incarnateAttacks.find((entry) => entry.id === selected.slice(4));
       if (!attack) return;
@@ -7435,6 +7765,7 @@ function bindTabCombateEvents() {
         await syncAllHpBars();
         await refreshSceneTokens();
         broadcastHpBarRefresh();
+        for (const id of updates.keys()) await syncAutomaticLifeConditions(id);
         for (const scar of scarNotifications) void notifyScarTrigger(scar.name, scar.player, scar.damage, scar.hpMax, scar.reason);
       }
     }
@@ -7539,9 +7870,52 @@ function bindTabCombateEvents() {
       else if (field === "ammoCurrent") { const cur = Math.max(0, Math.min(99, Math.floor(Number(input.value) || 0))); action.ammoCurrent = action.ammoMax ? Math.min(action.ammoMax, cur) : cur; }
       else if (field === "reloadCost") action.reloadCost = input.value.trim().slice(0, 60) || undefined;
       else if (field === "name" || field === "damageFormula" || field === "damageType" || field === "description") action[field] = input.value;
+      const modifierFields = ["skillValue", "bonus", "advantageCount", "disadvantageCount", "rollMode"];
+      if (modifierFields.includes(String(field))) {
+        const card = element.closest(".combat-action-card");
+        if (card) {
+          if (field === "advantageCount" || field === "disadvantageCount" || field === "rollMode") {
+            const mod0 = getAttackModifier(action, 0);
+            for (const modField of ["advantageCount", "disadvantageCount"] as const) {
+              const value = modField === "advantageCount" ? mod0.advantageCount : mod0.disadvantageCount;
+              const baseInput = card.querySelector<HTMLInputElement>(`[data-combat-action-field="${modField}"][data-action-id="${action.id}"]`);
+              if (baseInput) baseInput.value = String(value);
+              const rowInput = card.querySelector<HTMLInputElement>(`[data-attack-mod-field="${modField}"][data-action-id="${action.id}"][data-attack-mod-index="0"]`);
+              if (rowInput) rowInput.value = String(value);
+            }
+          }
+          card.querySelectorAll<HTMLElement>(".attack-modifier-row").forEach((row, index) => {
+            const mod = getAttackModifier(action, index);
+            const desc = row.querySelector(".attack-modifier-title span");
+            if (desc) desc.textContent = `Acerto: ${action.automatic ? "100% (automático)" : Math.max(0, Math.min(100, (Number(action.skillValue) || 0) + (Number(action.bonus) || 0))) + "%"} • ${describeAttackRollModifier(mod)}`;
+          });
+        }
+      }
       scheduleSave();
     };
     element.addEventListener(element instanceof HTMLSelectElement ? "change" : "input", handler);
+  });
+  document.querySelectorAll<HTMLInputElement>('[data-combat-action-field="attacks"]').forEach(input => {
+    input.addEventListener("change", () => renderTabContent());
+  });
+  document.querySelectorAll<HTMLInputElement>("[data-attack-mod-field]").forEach(element => {
+    const updateRow = () => {
+      const action = (character.combatActions || []).find(entry => entry.id === element.dataset.actionId);
+      if (!action) return;
+      const index = Math.max(0, Math.floor(Number(element.dataset.attackModIndex) || 0));
+      const field = element.dataset.attackModField === "advantageCount" ? "advantageCount" : "disadvantageCount";
+      setAttackModifier(action, index, field, Number(element.value) || 0);
+      if (index === 0) {
+        const baseInput = document.querySelector<HTMLInputElement>(`[data-combat-action-field="${field}"][data-action-id="${action.id}"]`);
+        if (baseInput) baseInput.value = String(field === "advantageCount" ? (action.advantageCount ?? 0) : (action.disadvantageCount ?? 0));
+      }
+      const mod = getAttackModifier(action, index);
+      const row = element.closest(".attack-modifier-row");
+      const desc = row?.querySelector(".attack-modifier-title span");
+      if (desc) desc.textContent = `Acerto: ${action.automatic ? "100% (automático)" : Math.max(0, Math.min(100, (Number(action.skillValue) || 0) + (Number(action.bonus) || 0))) + "%"} • ${describeAttackRollModifier(mod)}`;
+      scheduleSave();
+    };
+    element.addEventListener("input", updateRow);
   });
   document.querySelectorAll<HTMLButtonElement>("[data-toggle-combat-action-details]").forEach(button => button.addEventListener("click", () => {
     const details = button.closest(".combat-action-card")?.querySelector(".combat-action-details") as HTMLElement | null;
@@ -9567,6 +9941,8 @@ function renderTabEncarnado(): string {
   const bde = getIncarnateBde(calculatedEE);
   const style = character.elementalStyle;
   const elements = INCARNATE_ELEMENTS[style] || [];
+  const elementalUnlocked = getUnlockedMagicGuides(character.feats, character.archetype).find((entry) => entry.kind === "elemental");
+  const elementalGuide = renderMagicGuideDetails("elemental", { unlockedBy: elementalUnlocked?.unlockedBy });
   const attackCards = (character.incarnateAttacks || []).map((attack) => {
     const stats = getIncarnateAttackStats(attack);
     return `
@@ -9602,6 +9978,7 @@ function renderTabEncarnado(): string {
         : `<p class="section-sub">Escolha o Estilo Elemental para exibir as formas de recuperação aplicáveis.</p>`;
 
   return `
+    ${elementalGuide}
     <section class="panel-card">
       <div class="panel-header">
         <div><h2 class="section-title">MEIO-ENCARNADO — ENERGIA ELEMENTAL</h2><p class="section-sub">Reserva, elemento, estilo, BDE e recuperação conforme o Manual dos Mercenários v0.9.</p></div>
@@ -12141,6 +12518,7 @@ async function handleAreaRollDamage(rawFormula?: string): Promise<void> {
       await syncAllHpBars();
       await refreshSceneTokens();
       broadcastHpBarRefresh();
+      for (const id of updates.keys()) await syncAutomaticLifeConditions(id);
       for (const scar of scarNotifications) void notifyScarTrigger(scar.name, scar.player, scar.damage, scar.hpMax, scar.reason);
     } catch (error) {
       console.error("[Cicatrizes] Falha ao aplicar dano em área:", error);
@@ -13950,6 +14328,7 @@ async function triggerPressurePlateEffect(plateId: string, tokenId: string, conf
       await syncAllHpBars();
       await refreshSceneTokens();
       broadcastHpBarRefresh();
+      await syncAutomaticLifeConditions(tokenId);
     } catch (error) {
       console.warn("[Cicatrizes] Falha ao aplicar dano da placa de pressão:", error);
       return { ok: false, message: "Não foi possível aplicar o dano da placa." };
@@ -13994,6 +14373,7 @@ async function triggerPressurePlateEffect(plateId: string, tokenId: string, conf
       await refreshSceneTokens();
       const updated = await OBR.scene.items.getItems([tokenId]);
       await syncConditionLabels(updated);
+      await syncCombatTurnLocks();
     } catch (error) {
       console.warn("[Cicatrizes] Falha ao prender token pela placa de pressão:", error);
       return { ok: false, message: "Não foi possível aplicar a condição de imobilização." };

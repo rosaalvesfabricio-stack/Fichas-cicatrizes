@@ -560,7 +560,7 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
   };
 
   const getUnlockedGuides = (): Array<{ kind: MagicGuideKind; unlockedBy: string[] }> =>
-    getUnlockedMagicGuides(getSelectedFeatEntries());
+    getUnlockedMagicGuides(getSelectedFeatEntries(), state?.draft.archetype);
 
   const getVisibleStepIndexes = (): number[] => {
     const hasGuides = getUnlockedGuides().length > 0;
@@ -1462,10 +1462,10 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
     if (!state) return "";
     const unlocked = getUnlockedGuides();
     if (!unlocked.length) {
-      return `<div class="wizard-info-card"><p>Nenhum feito escolhido até agora libera magia arcana, milagres ou pactos. Escolha um feito como <strong>Iniciado no Arcano</strong>, <strong>Servo dos Pactos</strong> ou <strong>Iniciado dos Milagres</strong> para que o guia correspondente apareça aqui.</p></div>`;
+      return `<div class="wizard-info-card"><p>Nenhum feito escolhido até agora libera magia arcana, milagres, pactos ou magia elemental. Escolha um feito como <strong>Iniciado no Arcano</strong>, <strong>Servo dos Pactos</strong>, <strong>Iniciado dos Milagres</strong> ou <strong>Meio Encarnado</strong> — ou o arquétipo <strong>Herdeiro</strong> — para que o guia correspondente apareça aqui.</p></div>`;
     }
     return `
-      <p class="muted-desc">Os feitos escolhidos liberaram acesso a uma ou mais tradições mágicas. Consulte os guias abaixo antes de concluir a ficha — eles resumem as regras que também ficam disponíveis nas abas <strong>Magia</strong>, <strong>Milagres</strong> e <strong>Pactos</strong>.</p>
+      <p class="muted-desc">Os feitos escolhidos liberaram acesso a uma ou mais tradições mágicas. Consulte os guias abaixo antes de concluir a ficha — eles resumem as regras que também ficam disponíveis nas abas <strong>Magia</strong>, <strong>Milagres</strong>, <strong>Pactos</strong> e <strong>Meio-Encarnado</strong>.</p>
       ${unlocked
         .map(({ kind, unlockedBy }) => {
           const meta = getMagicGuideMeta(kind);
@@ -1483,7 +1483,7 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
           `;
         })
         .join("")}
-      <div class="wizard-info-card"><p><strong>Depois de criar a ficha:</strong> registre as magias nas abas <strong>Magia</strong> (que tem o assistente de fórmula arcana), <strong>Milagres</strong> ou <strong>Pactos</strong>. Cada aba guarda o guia completo e as ferramentas de registro.</p></div>
+      <div class="wizard-info-card"><p><strong>Depois de criar a ficha:</strong> registre as magias nas abas <strong>Magia</strong> (que tem o assistente de fórmula arcana), <strong>Milagres</strong>, <strong>Pactos</strong> ou <strong>Meio-Encarnado</strong> (magia elemental do Herdeiro). Cada aba guarda o guia completo e as ferramentas de registro.</p></div>
     `;
   };
 
@@ -2055,7 +2055,7 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
                     })
                     .join("")}
                 </div>
-                <p class="muted-desc">Os guias completos ficam no passo <strong>Guias de Magia</strong> (durante a criação) e nas abas Magia, Milagres e Pactos da ficha.</p>
+                <p class="muted-desc">Os guias completos ficam no passo <strong>Guias de Magia</strong> (durante a criação) e nas abas Magia, Milagres, Pactos e Meio-Encarnado da ficha.</p>
               </section>`
             : ""
         }
