@@ -2,6 +2,14 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.14 — Combate, calendário/viagens, travas e mecanismos por forma
+
+- **Ataque não fecha mais o combate**: executar um golpe pela janela de ataque não altera mais o estado do turno nem encerra o combate; a janela auxiliar não sobrescreve a ficha ativa de outro token e o dano é aplicado somente aos alvos escolhidos.
+- **Calendário, viagens e ritmos persistem de verdade**: valores grandes (como grupos salvos) passam a ser guardados no metadata da cena com um ponteiro na sala, liberando o limite de 16 kB da sala. Avançar dias, planejar viagens, salvar rotas e ritmos continuam salvos ao recarregar a página, sair da sala ou fechar e reabrir as janelas, mesmo com a sala cheia.
+- **Travas de turno sem oscilação**: durante o combate, tokens fora do turno permanecem travados e não alternam mais entre bloqueado e desbloqueado, pois cada janela lê o estado autoritativo do combate antes de travar ou destravar.
+- **Mecanismos exclusivos por forma desenhada**: a seção geral de placas saiu da aba Mesa / Painel do Mestre. Agora o Mestre usa o menu de contexto da forma na camada Desenho (retângulo, círculo, curva, caminho ou linha), escolhe **Mecanismo / placa de pressão** e edita apenas aquela forma em uma janela própria, com criar placa, escolher efeito, testar e remover sem afetar as outras formas.
+- **Versão `0.23.14`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.13 — Botão da extensão alterna abrir/fechar a janela grande
 
 - **Alternância no botão do topo**: clicar no ícone da extensão abre a janela principal grande; clicar novamente fecha essa janela, em vez de apenas reabri-la. A Action pequena do Owlbear continua sendo fechada automaticamente nos dois casos.

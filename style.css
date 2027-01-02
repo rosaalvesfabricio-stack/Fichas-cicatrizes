@@ -7189,3 +7189,14 @@ body.compact-left-mode #btn-compact-left { border-color: var(--amber-accent); co
 .pressure-plate-check { margin: 0; }
 .pressure-plate-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.72rem; opacity: 0.78; }
 .pressure-plate-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* v0.23.14 - Editor exclusivo de mecanismo/placa por forma desenhada */
+.mechanism-editor-card { max-height: calc(100vh - 16px); overflow-y: auto; }
+.mechanism-editor-content { padding: 2px 2px 4px; }
+.mechanism-editor-card .pressure-plate-list { gap: 0; }
+.mechanism-editor-card .pressure-plate-row { border: 0; background: transparent; padding: 4px 2px; }
+.mechanism-editor-card .field-group span { color: #f5f1e9; }
+.mechanism-editor-card .field-group input,
+.mechanism-editor-card .field-group select { background: #252a34; color: #fff; border: 1px solid #9298a3; border-radius: 7px; }
+.mechanism-editor-card .pressure-plate-actions .btn { flex: 1 1 150px; justify-content: center; }
+#mechanism-editor-status { min-height: 14px; margin: 6px 2px 0; font: 11px Inter, sans-serif; color: #d8c49d; }

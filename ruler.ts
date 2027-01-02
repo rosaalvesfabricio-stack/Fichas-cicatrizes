@@ -8,7 +8,9 @@ import {
   getFestivalsOn,
   getPico,
   loadCalendarForRuler,
+  readScopedRoomValue,
   shiftCalendarDate,
+  writeScopedRoomValue,
   type CalendarConfig,
   type CampaignDate
 } from "./travel-calendar";
@@ -1135,7 +1137,7 @@ async function readSavedRoutes(force = false): Promise<SavedRoute[]> {
   let list: SavedRoute[] = [];
   try {
     const meta = await OBR.room.getMetadata();
-    list = normalizeSavedRoutes(meta[ROUTES_KEY]);
+    list = normalizeSavedRoutes(await readScopedRoomValue(ROUTES_KEY, meta as Record<string, unknown>));
   } catch {
     list = savedRoutesCache?.list || [];
   }
@@ -1166,7 +1168,7 @@ async function saveActiveRoute(name: string): Promise<boolean> {
   let stored: SavedRoute[] = [];
   try {
     const meta = await OBR.room.getMetadata();
-    stored = normalizeSavedRoutes(meta[ROUTES_KEY]);
+    stored = normalizeSavedRoutes(await readScopedRoomValue(ROUTES_KEY, meta as Record<string, unknown>));
   } catch {
     stored = savedRoutesCache?.list ? [...savedRoutesCache.list] : [];
   }
@@ -1194,7 +1196,7 @@ async function saveActiveRoute(name: string): Promise<boolean> {
     stored.push(saved);
   }
   try {
-    await OBR.room.setMetadata({ [ROUTES_KEY]: stored });
+    await writeScopedRoomValue(ROUTES_KEY, stored, Math.max(Date.now(), now + 1));
   } catch {
     routesNotice = "Não foi possível salvar a rota na metadata da sala.";
     scheduleRulerRecompute(0);
@@ -1262,7 +1264,7 @@ async function deleteSavedRoute(routeId: string): Promise<void> {
   let stored: SavedRoute[] = [];
   try {
     const meta = await OBR.room.getMetadata();
-    stored = normalizeSavedRoutes(meta[ROUTES_KEY]);
+    stored = normalizeSavedRoutes(await readScopedRoomValue(ROUTES_KEY, meta as Record<string, unknown>));
   } catch {
     routesNotice = "Não foi possível ler as rotas salvas.";
     scheduleRulerRecompute(0);
@@ -1276,7 +1278,7 @@ async function deleteSavedRoute(routeId: string): Promise<void> {
   }
   const next = stored.filter(route => route.id !== routeId);
   try {
-    await OBR.room.setMetadata({ [ROUTES_KEY]: next });
+    await writeScopedRoomValue(ROUTES_KEY, next, Date.now());
   } catch {
     routesNotice = "Não foi possível excluir a rota da sala.";
     scheduleRulerRecompute(0);
@@ -1510,11 +1512,10 @@ async function beginCaravanRoute(): Promise<void> {
     const segmentKms = gridDistances.map(distance => Math.max(0, distance * grid.metersPerUnit) / 1000);
     const totalKm = segmentKms.reduce((sum, km) => sum + km, 0);
     if (!(totalKm > 0.00001)) return;
-    const settings = normalizeSettings(meta[SETTINGS_KEY]);
-    const customPaces = normalizeCustomPaces(meta[PACES_KEY]);
-    const trips = Array.isArray((meta[TRAVEL_KEY] as { trips?: TripLike[] } | undefined)?.trips)
-      ? (meta[TRAVEL_KEY] as { trips: TripLike[] }).trips
-      : [];
+    const settings = normalizeSettings(await readScopedRoomValue(SETTINGS_KEY, meta));
+    const customPaces = normalizeCustomPaces(await readScopedRoomValue(PACES_KEY, meta));
+    const travelRaw = await readScopedRoomValue(TRAVEL_KEY, meta) as { trips?: TripLike[] } | undefined;
+    const trips = Array.isArray(travelRaw?.trips) ? travelRaw!.trips! : [];
     const activeTrip = trips.find(trip => Boolean(trip) && trip.status !== "completed" && Number(trip.totalKm) > 0 && Number(trip.coveredKm) < Number(trip.totalKm)) || null;
     let paceId: string = normalizePaceId(settings.pace, customPaces);
     let baseTerrain: TerrainLevel = settings.terrain;
@@ -1573,9 +1574,8 @@ async function confirmCaravanLeg(): Promise<boolean> {
     if (!token) throw new Error("O token da caravana não está mais na cena.");
     const data = normalizeCaravanData(token.metadata[CARAVAN_DATA_KEY], token.id, token.name || "Caravana do grupo");
     const meta = await OBR.room.getMetadata().catch(() => ({} as Record<string, unknown>));
-    const trips = Array.isArray((meta[TRAVEL_KEY] as { trips?: TripLike[] } | undefined)?.trips)
-      ? (meta[TRAVEL_KEY] as { trips: TripLike[] }).trips
-      : [];
+    const travelRaw = await readScopedRoomValue(TRAVEL_KEY, meta) as { trips?: TripLike[] } | undefined;
+    const trips = Array.isArray(travelRaw?.trips) ? travelRaw!.trips! : [];
     const entry: CaravanEntry = { tokenId: token.id, name: token.name || data.name || "Caravana do grupo", data, position: stopPoint };
     const { dailyCost } = effectiveCaravanDailyCost(entry, trips);
     const costPo = caravanLegCost(dailyCost, legDays);
@@ -1774,11 +1774,11 @@ async function computeRulerPayload(): Promise<RulerPayload> {
 
   let meta: Record<string, unknown> = {};
   try { meta = await OBR.room.getMetadata(); } catch { meta = {}; }
-  const settings = normalizeSettings(meta[SETTINGS_KEY]);
+  const settings = normalizeSettings(await readScopedRoomValue(SETTINGS_KEY, meta));
   rulerSettings = settings;
-  const customPaces = normalizeCustomPaces(meta[PACES_KEY]);
+  const customPaces = normalizeCustomPaces(await readScopedRoomValue(PACES_KEY, meta));
   const availablePaces = allPaceOptions(customPaces);
-  const travelRaw = meta[TRAVEL_KEY] as { trips?: TripLike[] } | undefined;
+  const travelRaw = await readScopedRoomValue(TRAVEL_KEY, meta) as { trips?: TripLike[] } | undefined;
   const trips = Array.isArray(travelRaw?.trips) ? travelRaw!.trips! : [];
   const activeTrip = trips.find(trip => trip && trip.status !== "completed" && Number(trip.totalKm) > 0 && Number(trip.coveredKm) < Number(trip.totalKm)) || null;
   const savedRoutes = await readSavedRoutes();
@@ -2359,12 +2359,13 @@ async function updateActiveSavedRouteSnapshot(): Promise<void> {
   if (points.length < 2) return;
   try {
     const meta = await OBR.room.getMetadata();
-    const stored = normalizeSavedRoutes(meta[ROUTES_KEY]);
+    const stored = normalizeSavedRoutes(await readScopedRoomValue(ROUTES_KEY, meta as Record<string, unknown>));
     const index = stored.findIndex(route => route.id === activeRouteId);
     if (index < 0) return;
-    stored[index] = { ...stored[index], points, distanceKm: currentRouteDistanceKm(points), updatedAt: Date.now() };
-    await OBR.room.setMetadata({ [ROUTES_KEY]: stored });
-    savedRoutesCache = { list: stored, at: Date.now() };
+    const now = Date.now();
+    stored[index] = { ...stored[index], points, distanceKm: currentRouteDistanceKm(points), updatedAt: now };
+    await writeScopedRoomValue(ROUTES_KEY, stored, Math.max(now + 1, stored[index].updatedAt));
+    savedRoutesCache = { list: stored, at: now };
   } catch { /* rota salva permanece com a última versão persistida */ }
 }
 
@@ -2742,11 +2743,13 @@ export function initTravelRuler(options: { register?: boolean } = {}): void {
         else if (cmd === "resume-route") void resumeSavedRoute(typeof data.routeId === "string" ? data.routeId : "");
         else if (cmd === "delete-route") void deleteSavedRoute(typeof data.routeId === "string" ? data.routeId : "");
       });
-      OBR.room.onMetadataChange(() => {
+      const refreshFromMetadata = () => {
         caravanCache = null;
         savedRoutesCache = null;
         if (lastRulerPayload || rulerMeasure || rulerPopoverWanted) scheduleRulerRecompute(90);
-      });
+      };
+      OBR.room.onMetadataChange(refreshFromMetadata);
+      try { (OBR.scene as any)?.onMetadataChange?.(refreshFromMetadata); } catch { /* SDK sem metadata de cena */ }
       try {
         OBR.scene.grid.onChange(() => {
           gridCache = null;
@@ -2773,7 +2776,10 @@ export function initTravelRuler(options: { register?: boolean } = {}): void {
         }
       });
       OBR.scene.onReadyChange((ready) => {
-        if (ready && (rulerMeasure || rulerPopoverWanted)) scheduleRulerRecompute(120);
+        if (ready) {
+          refreshFromMetadata();
+          if (rulerMeasure || rulerPopoverWanted) scheduleRulerRecompute(120);
+        }
       });
       void runRulerRecompute();
     } catch (error) {
@@ -2887,9 +2893,9 @@ async function savePanelPace(): Promise<void> {
   const stored = customPacesForStorage(next);
   try {
     if (status) status.textContent = "Salvando ritmo…";
-    await OBR.room.setMetadata({ [PACES_KEY]: stored });
-    const verify = await OBR.room.getMetadata();
-    const saved = normalizeCustomPaces(verify[PACES_KEY]);
+    const stamp = Date.now();
+    await writeScopedRoomValue(PACES_KEY, { schemaVersion: 2, updatedAt: stamp, paces: stored }, stamp);
+    const saved = normalizeCustomPaces(await readScopedRoomValue(PACES_KEY));
     if (!saved.some(entry => entry.name.toLocaleLowerCase("pt-BR") === name.toLocaleLowerCase("pt-BR") && Math.abs(entry.kmPerDay - Math.round(km * 10) / 10) < 0.001)) {
       throw new Error("A sala não confirmou o ritmo personalizado.");
     }
@@ -2909,10 +2915,13 @@ async function deletePanelPace(id: string): Promise<void> {
   const status = byIdPanel("ruler-pace-status");
   const next = panelCustomPaces.filter(entry => entry.id !== id);
   try {
-    await OBR.room.setMetadata({ [PACES_KEY]: customPacesForStorage(next) });
-    panelCustomPaces = next;
+    const stamp = Date.now();
+    await writeScopedRoomValue(PACES_KEY, { schemaVersion: 2, updatedAt: stamp, paces: customPacesForStorage(next) }, stamp);
+    const savedPaces = normalizeCustomPaces(await readScopedRoomValue(PACES_KEY));
+    if (savedPaces.length !== normalizeCustomPaces(next).length) throw new Error("A sala não confirmou a remoção do ritmo.");
+    panelCustomPaces = savedPaces;
     if (editingPaceId === id) resetPanelPaceForm();
-    const currentSettings = normalizeSettings((await OBR.room.getMetadata())[SETTINGS_KEY]);
+    const currentSettings = normalizeSettings(await readScopedRoomValue(SETTINGS_KEY));
     if (currentSettings.pace === id) await savePanelSettings({ pace: "normal" });
     renderPanel();
     sendPanelCommand("refresh");
@@ -3251,11 +3260,11 @@ async function savePanelSettings(patch: Partial<RulerSettings>): Promise<void> {
   const status = byIdPanel("ruler-settings-status");
   if (status) { status.dataset.busy = "1"; status.textContent = "Salvando…"; }
   try {
-    const meta = await OBR.room.getMetadata();
-    const current = normalizeSettings(meta[SETTINGS_KEY]);
-    const next: RulerSettings = { ...current, ...patch, updatedAt: Date.now() };
+    const current = normalizeSettings(await readScopedRoomValue(SETTINGS_KEY));
+    const stamp = Math.max(Date.now(), current.updatedAt + 1);
+    const next: RulerSettings = { ...current, ...patch, updatedAt: stamp };
     panelLocalSettings = next;
-    await OBR.room.setMetadata({ [SETTINGS_KEY]: next });
+    await writeScopedRoomValue(SETTINGS_KEY, next, stamp + 1);
     renderPanel();
     if (status) status.textContent = next.risksEnabled ? "Opções salvas. Riscos ativados para o grupo." : "Opções salvas. Riscos desativados.";
   } catch (error) {
@@ -3374,12 +3383,16 @@ export function initRulerWindow(): void {
       const status = byIdPanel("ruler-pace-status");
       if (status) status.textContent = "";
     });
-    // primeira pintura com o que já existe na sala
+    // primeira pintura com o que já existe na sala (inclui fallback na cena)
     try {
-      const meta = await OBR.room.getMetadata();
-      panelLocalSettings = normalizeSettings(meta[SETTINGS_KEY]);
-      panelCustomPaces = normalizeCustomPaces(meta[PACES_KEY]);
+      panelLocalSettings = normalizeSettings(await readScopedRoomValue(SETTINGS_KEY));
+      panelCustomPaces = normalizeCustomPaces(await readScopedRoomValue(PACES_KEY));
     } catch { /* ignora */ }
+    try {
+      (OBR.scene as any)?.onMetadataChange?.(() => {
+        if (panelPayload) scheduleRulerRecompute(90);
+      });
+    } catch { /* SDK sem metadata de cena */ }
     renderPanel();
   });
 }

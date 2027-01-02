@@ -15,7 +15,7 @@ import {
   type PressurePlateConfig,
   type PressurePlateEffect
 } from "./pressure-plates";
-import { initTravelCalendar } from "./travel-calendar";
+import { initTravelCalendar, readScopedRoomValue, readScopedRoomValueWithStamp, writeScopedRoomValue } from "./travel-calendar";
 import { initTravelRuler } from "./ruler";
 import { resolvePrimaryCharacterToken, tokensAreAdjacent } from "./proximity";
 import { initDiceTray } from "./dice-tray";
@@ -214,10 +214,98 @@ const IS_AUXILIARY_WINDOW = PAGE_QUERY.has("tokenId")
   || PAGE_QUERY.get("compactLeft") === "1"
   || PAGE_QUERY.get("hpEditor") === "1"
   || PAGE_QUERY.get("attackEditor") === "1"
+  || PAGE_QUERY.get("mechanism") === "1"
+  || PAGE_QUERY.has("shapeId")
   || IS_MAIN_SHEET_POPOVER;
 const IS_ROOT_ACTION_WINDOW = !IS_AUXILIARY_WINDOW && !PAGE_QUERY.get("popoverId");
 const IS_MAIN_SHEET_WINDOW = IS_MAIN_SHEET_POPOVER || IS_ROOT_ACTION_WINDOW;
 const MAIN_SHEET_POPOVER_ID = `${EXT_ID}/main-sheet-popover`;
+const IS_ATTACK_EDITOR_WINDOW = PAGE_QUERY.get("attackEditor") === "1";
+const IS_HP_EDITOR_WINDOW = PAGE_QUERY.get("hpEditor") === "1";
+const IS_MECHANISM_WINDOW = PAGE_QUERY.get("mechanism") === "1" || PAGE_QUERY.has("shapeId");
+
+/**
+ * v0.23.14: o metadata da sala do Owlbear tem limite de 16 kB. Chaves grandes
+ * (grupos salvos, histórico, rotas etc.) são gravadas no metadata da cena com
+ * ponteiro na sala; a leitura sempre escolhe a cópia mais recente.
+ */
+let scopedStampCounter = 0;
+function nextScopedStamp(): number {
+  scopedStampCounter = Math.max(Date.now(), scopedStampCounter + 1);
+  return scopedStampCounter;
+}
+async function persistSharedValue(key: string, value: unknown): Promise<void> {
+  await writeScopedRoomValue(key, value, nextScopedStamp());
+}
+async function readSharedValue(key: string, roomMetadata?: Record<string, unknown>): Promise<any> {
+  return readScopedRoomValue(key, roomMetadata);
+}
+function scheduleSharedStateRefresh(): void {
+  if (!obrReady) return;
+  if (sharedRefreshTimer !== null) return;
+  sharedRefreshTimer = window.setTimeout(() => {
+    sharedRefreshTimer = null;
+    void refreshSharedRoomState();
+  }, 60);
+}
+async function refreshSharedRoomState(): Promise<void> {
+  if (!obrReady) return;
+  if (sharedRefreshRunning) { sharedRefreshPending = true; return; }
+  sharedRefreshRunning = true;
+  try {
+    const meta = await OBR.room.getMetadata().catch(() => ({} as Record<string, unknown>));
+    // Combate: estado autoritativo pode estar na cena (fallback do limite de 16 kB).
+    await loadCombatTurnState(meta as Record<string, unknown>);
+    const incomingBackendUrl = meta[ROOM_BACKEND_URL_KEY];
+    if (typeof incomingBackendUrl === "string" && /^https:\/\//i.test(incomingBackendUrl)) localStorage.setItem(STORAGE_BACKEND_URL, incomingBackendUrl.replace(/\/$/, ""));
+    const incomingPrimary = await readSharedValue(ROOM_PRIMARY_SHEETS_KEY, meta);
+    if (incomingPrimary && typeof incomingPrimary === "object" && !Array.isArray(incomingPrimary)) {
+      const next = incomingPrimary as Record<string, string>;
+      if (JSON.stringify(next) !== JSON.stringify(primarySheetAssignments)) {
+        primarySheetAssignments = next;
+        if (playerRole === "GM" && currentTab === "mestre") renderTabContent();
+      }
+    }
+    const incomingLog = await readSharedValue(ROOM_LOG_KEY, meta);
+    if (Array.isArray(incomingLog) && JSON.stringify(incomingLog) !== JSON.stringify(rollLog)) {
+      rollLog = incomingLog as RollLogEntry[];
+      updateLogBadge();
+      if (currentTab === "mesa" && document.getElementById("tab-content")) renderTabContent();
+    }
+    const incomingAudit = await readSharedValue(ROOM_AUDIT_KEY, meta);
+    if (Array.isArray(incomingAudit) && JSON.stringify(incomingAudit) !== JSON.stringify(auditLog)) {
+      auditLog = incomingAudit as SheetAuditEntry[];
+      saveLocalAudit(auditLog);
+      if (currentTab === "mestre") renderTabContent();
+    }
+    const incomingSavedGroups = await readSharedValue(ROOM_SAVED_GROUPS_KEY, meta);
+    if (Array.isArray(incomingSavedGroups) && JSON.stringify(incomingSavedGroups) !== JSON.stringify(savedGroupRosters)) {
+      savedGroupRosters = incomingSavedGroups as SavedGroupRoster[];
+      void syncSavedGroupMembersToCurrentScene();
+      if (!savedGroupRosters.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = savedGroupRosters[0]?.id || "";
+      if (playerRole !== "GM" && (currentTab === "grupo" || currentTab === "meus-personagens" || editingSavedGroupMember)) {
+        const visibleGroups = savedGroupRosters.filter(group => group.members.some(member =>
+          canAccessCharacterSheet(member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, member.createdUserId, Array.isArray(member.metadata[EDIT_ACCESS_KEY]) ? member.metadata[EDIT_ACCESS_KEY] as string[] : [])
+        ));
+        if (!visibleGroups.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = visibleGroups[0]?.id || "";
+        renderAll();
+      } else if (currentTab === "grupo" || currentTab === "meus-personagens") renderTabContent();
+    }
+    const hpBarSettings = await readSharedValue(ROOM_HP_BAR_SETTINGS_KEY, meta) as { hideForPlayers?: boolean } | undefined;
+    const nextHideHpBars = hpBarSettings?.hideForPlayers === true;
+    if (nextHideHpBars !== hideHpBarsForPlayers) {
+      hideHpBarsForPlayers = nextHideHpBars;
+      void syncAllHpBars();
+      if (currentTab === "mesa") renderTabContent();
+    }
+  } finally {
+    sharedRefreshRunning = false;
+    if (sharedRefreshPending) {
+      sharedRefreshPending = false;
+      scheduleSharedStateRefresh();
+    }
+  }
+}
 
 type TabId =
   | "base"
@@ -260,6 +348,10 @@ let pendingBackupFlushRunning = false;
 let pendingBackupRetryTimer: number | null = null;
 type PendingGroupBackup = { memberId: string; groupId: string; sheet: CicatrizesCharacter; playerName: string; updatedAt: number; attempts?: number };
 let combatTurnState: CombatTurnState = { active: false, round: 1, groupIndex: 0, groups: [], updatedAt: 0 };
+let combatTurnStateLoaded = false;
+let sharedRefreshTimer: number | null = null;
+let sharedRefreshRunning = false;
+let sharedRefreshPending = false;
 const lastKnownTokenPositions = new Map<string, { x: number; y: number }>();
 const movementRollbackIds = new Set<string>();
 const CONDITION_PRESETS = OFFICIAL_CONDITIONS.map(condition => ({ name: condition.name, emoji: condition.emoji, id: condition.id }));
@@ -451,6 +543,10 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   if (hpEditorParams.get("attackEditor") === "1") {
     initAttackEditor(hpEditorParams.get("tokenId"));
+    return;
+  }
+  if (hpEditorParams.get("mechanism") === "1" || hpEditorParams.has("shapeId")) {
+    initMechanismEditor(hpEditorParams.get("shapeId"));
     return;
   }
 
@@ -685,6 +781,7 @@ function initTableTools() {
 
 
 const HP_EDITOR_POPOVER_ID = `${EXT_ID}/hp-editor-popover`;
+const MECHANISM_POPOVER_ID = `${EXT_ID}/mechanism-popover`;
 
 function initHpEditor(tokenId: string | null) {
   const app = document.getElementById("app");
@@ -769,6 +866,179 @@ function initHpEditor(tokenId: string | null) {
 }
 
 
+function initMechanismEditor(shapeId: string | null) {
+  const app = document.getElementById("app");
+  if (!app || !shapeId || !OBR.isAvailable) {
+    if (app) app.innerHTML = '<div class="hp-editor-error">Forma desenhada não identificada.</div>';
+    return;
+  }
+  document.body.classList.add("hp-editor-mode");
+  app.innerHTML = `<section class="hp-editor-card mechanism-editor-card">
+    <header class="hp-editor-header"><span class="hp-editor-emblem">⚙</span><strong>MECANISMO</strong><button type="button" id="mechanism-editor-close" aria-label="Fechar">✕</button></header>
+    <div id="mechanism-editor-content" class="mechanism-editor-content"><p>Carregando...</p></div>
+    <p id="mechanism-editor-status" aria-live="polite"></p>
+  </section>`;
+  OBR.onReady(async () => {
+    obrReady = true;
+    const content = document.getElementById("mechanism-editor-content");
+    const status = document.getElementById("mechanism-editor-status");
+    const setStatus = (message: string) => { if (status) status.textContent = message; };
+    const reloadItems = async (): Promise<Item | null> => {
+      const items = await OBR.scene.items.getItems();
+      const shape = items.find(item => item.id === shapeId && isPlateShapeItem(item)) || null;
+      pressurePlateShapes = shape ? [shape] : [];
+      pressurePlateTargets = items.filter(isPressurePlateTargetItem);
+      if (shape) {
+        const parsed = normalizePressurePlate(shape.metadata[PRESSURE_PLATE_META_KEY]);
+        if (parsed) pressurePlateConfigs.set(shape.id, parsed);
+        else pressurePlateConfigs.delete(shape.id);
+      }
+      return shape;
+    };
+    try {
+      playerRole = await OBR.player.getRole();
+      playerName = await OBR.player.getName();
+      playerId = await OBR.player.getId();
+      document.getElementById("mechanism-editor-close")?.addEventListener("click", () => void OBR.popover.close(MECHANISM_POPOVER_ID));
+      OBR.action.onOpenChange((isOpen) => {
+        if (isOpen) return;
+        void OBR.popover.close(MECHANISM_POPOVER_ID).catch(() => {});
+      });
+      if (playerRole !== "GM") throw new Error("Apenas o Mestre pode configurar mecanismos e placas de pressão.");
+      const shape = await reloadItems();
+      if (!shape) throw new Error("A forma desenhada não foi encontrada na cena. Feche esta janela e clique novamente na forma.");
+      const render = () => {
+        const currentShape = pressurePlateShapes.find(item => item.id === shapeId) || null;
+        if (!currentShape || !content) return;
+        content.innerHTML = renderPressurePlateForm(currentShape);
+        bind();
+      };
+      const bind = () => {
+        if (!content) return;
+        content.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-plate-field]").forEach(control => {
+          control.addEventListener("change", async () => {
+            const plateId = control.dataset.plateId || "";
+            const field = control.dataset.plateField || "";
+            const current = pressurePlateConfigs.get(plateId);
+            if (!current) return;
+            const next: PressurePlateConfig = { ...current, updatedAt: Math.max(Date.now(), current.updatedAt + 1) };
+            if (field === "name") {
+              next.name = String((control as HTMLInputElement).value || "").trim().slice(0, 100) || "Placa de pressão";
+            } else if (field === "effect") {
+              next.effect = (PRESSURE_PLATE_EFFECTS.includes(control.value as PressurePlateEffect) ? control.value : "none") as PressurePlateEffect;
+            } else if (field === "damageFormula") {
+              next.damageFormula = String((control as HTMLInputElement).value || "").trim().slice(0, 120) || "1d6";
+            } else if (field === "ignoreRD") {
+              next.ignoreRD = (control as HTMLInputElement).checked;
+            } else if (field === "restrainCondition") {
+              next.restrainCondition = control.value === "restrito" ? "restrito" : "agarrado";
+            } else if (field === "restrainTurns") {
+              next.restrainTurns = Math.max(0, Math.min(99, Math.floor(Number((control as HTMLInputElement).value) || 0)));
+            } else if (field === "targets") {
+              next.targetItemIds = Array.from((control as HTMLSelectElement).selectedOptions)
+                .map(option => option.value)
+                .filter(value => Boolean(value));
+            } else if (field === "reusable") {
+              next.reusable = (control as HTMLInputElement).checked;
+            } else if (field === "active") {
+              next.active = (control as HTMLInputElement).checked;
+            }
+            const normalized = normalizePressurePlate(next);
+            if (!normalized) return;
+            try {
+              await persistPressurePlateConfig(plateId, normalized);
+              setStatus("Alteração salva na forma.");
+              if (field === "effect" || field === "name") render();
+            } catch (error) {
+              console.error("[Cicatrizes] Falha ao salvar configuração da placa:", error);
+              setStatus("Não foi possível gravar a configuração na forma desenhada.");
+            }
+          });
+        });
+        content.querySelectorAll<HTMLButtonElement>("[data-plate-create]").forEach(button => button.addEventListener("click", async () => {
+          const plateId = button.dataset.plateCreate || shapeId;
+          const currentShape = pressurePlateShapes.find(item => item.id === plateId);
+          if (!currentShape) return;
+          const now = Date.now();
+          const config = normalizePressurePlate({
+            schemaVersion: 1,
+            id: `plate_${now}_${Math.random().toString(36).slice(2, 7)}`,
+            name: `Placa — ${pressurePlateShapeLabel(currentShape)}`,
+            shapeId: plateId,
+            effect: "damage",
+            damageFormula: "1d6",
+            ignoreRD: false,
+            restrainCondition: "agarrado",
+            restrainTurns: 0,
+            targetItemIds: [],
+            reusable: true,
+            active: true,
+            uses: 0,
+            lastTriggeredAt: 0,
+            createdAt: now,
+            updatedAt: now
+          });
+          if (!config) return;
+          try {
+            await persistPressurePlateConfig(plateId, config);
+            setStatus("Placa criada. Escolha o efeito e passe um token por cima para acionar.");
+            render();
+          } catch (error) {
+            console.error("[Cicatrizes] Falha ao criar placa de pressão:", error);
+            setStatus("Não foi possível gravar a placa na forma desenhada.");
+          }
+        }));
+        content.querySelectorAll<HTMLButtonElement>("[data-plate-remove]").forEach(button => button.addEventListener("click", async () => {
+          const plateId = button.dataset.plateRemove || shapeId;
+          try {
+            await persistPressurePlateConfig(plateId, null);
+            for (const key of [...plateOverlapState.keys()]) {
+              if (key.startsWith(`${plateId}|`)) plateOverlapState.delete(key);
+            }
+            setStatus("Placa removida. A forma desenhada foi mantida no mapa.");
+            await reloadItems();
+            render();
+          } catch (error) {
+            console.error("[Cicatrizes] Falha ao remover placa de pressão:", error);
+            setStatus("Não foi possível remover a placa da forma desenhada.");
+          }
+        }));
+        content.querySelectorAll<HTMLButtonElement>("[data-plate-test]").forEach(button => button.addEventListener("click", async () => {
+          const plateId = button.dataset.plateTest || shapeId;
+          const config = pressurePlateConfigs.get(plateId);
+          if (!config) return;
+          try {
+            const items = await OBR.scene.items.getItems();
+            const selected = (await OBR.player.getSelection()) || [];
+            const targetToken = items.find(item => selected.includes(item.id) && item.layer === "CHARACTER" && item.metadata[TOKEN_META_KEY])
+              || items.find(item => item.layer === "CHARACTER" && item.metadata[TOKEN_META_KEY]);
+            if (!targetToken) { setStatus("Nenhum token com ficha na cena para testar."); return; }
+            const result = await triggerPressurePlateEffect(plateId, targetToken.id, config);
+            if (!result.ok) { setStatus(result.message || "Não foi possível acionar a placa."); return; }
+            const updated: PressurePlateConfig = {
+              ...config,
+              uses: config.uses + 1,
+              lastTriggeredAt: Date.now(),
+              active: config.reusable ? config.active : false,
+              updatedAt: Math.max(Date.now(), config.updatedAt + 1)
+            };
+            try { await persistPressurePlateConfig(plateId, updated); } catch { /* mantém estado local */ }
+            setStatus(result.message);
+            render();
+          } catch (error) {
+            console.error("[Cicatrizes] Falha ao testar placa de pressão:", error);
+            setStatus("Não foi possível testar a placa.");
+          }
+        }));
+      };
+      render();
+    } catch (error) {
+      if (content) content.innerHTML = `<div class="hp-editor-error">${escapeHtml(error instanceof Error ? error.message : "Erro ao carregar o mecanismo.")}</div>`;
+    }
+  });
+}
+
+
 function getActiveConditionModifiers() {
   const token = sceneTokens.find(item => item.id === activeTokenId);
   let disadvantage = 0;
@@ -814,8 +1084,11 @@ function initAttackEditor(tokenId: string | null) {
     playerName = await OBR.player.getName();
     playerId = await OBR.player.getId();
     const roomMetadata = await OBR.room.getMetadata();
-    primarySheetAssignments = (roomMetadata[ROOM_PRIMARY_SHEETS_KEY] || {}) as Record<string,string>;
-    if (Array.isArray(roomMetadata[ROOM_LOG_KEY])) rollLog = roomMetadata[ROOM_LOG_KEY] as RollLogEntry[];
+    primarySheetAssignments = (await readSharedValue(ROOM_PRIMARY_SHEETS_KEY, roomMetadata) || {}) as Record<string,string>;
+    const sharedLog = await readSharedValue(ROOM_LOG_KEY, roomMetadata);
+    if (Array.isArray(sharedLog)) rollLog = sharedLog as RollLogEntry[];
+    await loadCombatTurnState(roomMetadata as Record<string, unknown>);
+    try { await refreshSceneTokens(); } catch { /* tokens carregados sob demanda */ }
     const content = document.getElementById("attack-editor-content");
     const status = document.getElementById("attack-editor-status");
     document.getElementById("attack-editor-close")?.addEventListener("click", () => void OBR.popover.close(`${EXT_ID}/attack-popover`));
@@ -1029,7 +1302,11 @@ function initAttackEditor(tokenId: string | null) {
               latest.hpCurrent = targetSheet.hpCurrent; draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latest));
               if (targetItem.metadata[TOKEN_SCAR_STATE_KEY]) draft.metadata[TOKEN_SCAR_STATE_KEY] = targetItem.metadata[TOKEN_SCAR_STATE_KEY];
             }});
-            await syncAllHpBars(); await refreshSceneTokens(); broadcastHpBarRefresh();
+            // Atualiza só a lista local de tokens (sem renderAll/scheduleSave):
+            // o popover de ataque não pode trocar a ficha ativa nem mexer no combate.
+            await refreshSceneTokens();
+            await syncAllHpBars();
+            broadcastHpBarRefresh();
             for (const scar of scarNotifications) void notifyScarTrigger(scar.name, scar.player, scar.damage, scar.hpMax, scar.reason);
           }
           attacksDone = hitNumber;
@@ -1462,7 +1739,7 @@ async function recordAudit(
 
   if (obrReady) {
     try {
-      await OBR.room.setMetadata({ [ROOM_AUDIT_KEY]: auditLog });
+      await persistSharedValue(ROOM_AUDIT_KEY, auditLog);
     } catch {
       // ignore
     }
@@ -1719,7 +1996,7 @@ function initOwlbearSDK() {
       playerName = await OBR.player.getName();
       playerId = await OBR.player.getId();
       const joinRoomMetadata = await OBR.room.getMetadata();
-      primarySheetAssignments = (joinRoomMetadata[ROOM_PRIMARY_SHEETS_KEY] || {}) as Record<string,string>;
+      primarySheetAssignments = (await readSharedValue(ROOM_PRIMARY_SHEETS_KEY, joinRoomMetadata) || {}) as Record<string,string>;
       updateGmButtonVisibility();
       if (IS_MAIN_SHEET_WINDOW && !actionRedirectedToMainPopover) await focusInitialViewOnOpen();
       if (currentTab === "mesa" || currentTab === "mestre" || currentTab === "bestiary" || currentTab === "itens") renderTabContent();
@@ -1749,7 +2026,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.13", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.14", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -2027,7 +2304,7 @@ function initOwlbearSDK() {
                 OBR.room.getMetadata(),
                 OBR.scene.items.getItems(item => item.layer === "CHARACTER")
               ]);
-              const mapping = (latestRoom[ROOM_PRIMARY_SHEETS_KEY] || primarySheetAssignments || {}) as Record<string, string>;
+              const mapping = (await readSharedValue(ROOM_PRIMARY_SHEETS_KEY, latestRoom) || primarySheetAssignments || {}) as Record<string, string>;
               const primaryToken = resolvePrimaryCharacterToken(characterTokens, mapping, playerId, playerName);
               if (!primaryToken) {
                 showSimpleToast("Ficha principal necessária", "Peça ao Mestre para definir sua ficha principal antes de abrir baús.");
@@ -2143,6 +2420,33 @@ function initOwlbearSDK() {
             transformOrigin: { horizontal: "CENTER", vertical: "TOP" } });
         }
       });
+      // v0.23.14: mecanismos/placas de pressão são editados por forma desenhada,
+      // em janela própria aberta pelo menu de contexto daquela forma.
+      if (playerRole === "GM") {
+        await OBR.contextMenu.create({
+          id: `${EXT_ID}/mechanism-context-menu`,
+          icons: [{ icon: iconUrl, label: "Mecanismo / placa de pressão", filter: { roles: ["GM"], max: 1, every: [{ key: "layer", value: "DRAWING" }] } }],
+          async onClick(context) {
+            const shape = context.items.find(item => isPlateShapeItem(item));
+            if (!shape) {
+              showSimpleToast("Forma incompatível", "Use uma forma de desenho (retângulo, círculo, curva, caminho ou linha) para criar uma placa de pressão.");
+              return;
+            }
+            const url = new URL("./index.html", window.location.href);
+            url.searchParams.set("mechanism", "1");
+            url.searchParams.set("shapeId", shape.id);
+            await OBR.popover.open({
+              id: MECHANISM_POPOVER_ID,
+              url: url.toString(),
+              width: 470,
+              height: 700,
+              anchorElementId: shape.id,
+              anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+              transformOrigin: { horizontal: "CENTER", vertical: "TOP" }
+            });
+          }
+        });
+      }
     } // fim dos registros globais (somente na página raiz da Action)
 
     const params = new URLSearchParams(window.location.search);
@@ -2198,83 +2502,46 @@ function initOwlbearSDK() {
     await refreshSceneTokens();
 
     const meta = await OBR.room.getMetadata();
-    const savedTurns = meta[ROOM_COMBAT_TURN_KEY] as CombatTurnState | undefined;
-    if (savedTurns && typeof savedTurns.active === "boolean" && Array.isArray(savedTurns.groups)) {
-      combatTurnState = savedTurns;
-      // Re-renderiza a aba já aberta (ex.: janela de iniciativa) com o estado
-      // de turno persistido na sala lido no boot.
-      if (currentTab === "mesa" || currentTab === "iniciativa") renderTabContent();
-      void syncActiveTurnHighlight();
-    }
+    await loadCombatTurnState(meta as Record<string, unknown>, true);
+    // Re-renderiza a aba já aberta (ex.: janela de iniciativa) com o estado
+    // de turno persistido na sala/cena lido no boot.
+    if (currentTab === "mesa" || currentTab === "iniciativa") renderTabContent();
+    void syncActiveTurnHighlight();
     void syncCombatTurnLocks();
     await syncConditionLabels(initialTokens);
-    if (Array.isArray(meta[ROOM_LOG_KEY])) {
-      rollLog = meta[ROOM_LOG_KEY] as RollLogEntry[];
+    const initialLog = await readSharedValue(ROOM_LOG_KEY, meta);
+    if (Array.isArray(initialLog)) {
+      rollLog = initialLog as RollLogEntry[];
       updateLogBadge();
     }
-    if (Array.isArray(meta[ROOM_AUDIT_KEY])) {
-      auditLog = meta[ROOM_AUDIT_KEY] as SheetAuditEntry[];
+    const initialAudit = await readSharedValue(ROOM_AUDIT_KEY, meta);
+    if (Array.isArray(initialAudit)) {
+      auditLog = initialAudit as SheetAuditEntry[];
       saveLocalAudit(auditLog);
     }
     const sharedBackendUrl = meta[ROOM_BACKEND_URL_KEY];
     if (typeof sharedBackendUrl === "string" && /^https:\/\//i.test(sharedBackendUrl)) localStorage.setItem(STORAGE_BACKEND_URL, sharedBackendUrl.replace(/\/$/, ""));
     if (currentTab === "bestiary") void loadDynamicBestiaryOptions();
-    const storedGroups = meta[ROOM_SAVED_GROUPS_KEY];
+    const storedGroups = await readSharedValue(ROOM_SAVED_GROUPS_KEY, meta);
     if (Array.isArray(storedGroups)) {
       savedGroupRosters = storedGroups as SavedGroupRoster[];
       selectedSavedGroupId = savedGroupRosters[0]?.id || "";
       if (currentTab === "meus-personagens") renderTabContent();
+      // Migração v0.23.14: libera o limite de 16 kB da sala movendo grupos
+      // grandes para o metadata da cena (fica apenas um ponteiro na sala).
+      if (playerRole === "GM" && JSON.stringify(savedGroupRosters).length > 3000) {
+        void persistSharedValue(ROOM_SAVED_GROUPS_KEY, savedGroupRosters).catch(() => {});
+      }
     }
     // Recupera os modelos do GitHub ao entrar em qualquer sala; não depende da metadata local.
     void restoreSavedGroupsFromGithub(false);
-    const hpBarSettings = meta[ROOM_HP_BAR_SETTINGS_KEY] as { hideForPlayers?: boolean } | undefined;
+    const hpBarSettings = await readSharedValue(ROOM_HP_BAR_SETTINGS_KEY, meta) as { hideForPlayers?: boolean } | undefined;
     hideHpBarsForPlayers = hpBarSettings?.hideForPlayers === true;
 
-    OBR.room.onMetadataChange((newMeta) => {
-      const incomingPrimary = newMeta[ROOM_PRIMARY_SHEETS_KEY];
-      if (incomingPrimary && typeof incomingPrimary === "object" && !Array.isArray(incomingPrimary)) {
-        primarySheetAssignments = incomingPrimary as Record<string, string>;
-        if (playerRole === "GM" && currentTab === "mestre") renderTabContent();
-      }
-      const incomingTurns = newMeta[ROOM_COMBAT_TURN_KEY] as CombatTurnState | undefined;
-      if (incomingTurns && typeof incomingTurns.active === "boolean" && Array.isArray(incomingTurns.groups)) {
-        combatTurnState = incomingTurns;
-        if (currentTab === "mesa" || currentTab === "iniciativa") renderTabContent();
-        void syncActiveTurnHighlight();
-      }
-      if (Array.isArray(newMeta[ROOM_LOG_KEY])) {
-        rollLog = newMeta[ROOM_LOG_KEY] as RollLogEntry[];
-        updateLogBadge();
-        if (currentTab === "mesa") renderTabContent();
-      }
-      const incomingBackendUrl = newMeta[ROOM_BACKEND_URL_KEY];
-      if (typeof incomingBackendUrl === "string" && /^https:\/\//i.test(incomingBackendUrl)) localStorage.setItem(STORAGE_BACKEND_URL, incomingBackendUrl.replace(/\/$/, ""));
-      const incomingSavedGroups = newMeta[ROOM_SAVED_GROUPS_KEY];
-      if (Array.isArray(incomingSavedGroups)) {
-        savedGroupRosters = incomingSavedGroups as SavedGroupRoster[];
-        void syncSavedGroupMembersToCurrentScene();
-        if (!savedGroupRosters.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = savedGroupRosters[0]?.id || "";
-        if (playerRole !== "GM" && (currentTab === "grupo" || currentTab === "meus-personagens" || editingSavedGroupMember)) {
-          const visibleGroups = savedGroupRosters.filter(group => group.members.some(member =>
-            canAccessCharacterSheet(member.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined, member.createdUserId, Array.isArray(member.metadata[EDIT_ACCESS_KEY]) ? member.metadata[EDIT_ACCESS_KEY] as string[] : [])
-          ));
-          if (!visibleGroups.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = visibleGroups[0]?.id || "";
-          renderAll();
-        } else if (currentTab === "grupo" || currentTab === "meus-personagens") renderTabContent();
-      }
-      if (Array.isArray(newMeta[ROOM_AUDIT_KEY])) {
-        auditLog = newMeta[ROOM_AUDIT_KEY] as SheetAuditEntry[];
-        saveLocalAudit(auditLog);
-        if (currentTab === "mestre") renderTabContent();
-      }
-      const newHpBarSettings = newMeta[ROOM_HP_BAR_SETTINGS_KEY] as { hideForPlayers?: boolean } | undefined;
-      const nextHideHpBars = newHpBarSettings?.hideForPlayers === true;
-      if (nextHideHpBars !== hideHpBarsForPlayers) {
-        hideHpBarsForPlayers = nextHideHpBars;
-        void syncAllHpBars();
-        if (currentTab === "mesa") renderTabContent();
-      }
-    });
+    const handleMetadataChange = () => scheduleSharedStateRefresh();
+    OBR.room.onMetadataChange(handleMetadataChange);
+    try { (OBR.scene as any)?.onMetadataChange?.(handleMetadataChange); } catch { /* SDK sem metadata de cena */ }
+    try { OBR.scene.onReadyChange((ready) => { if (ready) scheduleSharedStateRefresh(); }); } catch { /* opcional */ }
 
     OBR.broadcast.onMessage(BROADCAST_CHANNEL, (event) => {
       const entry = event.data as RollLogEntry;
@@ -2689,11 +2956,48 @@ async function openInitiativeWindow() {
   }
 }
 
+function parseCombatTurnState(raw: unknown): CombatTurnState | null {
+  if (!raw || typeof raw !== "object") return null;
+  const value = raw as Partial<CombatTurnState>;
+  if (typeof value.active !== "boolean" || !Array.isArray(value.groups)) return null;
+  return {
+    active: value.active,
+    round: Math.max(1, Math.floor(Number(value.round) || 1)),
+    groupIndex: Math.max(0, Math.floor(Number(value.groupIndex) || 0)),
+    groups: value.groups.filter(Array.isArray).map(group => group.map(id => String(id))),
+    updatedAt: Number(value.updatedAt) || 0
+  };
+}
+/** Aplica o estado de turno somente se for a versão mais recente conhecida. */
+function applyCombatTurnState(raw: unknown, force = false): boolean {
+  const parsed = parseCombatTurnState(raw);
+  if (!parsed) return false;
+  if (!force && parsed.updatedAt < combatTurnState.updatedAt) return false;
+  const previous = JSON.stringify(combatTurnState);
+  const next = JSON.stringify(parsed);
+  if (previous === next) return false;
+  combatTurnState = parsed;
+  if (currentTab === "mesa" || currentTab === "iniciativa") renderTabContent();
+  void syncActiveTurnHighlight();
+  return true;
+}
+async function loadCombatTurnState(roomMetadata?: Record<string, unknown>, force = false): Promise<void> {
+  try {
+    const saved = await readSharedValue(ROOM_COMBAT_TURN_KEY, roomMetadata);
+    if (!combatTurnStateLoaded) applyCombatTurnState(saved, true);
+    else applyCombatTurnState(saved);
+  } catch { /* sem estado salvo */ }
+  combatTurnStateLoaded = true;
+}
+
 /** Destaque local (somente na tela de cada cliente) dos tokens do grupo ativo. */
 let activeTurnHighlightQueue: Promise<void> = Promise.resolve();
 function syncActiveTurnHighlight(): Promise<void> {
   const next = activeTurnHighlightQueue.then(async () => {
     if (!obrReady || !OBR.scene?.local) return;
+    // Popovers de ataque/HP não gerenciam o combate; não apagam os anéis locais
+    // com um estado de turno vazio/obsoleto.
+    if (IS_ATTACK_EDITOR_WINDOW || IS_HP_EDITOR_WINDOW) return;
     try {
       const existing = await OBR.scene.local.getItems((item: Item) => Boolean(item.metadata[INITIATIVE_HIGHLIGHT_KEY]));
       const activeIds = combatTurnState.active ? currentGroupIds(combatTurnState) : [];
@@ -2758,17 +3062,32 @@ function syncActiveTurnHighlight(): Promise<void> {
 }
 
 async function persistCombatTurnState(next: CombatTurnState) {
-  combatTurnState = { ...next, updatedAt: Date.now() };
+  const stamp = Math.max(Date.now(), combatTurnState.updatedAt + 1);
+  const state: CombatTurnState = { ...next, updatedAt: stamp };
+  combatTurnState = state;
+  combatTurnStateLoaded = true;
+  let saveError: unknown = null;
   if (obrReady) {
-    try { await OBR.room.setMetadata({ [ROOM_COMBAT_TURN_KEY]: combatTurnState }); } catch { /* sem permissão: estado local */ }
+    try {
+      await writeScopedRoomValue(ROOM_COMBAT_TURN_KEY, state, stamp + 1);
+      const confirmed = parseCombatTurnState(await readSharedValue(ROOM_COMBAT_TURN_KEY));
+      if (!confirmed || confirmed.updatedAt < stamp) throw new Error("A sala não confirmou o estado do combate.");
+    } catch (error) {
+      saveError = error;
+      console.error("[Cicatrizes] Falha ao gravar o estado do combate:", error);
+    }
   }
   if (currentTab === "mesa" || currentTab === "iniciativa") renderTabContent();
   void syncActiveTurnHighlight();
   void syncCombatTurnLocks();
+  if (saveError && playerRole === "GM") {
+    showSimpleToast("Combate não sincronizado", "Não foi possível gravar o estado do combate na sala. Tente novamente.");
+  }
 }
 
 async function startCombatTurns() {
   if (playerRole !== "GM" || !obrReady) return;
+  await loadCombatTurnState(undefined, true);
   await refreshSceneTokens();
   const groups = buildTurnGroups();
   if (!groups.length) { showSimpleToast("Sem combatentes", "Adicione tokens à iniciativa antes de iniciar."); return; }
@@ -2784,6 +3103,7 @@ async function startCombatTurns() {
 }
 
 async function advanceCombatTurn() {
+  await loadCombatTurnState();
   if (!combatTurnState.active) return;
   if (playerRole !== "GM") {
     // Jogador só encerra o próprio turno; o avanço é solicitado ao Mestre
@@ -2815,6 +3135,7 @@ async function advanceCombatTurn() {
 }
 
 async function stopCombatTurns() {
+  if (playerRole === "GM") await loadCombatTurnState();
   if (playerRole !== "GM" || !combatTurnState.active) return;
   await persistCombatTurnState({ active: false, round: combatTurnState.round, groupIndex: 0, groups: [], updatedAt: Date.now() });
   await syncActiveTurnHighlight();
@@ -3039,7 +3360,22 @@ function syncCombatTurnLocks(): Promise<void> {
 }
 async function syncCombatTurnLocksInternal() {
   if (!obrReady || playerRole !== "GM" || !OBR.scene?.items) return;
+  // v0.23.14: nunca trava/destrava com estado obsoleto. Janelas auxiliares
+  // (iniciativa, ficha do token, ataque) leem primeiro o estado autoritativo
+  // da sala/cena; sem isso duas janelas GM alternavam lock/unlock em loop.
+  if (!combatTurnStateLoaded) await loadCombatTurnState();
+  if (!combatTurnStateLoaded) return;
   try {
+    const stored = await readSharedValue(ROOM_COMBAT_TURN_KEY);
+    const latest = parseCombatTurnState(stored);
+    if (latest && latest.updatedAt >= combatTurnState.updatedAt) {
+      if (latest.updatedAt > combatTurnState.updatedAt || JSON.stringify(latest) !== JSON.stringify(combatTurnState)) {
+        applyCombatTurnState(latest, true);
+      }
+    } else if (combatTurnState.updatedAt > 0 && obrReady) {
+      // Estado local mais novo (ex.: gravação recém-concluída): regrava para alinhar as demais janelas.
+      try { await writeScopedRoomValue(ROOM_COMBAT_TURN_KEY, combatTurnState, combatTurnState.updatedAt + 1); } catch { /* tenta na próxima sincronização */ }
+    }
     const active = Boolean(combatTurnState.active);
     const tokens = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
     const shouldLockIds = new Set(tokenIdsToLockOutsideTurn(combatTurnState, tokens.map(token => token.id)));
@@ -3475,6 +3811,13 @@ async function refreshSceneTokens() {
         treatments: Array.isArray(item.metadata[TOKEN_TRAUMA_TREATMENTS_KEY]) ? item.metadata[TOKEN_TRAUMA_TREATMENTS_KEY] as TraumaTreatment[] : []
       };
     });
+
+    if (IS_ATTACK_EDITOR_WINDOW) {
+      // O popover de ataque não tem ficha própria: só precisa da lista de
+      // tokens para condições; nunca troca activeTokenId/character nem chama
+      // renderAll/scheduleSave (isso sobrescrevia fichas e derrubava o estado).
+      return;
+    }
 
     if (activeTokenId) {
       const selected = sceneTokens.find(t => t.id === activeTokenId);
@@ -3930,7 +4273,8 @@ async function receiveSavedGroupSheetSync(data: unknown) {
   const sheet = JSON.parse(JSON.stringify(payload.sheet)) as CicatrizesCharacter;
   try {
     const meta = await OBR.room.getMetadata();
-    const current = Array.isArray(meta[ROOM_SAVED_GROUPS_KEY]) ? meta[ROOM_SAVED_GROUPS_KEY] as SavedGroupRoster[] : savedGroupRosters;
+    const sharedGroups = await readSharedValue(ROOM_SAVED_GROUPS_KEY, meta);
+    const current = Array.isArray(sharedGroups) ? sharedGroups as SavedGroupRoster[] : savedGroupRosters;
     let changed = false;
     const next = current.map(group => {
       let groupChanged = false;
@@ -3945,7 +4289,7 @@ async function receiveSavedGroupSheetSync(data: unknown) {
       return groupChanged ? { ...group, members, updatedAt: Date.now() } : group;
     });
     if (changed) {
-      await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: next });
+      await persistSharedValue(ROOM_SAVED_GROUPS_KEY, next);
       savedGroupRosters = next;
     }
     // Atualiza também as cópias do integrante na cena (inclusive quando o token não está em nenhum grupo salvo).
@@ -4020,7 +4364,7 @@ async function persistSavedGroupMemberSheet(notify = false) {
   }
 
   try {
-    await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: next });
+    await persistSharedValue(ROOM_SAVED_GROUPS_KEY, next);
   } catch (error) {
     showSimpleToast("Falha ao salvar", error instanceof Error ? error.message : "Não foi possível gravar os grupos na sala.");
     return;
@@ -4094,7 +4438,7 @@ async function syncTokenSheetToSavedGroups(token: Item, updatedSheet: Cicatrizes
     returnTab: "grupo"
   });
   const roomMetadata = await OBR.room.getMetadata();
-  const roomGroups = roomMetadata[ROOM_SAVED_GROUPS_KEY];
+  const roomGroups = await readSharedValue(ROOM_SAVED_GROUPS_KEY, roomMetadata);
   if (!Array.isArray(roomGroups)) {
     // Jogador: transmite mesmo sem grupos salvos para o Mestre alinhar as cópias da cena.
     if (playerRole !== "GM") broadcastSavedGroupSheet("", memberId, updatedSheet);
@@ -4128,7 +4472,7 @@ async function syncTokenSheetToSavedGroups(token: Item, updatedSheet: Cicatrizes
   if (!changed) return;
   // Usa a versão mais recente lida da metadata da sala para não substituir
   // alterações de outros grupos que não estejam no estado local deste cliente.
-  await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: next });
+  await persistSharedValue(ROOM_SAVED_GROUPS_KEY, next);
   savedGroupRosters = next;
   if (affected) queueSavedGroupGithubBackup(updatedSheet, buildBackupContext(affected.id));
 }
@@ -4212,12 +4556,16 @@ async function triggerRoll(params: {
   rollLog = [entry, ...rollLog].slice(0, 25);
   updateLogBadge();
   showRollToast(entry);
-  if (currentTab === "mesa") renderTabContent();
+  if (currentTab === "mesa" && document.getElementById("tab-content")) renderTabContent();
 
   if (obrReady) {
+    try { await OBR.broadcast.sendMessage(BROADCAST_CHANNEL, entry); } catch { /* broadcast opcional */ }
     try {
-      await OBR.broadcast.sendMessage(BROADCAST_CHANNEL, entry);
-      await OBR.room.setMetadata({ [ROOM_LOG_KEY]: rollLog });
+      const latestRaw = await readSharedValue(ROOM_LOG_KEY);
+      const latest = Array.isArray(latestRaw) ? latestRaw as RollLogEntry[] : [];
+      const merged = [entry, ...latest.filter(item => item?.id !== entry.id)].slice(0, 25);
+      rollLog = merged;
+      await persistSharedValue(ROOM_LOG_KEY, merged);
     } catch {
       // ignore
     }
@@ -4500,11 +4848,11 @@ async function notifyScarTrigger(targetName: string, targetPlayer: string, appli
   };
   showSimpleToast("Gatilho de Cicatriz", `${targetName}: o Mestre deve determinar Ferimento ou Desmembramento.`);
   if (obrReady) {
+    try { await OBR.broadcast.sendMessage(BROADCAST_CHANNEL, entry); } catch { /* opcional */ }
     try {
-      await OBR.broadcast.sendMessage(BROADCAST_CHANNEL, entry);
-      const latest = await OBR.room.getMetadata();
-      const current = Array.isArray(latest[ROOM_LOG_KEY]) ? latest[ROOM_LOG_KEY] as RollLogEntry[] : [];
-      await OBR.room.setMetadata({ [ROOM_LOG_KEY]: [entry, ...current].slice(0, 25) });
+      const latestRaw = await readSharedValue(ROOM_LOG_KEY);
+      const current = Array.isArray(latestRaw) ? latestRaw as RollLogEntry[] : [];
+      await persistSharedValue(ROOM_LOG_KEY, [entry, ...current.filter(item => item?.id !== entry.id)].slice(0, 25));
     } catch (error) { console.warn("[Cicatrizes] Falha ao sincronizar gatilho:", error); }
   }
   if (playerRole === "GM" && acquireDiscordRelay()) {
@@ -5316,9 +5664,9 @@ function syncDamageAttacksToCrafts() {
 }
 
 function renderTabContent() {
-  syncDamageAttacksToCrafts();
   const root = document.getElementById("tab-content");
   if (!root) return;
+  syncDamageAttacksToCrafts();
 
   // A renderização substitui o HTML da aba; guarda o campo ativo e a posição
   // do cursor para que buscas e filtros não percam o foco a cada tecla.
@@ -10932,7 +11280,7 @@ async function restoreSavedGroupsFromGithub(showFeedback = false) {
     if (changed && playerRole === "GM" && obrReady) {
       // O Mestre replica os modelos recuperados na metadata da sala atual;
       // jogadores apenas leem o backup e não sobrescrevem a sala.
-      await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: savedGroupRosters });
+      await persistSharedValue(ROOM_SAVED_GROUPS_KEY, savedGroupRosters);
     }
     if (currentTab === "grupo" || currentTab === "meus-personagens") renderTabContent();
     if (showFeedback) showSimpleToast("Grupos recuperados", `${savedGroupRosters.length} grupo(s) disponíveis, incluindo os backups do GitHub.`);
@@ -10949,7 +11297,7 @@ async function persistSavedGroupRosters(next: SavedGroupRoster[]) {
     throw new Error("Limite ou estrutura inválida dos grupos salvos.");
   }
   const previous = savedGroupRosters;
-  await OBR.room.setMetadata({ [ROOM_SAVED_GROUPS_KEY]: next });
+  await persistSharedValue(ROOM_SAVED_GROUPS_KEY, next);
   savedGroupRosters = next;
   if (!savedGroupRosters.some(group => group.id === selectedSavedGroupId)) selectedSavedGroupId = savedGroupRosters[0]?.id || "";
   if (currentTab === "grupo" || currentTab === "meus-personagens") renderTabContent();
@@ -11592,14 +11940,14 @@ async function loadSavedAreaTemplates(): Promise<void> {
   if (!OBR.isAvailable) return;
   try {
     const meta = await OBR.room.getMetadata();
-    savedAreaTemplates = normalizeSavedAreaTemplates(meta[AREA_SAVED_KEY]);
+    savedAreaTemplates = normalizeSavedAreaTemplates(await readSharedValue(AREA_SAVED_KEY, meta));
   } catch { /* mantém lista local */ }
 }
 
 async function persistSavedAreaTemplates(list: SavedAreaTemplate[]): Promise<void> {
   savedAreaTemplates = list.slice(0, AREA_TEMPLATE_SAVED_LIMIT);
   if (!OBR.isAvailable) return;
-  await OBR.room.setMetadata({ [AREA_SAVED_KEY]: savedAreaTemplates });
+  await persistSharedValue(AREA_SAVED_KEY, savedAreaTemplates);
 }
 
 function setAreaFeedback(title: string, lines: string[], tone: AreaToolFeedbackPayload["tone"] = "ok") {
@@ -12015,12 +12363,13 @@ function initAreaTemplateTool(): void {
       console.error("[Cicatrizes] Falha ao registrar o modo Template de Área:", error);
     });
     void loadSavedAreaTemplates().then(() => sendAreaTemplateState()).catch(() => {});
-    try {
-      OBR.room.onMetadataChange(() => {
-        if (!areaToolActive) return;
-        void loadSavedAreaTemplates().then(() => sendAreaTemplateState()).catch(() => {});
-      });
-    } catch { /* opcional */ }
+    const reloadAreaTemplates = () => {
+      if (!areaToolActive) return;
+      void loadSavedAreaTemplates().then(() => sendAreaTemplateState()).catch(() => {});
+    };
+    try { OBR.room.onMetadataChange(reloadAreaTemplates); } catch { /* opcional */ }
+    try { (OBR.scene as any)?.onMetadataChange?.(reloadAreaTemplates); } catch { /* opcional */ }
+    try { OBR.scene.onReadyChange((ready) => { if (ready) { void loadSavedAreaTemplates().then(() => sendAreaTemplateState()).catch(() => {}); } }); } catch { /* opcional */ }
     OBR.broadcast.onMessage(AREA_TEMPLATE_COMMAND_CHANNEL, (event) => {
       const data = (event?.data || {}) as { cmd?: string; patch?: Record<string, unknown>; skill?: string; formula?: string; name?: string; id?: string };
       const cmd = data.cmd;
@@ -12217,7 +12566,7 @@ function renderTabMesa(): string {
     <div style="display:flex;flex-wrap:wrap;gap:6px">${["1d4","1d6","1d8","1d10","1d12","2d6","1d100"].map(d=>`<button type="button" class="mini-d100" data-quick-dice="${d}">${d}</button>`).join("")}</div></section>
     <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">HISTÓRICO DE ROLAGENS DA SALA</h2><p class="section-sub">Últimas 25 rolagens sincronizadas entre participantes.</p></div>${playerRole === "GM" ? '<button id="btn-clear-log" type="button" class="btn btn-dark">Limpar Histórico</button>' : ""}</div>
     ${logRows ? `<div class="derived-list">${logRows}</div>` : renderEmptyState({ icon: "🎲", title: "Nenhuma rolagem registrada", description: "As rolagens desta sessão aparecerão aqui automaticamente.", className: "empty-state-compact" })}</section>
-    ${playerRole === "GM" ? `${renderPressurePlateSection()}${renderGmGeneratorSections()}` : ""}`;
+    ${playerRole === "GM" ? `${renderGmGeneratorSections()}` : ""}`;
 }
 
 
@@ -13755,6 +14104,63 @@ function renderPressurePlateSection(): string {
   </section>`;
 }
 
+function renderPressurePlateForm(shape: Item): string {
+  const shapeId = shape.id;
+  const shapeLabel = pressurePlateShapeLabel(shape);
+  const config = pressurePlateConfigs.get(shapeId);
+  if (!config) {
+    return `<div class="pressure-plate-list"><div class="pressure-plate-row is-unconfigured" data-plate-row="${escapeHtml(shapeId)}">
+      <div class="pressure-plate-head">
+        <strong>${escapeHtml(shapeLabel)}</strong>
+        <span class="pressure-plate-tag">Sem placa</span>
+      </div>
+      <p class="section-sub">Transforme esta forma desenhada em uma placa de pressão ou mecanismo.</p>
+      <div class="pressure-plate-actions">
+        <button type="button" class="btn btn-amber" data-plate-create="${escapeHtml(shapeId)}">Criar placa</button>
+      </div>
+    </div></div>`;
+  }
+  const effectOptions = PRESSURE_PLATE_EFFECTS.map(effect =>
+    `<option value="${effect}" ${config.effect === effect ? "selected" : ""}>${escapeHtml(pressurePlateEffectLabel(effect))}</option>`
+  ).join("");
+  const conditionOptions = PRESSURE_PLATE_CONDITIONS.map(conditionId => {
+    const label = conditionId === "restrito" ? "Restrito (TM 0)" : "Agarrado (TM 0)";
+    return `<option value="${conditionId}" ${config.restrainCondition === conditionId ? "selected" : ""}>${label}</option>`;
+  }).join("");
+  const extraFields: string[] = [];
+  if (config.effect === "damage") {
+    extraFields.push(`<label class="field-group"><span>FÓRMULA DE DANO</span><input type="text" maxlength="120" value="${escapeHtml(config.damageFormula)}" data-plate-field="damageFormula" data-plate-id="${escapeHtml(shapeId)}" placeholder="Ex.: 1d6, 2d6+2"/></label>`);
+    extraFields.push(`<label class="hp-bar-setting pressure-plate-check"><input type="checkbox" ${config.ignoreRD ? "checked" : ""} data-plate-field="ignoreRD" data-plate-id="${escapeHtml(shapeId)}"/><span><strong>Ignorar RD</strong><small>O dano atravessa a redução de dano</small></span></label>`);
+  } else if (config.effect === "restrain") {
+    extraFields.push(`<label class="field-group"><span>CONDIÇÃO</span><select data-plate-field="restrainCondition" data-plate-id="${escapeHtml(shapeId)}">${conditionOptions}</select></label>`);
+    extraFields.push(`<label class="field-group"><span>TURNOS (0 = MANUAL)</span><input type="number" min="0" max="99" value="${config.restrainTurns}" data-plate-field="restrainTurns" data-plate-id="${escapeHtml(shapeId)}"/></label>`);
+  } else if (config.effect === "show" || config.effect === "hide" || config.effect === "toggle") {
+    const options = plateTargetOptions(shapeId, config.targetItemIds);
+    extraFields.push(`<label class="field-group pressure-plate-targets"><span>ALVOS (CTRL/⌘ PARA MARCAR VÁRIOS)</span><select multiple size="4" data-plate-field="targets" data-plate-id="${escapeHtml(shapeId)}">${options || '<option value="" disabled>Nenhum item disponível na cena</option>'}</select></label>`);
+  }
+  const lastTrigger = config.lastTriggeredAt ? new Date(config.lastTriggeredAt).toLocaleString("pt-BR") : "nunca";
+  return `<div class="pressure-plate-list"><div class="pressure-plate-row" data-plate-row="${escapeHtml(shapeId)}">
+    <div class="pressure-plate-head">
+      <strong>${escapeHtml(shapeLabel)}</strong>
+      <span class="pressure-plate-tag">${escapeHtml(pressurePlateEffectLabel(config.effect))}${config.active ? "" : " — inativa"}</span>
+    </div>
+    <div class="pressure-plate-grid">
+      <label class="field-group"><span>NOME DA PLACA</span><input type="text" maxlength="100" value="${escapeHtml(config.name)}" data-plate-field="name" data-plate-id="${escapeHtml(shapeId)}"/></label>
+      <label class="field-group"><span>EFEITO AO PASSAR</span><select data-plate-field="effect" data-plate-id="${escapeHtml(shapeId)}">${effectOptions}</select></label>
+      ${extraFields.join("")}
+    </div>
+    <div class="pressure-plate-flags">
+      <label class="hp-bar-setting pressure-plate-check"><input type="checkbox" ${config.active ? "checked" : ""} data-plate-field="active" data-plate-id="${escapeHtml(shapeId)}"/><span><strong>Ativa</strong><small>Desligue para desarmar</small></span></label>
+      <label class="hp-bar-setting pressure-plate-check"><input type="checkbox" ${config.reusable ? "checked" : ""} data-plate-field="reusable" data-plate-id="${escapeHtml(shapeId)}"/><span><strong>Reutilizável</strong><small>Desmarque para uso único</small></span></label>
+    </div>
+    <div class="pressure-plate-meta"><span>Usos: ${config.uses}</span><span>Último acionamento: ${escapeHtml(lastTrigger)}</span></div>
+    <div class="pressure-plate-actions">
+      <button type="button" class="btn btn-dark" data-plate-test="${escapeHtml(shapeId)}">Testar na forma</button>
+      <button type="button" class="btn btn-dark" data-plate-remove="${escapeHtml(shapeId)}">Remover placa</button>
+    </div>
+  </div></div>`;
+}
+
 async function refreshPressurePlateData(): Promise<void> {
   if (!obrReady) return;
   try {
@@ -13931,7 +14337,6 @@ function renderTabMestre(): string {
       <div class="derived-list">${sceneTokens.flatMap(t=>(t.treatments||[]).map(tr=>'<div class="derived-row"><div style="flex:1"><strong>'+escapeHtml(t.name)+' — '+escapeHtml(tr.name)+'</strong><small class="derived-formula">'+tr.daysElapsed+'/'+tr.daysRequired+' dias · '+tr.successes+' sucesso(s) em Medicina · '+(tr.active?'Em tratamento':'Encerrado')+'</small></div><button type="button" class="btn btn-dark" data-trauma-day="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">+1 dia</button><button type="button" class="btn btn-dark" data-trauma-success="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">Registrar sucesso</button><button type="button" class="btn btn-dark" data-trauma-finish="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">Encerrar</button></div>')).join("") || '<p class="section-sub">Nenhum tratamento registrado.</p>'}</div>
       <p class="section-sub">A CD e a quantidade de sucessos necessários não estão claramente definidas no manual. O painel registra dias e sucessos confirmados pelo Mestre; não remove automaticamente efeitos permanentes nem altera atributos-base.</p>
     </section>
-    ${renderPressurePlateSection()}
     ${renderGmGeneratorSections()}
     `;
 }
@@ -13970,12 +14375,11 @@ function bindTabMestreEvents() {
     try {
       // Mescla com o valor mais recente para não sobrescrever vínculos gravados por outra janela.
       const latestRoom = await OBR.room.getMetadata();
-      const latest = (latestRoom[ROOM_PRIMARY_SHEETS_KEY] || {}) as Record<string, string>;
+      const latest = (await readSharedValue(ROOM_PRIMARY_SHEETS_KEY, latestRoom) || {}) as Record<string, string>;
       const next = { ...latest };
       if (tokenId) next[id] = tokenId; else delete next[id];
-      await OBR.room.setMetadata({ [ROOM_PRIMARY_SHEETS_KEY]: next });
-      const savedRoom = await OBR.room.getMetadata();
-      const saved = (savedRoom[ROOM_PRIMARY_SHEETS_KEY] || {}) as Record<string, string>;
+      await persistSharedValue(ROOM_PRIMARY_SHEETS_KEY, next);
+      const saved = (await readSharedValue(ROOM_PRIMARY_SHEETS_KEY) || {}) as Record<string, string>;
       if ((saved[id] || "") !== tokenId) throw new Error("A sala não confirmou a ficha principal.");
       primarySheetAssignments = saved;
       showSimpleToast("Ficha principal salva", "Vínculo confirmado e sincronizado com a sala.");
@@ -13988,16 +14392,15 @@ function bindTabMestreEvents() {
   const globalHide=document.getElementById("setting-hide-hp-bars") as HTMLInputElement|null;
   globalHide?.addEventListener("change",async()=>{
     hideHpBarsForPlayers=globalHide.checked;
-    try{await OBR.room.setMetadata({[ROOM_HP_BAR_SETTINGS_KEY]:{hideForPlayers:hideHpBarsForPlayers}});await syncAllHpBars();}
+    try{await persistSharedValue(ROOM_HP_BAR_SETTINGS_KEY,{hideForPlayers:hideHpBarsForPlayers});await syncAllHpBars();}
     catch{hideHpBarsForPlayers=!globalHide.checked;globalHide.checked=hideHpBarsForPlayers;showSimpleToast("Erro ao salvar","Não foi possível atualizar as barras.");}
   });
   document.querySelectorAll<HTMLSelectElement>("[data-character-type]").forEach(el=>el.addEventListener("change",()=>void saveGmSheetSetting(el.dataset.characterType!,{characterType:el.value as "PLAYER"|"NPC",hideHpBarForPlayers:el.value==="NPC"},`Classificação alterada para ${el.value}.`)));
   document.querySelectorAll<HTMLInputElement>("[data-show-hp-bar]").forEach(el=>el.addEventListener("change",()=>void saveGmSheetSetting(el.dataset.showHpBar!,{showHpBar:el.checked},`Barra de vida ${el.checked?"ativada":"desativada"}.`)));
   document.querySelectorAll<HTMLInputElement>("[data-hide-hp-bar]").forEach(el=>el.addEventListener("change",()=>void saveGmSheetSetting(el.dataset.hideHpBar!,{hideHpBarForPlayers:el.checked},`Barra ocultada dos jogadores: ${el.checked?"sim":"não"}.`)));
-  document.getElementById("btn-clear-audit")?.addEventListener("click",async()=>{auditLog=[];saveLocalAudit([]);if(obrReady)await OBR.room.setMetadata({[ROOM_AUDIT_KEY]:[]}).catch(()=>{});renderTabContent();});
+  document.getElementById("btn-clear-audit")?.addEventListener("click",async()=>{auditLog=[];saveLocalAudit([]);if(obrReady)await persistSharedValue(ROOM_AUDIT_KEY,[]).catch(()=>{});renderTabContent();});
 
   bindGmGeneratorEvents();
-  bindPressurePlateEvents();
 }
 
 function bindGmGeneratorEvents() {
@@ -14128,8 +14531,8 @@ function bindTabMesaEvents() {
     void focusViewportOnToken(found.id);
     document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",(b as HTMLElement).dataset.tab==="base"));renderAll();
   }));
-  document.getElementById("btn-clear-log")?.addEventListener("click",async()=>{if(playerRole!=="GM")return;rollLog=[];updateLogBadge();renderTabContent();if(obrReady)await OBR.room.setMetadata({[ROOM_LOG_KEY]:[]}).catch(()=>{});});
-  if (playerRole === "GM") { bindGmGeneratorEvents(); bindPressurePlateEvents(); }
+  document.getElementById("btn-clear-log")?.addEventListener("click",async()=>{if(playerRole!=="GM")return;rollLog=[];updateLogBadge();renderTabContent();if(obrReady)await persistSharedValue(ROOM_LOG_KEY,[]).catch(()=>{});});
+  if (playerRole === "GM") { bindGmGeneratorEvents(); }
 }
 
 
