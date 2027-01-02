@@ -21,6 +21,78 @@ const RULER_COMMAND_CHANNEL = `${EXT_ID}/ruler-command`;
 const MENU_ID = `${EXT_ID}/mount-travel-menu`;
 const WINDOW_ID = `${EXT_ID}/travel-calendar-window`;
 
+/* ---------- Tema do calendário igual ao da ficha ---------- */
+const THEME_STORAGE_KEY = "cicatrizes_sheet_theme";
+const THEME_CHANNEL_NAME = "cicatrizes-sheet-theme";
+const SHEET_THEME_NAMES = ["ember", "forest", "steel", "parchment", "blood", "abyss", "violet", "ashen"] as const;
+const SYSTEM_THEME_PREF = "system";
+let travelThemeChannel: BroadcastChannel | null = null;
+let travelThemeBound = false;
+let activeTravelThemePreference: string | null = null;
+
+function isSheetThemePreference(value: unknown): value is string {
+  return typeof value === "string" && (value === SYSTEM_THEME_PREF || (SHEET_THEME_NAMES as readonly string[]).includes(value));
+}
+
+function resolveSheetThemeName(preference: string): string {
+  if (preference === SYSTEM_THEME_PREF) {
+    try { return window.matchMedia("(prefers-color-scheme: light)").matches ? "parchment" : "ember"; } catch { return "ember"; }
+  }
+  return (SHEET_THEME_NAMES as readonly string[]).includes(preference) ? preference : "ember";
+}
+
+function readStoredSheetThemePreference(): string {
+  if (isSheetThemePreference(activeTravelThemePreference)) return activeTravelThemePreference;
+  const params = new URLSearchParams(window.location.search);
+  const fromQuery = params.get("theme");
+  if (isSheetThemePreference(fromQuery)) return fromQuery;
+  try {
+    const stored = localStorage.getItem(THEME_STORAGE_KEY) || "";
+    if (isSheetThemePreference(stored)) return stored;
+  } catch { /* armazenamento indisponível */ }
+  return "ember";
+}
+
+function applyTravelTheme(preference?: string): void {
+  const pref = isSheetThemePreference(preference) ? preference : readStoredSheetThemePreference();
+  const resolved = resolveSheetThemeName(pref);
+  activeTravelThemePreference = pref;
+  document.documentElement.dataset.theme = resolved;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    const palette: Record<string, string> = { ember: "#120d0a", forest: "#080e0b", steel: "#090c12", parchment: "#e8dec9", blood: "#080405", abyss: "#050b12", violet: "#0d0915", ashen: "#111315" };
+    meta.setAttribute("content", palette[resolved] || palette.ember);
+  }
+  // Quando o tema muda ao vivo (BroadcastChannel/storage), guarda a preferência
+  // para que novas janelas abertas a partir daqui herdem o mesmo tema.
+  if (preference !== undefined && isSheetThemePreference(preference)) {
+    try { localStorage.setItem(THEME_STORAGE_KEY, preference); } catch { /* armazenamento indisponível */ }
+  }
+}
+
+export function initTravelTheme(): void {
+  applyTravelTheme();
+  if (travelThemeBound) return;
+  travelThemeBound = true;
+  const refreshFromStorage = (event?: StorageEvent) => {
+    if (event && event.key && event.key !== THEME_STORAGE_KEY) return;
+    if (event && isSheetThemePreference(event.newValue)) applyTravelTheme(event.newValue);
+    else applyTravelTheme();
+  };
+  window.addEventListener("storage", refreshFromStorage);
+  try { window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => applyTravelTheme()); } catch { /* sem suporte */ }
+  try {
+    if (typeof BroadcastChannel !== "undefined") {
+      travelThemeChannel = new BroadcastChannel(THEME_CHANNEL_NAME);
+      travelThemeChannel.onmessage = (event) => {
+        const data = event.data as { theme?: string } | string | null;
+        const theme = typeof data === "string" ? data : data?.theme;
+        if (isSheetThemePreference(theme)) applyTravelTheme(theme);
+      };
+    }
+  } catch { travelThemeChannel = null; }
+}
+
 export type CalendarMonth = { name: string; days: number };
 export type CalendarSeason = { name: string; icon: string; startMonth: number; length: number; note: string };
 export type CalendarPico = { name: string; month: number; startDay: number; endDay: number; description: string };
@@ -486,7 +558,7 @@ async function readCalendarRaw(roomMetadata: Record<string, unknown>): Promise<a
   return rawCalendar;
 }
 async function writeCalendarScenePayload(payload: Record<string, unknown>, stamp: number, serialized: string): Promise<void> {
-  // v0.23.15: calendários pequenos continuam crus na cena (formato compatível
+  // v0.23.16: calendários pequenos continuam crus na cena (formato compatível
   // com a v0.23.14). Calendários grandes vão em partes de até 16 mil caracteres
   // para nunca estourar o limite de registro/mensagem da cena do Owlbear.
   if (serialized.length <= SCENE_SINGLE_MAX_CHARS) {
@@ -543,7 +615,7 @@ const SCOPED_SCENE_PART_SEPARATOR = "__cicpart__";
 /** Acima deste tamanho o valor completo sai da metadata da sala (limite total 16 kB) e fica só na cena, com um ponteiro pequeno na sala. */
 const SCOPED_ROOM_MAX_CHARS = 3000;
 /**
- * v0.23.15: o protocolo de cena do Owlbear valida cada registro (até ~1 MB) e
+ * v0.23.16: o protocolo de cena do Owlbear valida cada registro (até ~1 MB) e
  * fragmenta mensagens acima de 128 kB; um registro grande demais ou uma
  * mensagem fragmentada inválida derruba a conexão da cena com
  * "Scene error: 4002 Decode error" para todos os participantes.
@@ -629,7 +701,7 @@ function collectManifestPartKeys(key: string, manifest: unknown): string[] {
 }
 /**
  * Lê um valor guardado no metadata da cena nos formatos:
- * - manifesto + partes (v0.23.15, valores grandes);
+ * - manifesto + partes (v0.23.16, valores grandes);
  * - envelope único (v0.23.14, valores pequenos/médios);
  * - valor cru (compatibilidade com calendário e dados antigos);
  * - ponteiro (sem valor).
@@ -938,6 +1010,7 @@ async function openCalendarWindow() {
   const windowId = `${WINDOW_ID}/${crypto.randomUUID()}`;
   const url = new URL("./travel.html?calendar=1", window.location.href);
   url.searchParams.set("windowId", windowId);
+  url.searchParams.set("theme", readStoredSheetThemePreference());
   await OBR.modal.open({ id: windowId, url: url.toString(), width: 940, height: 860 });
 }
 async function openTripWindow(tokenId: string, tokenName: string) {
@@ -946,6 +1019,7 @@ async function openTripWindow(tokenId: string, tokenName: string) {
   url.searchParams.set("tokenId", tokenId);
   url.searchParams.set("tokenName", tokenName);
   url.searchParams.set("windowId", windowId);
+  url.searchParams.set("theme", readStoredSheetThemePreference());
   await OBR.modal.open({ id: windowId, url: url.toString(), width: 960, height: 860 });
 }
 /** Abre o painel da Régua de Viagem (distância, tempo, terreno, caravana) ancorado ao token de montaria. */
@@ -1707,6 +1781,7 @@ function bindWindowEvents(tokenId: string | null, tokenName: string) {
   });
 }
 export function initTravelWindow() {
+  initTravelTheme();
   if (!OBR.isAvailable || calendarWindowBound) return;
   calendarWindowBound = true;
   OBR.onReady(async () => {
@@ -1734,6 +1809,7 @@ export function initTravelWindow() {
             const calcWindowId = `${WINDOW_ID}/${crypto.randomUUID()}`;
             const calcUrl = new URL("./travel.html", window.location.href);
             calcUrl.searchParams.set("windowId", calcWindowId);
+            calcUrl.searchParams.set("theme", readStoredSheetThemePreference());
             await OBR.modal.open({ id: calcWindowId, url: calcUrl.toString(), width: 960, height: 860 });
           });
         } else {

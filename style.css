@@ -7200,3 +7200,75 @@ body.compact-left-mode #btn-compact-left { border-color: var(--amber-accent); co
 .mechanism-editor-card .field-group select { background: #252a34; color: #fff; border: 1px solid #9298a3; border-radius: 7px; }
 .mechanism-editor-card .pressure-plate-actions .btn { flex: 1 1 150px; justify-content: center; }
 #mechanism-editor-status { min-height: 14px; margin: 6px 2px 0; font: 11px Inter, sans-serif; color: #d8c49d; }
+
+/* v0.23.16: modificadores individuais por ataque (vantagem/desvantagem por golpe) */
+.combat-attack-modifiers {
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-input) 55%, transparent);
+  padding: 8px 10px;
+  margin-top: 8px;
+  display: grid;
+  gap: 6px;
+}
+.combat-attack-modifiers-head {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  color: var(--gold-muted);
+}
+.attack-modifier-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 5px 7px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--border-subtle) 70%, transparent);
+  background: color-mix(in srgb, var(--bg-card) 55%, transparent);
+}
+.attack-modifier-row.is-current {
+  border-color: var(--amber-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--amber-accent) 45%, transparent);
+}
+.attack-modifier-title {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 120px;
+  font-size: 11px;
+}
+.attack-modifier-title strong {
+  color: var(--text-main);
+}
+.attack-modifier-title span {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+.attack-modifier-inputs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.attack-modifier-inputs label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.attack-modifier-inputs input {
+  width: 56px;
+  min-height: 28px;
+  padding: 3px 6px;
+  text-align: center;
+}
+.attack-modifiers-list {
+  margin-bottom: 10px;
+}
+.attack-modifiers-list .combat-attack-modifiers {
+  margin-top: 0;
+}

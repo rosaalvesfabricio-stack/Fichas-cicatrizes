@@ -9,17 +9,197 @@
   --gold-bright: #f2b84b;
   --gold-muted: #b8893d;
   --amber-accent: #d97724;
+  --crimson-accent: #a61c1c;
+  --crimson-hover: #c52525;
   --text-main: #f3ece4;
   --text-muted: #9e8e80;
   --val-red: #f87171;
+  --val-blue: #60a5fa;
+  --val-amber: #fbbf24;
   --val-green: #4ade80;
+  --val-orange: #fb923c;
+  --bg-glow: #1b130f;
+  --bg-topbar: #1d1511;
+  --header-highlight: rgba(217, 119, 36, 0.12);
   --button-dark: #231a15;
   --button-dark-hover: #2c211b;
   --button-primary-top: #e0822b;
   --button-primary-bottom: #b85d14;
   --button-primary-border: #f4a454;
+  --button-danger-top: #b82020;
+  --button-danger-bottom: #861313;
+  --button-danger-border: #e04848;
   --font-display: "Cinzel", Georgia, serif;
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+/* Temas do calendário iguais aos da ficha (style.css / data-theme). */
+:root[data-theme="forest"] {
+  --bg-obsidian: #080e0b;
+  --bg-panel: #101b15;
+  --bg-card: #18251d;
+  --bg-input: #0a120e;
+  --border-subtle: #2a4737;
+  --border-gold: #3c7452;
+  --gold-bright: #a9e3b2;
+  --gold-muted: #78b88b;
+  --amber-accent: #4cae77;
+  --crimson-hover: #c45353;
+  --text-main: #e8f4eb;
+  --text-muted: #9aafa0;
+  --bg-glow: #13251a;
+  --bg-topbar: #14251b;
+  --header-highlight: rgba(76, 174, 119, 0.15);
+  --button-dark: #1c3025;
+  --button-dark-hover: #294534;
+  --button-primary-top: #4cae77;
+  --button-primary-bottom: #28714b;
+  --button-primary-border: #83d6a3;
+}
+
+:root[data-theme="steel"] {
+  --bg-obsidian: #090c12;
+  --bg-panel: #141a24;
+  --bg-card: #1c2431;
+  --bg-input: #0e131b;
+  --border-subtle: #354253;
+  --border-gold: #536b8a;
+  --gold-bright: #b9d4f4;
+  --gold-muted: #8eafd5;
+  --amber-accent: #528fc9;
+  --crimson-hover: #d34b50;
+  --text-main: #edf2f8;
+  --text-muted: #9aa8b8;
+  --bg-glow: #182335;
+  --bg-topbar: #1a2433;
+  --header-highlight: rgba(82, 143, 201, 0.16);
+  --button-dark: #202b3a;
+  --button-dark-hover: #2b3b50;
+  --button-primary-top: #528fc9;
+  --button-primary-bottom: #315d8b;
+  --button-primary-border: #88b8e6;
+}
+
+:root[data-theme="parchment"] {
+  color-scheme: light;
+  --bg-obsidian: #e8dec9;
+  --bg-panel: #f4ecd9;
+  --bg-card: #fff8e9;
+  --bg-input: #fffdf6;
+  --border-subtle: #c9b895;
+  --border-gold: #9a7441;
+  --gold-bright: #70491e;
+  --gold-muted: #8a6537;
+  --amber-accent: #a65c1c;
+  --crimson-hover: #a11f24;
+  --text-main: #2b2117;
+  --text-muted: #71604b;
+  --bg-glow: #d8c6a5;
+  --bg-topbar: #fff5df;
+  --header-highlight: rgba(166, 92, 28, 0.12);
+  --button-dark: #e8dcc4;
+  --button-dark-hover: #ddc9a7;
+  --button-primary-top: #bd722b;
+  --button-primary-bottom: #935019;
+  --button-primary-border: #d1934c;
+  --button-danger-top: #b82020;
+  --button-danger-bottom: #861313;
+  --button-danger-border: #a83b3b;
+}
+
+:root[data-theme="blood"] {
+  --bg-obsidian: #080405;
+  --bg-panel: #13090c;
+  --bg-card: #1c0d12;
+  --bg-input: #0b0507;
+  --border-subtle: #3b2027;
+  --border-gold: #8f3947;
+  --gold-bright: #ffb0ad;
+  --gold-muted: #ce777b;
+  --amber-accent: #cf5563;
+  --crimson-hover: #ff7777;
+  --text-main: #f7e8e8;
+  --text-muted: #c09a9d;
+  --bg-glow: #1c0a0f;
+  --bg-topbar: #150a0d;
+  --header-highlight: rgba(195, 75, 87, 0.18);
+  --button-dark: #3a1d25;
+  --button-dark-hover: #572b36;
+  --button-primary-top: #d95b69;
+  --button-primary-bottom: #8a2e3e;
+  --button-primary-border: #f5a0aa;
+  --button-danger-top: #b82020;
+  --button-danger-bottom: #861313;
+  --button-danger-border: #e04848;
+}
+
+:root[data-theme="abyss"] {
+  --bg-obsidian: #050b12;
+  --bg-panel: #0d1925;
+  --bg-card: #142536;
+  --bg-input: #08121c;
+  --border-subtle: #263e52;
+  --border-gold: #315d78;
+  --gold-bright: #8de4ef;
+  --gold-muted: #70b8c8;
+  --amber-accent: #269db4;
+  --crimson-hover: #d35e75;
+  --text-main: #e5f4f8;
+  --text-muted: #91aebc;
+  --bg-glow: #10283a;
+  --bg-topbar: #102233;
+  --header-highlight: rgba(38,157,180,.16);
+  --button-dark: #1a3041;
+  --button-dark-hover: #26465d;
+  --button-primary-top: #269db4;
+  --button-primary-bottom: #17657d;
+  --button-primary-border: #78d5e2;
+}
+
+:root[data-theme="violet"] {
+  --bg-obsidian: #0d0915;
+  --bg-panel: #191225;
+  --bg-card: #241a34;
+  --bg-input: #100b19;
+  --border-subtle: #443354;
+  --border-gold: #694b88;
+  --gold-bright: #d9b5ff;
+  --gold-muted: #b18bd6;
+  --amber-accent: #9c68c8;
+  --crimson-hover: #db6d91;
+  --text-main: #f1eafa;
+  --text-muted: #b4a4c5;
+  --bg-glow: #29183b;
+  --bg-topbar: #21162f;
+  --header-highlight: rgba(156,104,200,.16);
+  --button-dark: #30233e;
+  --button-dark-hover: #433052;
+  --button-primary-top: #9c68c8;
+  --button-primary-bottom: #68418e;
+  --button-primary-border: #c6a0eb;
+}
+
+:root[data-theme="ashen"] {
+  --bg-obsidian: #111315;
+  --bg-panel: #202326;
+  --bg-card: #2b3034;
+  --bg-input: #171a1c;
+  --border-subtle: #454b50;
+  --border-gold: #777f85;
+  --gold-bright: #d6dadd;
+  --gold-muted: #aeb6bb;
+  --amber-accent: #929da4;
+  --crimson-hover: #d16b65;
+  --text-main: #edf0f1;
+  --text-muted: #aab2b7;
+  --bg-glow: #343a3e;
+  --bg-topbar: #292e32;
+  --header-highlight: rgba(146,157,164,.16);
+  --button-dark: #343a3e;
+  --button-dark-hover: #454d52;
+  --button-primary-top: #929da4;
+  --button-primary-bottom: #626d74;
+  --button-primary-border: #c3cbd0;
 }
 
 * {
@@ -33,7 +213,7 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: radial-gradient(circle at top, #23160f 0%, var(--bg-obsidian) 65%);
+  background: radial-gradient(circle at top, var(--bg-glow) 0%, var(--bg-obsidian) 65%);
   color: var(--text-main);
   font: 13px/1.45 var(--font-sans);
 }
@@ -61,7 +241,7 @@ body {
   align-items: flex-start;
   gap: 16px;
   padding: 18px 20px;
-  background: linear-gradient(180deg, #1d1511 0%, var(--bg-panel) 100%);
+  background: linear-gradient(180deg, var(--bg-topbar) 0%, var(--bg-panel) 100%);
 }
 
 .eyebrow {
@@ -78,7 +258,7 @@ body {
   color: var(--gold-bright);
   font: 800 1.45rem var(--font-display);
   letter-spacing: 0.09em;
-  text-shadow: 0 2px 14px rgba(242, 184, 75, 0.25);
+  text-shadow: 0 2px 14px color-mix(in srgb, var(--gold-bright) 25%, transparent);
 }
 
 .current-date {
@@ -216,7 +396,7 @@ input:focus,
 select:focus {
   outline: none;
   border-color: var(--gold-bright);
-  box-shadow: 0 0 0 2px rgba(242, 184, 75, 0.22);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold-bright) 22%, transparent);
 }
 
 input::placeholder {
@@ -258,7 +438,7 @@ button.primary,
   border-color: var(--button-primary-border);
   background: linear-gradient(180deg, var(--button-primary-top), var(--button-primary-bottom));
   color: #fff;
-  box-shadow: 0 4px 14px rgba(217, 119, 36, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--amber-accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 button.primary:hover:not(:disabled),
@@ -289,7 +469,7 @@ button.primary:hover:not(:disabled),
   padding: 9px 11px;
   border-left: 3px solid var(--gold-bright);
   border-radius: 0 10px 10px 0;
-  background: rgba(217, 119, 36, 0.08);
+  background: color-mix(in srgb, var(--amber-accent) 8%, transparent);
 }
 
 #travel-create {
@@ -326,7 +506,7 @@ button.primary:hover:not(:disabled),
   padding: 2px 9px;
   border: 1px solid var(--border-gold);
   border-radius: 999px;
-  background: rgba(242, 184, 75, 0.08);
+  background: color-mix(in srgb, var(--gold-bright) 8%, transparent);
   color: var(--gold-bright);
   font-size: 0.63rem;
   font-weight: 700;
@@ -346,7 +526,7 @@ button.primary:hover:not(:disabled),
   border: 1px solid color-mix(in srgb, var(--border-gold) 55%, var(--border-subtle));
   border-left: 3px solid var(--gold-bright);
   border-radius: 10px;
-  background: rgba(242, 184, 75, 0.06);
+  background: color-mix(in srgb, var(--gold-bright) 6%, transparent);
 }
 
 .travel-eta-label {
@@ -372,7 +552,7 @@ button.primary:hover:not(:disabled),
 
 .travel-eta.is-done {
   border-left-color: var(--val-green);
-  background: rgba(74, 222, 128, 0.07);
+  background: color-mix(in srgb, var(--val-green) 7%, transparent);
 }
 
 .travel-eta.is-done .travel-eta-label { color: var(--val-green); }
@@ -389,7 +569,7 @@ button.primary:hover:not(:disabled),
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #b8612a, var(--gold-bright));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gold-bright) 70%, var(--amber-accent)), var(--gold-bright));
 }
 
 .travel-trip-actions {
@@ -498,7 +678,7 @@ button.primary:hover:not(:disabled),
   border: 1px solid color-mix(in srgb, var(--border-gold) 72%, var(--border-subtle));
   border-left: 3px solid var(--gold-bright);
   border-radius: 12px;
-  background: linear-gradient(135deg, rgba(242, 184, 75, 0.08), rgba(217, 119, 36, 0.03) 60%, var(--bg-input));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--gold-bright) 8%, transparent), color-mix(in srgb, var(--amber-accent) 3%, transparent) 60%, var(--bg-input));
 }
 
 .cal-today-main {
@@ -513,7 +693,7 @@ button.primary:hover:not(:disabled),
   color: var(--gold-bright);
   font: 700 1.12rem var(--font-display);
   letter-spacing: 0.03em;
-  text-shadow: 0 2px 12px rgba(242, 184, 75, 0.22);
+  text-shadow: 0 2px 12px color-mix(in srgb, var(--gold-bright) 22%, transparent);
 }
 
 .cal-today-main span {
@@ -548,13 +728,13 @@ button.primary:hover:not(:disabled),
 
 .cal-chip-pico {
   border-color: color-mix(in srgb, var(--val-red) 55%, var(--border-subtle));
-  background: rgba(248, 113, 113, 0.09);
-  color: #fca5a5;
+  background: color-mix(in srgb, var(--val-red) 9%, transparent);
+  color: color-mix(in srgb, var(--val-red) 72%, var(--text-main));
 }
 
 .cal-chip-festival {
   border-color: color-mix(in srgb, var(--gold-bright) 55%, var(--border-subtle));
-  background: rgba(242, 184, 75, 0.1);
+  background: color-mix(in srgb, var(--gold-bright) 10%, transparent);
   color: var(--gold-bright);
 }
 
@@ -581,16 +761,16 @@ button.primary:hover:not(:disabled),
 
 .cal-details .cal-note-pico {
   border-left: 3px solid var(--val-red);
-  background: rgba(248, 113, 113, 0.06);
+  background: color-mix(in srgb, var(--val-red) 6%, transparent);
 }
 
 .cal-details .cal-note-pico strong {
-  color: #fca5a5;
+  color: color-mix(in srgb, var(--val-red) 72%, var(--text-main));
 }
 
 .cal-details .cal-note-festival {
   border-left: 3px solid var(--gold-bright);
-  background: rgba(242, 184, 75, 0.06);
+  background: color-mix(in srgb, var(--gold-bright) 6%, transparent);
 }
 
 .cal-details .cal-note-festival strong {
@@ -689,7 +869,7 @@ button.primary:hover:not(:disabled),
   padding: 10px 12px;
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  background: rgba(18, 13, 11, 0.55);
+  background: color-mix(in srgb, var(--bg-obsidian) 62%, transparent);
 }
 
 .cal-structure-details summary {
@@ -795,7 +975,7 @@ button.primary:hover:not(:disabled),
   padding: 14px;
   border: 1px solid color-mix(in srgb, var(--border-gold) 60%, var(--border-subtle));
   border-radius: 12px;
-  background: linear-gradient(160deg, rgba(26, 18, 12, 0.72), var(--bg-input));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--bg-input) 72%, var(--bg-card)), var(--bg-input));
 }
 .cal-grid:empty { display: none; }
 .cal-grid-head {
@@ -834,7 +1014,7 @@ button.primary:hover:not(:disabled),
   font: 700 1rem var(--font-sans);
   cursor: pointer;
 }
-.cal-grid-nav:hover { background: rgba(242, 184, 75, 0.12); }
+.cal-grid-nav:hover { background: color-mix(in srgb, var(--gold-bright) 12%, transparent); }
 .cal-grid-today-btn { font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; }
 .cal-grid-weekdays,
 .cal-grid-days {
@@ -870,12 +1050,12 @@ button.primary:hover:not(:disabled),
 .cal-grid-day.has-festival { border-color: color-mix(in srgb, var(--gold-bright) 60%, var(--border-subtle)); }
 .cal-grid-day.has-pico {
   border-color: color-mix(in srgb, var(--val-red) 65%, var(--border-subtle));
-  background: rgba(248, 113, 113, 0.08);
+  background: color-mix(in srgb, var(--val-red) 8%, transparent);
 }
 .cal-grid-day.is-today {
   border-color: var(--gold-bright);
-  box-shadow: 0 0 0 2px rgba(242, 184, 75, 0.22), 0 0 14px rgba(242, 184, 75, 0.16);
-  background: linear-gradient(150deg, rgba(242, 184, 75, 0.18), rgba(0, 0, 0, 0.2));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold-bright) 22%, transparent), 0 0 14px color-mix(in srgb, var(--gold-bright) 16%, transparent);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--gold-bright) 18%, transparent), rgba(0, 0, 0, 0.2));
 }
 .cal-grid-num {
   color: var(--text-main);
@@ -900,7 +1080,7 @@ button.primary:hover:not(:disabled),
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.cal-grid-day.has-pico .cal-grid-tag { color: #fca5a5; }
+.cal-grid-day.has-pico .cal-grid-tag { color: color-mix(in srgb, var(--val-red) 72%, var(--text-main)); }
 .cal-grid-day.has-festival .cal-grid-tag { color: var(--gold-bright); }
 @media (max-width: 640px) {
   .cal-grid-weekday { font-size: 0.5rem; }
@@ -964,7 +1144,7 @@ button.primary:hover:not(:disabled),
   font: 700 0.66rem var(--sans, inherit);
   cursor: pointer;
 }
-.travel-mini-btn.is-danger { color: #ff9b86; border-color: rgba(255, 120, 90, 0.45); }
+.travel-mini-btn.is-danger { color: color-mix(in srgb, var(--val-red) 78%, var(--text-main)); border-color: color-mix(in srgb, var(--val-red) 45%, transparent); }
 
 /* v0.23.2 — calendário: ações visíveis acima da grade e confirmação do avanço */
 .calendar-card .calendar-actions {
@@ -975,12 +1155,12 @@ button.primary:hover:not(:disabled),
   padding: 8px 10px;
   border-radius: 8px;
   border: 1px solid color-mix(in srgb, var(--gold-bright) 55%, transparent);
-  background: rgba(245, 196, 81, 0.08);
+  background: color-mix(in srgb, var(--gold-bright) 8%, transparent);
   color: var(--gold-bright);
   font-weight: 600;
 }
 .calendar-feedback.is-error {
-  border-color: rgba(224, 73, 47, 0.65);
-  background: rgba(224, 73, 47, 0.12);
-  color: #ffb4a4;
+  border-color: color-mix(in srgb, var(--crimson-accent) 65%, transparent);
+  background: color-mix(in srgb, var(--crimson-accent) 12%, transparent);
+  color: color-mix(in srgb, var(--val-red) 65%, var(--text-main));
 }

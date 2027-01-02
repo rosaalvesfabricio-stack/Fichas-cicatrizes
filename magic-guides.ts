@@ -10,7 +10,7 @@
  * v0.9) em cartões curtos, em vez de um bloco único de texto.
  */
 
-export type MagicGuideKind = "arcana" | "pacto" | "milagre";
+export type MagicGuideKind = "arcana" | "pacto" | "milagre" | "elemental";
 
 export interface MagicGuideFeatLike {
   id?: string;
@@ -42,6 +42,7 @@ const GUIDE_META: Record<
     subtitle: string;
     unlockFeatIds: string[];
     unlockPattern: RegExp;
+    unlockArchetypes?: string[];
   }
 > = {
   arcana: {
@@ -67,6 +68,15 @@ const GUIDE_META: Record<
     subtitle: "Graça, divindade, domínios, proibições, votos, tabu e feitos sagrados.",
     unlockFeatIds: ["ft_sag_iniciado_milagres"],
     unlockPattern: /iniciado dos milagres|aprender e usar milagres/i
+  },
+  elemental: {
+    title: "Guia da Magia Elemental",
+    short: "Magia Elemental",
+    icon: "&#128293;",
+    subtitle: "Herdeiro e Meio Encarnado: Energia Elemental, estilo, elemento, BDE, ataques e recuperação.",
+    unlockFeatIds: ["ft_init_meio_encarnado"],
+    unlockPattern: /meio encarnado|heran[cç]a (brutal|precisa|ampla|dupla)/i,
+    unlockArchetypes: ["Herdeiro"]
   }
 };
 
@@ -94,12 +104,12 @@ export function getMagicGuideMeta(kind: MagicGuideKind) {
  * Descobre quais guias os feitos escolhidos liberam.
  * Aceita feitos do catálogo (id/nome/efeito) e feitos de arquétipo (só nome/efeito).
  */
-export function getUnlockedMagicGuides(feats: MagicGuideFeatLike[]): Array<{
+export function getUnlockedMagicGuides(feats: MagicGuideFeatLike[], archetype?: string): Array<{
   kind: MagicGuideKind;
   unlockedBy: string[];
 }> {
   const result: Array<{ kind: MagicGuideKind; unlockedBy: string[] }> = [];
-  const kinds: MagicGuideKind[] = ["arcana", "pacto", "milagre"];
+  const kinds: MagicGuideKind[] = ["arcana", "pacto", "milagre", "elemental"];
   for (const kind of kinds) {
     const meta = GUIDE_META[kind];
     const unlockedBy: string[] = [];
@@ -113,6 +123,11 @@ export function getUnlockedMagicGuides(feats: MagicGuideFeatLike[]): Array<{
       if ((matchesId || matchesText) && name && !unlockedBy.includes(name)) {
         unlockedBy.push(name);
       }
+    }
+    const archetypeMatch = (meta.unlockArchetypes || []).find(name => normalize(name) === normalize(String(archetype || "")));
+    if (archetypeMatch) {
+      const label = "Arquétipo " + archetypeMatch;
+      if (!unlockedBy.includes(label)) unlockedBy.push(label);
     }
     if (unlockedBy.length) result.push({ kind, unlockedBy });
   }
@@ -129,6 +144,8 @@ export function getMagicUnlockFeatNames(kind: MagicGuideKind): string {
       return "Servo dos Pactos (Inicial)";
     case "milagre":
       return "Iniciado dos Milagres (Sagrado, 2 Marcos Sagrados)";
+    case "elemental":
+      return "Arquétipo Herdeiro ou feito Meio Encarnado (Inicial)";
     default:
       return meta.title;
   }
@@ -365,10 +382,103 @@ function buildMilagreCards(): GuideCard[] {
   ];
 }
 
+function buildElementalCards(): GuideCard[] {
+  return [
+    {
+      icon: "&#128293;",
+      title: "Quem usa magia elemental",
+      body: `
+        <p>A magia elemental é inata ao corpo e à origem do personagem. As duas portas principais são:</p>
+        <ul class="guide-list">
+          <li><strong>Herdeiro</strong> (Arquétipo): recebeu poder de uma fonte externa transformado em parte permanente do corpo. Usa os feitos de Herança para moldar o gasto de EE e escolher o estilo/elemento.</li>
+          <li><strong>Meio Encarnado</strong> (Feito Inicial): alta contaminação por energia de Eixo ou descendência alterada; recebe a Perícia Elemental do elemento escolhido e a reserva de Energia Elemental.</li>
+          <li>Os ataques elementais são testes da <strong>Perícia Elemental</strong> (atributo-chave <strong>CAR</strong>) contra a Defesa do alvo. A Perícia Elemental usa o nome do elemento escolhido.</li>
+          <li>Feitos como <strong>Herança Brutal</strong>, <strong>Herança Precisa</strong>, <strong>Herança Ampla</strong> e <strong>Herança Dupla</strong> ajustam custos, dano, área ou permitem dois elementos.</li>
+        </ul>
+      `
+    },
+    {
+      icon: "&#9889;",
+      title: "Energia Elemental (EE)",
+      body: `
+        <ul class="guide-list">
+          <li><strong>EE máxima</strong> = piso((Vigor + CAR) ÷ 2). \`Vigor\` é a perícia Vigor final e \`CAR\` é o Carisma do personagem; a ficha recalcula sozinha.</li>
+          <li><strong>EE atual</strong> é a reserva gasta durante a sessão. Cada ataque consome \`EE base + custo de área + custo de distância\`.</li>
+          <li><strong>Estilos e elementos:</strong></li>
+        </ul>
+        <div class="guide-entity-grid">
+          <div class="guide-entity-card"><strong>Líquido</strong><span>Água, Sangue, Ácido.</span></div>
+          <div class="guide-entity-card"><strong>Sólido</strong><span>Pedra, Metal, Gelo, Ossos, Cristais.</span></div>
+          <div class="guide-entity-card"><strong>Energia</strong><span>Fogo, Relâmpago, Luz, Pecado.</span></div>
+        </div>
+        <p>Com <strong>Herança Dupla</strong>, escolha dois elementos diferentes coerentes com a origem do Herdeiro. Sem EE suficiente, o ataque não pode ser realizado.</p>
+      `
+    },
+    {
+      icon: "&#128293;",
+      title: "Bônus de Dano Elemental (BDE)",
+      body: `
+        <p>O BDE depende da metade da EE máxima (EE máxima ÷ 2) e entra na fórmula de dano dos ataques elementais:</p>
+        <ul class="guide-list">
+          <li><strong>2 a 60:</strong> −1 de dano.</li>
+          <li><strong>61 a 65:</strong> 0 (sem bônus).</li>
+          <li><strong>66 a 70:</strong> +1 de dano.</li>
+          <li><strong>80 a 90:</strong> +1d4 de dano.</li>
+          <li><strong>91 a 100:</strong> +1d6 de dano.</li>
+          <li><strong>71 a 79:</strong> o manual v0.9 não define faixa — a ficha avisa e não presume valor.</li>
+          <li>Fora dessas faixas: sem faixa definida no manual; confirme com o Mestre.</li>
+        </ul>
+      `
+    },
+    {
+      icon: "&#127919;",
+      title: "Custo, área, distância e dano",
+      body: `
+        <p>O dano do ataque vem da <strong>EE base</strong> gasta, reduzida por faixas conforme a área e a distância escolhidas.</p>
+        <ul class="guide-list">
+          <li><strong>Faixas de dano por EE base:</strong> 1 → 1d4; 2 → 1d6; 4 → 1d8; 5 → 1d10; 8 → 2d6; 10 → 2d8; 20 → 3d8; 30 → 4d8; 40 → 4d10; 50 ou 60 → 5d10.</li>
+          <li><strong>Área (custo em EE):</strong> alvo único 1,5 m = 0; pequena 3 m = 5; média 4,5 m = 10; ampliada 6 m = 12; ampliada 7,5 m = 13; ampla 9 m = 15; ampliada 10,5 m = 18; grande 12 m = 20.</li>
+          <li><strong>Distância (custo em EE):</strong> até 1,5 m = 0; 3 m = 1; 9 m = 3; 18 m = 6; 27 m = 9; 36 m = 13; 45 m = 17.</li>
+          <li><strong>Ajuste do estilo:</strong> Líquido reduz o custo de área pelo índice da faixa (mínimo 0); Sólido reduz o custo de distância pelo índice da faixa (mínimo 0); Energia aumenta área e distância pelo índice da faixa.</li>
+          <li><strong>Redução de dano:</strong> cada faixa de área reduz 1 faixa de dano; cada 2 faixas de distância reduzem mais 1 (\`penalidade = índice de área + piso(índice de distância ÷ 2)\`). O dano nunca fica abaixo da primeira faixa (1d4).</li>
+          <li><strong>Custo final:</strong> EE base + custo ajustado de área + custo ajustado de distância.</li>
+        </ul>
+      `
+    },
+    {
+      icon: "&#128260;",
+      title: "Recuperação de EE",
+      body: `
+        <ul class="guide-list">
+          <li><strong>Líquido — Regenerar:</strong> a cada hora sem usar EE, durante descanso de qualquer tipo, recupera \`1d10 + piso(EE máxima ÷ 20)\` EE.</li>
+          <li><strong>Sólido — Absorver:</strong> fonte 1 (ação padrão) recupera 1d6 EE; fonte 2 (1 minuto) recupera 3d6 EE; fonte 3 (1 hora) recupera 4d10 EE. Só fontes naturais do elemento; fontes mágicas não são absorvidas.</li>
+          <li><strong>Energia:</strong> recebe <strong>Regenerar</strong> e <strong>Absorver</strong> (apenas fontes naturais compatíveis; fontes mágicas não podem ser absorvidas).</li>
+          <li>Fora dessas formas, recupere apenas por descanso/regras da mesa e ajuste a <strong>EE atual</strong> na aba Meio-Encarnado.</li>
+        </ul>
+      `
+    },
+    {
+      icon: "&#128221;",
+      title: "Como registrar na ficha",
+      body: `
+        <ol class="guide-steps">
+          <li>Na criação, escolha o arquétipo <strong>Herdeiro</strong> ou o feito inicial <strong>Meio Encarnado</strong> e distribua a Perícia Elemental (PPP normais; ao adquirir depois, ganha piso((CAR + Vigor) ÷ 4) pontos).</li>
+          <li>Abra a aba <strong>Meio-Encarnado</strong> (ou Magia Elemental): confira Vigor, CAR e EE máxima calculada; escolha <strong>estilo elemental</strong> e <strong>elemento</strong>.</li>
+          <li>Registre a <strong>EE atual</strong> conforme gasto e recuperação; acompanhe o <strong>BDE</strong> e a sobrecarga/corrupção.</li>
+          <li>Em <strong>Ataques Elementais</strong>, crie presets com EE base, área e distância; a ficha mostra custo final e dano calculados.</li>
+          <li>Adicione o ataque ao <strong>Combate</strong> (ou use o seletor de ataques de Meio-Encarnado) para rolar contra a Defesa do alvo e aplicar dano.</li>
+        </ol>
+        <p class="guide-note">Os valores de custo, dano e BDE seguem as tabelas usadas pela ficha; ajustes narrativos ou de mesa podem ser anotados nas observações do ataque.</p>
+      `
+    }
+  ];
+}
+
 const GUIDE_CARDS: Record<MagicGuideKind, () => GuideCard[]> = {
   arcana: buildArcanaCards,
   pacto: buildPactoCards,
-  milagre: buildMilagreCards
+  milagre: buildMilagreCards,
+  elemental: buildElementalCards
 };
 
 /** Conteúdo do guia em cartões (sem <details>). */

@@ -101,8 +101,24 @@ export const OFFICIAL_CONDITIONS: OfficialConditionDefinition[] = [
   ]},
   { id:"incapacitado", name:"Incapacitado", emoji:"💫", maxLevel:1, durationDefault:"manual", stages:[
     stage(1,["Não usa Ação Padrão, Ação Rápida ou Reação; ainda pode cair, largar itens, sofrer deslocamento forçado ou ser movido."],{actionRestrictions:["no-standard-action","no-quick-action","no-reaction"]})
+  ]},
+  { id:"morrendo", name:"Morrendo", emoji:"🩸", maxLevel:1, durationDefault:"manual", stages:[
+    stage(1,["PV em 0 ou abaixo: a criatura está caída e incapacitada, não pode agir nem se mover enquanto não for estabilizada ou curada."])
+  ]},
+  { id:"morto", name:"Morto", emoji:"💀", maxLevel:1, durationDefault:"manual", stages:[
+    stage(1,["PV no limiar de morte ou abaixo: o personagem está morto."])
   ]}
 ];
+
+/** Condições automáticas de vida (aplicadas/removidas pelo sistema conforme os PV). */
+export const AUTO_LIFE_CONDITION_IDS = ["morrendo", "morto"] as const;
+
+/** Verdadeiro quando a condição impede deslocamento (TM 0), como Agarrado e Restrito. */
+export function conditionImmobilizes(condition: AppliedCondition): boolean {
+  const effects = getConditionEffects(condition)?.effects || [];
+  if (effects.some(effect => /TM\s*0/i.test(effect))) return true;
+  return condition.definitionId === "agarrado" || condition.definitionId === "restrito";
+}
 
 export type AppliedCondition = {
   id: string;
