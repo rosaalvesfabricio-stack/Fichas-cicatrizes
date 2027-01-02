@@ -2,6 +2,13 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.17 - Placas de pressão travam durante o arraste
+
+- **Placas de pressão no arraste (corrigido):** enquanto houver placa ativa, o Mestre usa um modo próprio da ferramenta Selecionar que acompanha o arraste dos tokens a cada movimento. Assim que o token encosta ou cruza a placa, ele para no primeiro ponto de contato, a placa é acionada e o token trava **na hora**, sem precisar soltar o botão do mouse. Depois de travado, continuar movendo o ponteiro não tira mais o token do lugar.
+- **Efeito "Prender":** aplica somente as condições oficiais do sistema (`Agarrado` ou `Restrito`), que deixam o token `locked` imediatamente (inclusive no turno ativo e para o Mestre) e restauram a trava original ao remover a condição.
+- **Regras preservadas:** tokens travados ou com condição imobilizadora não iniciam o arraste; turno e permissões continuam valendo; o encaixe no grid é mantido; a seleção em área no vazio continua funcionando; e itens de outras camadas (mapa, formas, props) seguem com o arraste nativo. Sem placas ativas, o modo anterior da ferramenta Selecionar é restaurado.
+- **Versão `0.23.17`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.16 - Placas no arraste, ataques múltiplos, tema do calendário, guia elemental e vida negativa
 
 - **Placas de pressão durante o arraste:** a placa agora é acionada assim que o token passa por cima, mesmo sem soltar (cruzamento das posições locais do arraste com a cena compartilhada). O efeito "Prender" continua aplicando apenas as condições oficiais do sistema (`Agarrado` ou `Restrito`).
