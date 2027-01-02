@@ -1675,8 +1675,9 @@ function initOwlbearSDK() {
           applyMainActionSizeOnOpen("abertura");
           // O botão da extensão no topo abre a Action compacta do Owlbear.
           // Trocamos imediatamente pela mesma janela grande usada ao abrir a
-          // ficha pelo token/botão lateral.
-          void redirectActionToMainSheetPopover("abertura");
+          // ficha pelo token/botão lateral; se ela já estiver aberta, o clique
+          // fecha a janela (alternando abrir/fechar).
+          void toggleMainSheetPopoverFromAction("abertura");
           return;
         }
         const popoverIds = [
@@ -1700,7 +1701,7 @@ function initOwlbearSDK() {
       // carregar, o evento de abertura pode ter ocorrido antes do listener.
       void (async () => {
         try {
-          if (await OBR.action.isOpen()) await redirectActionToMainSheetPopover("abertura-inicial");
+          if (await OBR.action.isOpen()) await toggleMainSheetPopoverFromAction("abertura-inicial");
         } catch {
           // Sem Action disponível neste ambiente.
         }
@@ -1748,7 +1749,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.12", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.13", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -2484,11 +2485,40 @@ async function openMainSheetPopover(reason: string): Promise<boolean> {
   return true;
 }
 
-/** Troca o popover pequeno da Action pela janela principal grande da ficha. */
-async function redirectActionToMainSheetPopover(reason: string): Promise<void> {
+/** Verifica se a janela principal grande já está aberta no Owlbear. */
+async function isMainSheetPopoverOpen(): Promise<boolean> {
+  try {
+    const width = await OBR.popover.getWidth(MAIN_SHEET_POPOVER_ID);
+    if (typeof width === "number") return Number.isFinite(width) && width > 0;
+  } catch {
+    // Popover inexistente/fechado pode gerar erro em algumas versões.
+  }
+  return false;
+}
+
+/**
+ * Alterna a janela principal grande ao clicar no botão da extensão no topo
+ * (Action): se estiver fechada, abre; se estiver aberta, fecha. Nos dois casos
+ * a Action pequena é fechada em seguida.
+ */
+async function toggleMainSheetPopoverFromAction(reason: string): Promise<void> {
   if (actionRedirectInFlight) return;
   actionRedirectInFlight = true;
   try {
+    if (await isMainSheetPopoverOpen()) {
+      try {
+        await OBR.popover.close(MAIN_SHEET_POPOVER_ID);
+      } catch (error) {
+        console.warn("[Cicatrizes] Não foi possível fechar a janela principal da ficha:", error);
+      }
+      actionRedirectedToMainPopover = true;
+      try {
+        await OBR.action.close();
+      } catch (error) {
+        console.warn("[Cicatrizes] Não foi possível fechar a Action após fechar a janela principal:", error);
+      }
+      return;
+    }
     const opened = await openMainSheetPopover(reason);
     if (!opened) {
       actionRedirectedToMainPopover = false;
