@@ -47,7 +47,7 @@ type Trip = {
   mountCostPerDay: number; otherCostPerDay: number; segments: TripSegment[];
   status: "active" | "paused" | "completed"; createdAt: number; updatedAt: number;
 };
-type RoomTravelState = { trips: Trip[] };
+type RoomTravelState = { trips: Trip[]; updatedAt?: number; schemaVersion?: number };
 
 /**
  * Calendário Onairad (Filly) — 24 meses, 668 dias por ano, quatro estações
@@ -135,6 +135,8 @@ let cachedTravel: RoomTravelState = { trips: [] };
 let cachedPaces: CustomPace[] = [];
 /** Maior `updatedAt` gravado localmente para o calendário; leituras antigas da sala são ignoradas. */
 let lastCalendarSavedAt = 0;
+let lastTravelSavedAt = 0;
+let lastPacesSavedAt = 0;
 let calendarGridView: { year: number; month: number } | null = null;
 let calendarGridDateKey = "";
 let currentRole: "GM" | "PLAYER" = "PLAYER";
@@ -418,40 +420,229 @@ function tripEta(trip: Trip, config: CalendarConfig, date: CampaignDate) {
     detail: `${days} dia(s) de viagem · ${remaining.toFixed(1)} km restantes · ${daily.toFixed(1)} km/dia${f.pico ? ` · ${f.pico.name}` : ""}`
   };
 }
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/**
+ * v0.23.10: o metadata da sala inteira precisa ficar abaixo de 16 kB. O
+ * calendário padrão de Onairad sozinho ocupa ~4,5 kB; guardamos apenas as
+ * diferenças em relação ao padrão (na prática, ~100 bytes para o calendário
+ * padrão). Configurações antigas continuam sendo lidas sem migração manual.
+ */
+function compactCalendarConfig(config: CalendarConfig): Record<string, unknown> | null {
+  const base = DEFAULT_CONFIG;
+  const out: Record<string, unknown> = {};
+  if (!Array.isArray(config.months) || !sameJson(config.months, base.months)) out.months = config.months;
+  if (!Array.isArray(config.weekdays) || !sameJson(config.weekdays, base.weekdays)) out.weekdays = config.weekdays;
+  if (config.hoursPerDay !== base.hoursPerDay) out.hoursPerDay = config.hoursPerDay;
+  if (config.minutesPerHour !== base.minutesPerHour) out.minutesPerHour = config.minutesPerHour;
+  if (config.startYear !== base.startYear) out.startYear = config.startYear;
+  if (!Array.isArray(config.seasons) || !sameJson(config.seasons, base.seasons)) out.seasons = config.seasons;
+  if (!Array.isArray(config.picos) || !sameJson(config.picos, base.picos)) out.picos = config.picos;
+  if (!Array.isArray(config.festivals) || !sameJson(config.festivals, base.festivals)) out.festivals = config.festivals;
+  return Object.keys(out).length ? out : null;
+}
+function encodeCalendarPayload(config: CalendarConfig, date: CampaignDate, updatedAt: number) {
+  const normalizedConfig = normalizeConfig(config);
+  const compact = compactCalendarConfig(normalizedConfig);
+  const payload: Record<string, unknown> = { v: 2, date: normalizeDate(date, normalizedConfig), updatedAt };
+  if (compact) payload.config = compact;
+  return payload;
+}
+function parseCalendarState(rawCalendar: any): { config: CalendarConfig; date: CampaignDate; updatedAt: number } {
+  if (!rawCalendar || typeof rawCalendar !== "object") {
+    return { config: normalizeConfig(undefined), date: { ...DEFAULT_DATE }, updatedAt: 0 };
+  }
+  const isCompactV2 = rawCalendar.v === 2;
+  const storedConfig = rawCalendar.config;
+  let config: CalendarConfig;
+  if (isCompactV2) {
+    const patch = storedConfig && typeof storedConfig === "object" ? storedConfig : {};
+    config = normalizeConfig({ ...JSON.parse(JSON.stringify(DEFAULT_CONFIG)), ...patch });
+  } else {
+    config = normalizeConfig(storedConfig);
+  }
+  const legacyConfig = !isCompactV2 && storedConfig && (!Array.isArray(storedConfig.months) || storedConfig.months.some((month: unknown) => typeof month === "string"));
+  const date = rawCalendar.date
+    ? (legacyConfig ? migrateLegacyDate({ ...rawCalendar.date, daysPerMonth: storedConfig?.daysPerMonth, months: storedConfig?.months }, config) : normalizeDate(rawCalendar.date, config))
+    : { ...DEFAULT_DATE };
+  return { config, date, updatedAt: Number(rawCalendar.updatedAt) || 0 };
+}
+async function readCalendarRaw(roomMetadata: Record<string, unknown>): Promise<any> {
+  let rawCalendar = roomMetadata[ROOM_CALENDAR_KEY] as any;
+  // v0.23.14: quando o valor grande é movido para a cena, a sala guarda um
+  // ponteiro com o MESMO updatedAt do payload da cena. Nesse caso a cena é a
+  // fonte real; sem isto o ponteiro (sem `date`) fazia o calendário voltar à
+  // data padrão após recarregar a página.
+  const roomIsPointer = Boolean(rawCalendar && typeof rawCalendar === "object" && rawCalendar[SCOPED_ROOM_POINTER_KEY] === 1);
+  const roomStamp = Number(rawCalendar?.updatedAt) || 0;
+  try {
+    const sceneMeta = await (OBR.scene as any)?.getMetadata?.();
+    const sceneCalendar = sceneMeta?.[ROOM_CALENDAR_KEY];
+    if (sceneCalendar && typeof sceneCalendar === "object") {
+      const sceneStamp = Number(sceneCalendar.updatedAt) || 0;
+      if (roomIsPointer || sceneStamp > roomStamp) rawCalendar = sceneCalendar;
+    }
+  } catch { /* cena ainda não disponível */ }
+  if (rawCalendar && typeof rawCalendar === "object" && rawCalendar[SCOPED_ROOM_POINTER_KEY] === 1) return null;
+  return rawCalendar;
+}
+async function writeCalendarPayload(payload: Record<string, unknown>): Promise<void> {
+  let roomError: unknown = null;
+  let roomSaved = false;
+  try {
+    await OBR.room.setMetadata({ [ROOM_CALENDAR_KEY]: payload });
+    roomSaved = true;
+  } catch (error) {
+    roomError = error;
+  }
+  if (roomSaved) {
+    // Mantém a cópia da cena em dia para sobreviver a trocas de cena e ao
+    // limite de 16 kB do metadata da sala; falha aqui não invalida a gravação.
+    try { await (OBR.scene as any)?.setMetadata?.({ [ROOM_CALENDAR_KEY]: payload }); } catch { /* opcional */ }
+    return;
+  }
+  try {
+    await (OBR.scene as any)?.setMetadata?.({ [ROOM_CALENDAR_KEY]: payload });
+  } catch (sceneError) {
+    throw roomError instanceof Error ? roomError : (sceneError instanceof Error ? sceneError : new Error("Falha ao gravar o calendário da sala."));
+  }
+}
+
+/**
+ * Armazenamento auxiliar (v0.23.10): pequenos dados da sala podem ir para o
+ * metadata da sala ou, se ele estiver cheio (limite de 16 kB do Owlbear), para
+ * o metadata da cena como espelho. O envelope guarda updatedAt para que uma
+ * cópia mais nova da cena prevaleça sobre uma cópia antiga da sala.
+ */
+const SCOPED_SCENE_WRAPPER_KEY = "__cicatrizesScopedV1";
+const SCOPED_ROOM_POINTER_KEY = "__cicatrizesScopedPointerV1";
+/** Acima deste tamanho o valor completo sai da metadata da sala (limite total 16 kB) e fica só na cena, com um ponteiro pequeno na sala. */
+const SCOPED_ROOM_MAX_CHARS = 3000;
+
+function unpackScopedValue(raw: unknown): { value: unknown; updatedAt: number } {
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const record = raw as Record<string, unknown>;
+    if (record[SCOPED_ROOM_POINTER_KEY] === 1) {
+      return { value: undefined, updatedAt: Number(record.updatedAt) || 0 };
+    }
+    if (record[SCOPED_SCENE_WRAPPER_KEY] === 1 && "value" in record) {
+      const outer = Number(record.updatedAt) || 0;
+      const innerValue = record.value;
+      const inner = innerValue && typeof innerValue === "object" && !Array.isArray(innerValue)
+        ? Number((innerValue as Record<string, unknown>).updatedAt) || 0
+        : 0;
+      return { value: innerValue, updatedAt: Math.max(outer, inner) };
+    }
+    return { value: raw, updatedAt: Number(record.updatedAt) || 0 };
+  }
+  return { value: raw, updatedAt: 0 };
+}
+export async function readScopedRoomValueWithStamp(key: string, roomMetadata?: Record<string, unknown>): Promise<{ value: any; updatedAt: number }> {
+  let meta: Record<string, unknown> = roomMetadata || {};
+  if (!roomMetadata) {
+    try { meta = await OBR.room.getMetadata() as Record<string, unknown>; } catch { meta = {}; }
+  }
+  const hasRoomKey = Object.prototype.hasOwnProperty.call(meta, key) && meta[key] !== undefined;
+  const room = unpackScopedValue(meta[key]);
+  const hasRoom = hasRoomKey && room.value !== undefined;
+  let scene: { value: unknown; updatedAt: number } = { value: undefined, updatedAt: -1 };
+  try {
+    const sceneMeta = await (OBR.scene as any)?.getMetadata?.();
+    if (sceneMeta && Object.prototype.hasOwnProperty.call(sceneMeta, key)) {
+      const unwrapped = unpackScopedValue(sceneMeta[key]);
+      if (unwrapped.value !== undefined) scene = { value: unwrapped.value, updatedAt: unwrapped.updatedAt };
+    }
+  } catch { /* cena ainda não disponível */ }
+  if (scene.value !== undefined && (!hasRoom || scene.updatedAt > room.updatedAt)) {
+    return { value: scene.value, updatedAt: Math.max(scene.updatedAt, room.updatedAt) };
+  }
+  if (hasRoom) return { value: room.value, updatedAt: room.updatedAt };
+  return { value: undefined, updatedAt: 0 };
+}
+export async function readScopedRoomValue(key: string, roomMetadata?: Record<string, unknown>): Promise<any> {
+  const result = await readScopedRoomValueWithStamp(key, roomMetadata);
+  return result.value;
+}
+async function writeSceneScopedValue(key: string, envelope: unknown): Promise<void> {
+  const scene = OBR.scene as any;
+  if (!scene || typeof scene.setMetadata !== "function") throw new Error("Metadata da cena indisponível.");
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await new Promise(resolve => window.setTimeout(resolve, 120 * attempt));
+    try {
+      await scene.setMetadata({ [key]: envelope });
+      return;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Não foi possível gravar no metadata da cena.");
+}
+export async function writeScopedRoomValue(key: string, value: unknown, updatedAt: number): Promise<void> {
+  const stamp = Number.isFinite(Number(updatedAt)) && Number(updatedAt) > 0 ? Number(updatedAt) : Date.now();
+  const envelope = { [SCOPED_SCENE_WRAPPER_KEY]: 1, updatedAt: stamp, value };
+  let serialized = "";
+  try { serialized = JSON.stringify(value) || ""; } catch { serialized = ""; }
+  const pointer = { [SCOPED_ROOM_POINTER_KEY]: 1, updatedAt: stamp };
+  if (serialized.length > SCOPED_ROOM_MAX_CHARS) {
+    // Valor grande: grava primeiro na cena (fonte completa) e deixa na sala
+    // apenas um ponteiro pequeno, liberando espaço do limite de 16 kB.
+    await writeSceneScopedValue(key, envelope);
+    try { await OBR.room.setMetadata({ [key]: pointer }); } catch { /* a cópia da cena já é suficiente */ }
+    return;
+  }
+  let roomError: unknown = null;
+  let roomSaved = false;
+  try {
+    await OBR.room.setMetadata({ [key]: value });
+    roomSaved = true;
+  } catch (error) {
+    roomError = error;
+  }
+  if (roomSaved) {
+    try { await writeSceneScopedValue(key, envelope); } catch { /* espelho opcional */ }
+    return;
+  }
+  try {
+    await writeSceneScopedValue(key, envelope);
+    // Se a sala esfriou por causa desta chave antiga grande, tenta trocá-la por um ponteiro.
+    try { await OBR.room.setMetadata({ [key]: pointer }); } catch { /* sem permissão ou sala ainda cheia */ }
+  } catch (sceneError) {
+    throw roomError instanceof Error ? roomError : (sceneError instanceof Error ? sceneError : new Error("Falha ao gravar os dados da sala."));
+  }
+}
 async function readRoom() {
   const metadata = await OBR.room.getMetadata();
-  const rawCalendar = metadata[ROOM_CALENDAR_KEY] as any;
-  const legacyConfig = rawCalendar?.config && (!Array.isArray(rawCalendar.config.months) || rawCalendar.config.months.some((month: unknown) => typeof month === "string"));
-  const config = normalizeConfig(rawCalendar?.config);
-  const date = rawCalendar?.date
-    ? (legacyConfig ? migrateLegacyDate({ ...rawCalendar.date, daysPerMonth: rawCalendar.config?.daysPerMonth, months: rawCalendar.config?.months }, config) : normalizeDate(rawCalendar.date, config))
-    : { ...DEFAULT_DATE };
-  const rawTravel = metadata[ROOM_TRAVEL_KEY] as any;
+  const rawCalendar = await readCalendarRaw(metadata as Record<string, unknown>);
+  const parsedCalendar = parseCalendarState(rawCalendar);
+  const config = parsedCalendar.config;
+  const date = parsedCalendar.date;
+  const rawTravel = await readScopedRoomValue(ROOM_TRAVEL_KEY, metadata);
   // v0.23.2: leituras assíncronas disparadas antes da gravação podem chegar
   // depois de um avanço local e trazer a data antiga. Só aceita a data remota
   // quando ela é mais nova que a última gravação confirmada neste cliente.
-  const remoteStamp = Number(rawCalendar?.updatedAt) || 0;
+  const remoteStamp = parsedCalendar.updatedAt;
   const keepLocalCalendar = Boolean(cachedCalendar && lastCalendarSavedAt && remoteStamp < lastCalendarSavedAt);
   if (!keepLocalCalendar) cachedCalendar = { config, date };
-  cachedPaces = normalizeCustomPaces(metadata[PACES_KEY]);
-  cachedTravel = rawTravel && Array.isArray(rawTravel.trips) ? rawTravel as RoomTravelState : { trips: [] };
+  cachedPaces = normalizeCustomPaces(await readScopedRoomValue(PACES_KEY, metadata));
+  cachedTravel = rawTravel && Array.isArray(rawTravel.trips)
+    ? { trips: rawTravel.trips as Trip[], updatedAt: Number(rawTravel.updatedAt) || 0 }
+    : { trips: [] };
   return { config: cachedCalendar!.config, date: cachedCalendar!.date, travel: cachedTravel, paces: cachedPaces };
 }
 async function saveCalendar(config: CalendarConfig, date: CampaignDate) {
-  const safeDate = normalizeDate(date, config);
-  // v0.23.6: o avanço é otimista e não depende mais de OBR.room.getMetadata
-  // confirmar a gravação em até 900 ms. No Owlbear real a leitura pode chegar
-  // defasada mesmo depois de setMetadata resolver, o que gerava o erro
-  // "não foi possível salvar o avanço do relógio" e desfazia a experiência.
-  cachedCalendar = { config, date: safeDate };
-  renderCalendarStrip();
+  const normalizedConfig = normalizeConfig(config);
+  const safeDate = normalizeDate(date, normalizedConfig);
   let lastError: unknown = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt > 0) await new Promise(resolve => window.setTimeout(resolve, 120 * attempt));
     const stamp = Math.max(Date.now(), lastCalendarSavedAt + 1);
-    lastCalendarSavedAt = stamp;
     try {
-      await OBR.room.setMetadata({ [ROOM_CALENDAR_KEY]: { config, date: safeDate, updatedAt: stamp } });
+      await writeCalendarPayload(encodeCalendarPayload(normalizedConfig, safeDate, stamp));
+      // v0.23.10: só confirma o carimbo local depois que a sala (ou o fallback
+      // da cena) aceitou a gravação. Se falhar, a UI mostra o erro de verdade.
+      lastCalendarSavedAt = stamp;
+      cachedCalendar = { config: normalizedConfig, date: safeDate };
+      renderCalendarStrip();
       return safeDate;
     } catch (error) {
       lastError = error;
@@ -466,10 +657,11 @@ async function waitForSavedCalendar(expectedDate: CampaignDate, expectedConfig?:
     if (attempt > 0) await new Promise(resolve => window.setTimeout(resolve, 150 * attempt));
     try {
       const verify = await OBR.room.getMetadata();
-      const saved = verify[ROOM_CALENDAR_KEY] as any;
+      const saved = await readCalendarRaw(verify as Record<string, unknown>);
       if (!saved?.date) continue;
-      const savedConfig = normalizeConfig(saved.config);
-      const savedDate = normalizeDate(saved.date, savedConfig);
+      const savedState = parseCalendarState(saved);
+      const savedConfig = savedState.config;
+      const savedDate = savedState.date;
       const dateOk = savedDate.year === expectedDate.year
         && savedDate.month === expectedDate.month
         && savedDate.day === expectedDate.day
@@ -485,8 +677,13 @@ async function waitForSavedCalendar(expectedDate: CampaignDate, expectedConfig?:
   return null;
 }
 async function saveTravel(state: RoomTravelState) {
-  cachedTravel = state;
-  await OBR.room.setMetadata({ [ROOM_TRAVEL_KEY]: state });
+  const stamp = Math.max(Date.now(), lastTravelSavedAt + 1);
+  const trips = JSON.parse(JSON.stringify(state.trips)) as Trip[];
+  const payload = { schemaVersion: 2, updatedAt: stamp, trips };
+  await writeScopedRoomValue(ROOM_TRAVEL_KEY, payload, stamp);
+  lastTravelSavedAt = stamp;
+  cachedTravel = { trips, updatedAt: stamp, schemaVersion: 2 };
+  return cachedTravel;
 }
 function renderCalendarStrip() {
   const strip = byId("cic-calendar-strip");
@@ -632,7 +829,10 @@ export function initTravelCalendar(options: { registerContextMenus?: boolean } =
           console.error("[Cicatrizes] Não foi possível registrar o menu Painel de viagem:", error);
         }
       }
-      OBR.room.onMetadataChange(() => { void readRoom().then(renderCalendarStrip).catch(() => {}); });
+      const refreshCalendar = () => { void readRoom().then(renderCalendarStrip).catch(() => {}); };
+      OBR.room.onMetadataChange(refreshCalendar);
+      try { (OBR.scene as any)?.onMetadataChange?.(refreshCalendar); } catch { /* versão sem scene metadata */ }
+      try { OBR.scene.onReadyChange((ready) => { if (ready) refreshCalendar(); }); } catch { /* opcional */ }
     } catch (error) {
       console.error("[Cicatrizes] Falha ao iniciar calendário e viagens:", error);
     }
@@ -773,29 +973,61 @@ function renderTripList() {
 }
 async function changeTripStatus(id: string, status: Trip["status"]) {
   if (currentRole !== "GM") return;
-  const trip = cachedTravel.trips.find(x => x.id === id); if (!trip || trip.status === "completed") return;
-  trip.status = status; trip.updatedAt = Date.now(); await saveTravel(cachedTravel); renderTripList();
+  const currentTrip = cachedTravel.trips.find(x => x.id === id); if (!currentTrip || currentTrip.status === "completed") return;
+  const trips = cachedTravel.trips.map(trip => trip.id === id ? { ...trip, status, updatedAt: Date.now() } : trip);
+  try {
+    await saveTravel({ trips });
+    renderTripList();
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao salvar o estado da viagem:", error);
+    setStatus("ERRO: não foi possível salvar o estado da viagem na sala.");
+  }
 }
 async function advanceTripSegment(id: string) {
   if (currentRole !== "GM" || !cachedCalendar) return;
-  const trip = cachedTravel.trips.find(x => x.id === id);
-  if (!trip || trip.status !== "active") { setStatus("A viagem precisa estar ativa para avançar."); return; }
+  const currentTrip = cachedTravel.trips.find(x => x.id === id);
+  if (!currentTrip || currentTrip.status !== "active") { setStatus("A viagem precisa estar ativa para avançar."); return; }
+  const baseCalendar = cachedCalendar;
+  const trips = cachedTravel.trips.map(entry => entry.id === id ? JSON.parse(JSON.stringify(entry)) as Trip : entry);
+  const trip = trips.find(entry => entry.id === id)!;
   const remaining = Math.max(0, trip.totalKm - trip.coveredKm);
-  if (remaining <= 0) { trip.status = "completed"; await saveTravel(cachedTravel); renderTripList(); return; }
+  if (remaining <= 0) {
+    trip.status = "completed";
+    trip.updatedAt = Date.now();
+    try { await saveTravel({ trips }); renderTripList(); } catch (error) { console.error("[Cicatrizes] Falha ao concluir viagem:", error); setStatus("ERRO: não foi possível salvar a viagem na sala."); }
+    return;
+  }
   const daily = tripDailyDistance(trip);
   const distance = Math.min(remaining, daily);
   const cost = tripDailyCost(trip);
-  const start = formatDate(cachedCalendar.config, cachedCalendar.date);
+  const start = formatDate(baseCalendar.config, baseCalendar.date);
   const note = window.prompt("Observação deste trecho (opcional):", "") || "";
   const segment: TripSegment = { id: crypto.randomUUID(), date: `${start.date}, ${start.yearLabel} · ${start.time}`, hours: trip.hoursPerSegment, distanceKm: distance, cost, note };
-  trip.segments.push(segment); trip.coveredKm += distance;
+  trip.segments.push(segment);
+  trip.coveredKm += distance;
   if (trip.coveredKm >= trip.totalKm) trip.status = "completed";
   trip.updatedAt = Date.now();
-  await saveTravel(cachedTravel);
-  const minutes = cachedCalendar.config.hoursPerDay * cachedCalendar.config.minutesPerHour;
-  const nextDate = advanceDate(cachedCalendar.config, cachedCalendar.date, minutes);
-  await saveCalendar(cachedCalendar.config, nextDate);
-  renderWindowHeader(cachedCalendar.config, nextDate); renderTripList();
+  try {
+    await saveTravel({ trips });
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao registrar trecho da viagem:", error);
+    setStatus("ERRO: não foi possível gravar o trecho da viagem na sala.");
+    return;
+  }
+  const minutes = baseCalendar.config.hoursPerDay * baseCalendar.config.minutesPerHour;
+  const nextDate = advanceDate(baseCalendar.config, baseCalendar.date, minutes);
+  try {
+    await saveCalendar(baseCalendar.config, nextDate);
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao avançar calendário após trecho:", error);
+    renderTripList();
+    setCalendarFeedback("ERRO: o trecho foi salvo, mas não foi possível gravar o avanço do calendário na sala.", true);
+    setStatus("ERRO: trecho registrado, mas o calendário não foi salvo.");
+    return;
+  }
+  const saved = cachedCalendar || { config: baseCalendar.config, date: nextDate };
+  renderWindowHeader(saved.config, saved.date);
+  renderTripList();
   setStatus(`Trecho registrado: ${distance.toFixed(1)} km. Custo estimado: ${cost.toFixed(2)} PO. Calendário avançado um dia completo (incluindo descanso).`);
 }
 function populateMonthSelect(select: HTMLSelectElement | null, config: CalendarConfig, selectedMonth: number) {
@@ -1008,12 +1240,13 @@ async function saveTravelPace() {
   const stored = customPacesForStorage(next);
   try {
     if (status) status.textContent = "Salvando ritmo…";
-    await OBR.room.setMetadata({ [PACES_KEY]: stored });
-    const verify = await OBR.room.getMetadata();
-    const saved = normalizeCustomPaces(verify[PACES_KEY]);
+    const stamp = Math.max(Date.now(), lastPacesSavedAt + 1);
+    await writeScopedRoomValue(PACES_KEY, { schemaVersion: 2, updatedAt: stamp, paces: stored }, stamp);
+    const saved = normalizeCustomPaces(await readScopedRoomValue(PACES_KEY));
     if (!saved.some(entry => entry.name.toLocaleLowerCase("pt-BR") === name.toLocaleLowerCase("pt-BR") && Math.abs(entry.kmPerDay - Math.round(km * 10) / 10) < 0.001)) {
       throw new Error("A sala não confirmou o ritmo personalizado.");
     }
+    lastPacesSavedAt = stamp;
     cachedPaces = saved;
     resetTravelPaceForm();
     populateTripPaceSelect();
@@ -1032,8 +1265,12 @@ async function deleteTravelPace(id: string) {
   const status = byId("travel-pace-status");
   const next = cachedPaces.filter(entry => entry.id !== id);
   try {
-    await OBR.room.setMetadata({ [PACES_KEY]: customPacesForStorage(next) });
-    cachedPaces = normalizeCustomPaces((await OBR.room.getMetadata())[PACES_KEY]);
+    const stamp = Math.max(Date.now(), lastPacesSavedAt + 1);
+    await writeScopedRoomValue(PACES_KEY, { schemaVersion: 2, updatedAt: stamp, paces: customPacesForStorage(next) }, stamp);
+    const saved = normalizeCustomPaces(await readScopedRoomValue(PACES_KEY));
+    if (saved.length !== normalizeCustomPaces(next).length) throw new Error("A sala não confirmou a remoção do ritmo.");
+    lastPacesSavedAt = stamp;
+    cachedPaces = saved;
     if (editingTravelPaceId === id) resetTravelPaceForm();
     populateTripPaceSelect();
     renderTravelPaces();
@@ -1168,13 +1405,14 @@ function bindWindowEvents(tokenId: string | null, tokenName: string) {
       setStatus(`Tempo avançado em ${hoursLabel} e gravado na sala.`);
     } catch (error) {
       console.error("[Cicatrizes] Falha ao avançar calendário:", error);
-      // Mesmo se a gravação falhar, o relógio local não volta ao valor antigo:
-      // a próxima tentativa reenvia a data atual e a sala será reconciliada.
-      cachedCalendar = { config: baseCalendar.config, date: next };
-      renderWindowHeader(cachedCalendar.config, cachedCalendar.date);
+      // v0.23.10: se a gravação falhou, o relógio NÃO avança localmente. Antes
+      // a UI mostrava a data nova e ela sumia ao recarregar, parecendo que o
+      // avanço não tinha sido salvo.
+      cachedCalendar = { config: baseCalendar.config, date: baseCalendar.date };
+      renderWindowHeader(baseCalendar.config, baseCalendar.date);
       renderTripList();
-      const formatted = formatDate(cachedCalendar.config, cachedCalendar.date);
-      setCalendarFeedback(`Relógio avançado localmente em ${hoursLabel}: ${formatted.full}. Não foi possível gravar na sala.`, true);
+      const formatted = formatDate(baseCalendar.config, baseCalendar.date);
+      setCalendarFeedback(`ERRO: não foi possível gravar o avanço de ${hoursLabel} na sala. O relógio permaneceu em ${formatted.full}.`, true);
       setStatus("ERRO: não foi possível salvar o avanço do relógio.");
     } finally {
       if (advanceBtn) advanceBtn.disabled = false;
@@ -1200,7 +1438,14 @@ function bindWindowEvents(tokenId: string | null, tokenName: string) {
     const pace = normalizePaceId(byId<HTMLSelectElement>("trip-pace")?.value, cachedPaces);
     const terrain = (byId<HTMLSelectElement>("trip-terrain")?.value || "normal") as Terrain;
     const trip: Trip = { id: crypto.randomUUID(), tokenId, mountName: tokenName, origin, destination, totalKm, coveredKm: 0, pace, terrain, hoursPerSegment: Math.max(1, Math.min(24, safeNumber(byId<HTMLInputElement>("trip-hours")?.value, 8))), travelers: Math.max(1, Math.floor(safeNumber(byId<HTMLInputElement>("trip-travelers")?.value, 1))), costPerTravelerDay: Math.max(0, safeNumber(byId<HTMLInputElement>("trip-person-cost")?.value)), mountCostPerDay: Math.max(0, safeNumber(byId<HTMLInputElement>("trip-mount-cost")?.value)), otherCostPerDay: Math.max(0, safeNumber(byId<HTMLInputElement>("trip-other-cost")?.value)), segments: [], status: "active", createdAt: Date.now(), updatedAt: Date.now() };
-    cachedTravel.trips.push(trip); await saveTravel(cachedTravel); renderTripList(); setStatus(`Viagem criada. Deslocamento estimado: ${tripDailyDistance(trip).toFixed(1)} km por trecho diário; custo: ${tripDailyCost(trip).toFixed(2)} PO por dia.`);
+    try {
+      await saveTravel({ trips: [...cachedTravel.trips, trip] });
+      renderTripList();
+      setStatus(`Viagem criada. Deslocamento estimado: ${tripDailyDistance(trip).toFixed(1)} km por trecho diário; custo: ${tripDailyCost(trip).toFixed(2)} PO por dia.`);
+    } catch (error) {
+      console.error("[Cicatrizes] Falha ao criar viagem:", error);
+      setStatus("ERRO: não foi possível gravar a viagem na sala.");
+    }
   });
   const create = byId("travel-create");
   if (create) create.hidden = !tokenId || currentRole !== "GM";
@@ -1272,7 +1517,7 @@ export function initTravelWindow() {
       }
       calculateTripPreview();
       renderTripList();
-      OBR.room.onMetadataChange(() => {
+      const refreshWindow = () => {
         void readRoom().then(next => {
           renderWindowHeader(next.config, next.date);
           populateTripPaceSelect();
@@ -1280,7 +1525,10 @@ export function initTravelWindow() {
           calculateTripPreview();
           renderTripList();
         }).catch(() => {});
-      });
+      };
+      OBR.room.onMetadataChange(refreshWindow);
+      try { (OBR.scene as any)?.onMetadataChange?.(refreshWindow); } catch { /* versão sem scene metadata */ }
+      try { OBR.scene.onReadyChange((ready) => { if (ready) refreshWindow(); }); } catch { /* opcional */ }
       if (!params.has("calendar")) byId("travel-planner")?.removeAttribute("hidden");
     } catch (error) { setStatus("Não foi possível carregar os dados compartilhados da sala."); console.error(error); }
   });
@@ -1290,13 +1538,9 @@ export function initTravelWindow() {
 export async function loadCalendarForRuler(): Promise<{ config: CalendarConfig; date: CampaignDate }> {
   if (!OBR.isAvailable) return { config: normalizeConfig(DEFAULT_CONFIG), date: normalizeDate(DEFAULT_DATE, DEFAULT_CONFIG) };
   const metadata = await OBR.room.getMetadata();
-  const rawCalendar = metadata[ROOM_CALENDAR_KEY] as any;
-  const legacyConfig = rawCalendar?.config && (!Array.isArray(rawCalendar.config.months) || rawCalendar.config.months.some((month: unknown) => typeof month === "string"));
-  const config = normalizeConfig(rawCalendar?.config);
-  const date = rawCalendar?.date
-    ? (legacyConfig ? migrateLegacyDate({ ...rawCalendar.date, daysPerMonth: rawCalendar.config?.daysPerMonth, months: rawCalendar.config?.months }, config) : normalizeDate(rawCalendar.date, config))
-    : { ...DEFAULT_DATE };
-  return { config, date };
+  const rawCalendar = await readCalendarRaw(metadata as Record<string, unknown>);
+  const parsed = parseCalendarState(rawCalendar);
+  return { config: parsed.config, date: parsed.date };
 }
 export function shiftCalendarDate(config: CalendarConfig, date: CampaignDate, minutes: number): CampaignDate {
   return advanceDate(config, date, minutes);
@@ -1311,14 +1555,12 @@ export async function advanceRoomCalendar(minutes: number): Promise<{ config: Ca
   const loaded = await loadCalendarForRuler();
   const safeMinutes = Math.max(0, Math.round(Number.isFinite(minutes) ? minutes : 0));
   const nextDate = normalizeDate(advanceDate(loaded.config, loaded.date, safeMinutes), loaded.config);
-  const stamp = Math.max(Date.now(), lastCalendarSavedAt + 1);
-  lastCalendarSavedAt = stamp;
-  if (OBR.isAvailable) {
-    await OBR.room.setMetadata({
-      [ROOM_CALENDAR_KEY]: { config: loaded.config, date: nextDate, updatedAt: stamp }
-    });
+  if (!OBR.isAvailable) {
+    cachedCalendar = { config: loaded.config, date: nextDate };
+    try { renderCalendarStrip(); } catch { /* página sem faixa de calendário */ }
+    return { config: loaded.config, date: nextDate };
   }
-  cachedCalendar = { config: loaded.config, date: nextDate };
-  try { renderCalendarStrip(); } catch { /* página sem faixa de calendário */ }
-  return { config: loaded.config, date: nextDate };
+  // v0.23.10: usa o mesmo gravador compacto/confirmado do calendário.
+  const savedDate = await saveCalendar(loaded.config, nextDate);
+  return { config: normalizeConfig(loaded.config), date: savedDate };
 }
