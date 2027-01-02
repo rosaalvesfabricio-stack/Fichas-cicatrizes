@@ -2,6 +2,11 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.10 — Ficha abre na aba Mesa
+
+- **Abertura padrão na aba Mesa**: ao abrir a ficha pela ação principal do Owlbear, a extensão agora já exibe a aba **MESA** (iniciativa, condições, rolagens e ferramentas da mesa, com a faixa do calendário da campanha visível) em vez de **OFÍCIOS & ARMAS**. As demais abas continuam funcionando normalmente, e aberturas direcionadas (como a ficha de um token específico em `?tab=base`) permanecem na aba solicitada.
+- **Versão `0.23.10`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.9 — Spawn do bestiário corrigido e atalho Shift+Espaço global
 
 - **Spawn do bestiário voltou a funcionar para todas as fichas**: o Owlbear rejeita `image.url` com data URL ao criar itens, então a conversão introduzida na v0.23.7 fazia o `addItems` falhar silenciosamente. Agora o token usa uma URL HTTPS compatível: links do catálogo no GitHub (`raw.githubusercontent.com`) vão direto; links externos sem CORS (como Forgotten Adventures/Piwigo) são servidos pelo proxy `GET /api/image-proxy` do backend, que devolve a própria imagem com `Access-Control-Allow-Origin: *` em uma URL aceita pelo Owlbear, mantendo o link original salvo na ficha. Retratos importados do computador e salvos como data URL na ficha são servidos pelo backend em `GET /api/bestiary/:id/portrait-image`.
