@@ -19,11 +19,16 @@ const BESTIARY_PATH = "public/fichas/inimigos";
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "https://rosaalvesfabricio-stack.github.io")
   .split(",").map((value) => value.trim()).filter(Boolean);
 
-app.use(cors({
-  origin(origin, callback) {
-    if (!origin || ALLOWED_ORIGINS.includes("*") || ALLOWED_ORIGINS.includes(origin)) return callback(null, true);
-    return callback(new Error("Origem não permitida pelo CORS"));
+const OWLBEAR_ORIGINS = new Set(["https://www.owlbear.rodeo", "https://owlbear.rodeo"]);
+app.use(cors((req, callback) => {
+  const origin = req.header("Origin") || "";
+  // Imagens do bestiário/proxy são carregadas pela página do Owlbear Rodeo
+  // (origem diferente da extensão) e precisam de CORS liberado.
+  const imageRoute = req.path === "/api/image-proxy" || /^\/api\/bestiary\/[^/]+\/portrait-image$/.test(req.path);
+  if (!origin || imageRoute || ALLOWED_ORIGINS.includes("*") || ALLOWED_ORIGINS.includes(origin) || OWLBEAR_ORIGINS.has(origin)) {
+    return callback(null, { origin: imageRoute ? "*" : true });
   }
+  return callback(new Error("Origem não permitida pelo CORS"));
 }));
 app.use(express.json({ limit: "8mb" }));
 
@@ -355,6 +360,61 @@ app.post("/api/image-proxy", async (req, res) => {
     return res.json({ ok: true, mime, bytes: buffer.length, dataUrl: `data:${mime};base64,${buffer.toString("base64")}` });
   } catch (error) {
     return res.status(502).json({ error: error instanceof Error ? error.message : "Não foi possível baixar a imagem externa." });
+  }
+});
+
+app.get("/api/image-proxy", async (req, res) => {
+  const raw = typeof req.query?.url === "string" ? req.query.url.trim() : "";
+  if (!raw || raw.length > 2048) return res.status(400).json({ error: "Informe uma URL de imagem válida." });
+  try {
+    const { buffer, mime } = await downloadPublicImage(raw);
+    res.setHeader("Content-Type", mime);
+    res.setHeader("Content-Length", String(buffer.length));
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    return res.send(buffer);
+  } catch (error) {
+    return res.status(502).json({ error: error instanceof Error ? error.message : "Não foi possível baixar a imagem externa." });
+  }
+});
+
+app.get("/api/bestiary/:id/portrait-image", async (req, res) => {
+  const id = safeBestiaryId(req.params.id);
+  if (!id || id !== req.params.id) return res.status(400).json({ error: "Identificador de ficha inválido." });
+  try {
+    const baseUrl = "https://api.github.com/repos/" + GITHUB_REPOSITORY + "/contents/" + BESTIARY_PATH + "/";
+    const headers = GITHUB_TOKEN ? githubHeaders() : { "Accept": "application/vnd.github+json" };
+    let document = null;
+    let response = await fetch(baseUrl + id + ".json", { headers });
+    if (response.status === 404) {
+      response = await fetch(baseUrl + "catalogo-extra.json", { headers });
+      if (response.ok) {
+        const catalogFile = await response.json();
+        const catalog = JSON.parse(Buffer.from(catalogFile.content || "", "base64").toString("utf8"));
+        const entry = Array.isArray(catalog.entries) ? catalog.entries.find(item => item?.enemy?.id === id) : null;
+        if (entry) document = entry;
+      }
+    } else if (response.ok) {
+      const file = await response.json();
+      document = JSON.parse(Buffer.from(file.content || "", "base64").toString("utf8"));
+    }
+    if (!document) return res.status(404).json({ error: "Retrato da criatura não encontrado." });
+    const portrait = String(document.portraitImage || document.enemy?.portraitImage || document.character?.notes?.portraitImage || "").trim();
+    const match = portrait.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=\s]+)$/i);
+    if (!match) return res.status(404).json({ error: "A criatura não possui retrato embutido para servir." });
+    const buffer = Buffer.from(match[2].replace(/\s+/g, ""), "base64");
+    if (!buffer.length || buffer.length > IMAGE_PROXY_MAX_BYTES) return res.status(404).json({ error: "Retrato inválido." });
+    const mime = detectImageMime(buffer) || match[1].toLowerCase();
+    if (!IMAGE_PROXY_MIME.has(mime)) return res.status(404).json({ error: "Formato de retrato não suportado." });
+    res.setHeader("Content-Type", mime);
+    res.setHeader("Content-Length", String(buffer.length));
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    res.setHeader("Cache-Control", "public, max-age=300");
+    return res.send(buffer);
+  } catch {
+    return res.status(502).json({ error: "Falha ao carregar o retrato do bestiário." });
   }
 });
 

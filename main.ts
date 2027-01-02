@@ -449,6 +449,21 @@ document.addEventListener("DOMContentLoaded", () => {
   // Reavalia o modo responsivo sempre que o Owlbear redimensionar a janela.
   const compactLeftMode = PAGE_QUERY.get("compactLeft") === "1";
   if (compactLeftMode) document.body.classList.add("compact-left-mode");
+  // Marcadores locais (mesma origem da extensão) usados pela página de fundo
+  // para saber qual janela está aberta e alternar entre ficha principal e
+  // ficha compacta à esquerda mesmo quando o foco do teclado está no mapa.
+  const mainSheetWindow = !IS_AUXILIARY_WINDOW && !PAGE_QUERY.get("popoverId");
+  if (compactLeftMode) {
+    try { localStorage.setItem(COMPACT_LEFT_STATE_KEY, "1"); } catch { /* armazenamento indisponível */ }
+    window.addEventListener("pagehide", () => {
+      try { localStorage.removeItem(COMPACT_LEFT_STATE_KEY); } catch { /* armazenamento indisponível */ }
+    });
+  } else if (mainSheetWindow) {
+    try { localStorage.setItem(MAIN_SHEET_STATE_KEY, "1"); } catch { /* armazenamento indisponível */ }
+    window.addEventListener("pagehide", () => {
+      try { localStorage.removeItem(MAIN_SHEET_STATE_KEY); } catch { /* armazenamento indisponível */ }
+    });
+  }
   const syncResponsiveMode = () => {
     document.body.classList.toggle(
       "force-mobile",
@@ -1686,7 +1701,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.8", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.9", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -2231,6 +2246,28 @@ function initOwlbearSDK() {
       void syncAllHpBars();
     });
 
+    // Shift+Espaço global (v0.23.9): a página de fundo envia este comando local
+    // quando o atalho é pressionado com o foco no mapa ou fora da ficha, então
+    // a janela aberta (principal ou compacta) alterna em qualquer direção.
+    const compactLeftWindow = PAGE_QUERY.get("compactLeft") === "1";
+    const mainSheetWindow = !IS_AUXILIARY_WINDOW && !PAGE_QUERY.get("popoverId");
+    if (compactLeftWindow || mainSheetWindow) {
+      OBR.broadcast.onMessage(COMPACT_LEFT_COMMAND_CHANNEL, (event) => {
+        const data = event.data as { cmd?: string; target?: string; at?: number } | undefined;
+        if (data?.cmd !== "toggle-compact-left") return;
+        const wantsMain = data.target === "main";
+        // Cada janela só responde ao comando que a corresponde: a principal abre
+        // a compacta; a compacta reabre a principal e se fecha. Assim uma janela
+        // antiga ainda carregada não desfaz a troca.
+        if (compactLeftWindow !== wantsMain) return;
+        const now = Date.now();
+        if (typeof data.at === "number" && Math.abs(now - data.at) > 2500) return;
+        if (now - lastCompactLeftCommandAt < 220) return;
+        lastCompactLeftCommandAt = now;
+        void toggleCompactLeftSheet();
+      });
+    }
+
     OBR.broadcast.onMessage(PLATE_EVENT_CHANNEL, (event) => {
       const data = event.data as { senderId?: string; title?: string; message?: string } | undefined;
       if (!data || data.senderId === EXTENSION_INSTANCE_ID) return;
@@ -2328,7 +2365,12 @@ const INITIATIVE_POPOVER_COMPACT_HEIGHT = 160;
 const INITIATIVE_POPOVER_RIGHT_MARGIN = 72;
 const COMPACT_LEFT_POPOVER_ID = `${EXT_ID}/compact-sheet-popover`;
 const COMPACT_LEFT_WIDTH = 430;
+const COMPACT_LEFT_STATE_KEY = "cicatrizes_compact_left_open_v1";
+const MAIN_SHEET_STATE_KEY = "cicatrizes_main_sheet_open_v1";
+const COMPACT_LEFT_COMMAND_CHANNEL = `${EXT_ID}/compact-left-command`;
 let initiativeWindowCompact = false;
+let compactLeftToggleBusy = false;
+let lastCompactLeftCommandAt = 0;
 
 /** Abre uma janela compacta da ficha fixa no lado esquerdo da tela, no layout mobile. */
 async function openCompactLeftSheet() {
@@ -2378,6 +2420,7 @@ async function openCompactLeftSheet() {
     try { await OBR.popover.close(COMPACT_LEFT_POPOVER_ID); } catch { /* ainda não aberto */ }
     await OBR.popover.open(popover);
   }
+  try { localStorage.setItem(COMPACT_LEFT_STATE_KEY, "1"); } catch { /* armazenamento indisponível */ }
   // Só fecha a janela atual depois que a compacta abriu, para não interromper este script.
   const currentPopoverId = PAGE_QUERY.get("popoverId");
   if (currentPopoverId && currentPopoverId !== COMPACT_LEFT_POPOVER_ID) {
@@ -2388,29 +2431,41 @@ async function openCompactLeftSheet() {
 }
 
 async function toggleCompactLeftSheet() {
-  const compactLeftButton = document.getElementById("btn-compact-left");
-  const isLocal = !obrReady;
-  if (isLocal) {
-    const enabled = !document.body.classList.contains("compact-left-mode");
-    document.body.classList.toggle("compact-left-mode", enabled);
-    document.body.classList.toggle("force-mobile", enabled || window.matchMedia("(max-width: 768px)").matches);
-    compactLeftButton?.setAttribute("aria-pressed", String(enabled));
-    return;
-  }
-  if (document.body.classList.contains("compact-left-mode")) {
-    const ownPopoverId = PAGE_QUERY.get("popoverId");
-    if (!ownPopoverId) {
-      document.body.classList.remove("compact-left-mode");
-      compactLeftButton?.setAttribute("aria-pressed", "false");
+  if (compactLeftToggleBusy) return;
+  compactLeftToggleBusy = true;
+  try {
+    const compactLeftButton = document.getElementById("btn-compact-left");
+    const isLocal = !obrReady;
+    if (isLocal) {
+      const enabled = !document.body.classList.contains("compact-left-mode");
+      document.body.classList.toggle("compact-left-mode", enabled);
+      document.body.classList.toggle("force-mobile", enabled || window.matchMedia("(max-width: 768px)").matches);
+      compactLeftButton?.setAttribute("aria-pressed", String(enabled));
+      try {
+        if (enabled) localStorage.setItem(COMPACT_LEFT_STATE_KEY, "1");
+        else localStorage.removeItem(COMPACT_LEFT_STATE_KEY);
+      } catch { /* armazenamento indisponível */ }
       return;
     }
-    // Reabre o painel principal antes de fechar a janela compacta para não
-    // interromper este script no meio da troca.
-    try { await OBR.action.open(); } catch { /* sem Action disponível */ }
-    try { await OBR.popover.close(ownPopoverId); } catch { /* já fechado */ }
-    return;
+    if (document.body.classList.contains("compact-left-mode")) {
+      const ownPopoverId = PAGE_QUERY.get("popoverId");
+      if (!ownPopoverId) {
+        document.body.classList.remove("compact-left-mode");
+        compactLeftButton?.setAttribute("aria-pressed", "false");
+        try { localStorage.removeItem(COMPACT_LEFT_STATE_KEY); } catch { /* armazenamento indisponível */ }
+        return;
+      }
+      // Reabre o painel principal antes de fechar a janela compacta para não
+      // interromper este script no meio da troca.
+      try { localStorage.removeItem(COMPACT_LEFT_STATE_KEY); } catch { /* armazenamento indisponível */ }
+      try { await OBR.action.open(); } catch { /* sem Action disponível */ }
+      try { await OBR.popover.close(ownPopoverId); } catch { /* já fechado */ }
+      return;
+    }
+    await openCompactLeftSheet();
+  } finally {
+    compactLeftToggleBusy = false;
   }
-  await openCompactLeftSheet();
 }
 
 async function openInitiativeWindow() {
@@ -12446,107 +12501,84 @@ async function resolveBestiaryPortraitDimensions(portrait: string): Promise<{ wi
   const measured = await probeBestiaryImageDimensions(portrait);
   return measured ? { ...measured, mime } : { width: 100, height: 100, mime };
 }
-function readBlobAsDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Não foi possível ler a imagem externa."));
-    reader.onload = () => resolve(String(reader.result || ""));
-    reader.readAsDataURL(blob);
-  });
-}
-function validateProxiedImageDataUrl(dataUrl: unknown, mimeHint?: unknown): { dataUrl: string; mime: string } | null {
-  if (typeof dataUrl !== "string") return null;
-  const match = dataUrl.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,/i);
-  if (!match) return null;
-  const headerMime = match[1].toLowerCase().replace("image/jpg", "image/jpeg");
-  const hinted = typeof mimeHint === "string" ? mimeHint.toLowerCase().replace("image/jpg", "image/jpeg") : "";
-  return { dataUrl, mime: /^image\/(?:png|jpeg|webp|gif)$/.test(hinted) ? hinted : headerMime };
-}
-async function fetchBestiaryImageDataUrl(portrait: string): Promise<{ dataUrl: string; mime: string } | null> {
-  const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
-  if (backendUrl) {
-    try {
-      const response = await fetch(backendUrl + "/api/image-proxy", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({ url: portrait })
-      });
-      if (response.ok) {
-        const result = await response.json().catch(() => null) as { ok?: boolean; dataUrl?: string; mime?: string } | null;
-        if (result?.ok) {
-          const validated = validateProxiedImageDataUrl(result.dataUrl, result.mime);
-          if (validated) return validated;
-        }
-      }
-    } catch { /* tenta o download direto abaixo */ }
+function hashBestiaryPortrait(value: string): string {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index++) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
   }
-  // Links de hosts com CORS liberado (por exemplo, o catálogo no GitHub) podem
-  // ser convertidos direto no navegador, sem depender do backend.
-  try {
-    const response = await fetch(portrait, { mode: "cors", credentials: "omit", cache: "force-cache" });
-    if (response.ok) {
-      const blob = await response.blob();
-      const mime = String(blob.type || "").toLowerCase().replace("image/jpg", "image/jpeg");
-      if (/^image\/(?:png|jpeg|webp|gif)$/.test(mime)) {
-        const dataUrl = await readBlobAsDataUrl(blob);
-        const validated = validateProxiedImageDataUrl(dataUrl, mime);
-        if (validated) return validated;
-      }
-    }
-  } catch { /* hospedeiro sem CORS: depende do proxy do backend */ }
-  return null;
+  return (hash >>> 0).toString(36);
 }
-async function optimizeBestiaryDataUrl(dataUrl: string, mime: string): Promise<BestiaryPreparedImage> {
-  const measured = await probeBestiaryImageDimensions(dataUrl, 4000);
-  if (!measured) return { url: dataUrl, width: 100, height: 100, mime };
-  let prepared: BestiaryPreparedImage = { url: dataUrl, width: measured.width, height: measured.height, mime };
-  const tooHeavy = dataUrl.length > 850000 || Math.max(measured.width, measured.height) > 1200;
-  if (!tooHeavy) return prepared;
+function isCorsFriendlyBestiaryImageHost(url: string): boolean {
   try {
-    const image = new Image();
-    await new Promise<void>((resolve, reject) => {
-      image.onload = () => resolve();
-      image.onerror = () => reject(new Error("Imagem inválida."));
-      image.src = dataUrl;
-    });
-    const max = 700;
-    const scale = Math.min(1, max / Math.max(image.naturalWidth || measured.width, image.naturalHeight || measured.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round((image.naturalWidth || measured.width) * scale));
-    canvas.height = Math.max(1, Math.round((image.naturalHeight || measured.height) * scale));
-    const context = canvas.getContext("2d");
-    if (context) {
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      let optimized = canvas.toDataURL("image/webp", 0.82);
-      if (!optimized.startsWith("data:image/webp")) optimized = canvas.toDataURL("image/jpeg", 0.78);
-      const validated = validateProxiedImageDataUrl(optimized);
-      if (validated && validated.dataUrl.length < dataUrl.length) {
-        prepared = { url: validated.dataUrl, width: canvas.width, height: canvas.height, mime: validated.mime };
-      }
+    const parsed = new URL(url);
+    if (!/^https?:$/i.test(parsed.protocol)) return false;
+    const host = parsed.hostname.toLowerCase();
+    return host === "raw.githubusercontent.com"
+      || host === "github.io" || host.endsWith(".github.io")
+      || host === "api.github.com"
+      || host === "owlbear.rodeo" || host.endsWith(".owlbear.rodeo")
+      || host === "owlbear.app" || host.endsWith(".owlbear.app");
+  } catch {
+    return false;
+  }
+}
+async function resolveBestiaryTokenImageUrl(portrait: string): Promise<{ url: string; mime: string }> {
+  const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
+  const mime = detectImageMime(portrait);
+  if (/^data:image\//i.test(portrait)) {
+    // O Owlbear rejeita data URLs em image.url (o token nem é criado). Se o
+    // retrato veio do computador e já foi salvo na ficha, o backend serve os
+    // bytes em uma URL HTTPS com CORS.
+    const id = selectedBestiaryDocument?.enemy?.id || "";
+    const saved = String(
+      selectedBestiaryDocument?.portraitImage
+      || selectedBestiaryDocument?.enemy?.portraitImage
+      || selectedBestiaryDocument?.character?.notes?.portraitImage
+      || ""
+    );
+    if (backendUrl && id && saved === portrait) {
+      return {
+        url: backendUrl + "/api/bestiary/" + encodeURIComponent(id) + "/portrait-image?v=" + hashBestiaryPortrait(portrait),
+        mime
+      };
     }
-  } catch { /* mantém a imagem original se a otimização falhar */ }
-  return prepared;
+    throw new Error("Este retrato foi importado do computador e ainda não foi salvo na ficha. Clique em Salvar retrato na ficha (com o backend configurado) ou use um link HTTPS para spawnar.");
+  }
+  let resolved = portrait;
+  try { resolved = new URL(portrait, window.location.href).href; } catch { /* mantém valor original */ }
+  if (!/^https?:\/\//i.test(resolved)) {
+    throw new Error("O retrato precisa ser uma imagem HTTPS acessível pelo Owlbear.");
+  }
+  if (isCorsFriendlyBestiaryImageHost(resolved)) {
+    return { url: resolved, mime };
+  }
+  // Hosts externos sem CORS (ex.: Forgotten Adventures/Piwigo) são servidos
+  // pelo proxy GET do backend, que devolve a própria imagem com ACAO * em uma
+  // URL HTTPS aceita pelo Owlbear. A URL original continua salva na ficha.
+  if (backendUrl) {
+    return { url: backendUrl + "/api/image-proxy?url=" + encodeURIComponent(resolved), mime };
+  }
+  // Sem backend configurado, mantém a URL original: o token é criado e a
+  // imagem aparece se o host liberar CORS futuramente; nunca envia data URL.
+  return { url: resolved, mime };
 }
 async function prepareBestiaryPortraitForToken(portrait: string): Promise<BestiaryPreparedImage> {
   const cached = bestiaryPreparedImageCache.get(portrait);
   if (cached) return cached;
-  if (!/^https?:\/\//i.test(portrait)) {
-    const fallback = await resolveBestiaryPortraitDimensions(portrait);
-    return { url: portrait, ...fallback };
+  const dimensions = await resolveBestiaryPortraitDimensions(portrait);
+  const hosted = await resolveBestiaryTokenImageUrl(portrait);
+  if (!/^https?:\/\//i.test(hosted.url)) {
+    throw new Error("Não foi possível obter uma URL HTTPS válida para o retrato da criatura.");
   }
-  // O Owlbear não consegue renderizar links externos sem CORS (aparece
-  // "Image Unavailable"). Baixamos a imagem pelo backend e embutimos como data
-  // URL, do mesmo jeito que as imagens importadas do computador.
-  const downloaded = await fetchBestiaryImageDataUrl(portrait);
-  if (downloaded) {
-    const prepared = await optimizeBestiaryDataUrl(downloaded.dataUrl, downloaded.mime);
-    bestiaryPreparedImageCache.set(portrait, prepared);
-    return prepared;
-  }
-  // Fallback: links da biblioteca do Owlbear e hosts compatíveis continuam
-  // usando a URL original; se a sonda falhar, dimensões padrão evitam bloquear.
-  const fallback = await resolveBestiaryPortraitDimensions(portrait);
-  return { url: portrait, ...fallback };
+  const prepared: BestiaryPreparedImage = {
+    url: hosted.url,
+    width: dimensions.width,
+    height: dimensions.height,
+    mime: dimensions.mime || hosted.mime
+  };
+  bestiaryPreparedImageCache.set(portrait, prepared);
+  return prepared;
 }
 async function saveBestiaryPortrait() {
   if(playerRole!=="GM"||!selectedBestiaryDocument)return;
@@ -12558,6 +12590,33 @@ async function saveBestiaryPortrait() {
     const result=await response.json().catch(()=>({})) as {ok?:boolean;error?:string};if(!response.ok||!result.ok)throw new Error(result.error||"Não foi possível atualizar o retrato no GitHub.");
     selectedBestiaryDocument=await loadBestiaryDocument(id);await showBestiarySelection();const fresh=document.getElementById("bestiary-portrait-status");if(fresh)fresh.textContent="Retrato salvo no GitHub. Os próximos spawns usarão esta imagem.";
   }catch(error){if(status)status.textContent=error instanceof Error?error.message:"Falha ao salvar retrato.";}finally{if(button)button.disabled=false;}
+}
+function describeBestiaryError(error: unknown, fallback: string): string {
+  if (typeof error === "string" && error.trim()) return error.trim();
+  if (error && typeof error === "object") {
+    const value = error as {
+      message?: unknown;
+      error?: unknown;
+      data?: { message?: unknown };
+      cause?: unknown;
+    };
+    if (typeof value.message === "string" && value.message.trim()) return value.message.trim();
+    if (typeof value.error === "string" && value.error.trim()) return value.error.trim();
+    if (value.error && typeof value.error === "object") {
+      const nested = value.error as { message?: unknown };
+      if (typeof nested.message === "string" && nested.message.trim()) return nested.message.trim();
+    }
+    if (value.data && typeof value.data.message === "string" && value.data.message.trim()) return value.data.message.trim();
+    if (value.cause && typeof value.cause === "object") {
+      const cause = value.cause as { message?: unknown };
+      if (typeof cause.message === "string" && cause.message.trim()) return cause.message.trim();
+    }
+    try {
+      const serialized = JSON.stringify(error);
+      if (serialized && serialized !== "{}" && serialized.length <= 320) return serialized;
+    } catch { /* usa a mensagem padrão */ }
+  }
+  return fallback;
 }
 async function spawnBestiaryCreature() {
   if(playerRole!=="GM"||!obrReady)return;
@@ -12597,7 +12656,8 @@ async function spawnBestiaryCreature() {
     void recordAudit("ADD","Spawn do bestiário",count+" token(s) de "+enemy.name+" adicionados ao centro da visão do Mestre.");
     showSimpleToast("Criatura adicionada",count+" token(s) de "+enemy.name+" criados no centro da sua visão, usando o retrato da ficha.");
   } catch(error) {
-    showSimpleToast("Falha no spawn",error instanceof Error?error.message:"Não foi possível adicionar a criatura.");
+    console.error("[Cicatrizes] Falha no spawn do bestiário:", error);
+    showSimpleToast("Falha no spawn",describeBestiaryError(error,"Não foi possível adicionar a criatura."));
   }
 }
 async function chooseBestiaryImageFromLibrary(defaultSearch = ""): Promise<void> {
@@ -12623,7 +12683,7 @@ async function importBestiaryImageToOwlbear(file: File): Promise<void> {
   selectedBestiaryImage={url:compressed.dataUrl,width:compressed.width,height:compressed.height,mime:"image/jpeg"};
   setBestiaryPortraitDraft(compressed.dataUrl);
   const status=document.getElementById("bestiary-portrait-status");
-  if(status)status.textContent="Imagem do computador carregada. Salve o retrato para guardar na ficha; o spawn usará esta imagem.";
+  if(status)status.textContent="Imagem do computador carregada. Clique em Salvar retrato na ficha (com o backend configurado) para publicá-la e usá-la no spawn.";
 }
 
 function bindBestiaryWindowEvents() {
@@ -12776,7 +12836,19 @@ async function saveSelectedTokenToBestiary() {
     }
     const tokenName = String(token.name || sheet.name || "Inimigo");
     const tokenImageUrl = (token as Item & { image?: { url?: string } }).image?.url || "";
-    const tokenPortrait = /^(https?:\/\/|data:image\/)/i.test(tokenImageUrl) ? tokenImageUrl : "";
+    const sheetPortrait = /^(https?:\/\/|data:image\/)/i.test(String(sheet.notes.portraitImage || "")) ? String(sheet.notes.portraitImage) : "";
+    let tokenPortrait = "";
+    if (tokenImageUrl.includes("/api/image-proxy?") && /^https?:\/\//i.test(tokenImageUrl)) {
+      try {
+        const proxiedOriginal = new URL(tokenImageUrl).searchParams.get("url") || "";
+        if (/^https?:\/\//i.test(proxiedOriginal)) tokenPortrait = proxiedOriginal;
+      } catch { /* usa a URL do token */ }
+    }
+    if (!tokenPortrait && /\/api\/bestiary\/[^/]+\/portrait-image(?:\?|$)/i.test(tokenImageUrl) && sheetPortrait) {
+      tokenPortrait = sheetPortrait;
+    }
+    if (!tokenPortrait && /^(https?:\/\/|data:image\/)/i.test(tokenImageUrl)) tokenPortrait = tokenImageUrl;
+    if (!tokenPortrait && sheetPortrait) tokenPortrait = sheetPortrait;
     const sheetForSave: CicatrizesCharacter = tokenPortrait
       ? { ...sheet, notes: { ...sheet.notes, portraitImage: tokenPortrait } }
       : sheet;
