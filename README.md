@@ -2,6 +2,11 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.3 — Barra de espaço foca o próprio token
+
+- **Atalho `Espaço`**: com o painel da ficha em foco, pressionar a barra de espaço centraliza a visão no seu token. Para jogadores, prioriza o token da ficha aberta e depois a ficha principal definida pelo Mestre, o token criado pelo jogador ou o primeiro token de personagem acessível; para o Mestre, prioriza o token selecionado no mapa, depois o da ficha aberta, a ficha principal ou o token próprio. O atalho não dispara enquanto você digita, com Shift, ao repetir a tecla ou com modais abertos.
+- **Versão `0.23.3`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.2 - Testes e dano em área, áreas salvas, iniciativa com barra de vida e modo compacto, trava de movimento e calendário confiável
 
 - **Templates de área — forçar teste, rolar dano e salvar área**: o painel de templates de área ganhou a seleção de **perícia** com o botão **Forçar teste** (rola 1d100 para cada token afetado usando a ficha e a perícia escolhida), o campo de **fórmula de dano** com o botão **Rolar dano** (aplica o dano a cada alvo com RD, gatilho de cicatriz e atualização das barras de vida) e o bloco **Salvar área** com nome e lista de áreas salvas (aplicar/excluir), guardadas nos metadados da sala.
