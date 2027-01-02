@@ -227,7 +227,7 @@ type TabId =
   | "bestiary"
   | "iniciativa";
 
-let currentTab: TabId = "base";
+let currentTab: TabId = "mesa";
 let renderedDetailsTab: TabId | null = null;
 let character: CicatrizesCharacter = loadLocalSheet();
 let activeTokenId: string | null = null;
@@ -474,10 +474,11 @@ document.addEventListener("DOMContentLoaded", () => {
   window.addEventListener("resize", syncResponsiveMode, { passive: true });
 
   const requestedTab = new URLSearchParams(window.location.search).get("tab");
+  const allowedRequestedTabs: TabId[] = ["base", "combate", "feitos", "magia", "milagres", "pactos", "itens", "encarnado", "origem", "grupo", "meus-personagens", "mesa", "mestre", "bestiary", "iniciativa"];
   if (requestedTab === "bestiary") document.body.classList.add("bestiary-window-mode");
   if (requestedTab === "iniciativa") document.body.classList.add("initiative-window-mode");
-  if (requestedTab === "mesa" || requestedTab === "mestre" || requestedTab === "grupo" || requestedTab === "meus-personagens" || requestedTab === "bestiary" || requestedTab === "iniciativa") {
-    currentTab = requestedTab;
+  if (requestedTab && (allowedRequestedTabs as string[]).includes(requestedTab)) {
+    currentTab = requestedTab as TabId;
     document.body.classList.toggle("group-window-mode", requestedTab === "grupo" && !compactLeftMode);
     document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((button) => {
       button.classList.toggle("active", button.dataset.tab === requestedTab);
@@ -1701,7 +1702,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.9", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.10", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
