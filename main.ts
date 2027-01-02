@@ -1464,6 +1464,58 @@ async function getMapCenterWorldPoint(): Promise<{ x: number; y: number }> {
   return { x: 0, y: 0 };
 }
 
+/* Atalho Espaço: centraliza a visão no próprio token.
+   Jogador: token da ficha aberta (quando é um personagem de jogador acessível);
+   sem ele, usa a ficha principal definida pelo Mestre, o token criado pelo
+   jogador ou o primeiro token de personagem acessível. Mestre: token
+   selecionado no mapa, token da ficha aberta, ficha principal ou token próprio. */
+async function focusOwnTokenFromShortcut(): Promise<boolean> {
+  try {
+    const ready = await OBR.scene.isReady();
+    if (!ready) return false;
+    const tokens = await OBR.scene.items.getItems(item => item.layer === "CHARACTER");
+    if (!tokens.length) return false;
+    const byId = (id?: string | null) => (id ? tokens.find(token => token.id === id) : undefined);
+    const isPlayerCharacterToken = (token: Item) => {
+      const sheet = token.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+      const grants = Array.isArray(token.metadata[EDIT_ACCESS_KEY])
+        ? token.metadata[EDIT_ACCESS_KEY] as string[]
+        : [];
+      return Boolean(sheet && sheet.characterType === "PLAYER"
+        && canAccessCharacterSheet(sheet, token.createdUserId, grants));
+    };
+    let target: Item | undefined;
+    if (playerRole === "PLAYER") {
+      const active = byId(activeTokenId);
+      if (active && isPlayerCharacterToken(active)) {
+        target = active;
+      } else {
+        const eligible = tokens.filter(isPlayerCharacterToken);
+        const assignedId = primarySheetAssignments[playerId] || "";
+        target = eligible.find(token => token.id === assignedId)
+          || eligible.find(token => token.createdUserId === playerId)
+          || eligible[0];
+      }
+    } else {
+      const selected = await OBR.player.getSelection().catch(() => [] as string[]);
+      const selectedId = selected && selected.length === 1 ? selected[0] : "";
+      target = byId(selectedId)
+        || byId(activeTokenId)
+        || byId(primarySheetAssignments[playerId] || "")
+        || tokens.find(token => token.createdUserId === playerId);
+    }
+    if (!target) {
+      showSimpleToast("Token não encontrado", "Nenhum token seu está disponível na cena.");
+      return false;
+    }
+    await animateViewportToWorldPoint(target.position);
+    return true;
+  } catch (error) {
+    console.warn("[Cicatrizes] Não foi possível focar seu token com a barra de espaço:", error);
+    return false;
+  }
+}
+
 async function focusViewportOnToken(tokenId?: string | null, options: { fallbackToMapCenter?: boolean } = {}): Promise<boolean> {
   try {
     const ready = await OBR.scene.isReady();
@@ -1636,7 +1688,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.2", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.3", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -4148,7 +4200,7 @@ const ONBOARDING_STEPS: Array<{ icon: string; title: string; body: string }> = [
   {
     icon: "🎲",
     title: "Rolagens, bandeja e atalhos",
-    body: `<p>Role <strong>1d100</strong> direto pelo topo ou abra a <strong>Bandeja</strong> para dados de d4 a d100 com histórico e repetição.</p><ul><li>O Mestre pode enviar as rolagens ao Discord em <strong>⚙ Configurações</strong>.</li><li>Atalhos: <kbd>R</kbd> rolar 1d100, <kbd>B</kbd> bandeja, <kbd>C</kbd> modo compacto e <kbd>?</kbd> ajuda.</li><li>O resumo dos atalhos fica sempre visível na barra de controles.</li></ul>`
+    body: `<p>Role <strong>1d100</strong> direto pelo topo ou abra a <strong>Bandeja</strong> para dados de d4 a d100 com histórico e repetição.</p><ul><li>O Mestre pode enviar as rolagens ao Discord em <strong>⚙ Configurações</strong>.</li><li>Atalhos: <kbd>Espaço</kbd> focar seu token, <kbd>R</kbd> rolar 1d100, <kbd>B</kbd> bandeja, <kbd>C</kbd> modo compacto e <kbd>?</kbd> ajuda.</li><li>O resumo dos atalhos fica sempre visível na barra de controles.</li></ul>`
   }
 ];
 let onboardingStep = 0;
@@ -4279,6 +4331,11 @@ function initKeyboardShortcuts() {
         const help = document.getElementById("help-modal");
         if (help && !help.classList.contains("hidden")) closeHelpModal();
       }
+      return;
+    }
+    if ((event.code === "Space" || event.key === " " || event.key === "Spacebar") && !event.shiftKey) {
+      event.preventDefault();
+      if (!event.repeat) void focusOwnTokenFromShortcut();
       return;
     }
     if (key === "r" && !event.shiftKey) {
