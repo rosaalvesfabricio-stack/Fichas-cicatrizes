@@ -476,16 +476,38 @@ async function readCalendarRaw(roomMetadata: Record<string, unknown>): Promise<a
   const roomStamp = Number(rawCalendar?.updatedAt) || 0;
   try {
     const sceneMeta = await (OBR.scene as any)?.getMetadata?.();
-    const sceneCalendar = sceneMeta?.[ROOM_CALENDAR_KEY];
-    if (sceneCalendar && typeof sceneCalendar === "object") {
-      const sceneStamp = Number(sceneCalendar.updatedAt) || 0;
-      if (roomIsPointer || sceneStamp > roomStamp) rawCalendar = sceneCalendar;
+    const stored = readSceneStoredValue(sceneMeta as Record<string, any>, ROOM_CALENDAR_KEY);
+    if (stored && stored.value !== undefined) {
+      const sceneStamp = Number(stored.updatedAt) || 0;
+      if (roomIsPointer || sceneStamp > roomStamp) rawCalendar = stored.value;
     }
   } catch { /* cena ainda não disponível */ }
   if (rawCalendar && typeof rawCalendar === "object" && rawCalendar[SCOPED_ROOM_POINTER_KEY] === 1) return null;
   return rawCalendar;
 }
+async function writeCalendarScenePayload(payload: Record<string, unknown>, stamp: number, serialized: string): Promise<void> {
+  // v0.23.15: calendários pequenos continuam crus na cena (formato compatível
+  // com a v0.23.14). Calendários grandes vão em partes de até 16 mil caracteres
+  // para nunca estourar o limite de registro/mensagem da cena do Owlbear.
+  if (serialized.length <= SCENE_SINGLE_MAX_CHARS) {
+    await setSceneMetadataWithRetry({ [ROOM_CALENDAR_KEY]: payload });
+    void removeObsoleteSceneParts(ROOM_CALENDAR_KEY, new Set<string>(), stamp);
+    return;
+  }
+  await writeSceneStoredValue(ROOM_CALENDAR_KEY, payload, stamp, serialized);
+}
 async function writeCalendarPayload(payload: Record<string, unknown>): Promise<void> {
+  const stamp = Number(payload.updatedAt) || Date.now();
+  let serialized = "";
+  try { serialized = JSON.stringify(payload) || ""; } catch { serialized = ""; }
+  const pointer = { [SCOPED_ROOM_POINTER_KEY]: 1, updatedAt: stamp };
+  if (serialized.length > SCOPED_ROOM_MAX_CHARS) {
+    // Calendário grande: a cena guarda o payload completo (em partes, se preciso)
+    // e a sala fica apenas com um ponteiro pequeno.
+    await writeCalendarScenePayload(payload, stamp, serialized);
+    try { await OBR.room.setMetadata({ [ROOM_CALENDAR_KEY]: pointer }); } catch { /* a cena já basta */ }
+    return;
+  }
   let roomError: unknown = null;
   let roomSaved = false;
   try {
@@ -497,11 +519,11 @@ async function writeCalendarPayload(payload: Record<string, unknown>): Promise<v
   if (roomSaved) {
     // Mantém a cópia da cena em dia para sobreviver a trocas de cena e ao
     // limite de 16 kB do metadata da sala; falha aqui não invalida a gravação.
-    try { await (OBR.scene as any)?.setMetadata?.({ [ROOM_CALENDAR_KEY]: payload }); } catch { /* opcional */ }
+    try { await writeCalendarScenePayload(payload, stamp, serialized); } catch { /* opcional */ }
     return;
   }
   try {
-    await (OBR.scene as any)?.setMetadata?.({ [ROOM_CALENDAR_KEY]: payload });
+    await writeCalendarScenePayload(payload, stamp, serialized);
   } catch (sceneError) {
     throw roomError instanceof Error ? roomError : (sceneError instanceof Error ? sceneError : new Error("Falha ao gravar o calendário da sala."));
   }
@@ -515,14 +537,128 @@ async function writeCalendarPayload(payload: Record<string, unknown>): Promise<v
  */
 const SCOPED_SCENE_WRAPPER_KEY = "__cicatrizesScopedV1";
 const SCOPED_ROOM_POINTER_KEY = "__cicatrizesScopedPointerV1";
+const SCOPED_SCENE_MANIFEST_KEY = "__cicatrizesScopedManifestV2";
+const SCOPED_SCENE_PART_KEY = "__cicatrizesScopedPartV2";
+const SCOPED_SCENE_PART_SEPARATOR = "__cicpart__";
 /** Acima deste tamanho o valor completo sai da metadata da sala (limite total 16 kB) e fica só na cena, com um ponteiro pequeno na sala. */
 const SCOPED_ROOM_MAX_CHARS = 3000;
+/**
+ * v0.23.15: o protocolo de cena do Owlbear valida cada registro (até ~1 MB) e
+ * fragmenta mensagens acima de 128 kB; um registro grande demais ou uma
+ * mensagem fragmentada inválida derruba a conexão da cena com
+ * "Scene error: 4002 Decode error" para todos os participantes.
+ * Para nunca chegar perto disso, cada escrita no metadata da cena fica abaixo
+ * de 16 mil caracteres (no pior caso, ~64 kB em UTF-8) e valores maiores são
+ * divididos em partes versionadas + um manifesto pequeno.
+ */
+const SCENE_SINGLE_MAX_CHARS = 16 * 1024;
+const SCENE_PART_MAX_CHARS = 16 * 1024;
+const SCENE_VALUE_MAX_CHARS = 1_400_000;
+const SCENE_PART_CLEANUP_GRACE_MS = 10_000;
+const SCOPED_JSON_MAX_DEPTH = 32;
+const SCOPED_JSON_MAX_KEYS = 1000;
+const SCOPED_JSON_MAX_ARRAY = 8000;
 
+function scopedJsonShapeIssue(serialized: string): string | null {
+  let parsed: unknown;
+  try { parsed = JSON.parse(serialized); } catch { return "JSON inválido"; }
+  const stack: Array<{ value: unknown; depth: number }> = [{ value: parsed, depth: 0 }];
+  while (stack.length) {
+    const entry = stack.pop()!;
+    if (entry.depth > SCOPED_JSON_MAX_DEPTH) return "estrutura profunda demais";
+    if (Array.isArray(entry.value)) {
+      if (entry.value.length > SCOPED_JSON_MAX_ARRAY) return "lista longa demais";
+      for (let index = entry.value.length - 1; index >= 0; index--) stack.push({ value: entry.value[index], depth: entry.depth + 1 });
+      continue;
+    }
+    if (entry.value && typeof entry.value === "object") {
+      const record = entry.value as Record<string, unknown>;
+      const keys = Object.keys(record);
+      if (keys.length > SCOPED_JSON_MAX_KEYS) return "objeto com chaves demais";
+      for (let index = keys.length - 1; index >= 0; index--) stack.push({ value: record[keys[index]], depth: entry.depth + 1 });
+    }
+  }
+  return null;
+}
+/** Serializa e valida o valor antes de gravar: nunca envia JSON inválido nem acima dos limites seguros do Owlbear. */
+export function serializeScopedValue(value: unknown, label = "dados da sala"): string {
+  let serialized: string | undefined;
+  try { serialized = JSON.stringify(value); } catch { throw new Error(`Não foi possível serializar os ${label}: estrutura inválida.`); }
+  if (typeof serialized !== "string") throw new Error(`Não foi possível serializar os ${label}: valor inválido.`);
+  if (serialized.length > SCENE_VALUE_MAX_CHARS) {
+    throw new Error(`Os ${label} passaram do limite seguro da cena (${SCENE_VALUE_MAX_CHARS} caracteres). Remova itens antigos ou reduza as imagens/retratos salvos.`);
+  }
+  const issue = scopedJsonShapeIssue(serialized);
+  if (issue) throw new Error(`Não foi possível gravar os ${label}: ${issue}.`);
+  return serialized;
+}
 function unpackScopedValue(raw: unknown): { value: unknown; updatedAt: number } {
   if (raw && typeof raw === "object" && !Array.isArray(raw)) {
     const record = raw as Record<string, unknown>;
     if (record[SCOPED_ROOM_POINTER_KEY] === 1) {
       return { value: undefined, updatedAt: Number(record.updatedAt) || 0 };
+    }
+    if (record[SCOPED_SCENE_WRAPPER_KEY] === 1 && "value" in record) {
+      const outer = Number(record.updatedAt) || 0;
+      const innerValue = record.value;
+      const inner = innerValue && typeof innerValue === "object" && !Array.isArray(innerValue)
+        ? Number((innerValue as Record<string, unknown>).updatedAt) || 0
+        : 0;
+      return { value: innerValue, updatedAt: Math.max(outer, inner) };
+    }
+    return { value: raw, updatedAt: Number(record.updatedAt) || 0 };
+  }
+  return { value: raw, updatedAt: 0 };
+}
+function scenePartKey(key: string, nonce: string, index: number): string {
+  return `${key}${SCOPED_SCENE_PART_SEPARATOR}${nonce}_${index}`;
+}
+function scenePartRecordStamp(record: unknown): number {
+  return record && typeof record === "object" ? Number((record as Record<string, unknown>).updatedAt) || 0 : 0;
+}
+function collectManifestPartKeys(key: string, manifest: unknown): string[] {
+  if (!manifest || typeof manifest !== "object") return [];
+  const record = manifest as Record<string, unknown>;
+  if (record[SCOPED_SCENE_MANIFEST_KEY] !== 1) return [];
+  const nonce = typeof record.nonce === "string" ? record.nonce : "";
+  const total = Number(record.total) || 0;
+  if (!nonce || total < 1) return [];
+  const keys: string[] = [];
+  for (let index = 0; index < total; index++) keys.push(scenePartKey(key, nonce, index));
+  return keys;
+}
+/**
+ * Lê um valor guardado no metadata da cena nos formatos:
+ * - manifesto + partes (v0.23.15, valores grandes);
+ * - envelope único (v0.23.14, valores pequenos/médios);
+ * - valor cru (compatibilidade com calendário e dados antigos);
+ * - ponteiro (sem valor).
+ */
+function readSceneStoredValue(sceneMeta: Record<string, any> | undefined | null, key: string): { value: unknown; updatedAt: number } | null {
+  if (!sceneMeta || typeof sceneMeta !== "object") return null;
+  const raw = sceneMeta[key];
+  if (raw === undefined || raw === null) return null;
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const record = raw as Record<string, any>;
+    if (record[SCOPED_ROOM_POINTER_KEY] === 1) return null;
+    if (record[SCOPED_SCENE_MANIFEST_KEY] === 1) {
+      const updatedAt = Number(record.updatedAt) || 0;
+      const total = Number(record.total) || 0;
+      const nonce = typeof record.nonce === "string" ? record.nonce : "";
+      const maxParts = Math.ceil(SCENE_VALUE_MAX_CHARS / SCENE_PART_MAX_CHARS) + 4;
+      if (!nonce || total < 1 || total > maxParts) return null;
+      let joined = "";
+      for (let index = 0; index < total; index++) {
+        const partRaw = sceneMeta[scenePartKey(key, nonce, index)];
+        if (!partRaw || typeof partRaw !== "object") return null;
+        const part = partRaw as Record<string, any>;
+        if (part[SCOPED_SCENE_PART_KEY] !== 1 || Number(part.index) !== index || Number(part.total) !== total) return null;
+        if (Number(part.updatedAt) !== updatedAt) return null;
+        if (typeof part.data !== "string") return null;
+        joined += part.data;
+      }
+      if (typeof record.chars === "number" && joined.length !== record.chars) return null;
+      try { return { value: JSON.parse(joined), updatedAt }; } catch { return null; }
     }
     if (record[SCOPED_SCENE_WRAPPER_KEY] === 1 && "value" in record) {
       const outer = Number(record.updatedAt) || 0;
@@ -547,10 +683,8 @@ export async function readScopedRoomValueWithStamp(key: string, roomMetadata?: R
   let scene: { value: unknown; updatedAt: number } = { value: undefined, updatedAt: -1 };
   try {
     const sceneMeta = await (OBR.scene as any)?.getMetadata?.();
-    if (sceneMeta && Object.prototype.hasOwnProperty.call(sceneMeta, key)) {
-      const unwrapped = unpackScopedValue(sceneMeta[key]);
-      if (unwrapped.value !== undefined) scene = { value: unwrapped.value, updatedAt: unwrapped.updatedAt };
-    }
+    const stored = readSceneStoredValue(sceneMeta as Record<string, any>, key);
+    if (stored && stored.value !== undefined) scene = { value: stored.value, updatedAt: stored.updatedAt };
   } catch { /* cena ainda não disponível */ }
   if (scene.value !== undefined && (!hasRoom || scene.updatedAt > room.updatedAt)) {
     return { value: scene.value, updatedAt: Math.max(scene.updatedAt, room.updatedAt) };
@@ -562,14 +696,22 @@ export async function readScopedRoomValue(key: string, roomMetadata?: Record<str
   const result = await readScopedRoomValueWithStamp(key, roomMetadata);
   return result.value;
 }
-async function writeSceneScopedValue(key: string, envelope: unknown): Promise<void> {
+/** Indica se a sala ainda guarda o valor grande inteiro (formato v0.23.13) e precisa migrar para a cena + ponteiro. */
+export function roomNeedsScopedMigration(key: string, roomMetadata?: Record<string, unknown>): boolean {
+  const meta = roomMetadata || {};
+  if (!Object.prototype.hasOwnProperty.call(meta, key) || meta[key] === undefined) return false;
+  const raw = meta[key];
+  if (raw && typeof raw === "object" && !Array.isArray(raw) && (raw as Record<string, unknown>)[SCOPED_ROOM_POINTER_KEY] === 1) return false;
+  try { return (JSON.stringify(raw) || "").length > SCOPED_ROOM_MAX_CHARS; } catch { return false; }
+}
+async function setSceneMetadataWithRetry(update: Record<string, unknown>): Promise<void> {
   const scene = OBR.scene as any;
   if (!scene || typeof scene.setMetadata !== "function") throw new Error("Metadata da cena indisponível.");
   let lastError: unknown = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt > 0) await new Promise(resolve => window.setTimeout(resolve, 120 * attempt));
     try {
-      await scene.setMetadata({ [key]: envelope });
+      await scene.setMetadata(update);
       return;
     } catch (error) {
       lastError = error;
@@ -577,16 +719,99 @@ async function writeSceneScopedValue(key: string, envelope: unknown): Promise<vo
   }
   throw lastError instanceof Error ? lastError : new Error("Não foi possível gravar no metadata da cena.");
 }
+async function readSceneMetadataSnapshot(): Promise<Record<string, any>> {
+  try {
+    const scene = OBR.scene as any;
+    if (!scene || typeof scene.getMetadata !== "function") return {};
+    const meta = await scene.getMetadata();
+    return meta && typeof meta === "object" ? meta as Record<string, any> : {};
+  } catch { return {}; }
+}
+async function removeObsoleteSceneParts(key: string, keepKeys: Set<string>, maxStamp: number): Promise<void> {
+  const fresh = await readSceneMetadataSnapshot();
+  const protectedKeys = new Set(keepKeys);
+  for (const partKey of collectManifestPartKeys(key, fresh[key])) protectedKeys.add(partKey);
+  const prefix = key + SCOPED_SCENE_PART_SEPARATOR;
+  const deletion: Record<string, undefined> = {};
+  let count = 0;
+  for (const entry of Object.keys(fresh)) {
+    if (!entry.startsWith(prefix) || protectedKeys.has(entry)) continue;
+    if (scenePartRecordStamp(fresh[entry]) > maxStamp) continue;
+    deletion[entry] = undefined;
+    count++;
+  }
+  if (!count) return;
+  try { await setSceneMetadataWithRetry(deletion); } catch { /* partes antigas ficam para a próxima gravação */ }
+}
+function scheduleScenePartCleanup(key: string, keepKeys: Set<string>, stamp: number): void {
+  // Primeira limpeza só remove partes mais antigas que a janela de segurança
+  // (evita apagar partes de outra janela do Mestre gravando ao mesmo tempo).
+  const immediateKeep = new Set(keepKeys);
+  void (async () => {
+    const fresh = await readSceneMetadataSnapshot();
+    const protectedKeys = new Set(immediateKeep);
+    for (const partKey of collectManifestPartKeys(key, fresh[key])) protectedKeys.add(partKey);
+    const prefix = key + SCOPED_SCENE_PART_SEPARATOR;
+    const deletion: Record<string, undefined> = {};
+    let count = 0;
+    for (const entry of Object.keys(fresh)) {
+      if (!entry.startsWith(prefix) || protectedKeys.has(entry)) continue;
+      if (scenePartRecordStamp(fresh[entry]) >= stamp - SCENE_PART_CLEANUP_GRACE_MS) continue;
+      deletion[entry] = undefined;
+      count++;
+    }
+    if (count) { try { await setSceneMetadataWithRetry(deletion); } catch { /* tenta depois */ } }
+  })();
+  try {
+    window.setTimeout(() => { void removeObsoleteSceneParts(key, keepKeys, stamp); }, SCENE_PART_CLEANUP_GRACE_MS + 500);
+  } catch { /* ambiente sem timers */ }
+}
+async function writeSceneStoredValue(key: string, value: unknown, updatedAt: number, serializedValue?: string): Promise<void> {
+  const stamp = Number.isFinite(Number(updatedAt)) && Number(updatedAt) > 0 ? Number(updatedAt) : Date.now();
+  const serialized = serializedValue !== undefined ? serializedValue : serializeScopedValue(value);
+  const wrapper = { [SCOPED_SCENE_WRAPPER_KEY]: 1, updatedAt: stamp, value };
+  const wrapperSerialized = JSON.stringify(wrapper);
+  if (serialized.length <= SCENE_SINGLE_MAX_CHARS && wrapperSerialized.length <= SCENE_SINGLE_MAX_CHARS) {
+    await setSceneMetadataWithRetry({ [key]: wrapper });
+    scheduleScenePartCleanup(key, new Set<string>(), stamp);
+    return;
+  }
+  const total = Math.ceil(serialized.length / SCENE_PART_MAX_CHARS);
+  const maxParts = Math.ceil(SCENE_VALUE_MAX_CHARS / SCENE_PART_MAX_CHARS) + 4;
+  if (total > maxParts) throw new Error("Os dados passaram do limite seguro da cena.");
+  const nonce = `${stamp}_${Math.random().toString(36).slice(2, 10)}`;
+  const keepKeys = new Set<string>();
+  for (let index = 0; index < total; index++) {
+    const partKey = scenePartKey(key, nonce, index);
+    keepKeys.add(partKey);
+    const part = {
+      [SCOPED_SCENE_PART_KEY]: 1,
+      updatedAt: stamp,
+      index,
+      total,
+      data: serialized.slice(index * SCENE_PART_MAX_CHARS, (index + 1) * SCENE_PART_MAX_CHARS)
+    };
+    await setSceneMetadataWithRetry({ [partKey]: part });
+  }
+  const manifest = {
+    [SCOPED_SCENE_MANIFEST_KEY]: 1,
+    updatedAt: stamp,
+    total,
+    nonce,
+    chars: serialized.length
+  };
+  await setSceneMetadataWithRetry({ [key]: manifest });
+  scheduleScenePartCleanup(key, keepKeys, stamp);
+}
 export async function writeScopedRoomValue(key: string, value: unknown, updatedAt: number): Promise<void> {
   const stamp = Number.isFinite(Number(updatedAt)) && Number(updatedAt) > 0 ? Number(updatedAt) : Date.now();
-  const envelope = { [SCOPED_SCENE_WRAPPER_KEY]: 1, updatedAt: stamp, value };
-  let serialized = "";
-  try { serialized = JSON.stringify(value) || ""; } catch { serialized = ""; }
+  const serialized = serializeScopedValue(value);
   const pointer = { [SCOPED_ROOM_POINTER_KEY]: 1, updatedAt: stamp };
   if (serialized.length > SCOPED_ROOM_MAX_CHARS) {
-    // Valor grande: grava primeiro na cena (fonte completa) e deixa na sala
-    // apenas um ponteiro pequeno, liberando espaço do limite de 16 kB.
-    await writeSceneScopedValue(key, envelope);
+    // Valor grande: grava primeiro na cena (fonte completa, em partes se
+    // necessário) e deixa na sala apenas um ponteiro pequeno, liberando
+    // espaço do limite de 16 kB.
+    await writeSceneStoredValue(key, value, stamp, serialized);
     try { await OBR.room.setMetadata({ [key]: pointer }); } catch { /* a cópia da cena já é suficiente */ }
     return;
   }
@@ -599,15 +824,15 @@ export async function writeScopedRoomValue(key: string, value: unknown, updatedA
     roomError = error;
   }
   if (roomSaved) {
-    try { await writeSceneScopedValue(key, envelope); } catch { /* espelho opcional */ }
+    try { await writeSceneStoredValue(key, value, stamp, serialized); } catch { /* espelho opcional */ }
     return;
   }
   try {
-    await writeSceneScopedValue(key, envelope);
+    await writeSceneStoredValue(key, value, stamp, serialized);
     // Se a sala esfriou por causa desta chave antiga grande, tenta trocá-la por um ponteiro.
     try { await OBR.room.setMetadata({ [key]: pointer }); } catch { /* sem permissão ou sala ainda cheia */ }
   } catch (sceneError) {
-    throw roomError instanceof Error ? roomError : (sceneError instanceof Error ? sceneError : new Error("Falha ao gravar os dados da sala."));
+    throw sceneError instanceof Error ? sceneError : (roomError instanceof Error ? roomError : new Error("Falha ao gravar os dados da sala."));
   }
 }
 async function readRoom() {

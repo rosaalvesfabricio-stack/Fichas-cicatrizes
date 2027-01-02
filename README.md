@@ -2,6 +2,15 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.15 - Correção do erro de cena 4002 (armazenamento seguro)
+
+- **Corrige o `Scene error: 4002 Decode error`** que podia aparecer ao abrir a sala depois da v0.23.14: valores grandes salvos pela extensão (principalmente grupos salvos com fichas/retratos) eram gravados de uma vez no metadata da cena e podiam passar do limite de registro/mensagem do Owlbear, derrubando a conexão da cena.
+- **Armazenamento em partes:** valores maiores que 16 mil caracteres agora vão para a cena em partes versionadas de até 16 mil caracteres + um manifesto pequeno na cena e um ponteiro na sala. Cada escrita fica bem abaixo de 128 kB (mesmo em UTF-8), então a cena não fragmenta nem fecha com erro.
+- **Sem regravação no boot:** a migração de grupos salvos só acontece quando a sala ainda guarda o valor inteiro; se a sala já tem o ponteiro ou os dados vieram da cena, nada é regravado ao abrir a extensão.
+- **Validação antes de gravar:** valores não serializáveis, profundos/chaves/listas demais ou acima do limite seguro (1.400.000 caracteres) são recusados com mensagem clara, sem derrubar a sala.
+- **Calendário grande** também usa o mesmo esquema seguro de partes, mantendo o formato antigo para calendários pequenos.
+- **Versão `0.23.15`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.14 — Combate, calendário/viagens, travas e mecanismos por forma
 
 - **Ataque não fecha mais o combate**: executar um golpe pela janela de ataque não altera mais o estado do turno nem encerra o combate; a janela auxiliar não sobrescreve a ficha ativa de outro token e o dano é aplicado somente aos alvos escolhidos.

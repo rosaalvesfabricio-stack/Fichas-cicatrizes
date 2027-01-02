@@ -15,7 +15,7 @@ import {
   type PressurePlateConfig,
   type PressurePlateEffect
 } from "./pressure-plates";
-import { initTravelCalendar, readScopedRoomValue, readScopedRoomValueWithStamp, writeScopedRoomValue } from "./travel-calendar";
+import { initTravelCalendar, readScopedRoomValue, readScopedRoomValueWithStamp, roomNeedsScopedMigration, writeScopedRoomValue } from "./travel-calendar";
 import { initTravelRuler } from "./ruler";
 import { resolvePrimaryCharacterToken, tokensAreAdjacent } from "./proximity";
 import { initDiceTray } from "./dice-tray";
@@ -2026,7 +2026,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.14", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.15", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -2529,7 +2529,11 @@ function initOwlbearSDK() {
       if (currentTab === "meus-personagens") renderTabContent();
       // Migração v0.23.14: libera o limite de 16 kB da sala movendo grupos
       // grandes para o metadata da cena (fica apenas um ponteiro na sala).
-      if (playerRole === "GM" && JSON.stringify(savedGroupRosters).length > 3000) {
+      // v0.23.15: só migra quando a sala ainda guarda o valor inteiro; se ela
+      // já tem o ponteiro (ou os grupos já vieram da cena), não regrava nada
+      // a cada abertura — regravar grupos enormes no boot era o que derrubava
+      // a conexão da cena com "4002 Decode error".
+      if (playerRole === "GM" && roomNeedsScopedMigration(ROOM_SAVED_GROUPS_KEY, meta as Record<string, unknown>)) {
         void persistSharedValue(ROOM_SAVED_GROUPS_KEY, savedGroupRosters).catch(() => {});
       }
     }
