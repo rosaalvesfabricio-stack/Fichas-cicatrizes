@@ -439,12 +439,26 @@ async function readRoom() {
 }
 async function saveCalendar(config: CalendarConfig, date: CampaignDate) {
   const safeDate = normalizeDate(date, config);
-  const stamp = Math.max(Date.now(), lastCalendarSavedAt + 1);
-  lastCalendarSavedAt = stamp;
+  // v0.23.6: o avanço é otimista e não depende mais de OBR.room.getMetadata
+  // confirmar a gravação em até 900 ms. No Owlbear real a leitura pode chegar
+  // defasada mesmo depois de setMetadata resolver, o que gerava o erro
+  // "não foi possível salvar o avanço do relógio" e desfazia a experiência.
   cachedCalendar = { config, date: safeDate };
-  await OBR.room.setMetadata({ [ROOM_CALENDAR_KEY]: { config, date: safeDate, updatedAt: stamp } });
   renderCalendarStrip();
-  return safeDate;
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await new Promise(resolve => window.setTimeout(resolve, 120 * attempt));
+    const stamp = Math.max(Date.now(), lastCalendarSavedAt + 1);
+    lastCalendarSavedAt = stamp;
+    try {
+      await OBR.room.setMetadata({ [ROOM_CALENDAR_KEY]: { config, date: safeDate, updatedAt: stamp } });
+      return safeDate;
+    } catch (error) {
+      lastError = error;
+      console.warn("[Cicatrizes] Gravação do calendário falhou; tentando novamente.", error);
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Falha ao gravar o calendário da sala.");
 }
 /** Relê a sala algumas vezes até o calendário gravado aparecer (eventos do SDK podem chegar com atraso). */
 async function waitForSavedCalendar(expectedDate: CampaignDate, expectedConfig?: CalendarConfig): Promise<{ config: CalendarConfig; date: CampaignDate } | null> {
@@ -1116,14 +1130,12 @@ function bindWindowEvents(tokenId: string | null, tokenName: string) {
     }, config);
     try {
       const savedDate = await saveCalendar(config, date);
-      const confirmed = await waitForSavedCalendar(savedDate, config);
-      if (!confirmed) throw new Error("A sala não confirmou os dados gravados.");
-      cachedCalendar = confirmed;
+      cachedCalendar = { config: normalizeConfig(config), date: savedDate };
       renderWindowHeader(cachedCalendar.config, cachedCalendar.date);
       renderTripList();
       showCalendarEditor();
       setCalendarFeedback(`Calendário salvo: ${formatDate(cachedCalendar.config, cachedCalendar.date).full}`);
-      setStatus("Calendário Onairad salvo e confirmado na sala.");
+      setStatus("Calendário Onairad salvo na sala.");
     } catch (error) { console.error("[Cicatrizes] Falha ao salvar calendário:", error); setStatus("ERRO: não foi possível salvar o calendário na sala. Verifique se você é Mestre e tente novamente."); setCalendarFeedback("ERRO: não foi possível salvar o calendário na sala. Verifique se você é Mestre e tente novamente.", true); }
   });
   byId<HTMLButtonElement>("calendar-set-today")?.addEventListener("click", () => {
@@ -1144,9 +1156,7 @@ function bindWindowEvents(tokenId: string | null, tokenName: string) {
     if (dayBtn) dayBtn.disabled = true;
     try {
       const savedDate = await saveCalendar(baseCalendar.config, next);
-      const confirmed = await waitForSavedCalendar(savedDate);
-      if (!confirmed) throw new Error("Gravação não confirmada.");
-      cachedCalendar = confirmed;
+      cachedCalendar = { config: baseCalendar.config, date: savedDate };
       // A grade volta a exibir o mês do novo dia atual e o destaque "Hoje" muda na hora.
       calendarGridView = null;
       renderWindowHeader(cachedCalendar.config, cachedCalendar.date);
@@ -1155,11 +1165,17 @@ function bindWindowEvents(tokenId: string | null, tokenName: string) {
       if (editor && !editor.hidden) showCalendarEditor();
       const formatted = formatDate(cachedCalendar.config, cachedCalendar.date);
       setCalendarFeedback(`Relógio avançado em ${hoursLabel}: ${formatted.full}`);
-      setStatus(`Tempo avançado em ${hoursLabel} e confirmado na sala.`);
+      setStatus(`Tempo avançado em ${hoursLabel} e gravado na sala.`);
     } catch (error) {
       console.error("[Cicatrizes] Falha ao avançar calendário:", error);
+      // Mesmo se a gravação falhar, o relógio local não volta ao valor antigo:
+      // a próxima tentativa reenvia a data atual e a sala será reconciliada.
+      cachedCalendar = { config: baseCalendar.config, date: next };
+      renderWindowHeader(cachedCalendar.config, cachedCalendar.date);
+      renderTripList();
+      const formatted = formatDate(cachedCalendar.config, cachedCalendar.date);
+      setCalendarFeedback(`Relógio avançado localmente em ${hoursLabel}: ${formatted.full}. Não foi possível gravar na sala.`, true);
       setStatus("ERRO: não foi possível salvar o avanço do relógio.");
-      setCalendarFeedback("ERRO: não foi possível salvar o avanço do relógio.", true);
     } finally {
       if (advanceBtn) advanceBtn.disabled = false;
       if (dayBtn) dayBtn.disabled = false;

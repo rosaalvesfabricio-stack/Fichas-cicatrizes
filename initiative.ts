@@ -177,6 +177,20 @@ export function buildInitiativeView(params: InitiativeViewParams): InitiativeVie
   };
 }
 
+/**
+ * IDs de tokens que precisam ficar travados (fora do turno ativo) durante o
+ * combate. Tokens que não participam da iniciativa não são travados.
+ */
+export function tokenIdsToLockOutsideTurn(state: TurnStateLike, tokenIds: string[]): string[] {
+  if (!state.active) return [];
+  const active = new Set(currentGroupIds(state));
+  const participants = new Set<string>();
+  for (const group of Array.isArray(state.groups) ? state.groups : []) {
+    for (const id of Array.isArray(group) ? group : []) participants.add(id);
+  }
+  return tokenIds.filter(id => participants.has(id) && !active.has(id));
+}
+
 /** Rótulo resumido do turno para toasts e cabeçalhos. */
 export function describeInitiativeTurn(view: InitiativeView): string {
   if (!view.active) return "Combate não iniciado";
