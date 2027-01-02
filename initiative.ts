@@ -4,8 +4,9 @@
  * - Jogadores consecutivos na ordem de iniciativa compartilham o mesmo grupo
  *   de turno ("podem agir entre si caso não haja inimigos no meio").
  * - Inimigos (NPCs) sempre formam grupos próprios, interrompendo a sequência.
- * - Durante o combate, apenas o Mestre ou o dono/autorizado de um token do
- *   grupo ativo pode movê-lo (e nunca um token imobilizado por condição).
+ * - Durante o combate, apenas tokens do grupo ativo podem ser movidos; o Mestre
+ *   também não move tokens fora do turno. Jogadores só movem tokens acessíveis,
+ *   não-NPC, do grupo ativo e não imobilizados.
  */
 
 export interface InitiativeMember {
@@ -108,18 +109,18 @@ export interface MovementPermission {
 /**
  * Decide se um token pode ser movido agora.
  * - Fora do combate: todos podem mover livremente (o chamador aplica as regras normais de posse).
- * - Mestre: sempre pode mover.
+ * - Em combate, somente tokens do grupo ativo podem ser movidos (inclusive pelo Mestre).
  * - Jogador: apenas tokens acessíveis, não-NPC, do grupo ativo e não imobilizados.
  */
 export function canMoveTokenDuringCombat(input: MovementPermissionInput): MovementPermission {
   const { state, token, player } = input;
   if (!state.active) return { allowed: true, reason: "Fora do combate" };
-  if (player.role === "GM") return { allowed: true, reason: "O Mestre controla os turnos" };
+  const active = currentGroupIds(state);
+  if (!active.includes(token.id)) return { allowed: false, reason: player.role === "GM" ? "Token fora do turno" : "Aguarde o seu turno" };
+  if (player.role === "GM") return { allowed: true, reason: "Turno ativo" };
   if (token.isNpc) return { allowed: false, reason: "Jogadores não movem tokens inimigos" };
   if (!token.accessible) return { allowed: false, reason: "Token sem permissão de edição" };
   if (token.immobilized) return { allowed: false, reason: "Condição impede deslocamento" };
-  const active = currentGroupIds(state);
-  if (!active.includes(token.id)) return { allowed: false, reason: "Aguarde o seu turno" };
   return { allowed: true, reason: "Turno ativo" };
 }
 

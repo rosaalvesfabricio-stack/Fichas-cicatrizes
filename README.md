@@ -2,7 +2,15 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
-## Versão 0.23.1 — Janela de iniciativa em popup, templates de área na ferramenta de desenho, salvar rota no mapa, Itens Equipados no topo e calendário sincronizado
+## Versão 0.23.2 - Testes e dano em área, áreas salvas, iniciativa com barra de vida e modo compacto, trava de movimento e calendário confiável
+
+- **Templates de área — forçar teste, rolar dano e salvar área**: o painel de templates de área ganhou a seleção de **perícia** com o botão **Forçar teste** (rola 1d100 para cada token afetado usando a ficha e a perícia escolhida), o campo de **fórmula de dano** com o botão **Rolar dano** (aplica o dano a cada alvo com RD, gatilho de cicatriz e atualização das barras de vida) e o bloco **Salvar área** com nome e lista de áreas salvas (aplicar/excluir), guardadas nos metadados da sala.
+- **Janela de iniciativa**: cada membro mostra agora uma **barra de vida** ao lado do nome (somente a barra, sem o valor numérico), a janela foi deslocada um pouco para a **esquerda** para não cobrir as ferramentas laterais do Owlbear, ganhou um botão de **modo compacto** ao lado do ✕ (resumo do turno/grupo ativo com os botões essenciais) e o **calendário** foi removido de dentro dela.
+- **Trava de movimento fora do turno**: durante o combate, tokens fora do grupo ativo não podem ser movidos, inclusive pelo Mestre; tentativas de movimento são revertidas para a posição anterior (o Mestre só move os tokens do grupo ativo).
+- **Calendário que não avançava**: leituras antigas da sala não sobrescrevem mais a data avançada localmente (controle por `updatedAt`), o avanço é confirmado por releitura da metadata antes de atualizar a tela, os controles de avanço foram movidos para cima da grade (sempre visíveis), um aviso de confirmação exibe a data resultante e foi adicionado o botão **＋1 dia** além do avanço configurável de horas.
+- **Versão `0.23.2`** em manifestos, package, README, HTMLs e URLs de cache.
+
+## Versão 0.23.1 - Janela de iniciativa em popup, templates de área na ferramenta de desenho, salvar rota no mapa, Itens Equipados no topo e calendário sincronizado
 
 - **Janela de iniciativa em popup fixo**: o botão **🪟 Janela de iniciativa** (e o atalho **I**) agora abre um popup fixo à direita do mapa, com o botão **✕** fechando apenas o popup; a ordem, a rodada, os grupos e os controles de turno continuam iguais.
 - **Templates de área na ferramenta de desenho**: os templates de **cone, círculo, linha e cubo** saíram da aba Mesa e viraram um modo (**Template de Área**) dentro da ferramenta de desenho nativa, com painel próprio (`area-tool.html`) para tipo, tamanho, direção, abertura/largura e origem. Clicar no mapa posiciona a origem do template, escolher um token como origem também funciona, e o contorno/prévia destacam os tokens atingidos pela grade.
