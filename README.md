@@ -2,6 +2,13 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.9 — Spawn do bestiário corrigido e atalho Shift+Espaço global
+
+- **Spawn do bestiário voltou a funcionar para todas as fichas**: o Owlbear rejeita `image.url` com data URL ao criar itens, então a conversão introduzida na v0.23.7 fazia o `addItems` falhar silenciosamente. Agora o token usa uma URL HTTPS compatível: links do catálogo no GitHub (`raw.githubusercontent.com`) vão direto; links externos sem CORS (como Forgotten Adventures/Piwigo) são servidos pelo proxy `GET /api/image-proxy` do backend, que devolve a própria imagem com `Access-Control-Allow-Origin: *` em uma URL aceita pelo Owlbear, mantendo o link original salvo na ficha. Retratos importados do computador e salvos como data URL na ficha são servidos pelo backend em `GET /api/bestiary/:id/portrait-image`.
+- **Erros reais no spawn**: falhas do Owlbear agora aparecem no console e exibem a mensagem real quando disponível, em vez do texto genérico “Não foi possível adicionar a criatura”. Ao salvar um token de volta no bestiário, a extensão recupera o link original quando o token usa uma URL do proxy.
+- **Shift+Espaço funciona nos dois sentidos, mesmo com o foco fora da ficha**: além do atalho local, a página de fundo registra uma ação global **Shift+Espaço** no Owlbear. Com a ficha principal aberta e o foco no mapa, o atalho abre a ficha compacta à esquerda; com a compacta aberta, volta para a principal; se nenhuma estiver aberta, abre a ficha principal. O atalho **Espaço** para focar o token continua igual.
+- **Versão `0.23.9`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.8 — Moedas protegidas para jogadores e catálogo de combate restrito ao Mestre
 
 - **Moedas das fichas bloqueadas para jogadores**: os campos de PL, PO, PP e PC ficam desabilitados para jogadores, e o guard interno ignora qualquer tentativa de alteração manual. Os valores continuam mudando normalmente por gastos, ganhos, desmanche, comércio, baús e transferências durante o jogo. O Mestre (e o modo local) continua podendo ajustar moedas manualmente.
@@ -204,7 +211,7 @@ A extensão envia as rolagens para um backend hospedado no Render. O backend enc
 6. Publique o serviço e copie o endereço `https://...onrender.com`.
 7. No Owlbear, abra Configurações (⚙), cole o endereço do serviço, clique em Testar Conexão e depois em Salvar Endereço.
 
-O backend oferece `GET /health`, `POST /api/roll` e `POST /api/image-proxy` (usado pelo bestiário para baixar imagens externas sem CORS e devolvê-las como data URL). Não é necessário criar um bot nem convidá-lo para o servidor.
+O backend oferece `GET /health`, `POST /api/roll`, `POST /api/image-proxy` (retorna `{ ok, mime, bytes, dataUrl }`) e `GET /api/image-proxy?url=...` (devolve a imagem diretamente com CORS liberado, usado como `image.url` dos tokens do bestiário). Não é necessário criar um bot nem convidá-lo para o servidor.
 
 **Segurança:** não coloque a URL do webhook no GitHub ou na extensão. O backend aplica validação básica dos dados e limite simples de requisições por IP; no plano gratuito do Render, o serviço pode adormecer após inatividade, causando demora na primeira rolagem.
 
@@ -219,7 +226,7 @@ Configure no Render, em Environment:
 
 Depois, na extensão, abra Configurações e informe a URL do backend Render e a mesma `BESTIARY_UPLOAD_KEY`. **Não coloque o valor de `GITHUB_TOKEN` na extensão**; ele deve permanecer exclusivamente no Render. A chave de autorização da extensão é diferente do token do GitHub.
 
-O endpoint de gravação aceita apenas fichas classificadas como NPC. O endpoint lista e carrega fichas do repositório para o seletor de importação. O endpoint `POST /api/image-proxy` recebe `{ "url": "https://..." }` e responde `{ "ok": true, "mime": "...", "dataUrl": "data:image/...;base64,..." }`, permitindo que retratos externos virem tokens sem o erro de imagem indisponível do Owlbear.
+O endpoint de gravação aceita apenas fichas classificadas como NPC. O endpoint lista e carrega fichas do repositório para o seletor de importação. O endpoint `POST /api/image-proxy` recebe `{ "url": "https://..." }` e responde `{ "ok": true, "mime": "...", "dataUrl": "data:image/...;base64,..." }`; o `GET /api/image-proxy?url=...` devolve a imagem original com `Access-Control-Allow-Origin: *` para ser usada diretamente como `image.url` do token (o Owlbear rejeita data URLs nesse campo). O `GET /api/bestiary/:id/portrait-image` serve os bytes de um retrato salvo como data URL na ficha do bestiário.
 
 
 ## Backup automático das fichas de jogadores
