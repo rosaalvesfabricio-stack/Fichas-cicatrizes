@@ -2,6 +2,13 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.13 — Botão da extensão alterna abrir/fechar a janela grande
+
+- **Alternância no botão do topo**: clicar no ícone da extensão abre a janela principal grande; clicar novamente fecha essa janela, em vez de apenas reabri-la. A Action pequena do Owlbear continua sendo fechada automaticamente nos dois casos.
+- **Detecção da janela aberta**: a extensão consulta o popover principal no Owlbear antes de decidir entre abrir e fechar, mantendo o comportamento de alternância mesmo após fechar por clique fora ou pelo botão **Fechar ficha**.
+- **Demais comportamentos preservados**: a ficha continua abrindo em **OFÍCIOS & ARMAS**, o atalho global **Shift+Espaço** continua alternando entre a janela principal e a ficha compacta à esquerda, e o botão **Fechar ficha** fecha apenas a própria janela.
+- **Versão `0.23.13`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.12 — Botão da extensão e atalho abrem a janela grande da ficha
 
 - **Botão da extensão no topo igual ao botão lateral/token**: ao clicar no ícone da extensão junto das demais extensões do Owlbear, a Action pequena é substituída automaticamente pelo mesmo popover grande usado quando a ficha é aberta pelo botão lateral ou pelo token. O atalho global **Shift+Espaço** (quando nenhuma ficha está aberta) também abre essa janela grande.
