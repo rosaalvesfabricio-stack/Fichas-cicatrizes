@@ -2,9 +2,16 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.12 — Botão da extensão e atalho abrem a janela grande da ficha
+
+- **Botão da extensão no topo igual ao botão lateral/token**: ao clicar no ícone da extensão junto das demais extensões do Owlbear, a Action pequena é substituída automaticamente pelo mesmo popover grande usado quando a ficha é aberta pelo botão lateral ou pelo token. O atalho global **Shift+Espaço** (quando nenhuma ficha está aberta) também abre essa janela grande.
+- **Tamanho da janela**: o popover principal abre com até **1500 × 1350**, ajustado ao espaço disponível da tela com uma pequena margem, em vez de ficar limitado à altura reduzida da Action do Owlbear.
+- **Aba inicial preservada**: a ficha continua abrindo em **OFÍCIOS & ARMAS**.
+- **Versão `0.23.12`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.11 — Janela da ficha abre maior e aba inicial restaurada
 
-- **Tamanho da janela da ficha**: a janela principal da ficha agora reaplica os limites máximos de largura e altura (`2400 × 1800`) toda vez que é aberta, inclusive após a animação de abertura do Owlbear, em vez de depender do último tamanho salvo pelo navegador. Assim ela abre preenchendo o espaço disponível da tela, como na visualização maior.
+- **Tamanho da janela da ficha**: a janela principal da ficha passou a reaplicar os limites máximos de largura e altura (`2400 × 1800`) toda vez que era aberta.
 - **Abertura padrão restaurada**: a mudança da v0.23.10 foi desfeita; a ficha volta a abrir na aba **OFÍCIOS & ARMAS**.
 - **Versão `0.23.11`** em manifestos, package, README, HTMLs e URLs de cache.
 
