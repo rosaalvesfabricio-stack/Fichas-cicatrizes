@@ -10,15 +10,15 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./style.css?v=0.23.6" />
-    <link rel="icon" type="image/svg+xml" href="./icon.svg?v=0.23.6" />
+    <link rel="stylesheet" href="./style.css?v=0.23.7" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg?v=0.23.7" />
   </head>
   <body>
     <div id="app" class="app-shell">
       <!-- BARRA SUPERIOR -->
       <header id="topbar-controls" class="topbar">
         <div class="brand">
-          <div class="brand-emblem" aria-hidden="true"><img src="./icon.svg?v=0.23.6" alt="" /></div>
+          <div class="brand-emblem" aria-hidden="true"><img src="./icon.svg?v=0.23.7" alt="" /></div>
           <div class="brand-text">
             <div class="brand-title-row">
               <h1 class="brand-title">CICATRIZES</h1>
@@ -26,7 +26,7 @@
                 Modo Local
               </span>
             </div>
-            <p class="brand-sub">FICHA OFICIAL DO MERCENÁRIO — EXTENSÃO OWLBEAR RODEO v0.23.6</p>
+            <p class="brand-sub">FICHA OFICIAL DO MERCENÁRIO — EXTENSÃO OWLBEAR RODEO v0.23.7</p>
           </div>
         </div>
 
@@ -85,7 +85,7 @@
             <button id="btn-compact-mode" class="btn-icon" type="button" title="Alternar modo compacto (atalho: C)" aria-label="Alternar modo compacto" aria-pressed="false">
               ▦
             </button>
-            <button id="btn-compact-left" class="btn-icon" type="button" title="Deixar a ficha compacta no lado esquerdo (atalho: M)" aria-label="Alternar ficha compacta à esquerda" aria-pressed="false">
+            <button id="btn-compact-left" class="btn-icon" type="button" title="Deixar a ficha compacta no lado esquerdo (atalho: Shift+Espaço)" aria-label="Alternar ficha compacta à esquerda" aria-keyshortcuts="Shift+Space" aria-pressed="false">
               ◧
             </button>
             <button id="btn-help" class="btn-icon" type="button" title="Ajuda, atalhos e guia rápido (atalho: ?)" aria-label="Abrir ajuda, atalhos e guia rápido">
@@ -108,7 +108,7 @@
             <span class="shortcut-chip"><kbd>R</kbd> Rolar 1d100</span>
             <span class="shortcut-chip"><kbd>B</kbd> Bandeja</span>
             <span class="shortcut-chip"><kbd>C</kbd> Modo compacto</span>
-            <span class="shortcut-chip"><kbd>M</kbd> Ficha à esquerda</span>
+            <span class="shortcut-chip"><kbd>Shift</kbd>+<kbd>Espaço</kbd> Ficha à esquerda</span>
             <span class="shortcut-chip"><kbd>Ctrl</kbd>+<kbd>Z</kbd> Desfazer</span>
             <span class="shortcut-chip"><kbd>Ctrl</kbd>+<kbd>Y</kbd> Refazer</span>
             <span class="shortcut-chip"><kbd>I</kbd> Iniciativa</span>
@@ -125,7 +125,7 @@
           <span id="mobile-toggle-icon" aria-hidden="true">☰</span>
           <span id="mobile-toggle-label">Menu da Ficha</span>
         </button>
-        <button id="btn-compact-left-exit" class="btn btn-dark mobile-menu-toggle compact-left-exit" type="button" title="Expandir ficha (atalho: M)">⤢ Expandir ficha</button>
+        <button id="btn-compact-left-exit" class="btn btn-dark mobile-menu-toggle compact-left-exit" type="button" title="Expandir ficha (atalho: Shift+Espaço)" aria-keyshortcuts="Shift+Space">⤢ Expandir ficha</button>
       </div>
 
       <section id="no-owned-sheet" class="no-owned-sheet" hidden role="status">
@@ -448,7 +448,7 @@
               <li><kbd>R</kbd><span><strong>Rolar 1d100</strong><small>Rolagem livre registrada na mesa</small></span></li>
               <li><kbd>B</kbd><span><strong>Bandeja de dados</strong><small>Abre ou fecha a bandeja (d4 a d100)</small></span></li>
               <li><kbd>C</kbd><span><strong>Modo compacto</strong><small>Alterna o espaçamento da ficha</small></span></li>
-              <li><kbd>M</kbd><span><strong>Ficha compacta à esquerda</strong><small>Abre a ficha compacta no lado esquerdo (layout mobile) ou volta ao painel principal</small></span></li>
+              <li><kbd>Shift</kbd>+<kbd>Espaço</kbd><span><strong>Ficha compacta à esquerda</strong><small>Abre a ficha compacta no lado esquerdo (layout mobile) ou volta ao painel principal</small></span></li>
               <li><kbd>I</kbd><span><strong>Janela de iniciativa</strong><small>Abre a janela independente de ordem e turnos do combate</small></span></li>
               <li><kbd>Espaço</kbd><span><strong>Focar meu token</strong><small>Centraliza a visão no seu personagem; funciona com a ficha aberta ou fechada (para o Mestre, prioriza o token selecionado no mapa)</small></span></li>
               <li><kbd>Ctrl</kbd>+<kbd>Z</kbd><span><strong>Desfazer</strong><small>Restaura a última edição desta ficha (também pelo botão ↶)</small></span></li>

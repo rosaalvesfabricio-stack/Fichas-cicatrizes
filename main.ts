@@ -628,7 +628,7 @@ function initTableTools() {
     applyCompactMode(compactEnabled);
   });
 
-  // Ficha compacta fixa no lado esquerdo (atalho: M), com o layout da versão mobile.
+  // Ficha compacta fixa no lado esquerdo (atalho: Shift+Espaço), com o layout da versão mobile.
   const compactLeftButton = document.getElementById("btn-compact-left");
   compactLeftButton?.setAttribute("aria-pressed", String(document.body.classList.contains("compact-left-mode")));
   compactLeftButton?.addEventListener("click", () => void toggleCompactLeftSheet());
@@ -1686,7 +1686,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.6", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.7", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -4465,7 +4465,7 @@ const ONBOARDING_STEPS: Array<{ icon: string; title: string; body: string }> = [
   {
     icon: "🎲",
     title: "Rolagens, bandeja e atalhos",
-    body: `<p>Role <strong>1d100</strong> direto pelo topo ou abra a <strong>Bandeja</strong> para dados de d4 a d100 com histórico e repetição.</p><ul><li>O Mestre pode enviar as rolagens ao Discord em <strong>⚙ Configurações</strong>.</li><li>Atalhos: <kbd>Espaço</kbd> focar seu token (funciona com a ficha aberta ou fechada), <kbd>R</kbd> rolar 1d100, <kbd>B</kbd> bandeja, <kbd>C</kbd> modo compacto, <kbd>M</kbd> ficha compacta à esquerda, <kbd>I</kbd> iniciativa e <kbd>?</kbd> ajuda.</li><li>O resumo dos atalhos fica sempre visível na barra de controles.</li></ul>`
+    body: `<p>Role <strong>1d100</strong> direto pelo topo ou abra a <strong>Bandeja</strong> para dados de d4 a d100 com histórico e repetição.</p><ul><li>O Mestre pode enviar as rolagens ao Discord em <strong>⚙ Configurações</strong>.</li><li>Atalhos: <kbd>Espaço</kbd> focar seu token (funciona com a ficha aberta ou fechada), <kbd>R</kbd> rolar 1d100, <kbd>B</kbd> bandeja, <kbd>C</kbd> modo compacto, <kbd>Shift</kbd>+<kbd>Espaço</kbd> ficha compacta à esquerda, <kbd>I</kbd> iniciativa e <kbd>?</kbd> ajuda.</li><li>O resumo dos atalhos fica sempre visível na barra de controles.</li></ul>`
   }
 ];
 let onboardingStep = 0;
@@ -4603,6 +4603,13 @@ function initKeyboardShortcuts() {
       if (!event.repeat) void focusOwnTokenFromShortcut();
       return;
     }
+    if ((event.code === "Space" || event.key === " " || event.key === "Spacebar") && event.shiftKey) {
+      // Shift+Espaço substitui o antigo atalho M (reservado pelo Owlbear Rodeo).
+      if (!document.getElementById("btn-compact-left")) return;
+      event.preventDefault();
+      if (!event.repeat) trigger("btn-compact-left");
+      return;
+    }
     if (key === "r" && !event.shiftKey) {
       if (!document.getElementById("btn-roll-d100")) return;
       event.preventDefault();
@@ -4615,10 +4622,6 @@ function initKeyboardShortcuts() {
       if (!document.getElementById("btn-compact-mode")) return;
       event.preventDefault();
       trigger("btn-compact-mode");
-    } else if (key === "m" && !event.shiftKey) {
-      if (!document.getElementById("btn-compact-left")) return;
-      event.preventDefault();
-      trigger("btn-compact-left");
     } else if (key === "i" && !event.shiftKey) {
       event.preventDefault();
       openInitiativeWindow();
@@ -12385,19 +12388,18 @@ async function getViewportCenterWorldPoint(): Promise<{ x: number; y: number }> 
     return { x: 0, y: 0 };
   }
 }
+type BestiaryPreparedImage = { url: string; width: number; height: number; mime: string };
+const bestiaryPreparedImageCache = new Map<string, BestiaryPreparedImage>();
 function detectImageMime(portrait: string): string {
   if (portrait.startsWith("data:")) return portrait.match(/^data:([^;]+)/)?.[1] || "image/png";
   if (/\.webp(?:$|\?)/i.test(portrait)) return "image/webp";
   if (/\.jpe?g(?:$|\?)/i.test(portrait)) return "image/jpeg";
   if (/\.gif(?:$|\?)/i.test(portrait)) return "image/gif";
+  if (/\.avif(?:$|\?)/i.test(portrait)) return "image/avif";
   return "image/png";
 }
-async function resolveBestiaryPortraitDimensions(portrait: string): Promise<{ width: number; height: number; mime: string }> {
-  const mime = detectImageMime(portrait);
-  if (selectedBestiaryImage?.url === portrait && selectedBestiaryImage.width > 0 && selectedBestiaryImage.height > 0) {
-    return { width: selectedBestiaryImage.width, height: selectedBestiaryImage.height, mime: selectedBestiaryImage.mime || mime };
-  }
-  return await new Promise(resolve => {
+function probeBestiaryImageDimensions(src: string, timeoutMs = 8000): Promise<{ width: number; height: number } | null> {
+  return new Promise(resolve => {
     const probe = new Image();
     let settled = false;
     const finish = (loaded: boolean) => {
@@ -12405,15 +12407,125 @@ async function resolveBestiaryPortraitDimensions(portrait: string): Promise<{ wi
       settled = true;
       const width = loaded ? (probe.naturalWidth || probe.width) : 0;
       const height = loaded ? (probe.naturalHeight || probe.height) : 0;
-      // Sem crossOrigin: links externos sem CORS continuam válidos para exibir o token.
-      // Se a imagem não carregar, usa dimensões padrão em vez de impedir o spawn.
-      resolve(width > 0 && height > 0 ? { width, height, mime } : { width: 100, height: 100, mime });
+      resolve(width > 0 && height > 0 ? { width, height } : null);
     };
     probe.onload = () => finish(true);
     probe.onerror = () => finish(false);
-    window.setTimeout(() => finish(false), 8000);
-    probe.src = portrait;
+    window.setTimeout(() => finish(false), timeoutMs);
+    probe.src = src;
   });
+}
+async function resolveBestiaryPortraitDimensions(portrait: string): Promise<{ width: number; height: number; mime: string }> {
+  const mime = detectImageMime(portrait);
+  if (selectedBestiaryImage?.url === portrait && selectedBestiaryImage.width > 0 && selectedBestiaryImage.height > 0) {
+    return { width: selectedBestiaryImage.width, height: selectedBestiaryImage.height, mime: selectedBestiaryImage.mime || mime };
+  }
+  // Sem crossOrigin: links externos sem CORS continuam válidos para exibir o token.
+  // Se a imagem não carregar, usa dimensões padrão em vez de impedir o spawn.
+  const measured = await probeBestiaryImageDimensions(portrait);
+  return measured ? { ...measured, mime } : { width: 100, height: 100, mime };
+}
+function readBlobAsDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Não foi possível ler a imagem externa."));
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.readAsDataURL(blob);
+  });
+}
+function validateProxiedImageDataUrl(dataUrl: unknown, mimeHint?: unknown): { dataUrl: string; mime: string } | null {
+  if (typeof dataUrl !== "string") return null;
+  const match = dataUrl.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,/i);
+  if (!match) return null;
+  const headerMime = match[1].toLowerCase().replace("image/jpg", "image/jpeg");
+  const hinted = typeof mimeHint === "string" ? mimeHint.toLowerCase().replace("image/jpg", "image/jpeg") : "";
+  return { dataUrl, mime: /^image\/(?:png|jpeg|webp|gif)$/.test(hinted) ? hinted : headerMime };
+}
+async function fetchBestiaryImageDataUrl(portrait: string): Promise<{ dataUrl: string; mime: string } | null> {
+  const backendUrl = (localStorage.getItem(STORAGE_BACKEND_URL) || "").trim().replace(/\/$/, "");
+  if (backendUrl) {
+    try {
+      const response = await fetch(backendUrl + "/api/image-proxy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ url: portrait })
+      });
+      if (response.ok) {
+        const result = await response.json().catch(() => null) as { ok?: boolean; dataUrl?: string; mime?: string } | null;
+        if (result?.ok) {
+          const validated = validateProxiedImageDataUrl(result.dataUrl, result.mime);
+          if (validated) return validated;
+        }
+      }
+    } catch { /* tenta o download direto abaixo */ }
+  }
+  // Links de hosts com CORS liberado (por exemplo, o catálogo no GitHub) podem
+  // ser convertidos direto no navegador, sem depender do backend.
+  try {
+    const response = await fetch(portrait, { mode: "cors", credentials: "omit", cache: "force-cache" });
+    if (response.ok) {
+      const blob = await response.blob();
+      const mime = String(blob.type || "").toLowerCase().replace("image/jpg", "image/jpeg");
+      if (/^image\/(?:png|jpeg|webp|gif)$/.test(mime)) {
+        const dataUrl = await readBlobAsDataUrl(blob);
+        const validated = validateProxiedImageDataUrl(dataUrl, mime);
+        if (validated) return validated;
+      }
+    }
+  } catch { /* hospedeiro sem CORS: depende do proxy do backend */ }
+  return null;
+}
+async function optimizeBestiaryDataUrl(dataUrl: string, mime: string): Promise<BestiaryPreparedImage> {
+  const measured = await probeBestiaryImageDimensions(dataUrl, 4000);
+  if (!measured) return { url: dataUrl, width: 100, height: 100, mime };
+  let prepared: BestiaryPreparedImage = { url: dataUrl, width: measured.width, height: measured.height, mime };
+  const tooHeavy = dataUrl.length > 850000 || Math.max(measured.width, measured.height) > 1200;
+  if (!tooHeavy) return prepared;
+  try {
+    const image = new Image();
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("Imagem inválida."));
+      image.src = dataUrl;
+    });
+    const max = 700;
+    const scale = Math.min(1, max / Math.max(image.naturalWidth || measured.width, image.naturalHeight || measured.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round((image.naturalWidth || measured.width) * scale));
+    canvas.height = Math.max(1, Math.round((image.naturalHeight || measured.height) * scale));
+    const context = canvas.getContext("2d");
+    if (context) {
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      let optimized = canvas.toDataURL("image/webp", 0.82);
+      if (!optimized.startsWith("data:image/webp")) optimized = canvas.toDataURL("image/jpeg", 0.78);
+      const validated = validateProxiedImageDataUrl(optimized);
+      if (validated && validated.dataUrl.length < dataUrl.length) {
+        prepared = { url: validated.dataUrl, width: canvas.width, height: canvas.height, mime: validated.mime };
+      }
+    }
+  } catch { /* mantém a imagem original se a otimização falhar */ }
+  return prepared;
+}
+async function prepareBestiaryPortraitForToken(portrait: string): Promise<BestiaryPreparedImage> {
+  const cached = bestiaryPreparedImageCache.get(portrait);
+  if (cached) return cached;
+  if (!/^https?:\/\//i.test(portrait)) {
+    const fallback = await resolveBestiaryPortraitDimensions(portrait);
+    return { url: portrait, ...fallback };
+  }
+  // O Owlbear não consegue renderizar links externos sem CORS (aparece
+  // "Image Unavailable"). Baixamos a imagem pelo backend e embutimos como data
+  // URL, do mesmo jeito que as imagens importadas do computador.
+  const downloaded = await fetchBestiaryImageDataUrl(portrait);
+  if (downloaded) {
+    const prepared = await optimizeBestiaryDataUrl(downloaded.dataUrl, downloaded.mime);
+    bestiaryPreparedImageCache.set(portrait, prepared);
+    return prepared;
+  }
+  // Fallback: links da biblioteca do Owlbear e hosts compatíveis continuam
+  // usando a URL original; se a sonda falhar, dimensões padrão evitam bloquear.
+  const fallback = await resolveBestiaryPortraitDimensions(portrait);
+  return { url: portrait, ...fallback };
 }
 async function saveBestiaryPortrait() {
   if(playerRole!=="GM"||!selectedBestiaryDocument)return;
@@ -12441,7 +12553,7 @@ async function spawnBestiaryCreature() {
     }
     sheet.notes.portraitImage=portrait;
     const countInput=document.getElementById("bestiary-spawn-count") as HTMLInputElement|null,count=Math.max(1,Math.min(5,Math.floor(Number(countInput?.value)||1)));
-    const {width,height,mime}=await resolveBestiaryPortraitDimensions(portrait);
+    const {url:tokenImageUrl,width,height,mime}=await prepareBestiaryPortraitForToken(portrait);
     const center=await getViewportCenterWorldPoint();
     const tokenSheet=hydrateCharacter({...sheet,name:enemy.name,characterType:"NPC",notes:{...sheet.notes,portraitImage:portrait},showHpBar:false,hideHpBarForPlayers:true});
     const items:Item[]=[];
@@ -12451,7 +12563,7 @@ async function spawnBestiaryCreature() {
       const col=i%cols,row=Math.floor(i/cols);
       const offsetX=count>1?(col-(cols-1)/2)*step:0;
       const offsetY=count>1?(row-(rows-1)/2)*step:0;
-      items.push(buildImage({width,height,mime,url:portrait},{dpi:Math.max(width,height),offset:{x:width/2,y:height/2}})
+      items.push(buildImage({width,height,mime,url:tokenImageUrl},{dpi:Math.max(width,height),offset:{x:width/2,y:height/2}})
         .name(label).plainText(label).textItemType("LABEL")
         .position({x:center.x+offsetX,y:center.y+offsetY})
         .layer("CHARACTER")

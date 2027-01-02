@@ -2,6 +2,14 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.7 — Atalho Shift+Espaço e tokens do bestiário com imagem por URL
+
+- **Atalho da ficha compacta à esquerda trocado para Shift+Espaço**: o antigo atalho **M** conflitava com um atalho nativo do Owlbear Rodeo. Agora **Shift+Espaço** abre/expande a ficha compacta à esquerda, sem interferir no atalho **Espaço** que foca o próprio token (o atalho global ignora Shift+Espaço). Botões, dicas, resumo de atalhos, modal de ajuda e guia rápido foram atualizados.
+- **Tokens do bestiário com imagem por URL funcionam de verdade**: links externos (como imagens do Forgotten Adventures/Piwigo) podiam aparecer na prévia da ficha, mas o Owlbear exibia **Image Unavailable** porque o token tentava carregar a URL externa diretamente sem CORS. O spawn agora baixa a imagem pelo novo endpoint do backend `POST /api/image-proxy` e a converte em data URL antes de criar o token, exatamente como as imagens importadas do computador.
+- **Proxy de imagens seguro no backend**: o endpoint valida protocolo http(s), bloqueia hosts/IPs privados (proteção contra SSRF), segue redirecionamentos com validação a cada salto, limita o tamanho a 5 MB e aceita apenas PNG, JPEG, WebP e GIF válidos. A extensão também tenta converter links com CORS liberado diretamente no navegador e mantém a URL original como fallback quando necessário; imagens grandes são redimensionadas/comprimidas para caber no limite do bestiário.
+- **Retrato original preservado**: o token passa a usar a imagem embutida (data URL) para renderizar em qualquer cliente, enquanto a ficha mantém o link original salvo; ao salvar o token de volta no bestiário, a imagem embutida é enviada como `portraitImage`.
+- **Versão `0.23.7`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.6 — Correções de Discord, barras de vida, iniciativa, calendário, travamento de turno e placas de pressão
 
 - **Discord com todos os alvos**: a fila de envio de rolagens agora relê e remove apenas o item enviado, evita duplicidades por id, usa trava de worker no armazenamento local, tenta novamente em caso de falha e é retomada automaticamente pelo Mestre. Assim, o botão **Forçar teste** e o **Rolar dano em área** registram no Discord **todos** os alvos, e não apenas um.
@@ -24,7 +32,7 @@ Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrize
 ## Versão 0.23.4 — Itens do livro somente para o Mestre, ficha compacta à esquerda, spawn no centro da visão e retratos do bestiário
 
 - **Itens direto do livro bloqueados para jogadores**: a seção de itens só exibe o botão **📖 Escolher Item do Livro** e a lista do catálogo quando o usuário é o Mestre (ou está em modo local); jogadores continuam podendo adicionar itens manualmente, mas não conseguem puxar itens do livro pela interface nem pelos guardas internos.
-- **Ficha compacta fixa à esquerda**: novo botão **◧** na barra superior e atalho **M** abrem a ficha em uma janela compacta encostada no lado esquerdo da tela, usando o mesmo layout da versão mobile; o botão **⤢ Expandir ficha** (ou **M**) volta ao painel principal.
+- **Ficha compacta fixa à esquerda**: novo botão **◧** na barra superior e atalho **M** (substituído por **Shift+Espaço** na v0.23.7, pois **M** é usado pelo Owlbear) abrem a ficha em uma janela compacta encostada no lado esquerdo da tela, usando o mesmo layout da versão mobile; o botão **⤢ Expandir ficha** (ou o atalho) volta ao painel principal.
 - **Spawn do bestiário no centro da visão do Mestre**: os tokens criados pelo bestiário agora usam o ponto central da câmera atual (considerando escala, posição e dimensões da tela), em vez de aparecerem longe; múltiplos spawns são organizados em grade ao redor desse centro.
 - **Tokens com imagem personalizada**: imagens importadas do computador são comprimidas e salvas direto na ficha como data URL (sem depender da biblioteca do Owlbear ou de CORS), o retrato do token salvo também é registrado no bestiário, links externos são usados sem `crossOrigin` e o spawn continua funcionando com dimensões padrão mesmo se a imagem não puder ser medida. O backend passou a armazenar e servir o `portraitImage` dos inimigos.
 - **Versão `0.23.4`** em manifestos, package, README, HTMLs e URLs de cache.
@@ -190,7 +198,7 @@ A extensão envia as rolagens para um backend hospedado no Render. O backend enc
 6. Publique o serviço e copie o endereço `https://...onrender.com`.
 7. No Owlbear, abra Configurações (⚙), cole o endereço do serviço, clique em Testar Conexão e depois em Salvar Endereço.
 
-O backend oferece `GET /health` e `POST /api/roll`. Não é necessário criar um bot nem convidá-lo para o servidor.
+O backend oferece `GET /health`, `POST /api/roll` e `POST /api/image-proxy` (usado pelo bestiário para baixar imagens externas sem CORS e devolvê-las como data URL). Não é necessário criar um bot nem convidá-lo para o servidor.
 
 **Segurança:** não coloque a URL do webhook no GitHub ou na extensão. O backend aplica validação básica dos dados e limite simples de requisições por IP; no plano gratuito do Render, o serviço pode adormecer após inatividade, causando demora na primeira rolagem.
 
@@ -205,7 +213,7 @@ Configure no Render, em Environment:
 
 Depois, na extensão, abra Configurações e informe a URL do backend Render e a mesma `BESTIARY_UPLOAD_KEY`. **Não coloque o valor de `GITHUB_TOKEN` na extensão**; ele deve permanecer exclusivamente no Render. A chave de autorização da extensão é diferente do token do GitHub.
 
-O endpoint de gravação aceita apenas fichas classificadas como NPC. O endpoint lista e carrega fichas do repositório para o seletor de importação.
+O endpoint de gravação aceita apenas fichas classificadas como NPC. O endpoint lista e carrega fichas do repositório para o seletor de importação. O endpoint `POST /api/image-proxy` recebe `{ "url": "https://..." }` e responde `{ "ok": true, "mime": "...", "dataUrl": "data:image/...;base64,..." }`, permitindo que retratos externos virem tokens sem o erro de imagem indisponível do Owlbear.
 
 
 ## Backup automático das fichas de jogadores
