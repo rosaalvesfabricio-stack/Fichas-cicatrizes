@@ -2,6 +2,15 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.18 - Placas de pressão travam durante o arraste de verdade
+
+- **Arraste seguro na página de fundo:** o modo de ferramenta que acompanha o arraste dos tokens agora vive na página de fundo persistente da extensão, que continua ativa mesmo com a ficha fechada. A versão anterior registrava o modo na página da Action, que é fechada quando a ficha abre no popover grande, então o Owlbear arrastava os tokens nativamente e a condição só era aplicada ao soltar.
+- **Funciona com Mover e Selecionar:** o Owlbear Rodeo permite arrastar tokens tanto pela ferramenta **Mover** quanto pela **Selecionar**; agora a extensão registra e ativa o modo de arraste seguro nas duas ferramentas (quando há pelo menos uma placa ativa) e restaura o modo padrão da ferramenta quando nenhuma placa está ativa.
+- **Trava no contato, sem soltar:** durante o arraste o token é movido pelo modo seguro; assim que encosta ou cruza uma placa ativa, o movimento para no primeiro ponto de contato, a placa é acionada e a página principal aplica a condição oficial (**Agarrado** ou **Restrito**), travando o token na hora. Continuar movendo o ponteiro depois do contato não tira mais o token do lugar.
+- **Sem acionamento duplicado:** a página principal ignora o acionamento automático por mudança de cena enquanto o arraste seguro está em andamento e aplica o efeito uma única vez quando a página de fundo avisa o contato (com deduplicação entre janelas).
+- **Regras preservadas:** tokens travados ou com condição imobilizadora não iniciam o arraste; turno e permissões continuam valendo; o encaixe no grid é mantido; a seleção em área no vazio continua funcionando; itens de outras camadas seguem com o arraste nativo; ao remover a condição, a trava original é restaurada.
+- **Versão `0.23.18`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.17 - Placas de pressão travam durante o arraste
 
 - **Placas de pressão no arraste (corrigido):** enquanto houver placa ativa, o Mestre usa um modo próprio da ferramenta Selecionar que acompanha o arraste dos tokens a cada movimento. Assim que o token encosta ou cruza a placa, ele para no primeiro ponto de contato, a placa é acionada e o token trava **na hora**, sem precisar soltar o botão do mouse. Depois de travado, continuar movendo o ponteiro não tira mais o token do lugar.
