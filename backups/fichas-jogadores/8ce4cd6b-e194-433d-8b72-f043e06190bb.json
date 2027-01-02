@@ -15,9 +15,11 @@
     "deityOrPatron": "",
     "origin": "",
     "racialPassives": "Adaptabilidade Humana (+20 pontos iniciais de atributo; +1 Feito Inicial extra).",
-    "ui": {},
+    "ui": {
+      "theme": "violet"
+    },
     "attributes": {
-      "FOR": 20,
+      "FOR": 80,
       "DES": 20,
       "CON": 20,
       "INT": 20,
@@ -58,12 +60,14 @@
       "chain": 0
     },
     "elementalEnergyCurrent": 0,
-    "elementalEnergyMax": 0,
+    "elementalEnergyMax": 15,
     "elementalStyle": "",
     "incarnateAxis": "",
     "incarnateCorruption": 0,
     "incarnateAttacks": [],
     "combatActions": [],
+    "craftingProjects": [],
+    "equipAutoVersion": 1,
     "skills": [
       {
         "id": "sk_1",
@@ -315,7 +319,7 @@
         "name": "Montante Colossal",
         "type": "Arma",
         "attr": "FOR",
-        "points": 0,
+        "points": 51,
         "bonus": 0,
         "notes": "Cortante • Corpo a corpo • Enorme • Duas Mãos • Brutal • Cortante • Longa",
         "attackSourceKey": "item:afd958d0-5fb1-47d8-b61f-8c56d9490f97",
@@ -399,5 +403,5 @@
     },
     "combatActionsCollapsed": false
   },
-  "savedAt": "2027-01-01T17:27:56.416Z"
+  "savedAt": "2027-01-02T00:56:35.949Z"
 }
