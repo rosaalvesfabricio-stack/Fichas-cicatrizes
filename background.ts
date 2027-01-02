@@ -8,7 +8,7 @@ const COMPACT_LEFT_ACTION_ID = `${EXT_ID}/toggle-compact-left`;
 const COMPACT_LEFT_COMMAND_CHANNEL = `${EXT_ID}/compact-left-command`;
 const COMPACT_LEFT_STATE_KEY = "cicatrizes_compact_left_open_v1";
 const MAIN_SHEET_STATE_KEY = "cicatrizes_main_sheet_open_v1";
-const ICON_URL = new URL("./icon.svg?v=0.23.19", window.location.href).href;
+const ICON_URL = new URL("./icon.svg?v=0.23.20", window.location.href).href;
 const SHORTCUT_DEBOUNCE_MS = 180;
 const COMPACT_SHORTCUT_DEBOUNCE_MS = 240;
 

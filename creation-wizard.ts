@@ -56,8 +56,11 @@ import {
  *
  * Acionado pelo botão "+ Nova Ficha" (o usuário escolhe entre assistente ou
  * ficha em branco). O assistente trabalha em um rascunho novo e nada é gravado
- * na ficha atual até o usuário confirmar em "Criar Ficha". Cancelar/fechar
- * descarta o rascunho e preserva a ficha atual.
+ * na ficha atual até o usuário confirmar em "Criar Ficha". As escolhas do
+ * rascunho são salvas automaticamente neste navegador (uma cópia por alvo:
+ * token, ficha salva em edição ou ficha local), então fechar a janela ou
+ * recarregar não perde o progresso: ao reabrir, o rascunho é restaurado.
+ * "Recomeçar" descarta o rascunho; fechar preserva a ficha atual.
  *
  * Regras seguem o Manual de regras (Cicatrizes v0.9), "Criação de Personagem"
  * e "Arquétipos de Origem":
@@ -163,8 +166,27 @@ export interface CreationWizardOptions {
   canEditPlayer: () => boolean;
   /** Monta a ficha nova em branco já com eventuais valores iniciais (ex.: nome do token). */
   createNewDraft: () => CicatrizesCharacter;
-  /** Chamado somente quando o usuário clica em "Criar Ficha" na revisão. */
-  onApply: (draft: CicatrizesCharacter) => void;
+  /**
+   * Chamado somente quando o usuário clica em "Criar Ficha" na revisão.
+   * Retornar `false` (ou uma Promise resolvida com `false`) mantém o rascunho
+   * salvo para nova tentativa; qualquer outro retorno confirma a criação.
+   */
+  onApply: (draft: CicatrizesCharacter) => boolean | void | Promise<boolean | void>;
+  /**
+   * Identifica onde a ficha será gravada (ex.: "token:abc", "member:xyz" ou
+   * "local") para que o rascunho salvo automaticamente seja restaurado apenas
+   * no mesmo alvo.
+   */
+  getDraftContextKey?: () => string;
+}
+
+const WIZARD_DRAFT_STORAGE_PREFIX = "cicatrizes_wizard_draft_v1:";
+const WIZARD_DRAFT_VERSION = 1;
+
+interface StoredWizardDraft {
+  version: number;
+  savedAt: number;
+  state: WizardState;
 }
 
 /* ------------------------------------------------------------------ */
@@ -350,17 +372,37 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
 
   let state: WizardState | null = null;
   let resetScrollOnRender = false;
+  let draftSavedAt = 0;
+  let openedDraftKey = "";
 
   const isOpen = () => Boolean(modal && !modal.classList.contains("hidden"));
 
-  const close = () => {
-    modal?.classList.add("hidden");
-    state = null;
-    resetScrollOnRender = false;
+  const draftStorageKey = () => `${WIZARD_DRAFT_STORAGE_PREFIX}${options.getDraftContextKey?.() || "local"}`;
+  const activeDraftKey = () => openedDraftKey || draftStorageKey();
+
+  const asStringArray = (value: unknown): string[] =>
+    Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
+
+  const toRecord = (value: unknown): Record<string, unknown> =>
+    value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+
+  const toStringRecord = (value: unknown): Record<string, string> => {
+    const out: Record<string, string> = {};
+    for (const [key, entry] of Object.entries(toRecord(value))) {
+      if (typeof entry === "string") out[key] = entry;
+    }
+    return out;
   };
 
-  const openNew = () => {
-    if (!modal || !card) return;
+  const toNumberRecord = (value: unknown): Record<string, number> => {
+    const out: Record<string, number> = {};
+    for (const [key, entry] of Object.entries(toRecord(value))) {
+      if (typeof entry === "number" && Number.isFinite(entry)) out[key] = entry;
+    }
+    return out;
+  };
+
+  const buildFreshState = (): WizardState => {
     let draft: CicatrizesCharacter;
     try {
       draft = cloneDraft(options.createNewDraft());
@@ -368,10 +410,14 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
       console.warn("[Cicatrizes] Falha ao preparar rascunho do assistente; usando ficha em branco:", error);
       draft = createBlankCharacter();
     }
+    // O assistente cria fichas de personagem de Jogador: sem isso o rascunho
+    // herdava "NPC" da ficha em branco e a ficha criada ficava inacessível
+    // para o jogador (e fora das fichas principais / Meus Personagens).
+    draft.characterType = "PLAYER";
     const detail = getArchetypeDetail(draft.archetype);
     const firstKit = detail.kits[0];
     draft.marcos = { ...emptyMarcos(), ...detail.marks };
-    state = {
+    return {
       draft,
       step: 0,
       archFeatNames: [],
@@ -396,11 +442,136 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
       skillCategory: "Todas",
       notice: ""
     };
+  };
+
+  const persistDraft = () => {
+    if (!state) return;
+    draftSavedAt = Date.now();
+    try {
+      const payload: StoredWizardDraft = { version: WIZARD_DRAFT_VERSION, savedAt: draftSavedAt, state };
+      localStorage.setItem(activeDraftKey(), JSON.stringify(payload));
+    } catch {
+      // armazenamento indisponível/cheio: o rascunho continua em memória
+    }
+  };
+
+  const clearSavedDraft = (key = activeDraftKey()) => {
+    draftSavedAt = 0;
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // armazenamento indisponível
+    }
+  };
+
+  const restoreSavedDraft = (): { state: WizardState; savedAt: number } | null => {
+    let raw: string | null = null;
+    try {
+      raw = localStorage.getItem(activeDraftKey());
+    } catch {
+      return null;
+    }
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw) as Partial<StoredWizardDraft> | null;
+      if (!parsed || parsed.version !== WIZARD_DRAFT_VERSION || !parsed.state || typeof parsed.state !== "object") return null;
+      const saved = parsed.state as Partial<WizardState>;
+      const savedDraft = saved.draft && typeof saved.draft === "object" ? saved.draft : null;
+      if (!savedDraft) return null;
+      const fresh = buildFreshState();
+      const draft: CicatrizesCharacter = {
+        ...fresh.draft,
+        ...cloneDraft(savedDraft),
+        attributes: { ...fresh.draft.attributes, ...(savedDraft.attributes || {}) },
+        marcos: { ...fresh.draft.marcos, ...(savedDraft.marcos || {}) },
+        coins: { ...fresh.draft.coins, ...(savedDraft.coins || {}) },
+        notes: { ...fresh.draft.notes, ...(savedDraft.notes || {}) },
+        skills: Array.isArray(savedDraft.skills) && savedDraft.skills.length ? savedDraft.skills : fresh.draft.skills,
+        crafts: Array.isArray(savedDraft.crafts) ? savedDraft.crafts : [],
+        items: Array.isArray(savedDraft.items) ? savedDraft.items : [],
+        feats: Array.isArray(savedDraft.feats) ? savedDraft.feats : [],
+        magics: Array.isArray(savedDraft.magics) ? savedDraft.magics : [],
+        minions: Array.isArray(savedDraft.minions) ? savedDraft.minions : [],
+        characterType: "PLAYER"
+      };
+      const savedStep = Number(saved.step);
+      const step = Number.isFinite(savedStep) ? clampNumber(Math.floor(savedStep), 0, LAST_STEP) : 0;
+      const freeItems: FreeItem[] = (Array.isArray(saved.freeItems) ? saved.freeItems : []).flatMap((entry) => {
+        const item = toRecord(entry);
+        const name = typeof item.name === "string" ? item.name : "";
+        if (!name.trim()) return [];
+        return [{
+          id: typeof item.id === "string" ? item.id : uid("free"),
+          name: name.slice(0, 120),
+          qty: clampNumber(Math.floor(Number(item.qty) || 1), 1, 99),
+          notes: typeof item.notes === "string" ? item.notes.slice(0, 160) : ""
+        }];
+      });
+      const autoCrafts: AutoCraftLink[] = (Array.isArray(saved.autoCrafts) ? saved.autoCrafts : []).flatMap((entry) => {
+        const link = toRecord(entry);
+        const id = typeof link.id === "string" ? link.id : "";
+        const key = typeof link.key === "string" ? link.key : "";
+        return id && key ? [{ id, key }] : [];
+      });
+      return {
+        savedAt: Number(parsed.savedAt) || Date.now(),
+        state: {
+          draft,
+          step,
+          archFeatNames: asStringArray(saved.archFeatNames),
+          moneyFeatId: typeof saved.moneyFeatId === "string" && MONEY_FEATS[saved.moneyFeatId] ? saved.moneyFeatId : "",
+          otherFeatIds: asStringArray(saved.otherFeatIds),
+          moneyRolled: typeof saved.moneyRolled === "number" && Number.isFinite(saved.moneyRolled) ? saved.moneyRolled : null,
+          moneyRollDetail: typeof saved.moneyRollDetail === "string" ? saved.moneyRollDetail : "",
+          kitId: typeof saved.kitId === "string" && saved.kitId ? saved.kitId : fresh.kitId,
+          variantId: typeof saved.variantId === "string" ? saved.variantId : fresh.variantId,
+          slotPicks: toStringRecord(saved.slotPicks),
+          shopCart: toNumberRecord(saved.shopCart),
+          freeItems,
+          autoCrafts,
+          featSearch: typeof saved.featSearch === "string" ? saved.featSearch : "",
+          normalFeatIds: asStringArray(saved.normalFeatIds),
+          normalFeatCostChoice: toNumberRecord(saved.normalFeatCostChoice),
+          normalFeatSearch: typeof saved.normalFeatSearch === "string" ? saved.normalFeatSearch : "",
+          normalFeatCategory: typeof saved.normalFeatCategory === "string" && saved.normalFeatCategory ? saved.normalFeatCategory : NORMAL_FEAT_CATEGORY_ALL,
+          shopSearch: typeof saved.shopSearch === "string" ? saved.shopSearch : "",
+          shopKind: typeof saved.shopKind === "string" && SHOP_KINDS.includes(saved.shopKind) ? saved.shopKind : "Todos",
+          skillSearch: typeof saved.skillSearch === "string" ? saved.skillSearch : "",
+          skillCategory: typeof saved.skillCategory === "string" && SKILL_CATEGORIES.includes(saved.skillCategory) ? saved.skillCategory : "Todas",
+          notice: ""
+        }
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  const close = (keepDraft = true) => {
+    if (keepDraft && state) persistDraft();
+    modal?.classList.add("hidden");
+    state = null;
+    resetScrollOnRender = false;
+  };
+
+  const openNew = () => {
+    if (!modal || !card) return;
+    // Fixa o alvo no momento da abertura para que o rascunho não troque de
+    // lugar se a seleção/token mudar enquanto o assistente está aberto.
+    openedDraftKey = draftStorageKey();
+    const restored = restoreSavedDraft();
+    if (restored) {
+      state = restored.state;
+      draftSavedAt = restored.savedAt;
+      state.notice = "Rascunho restaurado: você continua de onde parou. Use “Recomeçar” para começar do zero.";
+    } else {
+      state = buildFreshState();
+      draftSavedAt = 0;
+    }
     modal.classList.remove("hidden");
     resetScrollOnRender = true;
     render();
     window.setTimeout(() => {
-      (card.querySelector("#wizard-name") as HTMLInputElement | null)?.focus();
+      if (state?.step === 0) (card.querySelector("#wizard-name") as HTMLInputElement | null)?.focus();
     }, 0);
   };
 
@@ -934,7 +1105,7 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
         </label>
       </div>
       <div class="wizard-info-card">
-        <p><strong>Como funciona:</strong> o assistente guia a criação em ${WIZARD_STEPS.length} passos — ${WIZARD_STEPS.map((entry) => entry.title).join(", ")}. Os Feitos Normais são comprados com os marcos ganhos (descontados do total), e as Perícias são o último passo de escolha antes da revisão. Nada é gravado na ficha atual até você clicar em <strong>Criar Ficha</strong> na revisão; cancelar ou fechar preserva a ficha existente.</p>
+        <p><strong>Como funciona:</strong> o assistente guia a criação em ${WIZARD_STEPS.length} passos — ${WIZARD_STEPS.map((entry) => entry.title).join(", ")}. Os Feitos Normais são comprados com os marcos ganhos (descontados do total), e as Perícias são o último passo de escolha antes da revisão. Nada é gravado na ficha atual até você clicar em <strong>Criar Ficha</strong> na revisão; suas escolhas ficam salvas automaticamente como rascunho neste navegador — fechar a janela ou recarregar não perde o progresso, e ao reabrir o assistente você continua de onde parou. Feche pela janela ou por <strong>Fechar</strong> para manter a ficha existente; <strong>Recomeçar</strong> apaga o rascunho.</p>
         <p class="muted-desc">${playerReadOnly ? "O campo Jogador só pode ser alterado pelo Mestre. " : ""}Tudo pode ser ajustado depois nas abas da ficha.</p>
       </div>
     `;
@@ -2136,6 +2307,12 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
     const meta = WIZARD_STEPS[step] || WIZARD_STEPS[0];
     const notice = state.notice;
     state.notice = "";
+    // Salva o rascunho a cada alteração de estado (escolhas, filtros e passo
+    // atual) para que fechar a janela ou recarregar não perca o progresso.
+    persistDraft();
+    const savedTimeLabel = draftSavedAt
+      ? new Date(draftSavedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+      : "";
     const stepsHtml = visibleSteps
       .map((index, position) => {
         const entry = WIZARD_STEPS[index];
@@ -2151,6 +2328,7 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
         <div>
           <h2 class="section-title" id="wizard-title">ASSISTENTE DE CRIAÇÃO</h2>
           <p class="section-sub">Passo ${currentVisiblePos + 1} de ${visibleSteps.length} — ${escapeWizardHtml(meta.title)}</p>
+          <p class="wizard-draft-status" id="wizard-draft-status" role="status">💾 Rascunho salvo automaticamente${savedTimeLabel ? ` às ${savedTimeLabel}` : ""} neste navegador.</p>
         </div>
         <button type="button" class="btn-icon" id="wizard-close" data-action="close" aria-label="Fechar assistente">✕</button>
       </div>
@@ -2158,7 +2336,10 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
       ${notice ? `<div class="wizard-warning" role="status">${escapeWizardHtml(notice)}</div>` : ""}
       <div class="wizard-body">${body}</div>
       <footer class="wizard-footer">
-        <button type="button" id="wizard-cancel" class="btn btn-dark" data-action="close">Cancelar</button>
+        <div class="wizard-footer-left">
+          <button type="button" id="wizard-cancel" class="btn btn-dark" data-action="close" title="A ficha atual não é alterada e o rascunho fica salvo para continuar depois">Fechar</button>
+          <button type="button" id="wizard-reset" class="btn btn-dark" data-action="reset-draft" title="Apagar este rascunho e começar do zero">Recomeçar</button>
+        </div>
         <div class="wizard-footer-nav">
           ${hasPrevious ? `<button type="button" id="wizard-prev" class="btn btn-dark" data-action="prev">← Anterior</button>` : ""}
           ${
@@ -2215,8 +2396,43 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
     ensureEquipmentCrafts();
     const applied = prepareDraftForApply();
     if (!applied) return;
-    close();
-    options.onApply(applied);
+    // A ficha foi confirmada: fecha sem regravar o rascunho e só o remove
+    // depois que o destino (token, ficha salva ou local) recebe a nova ficha.
+    // Se a gravação falhar, o rascunho permanece para o usuário tentar de novo.
+    const appliedDraftKey = activeDraftKey();
+    close(false);
+    let result: boolean | void | Promise<boolean | void>;
+    try {
+      result = options.onApply(applied);
+    } catch (error) {
+      console.error("[Cicatrizes] Falha ao aplicar a ficha do assistente:", error);
+      return;
+    }
+    if (result && typeof (result as Promise<boolean | void>).then === "function") {
+      void (result as Promise<boolean | void>).then(
+        (ok) => {
+          if (ok !== false) clearSavedDraft(appliedDraftKey);
+        },
+        () => {
+          // mantém o rascunho salvo para nova tentativa
+        }
+      );
+    } else if (result !== false) {
+      clearSavedDraft(appliedDraftKey);
+    }
+  };
+
+  const resetDraft = () => {
+    if (!state) return;
+    const confirmed =
+      typeof window.confirm === "function"
+        ? window.confirm("Apagar todas as escolhas deste rascunho e começar uma nova ficha do zero?")
+        : true;
+    if (!confirmed) return;
+    state = buildFreshState();
+    state.notice = "Rascunho apagado. Começando uma nova ficha do zero.";
+    resetScrollOnRender = true;
+    render();
   };
 
   const adjustAttribute = (key: AttributeKey, delta: number) => {
@@ -2493,6 +2709,9 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
       case "close":
         close();
         break;
+      case "reset-draft":
+        resetDraft();
+        break;
       case "prev":
         moveStep(-1);
         break;
@@ -2704,6 +2923,9 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
       default:
         break;
     }
+    // Alguns filtros só atualizam a lista na tela (sem render completo):
+    // ainda assim o rascunho precisa refletir a escolha imediatamente.
+    persistDraft();
   };
 
   const handleCardInput = (event: Event) => {
@@ -2751,6 +2973,9 @@ export function initCreationWizard(options: CreationWizardOptions): { openNew: (
       default:
         break;
     }
+    // Campos de texto (identidade, buscas e nomes de ofício) não chamam
+    // render(): persiste direto para não perder o que foi digitado.
+    persistDraft();
   };
 
   card?.addEventListener("click", handleCardClick);

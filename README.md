@@ -2,6 +2,15 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.20 - Assistente de criação salva rascunho e ficha de verdade
+
+- **Rascunho automático do assistente:** cada escolha do assistente (identidade, raça, atributos, arquétipo, feitos, marcos, feitos normais, kit/equipamento, itens livres, perícias e o passo atual) é salva automaticamente neste navegador, uma cópia por alvo (token, ficha salva em edição ou ficha local). Fechar a janela, cancelar ou recarregar não perde mais o progresso: ao reabrir o assistente o rascunho é restaurado com o aviso "Rascunho restaurado".
+- **Recomeçar:** novo botão no rodapé do assistente para apagar o rascunho salvo e começar uma ficha do zero; o botão de sair passou a se chamar **Fechar** (mantém o rascunho e a ficha atual).
+- **Ficha criada como Jogador:** o assistente (e a opção de ficha em branco) agora marca a ficha criada como **Jogador** (`PLAYER`), em vez de herdar o tipo `NPC` da ficha em branco. Antes a ficha criada podia ficar inacessível para jogadores e fora de "Meus Personagens".
+- **Gravação imediata ao criar ficha:** ao clicar em **Criar Ficha**, a ficha é gravada na hora no destino (token, ficha salva do grupo ou ficha local), sem esperar o atraso do salvamento automático. Fechar o popover logo em seguida não descarta mais a ficha recém-criada; se a gravação falhar, o rascunho permanece salvo para tentar de novo.
+- **Alvo da ficha lembrado:** o último alvo escolhido (token ou **Ficha Local**) é lembrado ao reabrir a extensão, então uma ficha local criada com o assistente não some mais da tela quando a cena já tem outros tokens.
+- **Versão `0.23.20`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.19 - Placa de pressão: entra na área e fica preso dentro
 
 - **Entrar na área e travar dentro:** o critério de acionamento da placa passou a ser o **centro do token entrando na área** (ou cruzando a forma). A borda/corpo do token pode encostar ou sobrepor a borda da placa sem acionar; o token continua sendo arrastado, atravessa a borda, e assim que o centro entra na área a placa é acionada e o token fica travado **ali dentro** (com o efeito **Prender**, condição Agarrado ou Restrito). Continuar mexendo o ponteiro não tira o token do lugar, e como ele fica travado/imobilizado não é possível arrastá-lo para fora até que a condição seja removida (ou expire pelos turnos).

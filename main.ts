@@ -190,6 +190,7 @@ const DISCORD_RELAY_LOCK_KEY = `${EXT_ID}/discord-relay-lock`;
 const EXTENSION_INSTANCE_ID = `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 const STORAGE_THEME = "cicatrizes_sheet_theme";
 const STORAGE_COMPACT_MODE = "cicatrizes_sheet_compact_mode";
+const STORAGE_ACTIVE_SHEET_TARGET = "cicatrizes_active_sheet_target_v1";
 const SHEET_THEMES = ["ember", "forest", "steel", "parchment", "blood", "abyss", "violet", "ashen"] as const;
 const SYSTEM_THEME = "system";
 const DEFAULT_TAB_ORDER: TabId[] = ["combate", "feitos", "base", "magia", "milagres", "pactos", "itens", "encarnado", "origem", "grupo", "mesa"];
@@ -639,6 +640,10 @@ function initTableTools() {
 
   const createFreshDraft = (): CicatrizesCharacter => {
     const draft = createBlankCharacter();
+    // "+ Nova Ficha" cria uma ficha de Jogador; createBlankCharacter() usa
+    // "NPC" como padrão interno, o que deixava a ficha criada invisível para
+    // jogadores e fora de "Meus Personagens".
+    draft.characterType = "PLAYER";
     if (activeTokenId) {
       const token = sceneTokens.find(item => item.id === activeTokenId);
       if (token) draft.name = token.name;
@@ -649,12 +654,14 @@ function initTableTools() {
 
   const resetToBlankSheet = () => {
     character = createBlankCharacter();
+    character.characterType = "PLAYER";
     if (activeTokenId) {
       const token = sceneTokens.find(item => item.id === activeTokenId);
       if (token) character.name = token.name;
     }
     renderAll();
     scheduleSave();
+    void flushScheduledSheetSave(false);
     recordAudit("ADD", "Ficha", "Ficha atual limpa e reiniciada em branco após confirmação");
     showSimpleToast("Nova Ficha Criada", "A ficha foi limpa e reiniciada com os valores mínimos.");
   };
@@ -664,12 +671,22 @@ function initTableTools() {
   const wizard = initCreationWizard({
     canEditPlayer: () => !obrReady || playerRole === "GM",
     createNewDraft: createFreshDraft,
-    onApply: (draft) => {
+    getDraftContextKey: () => {
+      if (editingSavedGroupMember) return `member:${editingSavedGroupMember.memberId}`;
+      if (obrReady && activeTokenId) return `token:${activeTokenId}`;
+      return "local";
+    },
+    onApply: async (draft) => {
+      draft.characterType = "PLAYER";
       character = draft;
       renderAll();
       scheduleSave();
       recordAudit("ADD", "Assistente de Criação", "Nova ficha criada e preenchida pelo assistente de criação");
       showSimpleToast("Ficha criada", "As escolhas do assistente foram aplicadas à nova ficha.");
+      // Grava imediatamente no destino (token/ficha salva), sem depender do
+      // atraso de 450 ms do salvamento automático: fechar a janela logo em
+      // seguida não pode descartar a ficha recém-criada.
+      return flushScheduledSheetSave(true);
     }
   });
 
@@ -1786,6 +1803,22 @@ function hydrateCharacter(raw: Partial<CicatrizesCharacter>): CicatrizesCharacte
   return merged;
 }
 
+function rememberActiveSheetTarget() {
+  try {
+    localStorage.setItem(STORAGE_ACTIVE_SHEET_TARGET, activeTokenId ? `token:${activeTokenId}` : "local");
+  } catch {
+    // armazenamento indisponível
+  }
+}
+
+function readRememberedActiveSheetTarget(): string {
+  try {
+    return localStorage.getItem(STORAGE_ACTIVE_SHEET_TARGET) || "";
+  } catch {
+    return "";
+  }
+}
+
 function loadLocalSheet(): CicatrizesCharacter {
   for (const key of [STORAGE_LOCAL_SHEET, STORAGE_LOCAL_SHEET_LEGACY]) {
     try {
@@ -2152,7 +2185,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.19", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.20", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -4078,14 +4111,34 @@ async function refreshSceneTokens() {
         character = hydrateCharacter(found.sheet);
       }
     } else {
-      const available = playerRole === "GM"
-        ? sceneTokens.find(t => t.hasSheet)
-        : sceneTokens.find(t => t.hasSheet && canAccessCharacterSheet(t.sheet, t.ownerId, t.editAccessIds));
-      if (available?.sheet) {
-        activeTokenId = available.id;
-        character = hydrateCharacter(available.sheet);
-      } else if (playerRole === "GM") {
-        character = loadLocalSheet();
+      // Mestre sem token selecionado: retoma o último alvo usado (token ou
+      // ficha local). Sem isso, uma ficha criada em "Ficha Local" sumia da
+      // tela ao reabrir quando a cena já tinha outros tokens com ficha.
+      let restoredTarget = false;
+      if (playerRole === "GM") {
+        const remembered = readRememberedActiveSheetTarget();
+        if (remembered === "local") {
+          character = loadLocalSheet();
+          restoredTarget = true;
+        } else if (remembered.startsWith("token:")) {
+          const rememberedToken = sceneTokens.find(t => t.id === remembered.slice(6) && t.hasSheet);
+          if (rememberedToken?.sheet) {
+            activeTokenId = rememberedToken.id;
+            character = hydrateCharacter(rememberedToken.sheet);
+            restoredTarget = true;
+          }
+        }
+      }
+      if (!restoredTarget) {
+        const available = playerRole === "GM"
+          ? sceneTokens.find(t => t.hasSheet)
+          : sceneTokens.find(t => t.hasSheet && canAccessCharacterSheet(t.sheet, t.ownerId, t.editAccessIds));
+        if (available?.sheet) {
+          activeTokenId = available.id;
+          character = hydrateCharacter(available.sheet);
+        } else if (playerRole === "GM") {
+          character = loadLocalSheet();
+        }
       }
     }
 
@@ -4296,9 +4349,24 @@ function scheduleSave() {
   emitLiveSheetEdit();
   if (saveTimer) window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => {
+    saveTimer = null;
     if (editingSavedGroupMember) void persistSavedGroupMemberSheet();
     else void persistToOwlbearToken();
   }, 450);
+}
+
+/**
+ * Cancela o atraso do salvamento automático e grava agora no destino atual
+ * (ficha salva em edição ou token/ficha local). Usado ao concluir o assistente
+ * de criação para que fechar a janela logo em seguida não perca a ficha.
+ */
+async function flushScheduledSheetSave(notify = false): Promise<boolean> {
+  if (saveTimer) {
+    window.clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  if (editingSavedGroupMember) return persistSavedGroupMemberSheet(notify);
+  return persistToOwlbearToken(notify);
 }
 
 async function backupSavedGroupMemberToGithub(sheet: CicatrizesCharacter, editing: EditingSavedGroupMember) {
@@ -4553,22 +4621,22 @@ async function receiveSavedGroupSheetSync(data: unknown) {
   }
 }
 
-async function persistSavedGroupMemberSheet(notify = false) {
+async function persistSavedGroupMemberSheet(notify = false): Promise<boolean> {
   const editing = editingSavedGroupMember;
-  if (!editing || !obrReady) return;
+  if (!editing || !obrReady) return false;
   const savedMember = savedGroupRosters.flatMap(group => group.members).find(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === editing.memberId);
   const savedSheet = savedMember?.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
   const grants = savedMember && Array.isArray(savedMember.metadata[EDIT_ACCESS_KEY]) ? savedMember.metadata[EDIT_ACCESS_KEY] as string[] : [];
   if (!savedMember || !canAccessCharacterSheet(savedSheet, savedMember.createdUserId, grants)) {
     showSimpleToast("Permissão revogada", "O Mestre removeu seu acesso a esta ficha. As alterações não foram salvas.");
     editingSavedGroupMember = null;
-    return;
+    return false;
   }
   const updatedSheet = JSON.parse(JSON.stringify(character)) as CicatrizesCharacter;
   const belongs = savedGroupRosters.some(group => group.members.some(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === editing.memberId));
   if (!belongs) {
     showSimpleToast("Modelo não encontrado", "Este integrante não está mais nos grupos salvos.");
-    return;
+    return false;
   }
   const next = savedGroupRosters.map(group => {
     const hasMember = group.members.some(member => String(member.metadata[GROUP_MEMBER_ID_KEY] || member.id) === editing.memberId);
@@ -4610,14 +4678,14 @@ async function persistSavedGroupMemberSheet(notify = false) {
     } else {
       queueSavedGroupGithubBackup(updatedSheet, editing);
     }
-    return;
+    return true;
   }
 
   try {
     await persistSharedValue(ROOM_SAVED_GROUPS_KEY, next);
   } catch (error) {
     showSimpleToast("Falha ao salvar", error instanceof Error ? error.message : "Não foi possível gravar os grupos na sala.");
-    return;
+    return false;
   }
   savedGroupRosters = next;
   // Atualiza também todas as cópias do mesmo integrante na cena atualmente aberta
@@ -4636,6 +4704,7 @@ async function persistSavedGroupMemberSheet(notify = false) {
   } else {
     queueSavedGroupGithubBackup(updatedSheet, editing);
   }
+  return true;
 }
 
 async function saveCharacterToGithub() {
@@ -4727,11 +4796,12 @@ async function syncTokenSheetToSavedGroups(token: Item, updatedSheet: Cicatrizes
   if (affected) queueSavedGroupGithubBackup(updatedSheet, buildBackupContext(affected.id));
 }
 
-async function persistToOwlbearToken(notify = false) {
+async function persistToOwlbearToken(notify = false): Promise<boolean> {
   saveLocalSheet(character);
+  rememberActiveSheetTarget();
   if (!obrReady || !activeTokenId) {
     if (notify) showSimpleToast("Ficha salva localmente", "Os dados foram gravados no navegador.");
-    return;
+    return true;
   }
 
   const tokenId = activeTokenId;
@@ -4770,11 +4840,13 @@ async function persistToOwlbearToken(notify = false) {
     await syncTokenSheetToSavedGroups(latestToken, sheetSnapshot);
     await syncAllHpBars();
     if (notify) showSimpleToast("Ficha sincronizada", `Ficha de ${character.name || "Mercenário"} salva no token, nas cópias da cena e nos grupos salvos.`);
+    return true;
   } catch (error) {
     console.error("[Cicatrizes] Falha ao salvar ficha no token:", error);
     if (notify || playerRole !== "GM") {
       showSimpleToast("Não foi possível salvar", error instanceof Error ? error.message : "O Owlbear recusou a atualização da ficha.");
     }
+    return false;
   }
 }
 
@@ -5496,6 +5568,7 @@ function bindTopbarEvents() {
     if (val === "local" && (!obrReady || playerRole === "GM")) {
       activeTokenId = null;
       character = loadLocalSheet();
+      rememberActiveSheetTarget();
       resetHistoryBaseline();
       renderAll();
       return;
@@ -5507,6 +5580,7 @@ function bindTopbarEvents() {
       return;
     }
     activeTokenId = val;
+    rememberActiveSheetTarget();
     if (found) {
       void focusViewportOnToken(found.id);
       if (found.sheet) {
