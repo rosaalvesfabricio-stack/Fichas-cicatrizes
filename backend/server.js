@@ -1,5 +1,6 @@
 import express from "express";
 import crypto from "node:crypto";
+import dns from "node:dns/promises";
 import path from "node:path";
 import fs from "node:fs/promises";
 import cors from "cors";
@@ -236,6 +237,124 @@ app.post("/api/bestiary", async (req, res) => {
     return res.status(201).json({ ok: true, id, name: enemy.name, path, url: result.content?.html_url || "" });
   } catch {
     return res.status(502).json({ error: "Falha ao gravar a ficha no GitHub." });
+  }
+});
+
+const IMAGE_PROXY_MAX_BYTES = 5 * 1024 * 1024;
+const IMAGE_PROXY_MIME = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
+
+function isPrivateIpv4(ip) {
+  const parts = String(ip || "").split(".").map(Number);
+  if (parts.length !== 4 || parts.some(value => !Number.isInteger(value) || value < 0 || value > 255)) return true;
+  const [first, second] = parts;
+  return first === 0 || first === 10 || first === 127 || first >= 224
+    || (first === 169 && second === 254)
+    || (first === 172 && second >= 16 && second <= 31)
+    || (first === 192 && second === 168)
+    || (first === 100 && second >= 64 && second <= 127);
+}
+
+function isPrivateIp(address) {
+  const ip = String(address || "").toLowerCase();
+  if (ip.includes(":")) {
+    const mapped = ip.match(/::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    if (mapped) return isPrivateIpv4(mapped[1]);
+    if (ip === "::" || ip === "::1") return true;
+    if (/^f[cd]/.test(ip) || /^fe[89ab]/.test(ip)) return true;
+    return false;
+  }
+  return isPrivateIpv4(ip);
+}
+
+function isPrivateImageHost(hostname) {
+  const host = String(hostname || "").toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return true;
+  if (host.includes(":")) return isPrivateIp(host);
+  if (/^\d+(?:\.\d+){3}$/.test(host)) return isPrivateIpv4(host);
+  return false;
+}
+
+async function assertPublicImageUrl(rawUrl) {
+  let parsed;
+  try { parsed = new URL(rawUrl); } catch { throw new Error("URL de imagem inválida."); }
+  if (!/^https?:$/i.test(parsed.protocol)) throw new Error("Use uma URL http(s) para a imagem.");
+  if (isPrivateImageHost(parsed.hostname)) throw new Error("Host de imagem não permitido.");
+  let addresses = [];
+  try { addresses = await dns.lookup(parsed.hostname, { all: true, verbatim: false }); } catch { throw new Error("Não foi possível resolver o host da imagem."); }
+  if (!addresses.length || addresses.some(entry => isPrivateIp(entry.address))) throw new Error("Host de imagem não permitido.");
+  return parsed;
+}
+
+function detectImageMime(buffer) {
+  if (buffer.length >= 8 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) return "image/png";
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return "image/jpeg";
+  if (buffer.length >= 6 && buffer.subarray(0, 4).toString("ascii") === "GIF8") return "image/gif";
+  if (buffer.length >= 12 && buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP") return "image/webp";
+  return "";
+}
+
+async function downloadPublicImage(rawUrl) {
+  let url = rawUrl;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    for (let hop = 0; hop < 5; hop++) {
+      const parsed = await assertPublicImageUrl(url);
+      const response = await fetch(parsed.toString(), {
+        redirect: "manual",
+        signal: controller.signal,
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+          "Accept": "image/webp,image/apng,image/png,image/jpeg,image/gif,image/*;q=0.8,*/*;q=0.5",
+          "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
+          "Referer": parsed.origin + "/"
+        }
+      });
+      if ([301, 302, 303, 307, 308].includes(response.status)) {
+        const location = response.headers.get("location");
+        if (!location) throw new Error("Redirecionamento de imagem inválido.");
+        url = new URL(location, parsed).toString();
+        continue;
+      }
+      if (!response.ok) throw new Error("O site da imagem recusou o download.");
+      const contentLength = Number(response.headers.get("content-length") || 0);
+      if (contentLength > IMAGE_PROXY_MAX_BYTES) throw new Error("Imagem muito grande para o proxy.");
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error("Resposta de imagem vazia.");
+      const chunks = [];
+      let total = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > IMAGE_PROXY_MAX_BYTES) {
+          await reader.cancel().catch(() => {});
+          throw new Error("Imagem muito grande para o proxy.");
+        }
+        chunks.push(Buffer.from(value));
+      }
+      const buffer = Buffer.concat(chunks, total);
+      if (!buffer.length) throw new Error("Imagem vazia.");
+      const headerMime = String(response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase().replace("image/jpg", "image/jpeg");
+      const detectedMime = detectImageMime(buffer);
+      const mime = IMAGE_PROXY_MIME.has(detectedMime) ? detectedMime : (IMAGE_PROXY_MIME.has(headerMime) ? headerMime : "");
+      if (!mime) throw new Error("O link não aponta para uma imagem PNG, JPEG, WebP ou GIF válida.");
+      return { buffer, mime };
+    }
+    throw new Error("Muitos redirecionamentos ao buscar a imagem.");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+app.post("/api/image-proxy", async (req, res) => {
+  const raw = typeof req.body?.url === "string" ? req.body.url.trim() : "";
+  if (!raw || raw.length > 2048) return res.status(400).json({ error: "Informe uma URL de imagem válida." });
+  try {
+    const { buffer, mime } = await downloadPublicImage(raw);
+    return res.json({ ok: true, mime, bytes: buffer.length, dataUrl: `data:${mime};base64,${buffer.toString("base64")}` });
+  } catch (error) {
+    return res.status(502).json({ error: error instanceof Error ? error.message : "Não foi possível baixar a imagem externa." });
   }
 });
 
