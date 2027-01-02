@@ -1,4 +1,4 @@
-import OBR, { Item, buildCurve, buildImage, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
+import OBR, { Item, ToolEvent, buildCurve, buildImage, buildLabel, buildShape, buildText } from "@owlbear-rodeo/sdk";
 import { focusOwnTokenFromOwlbear } from "./focus-token";
 
 type ItemBoundsLike = { width: number; height: number; center: { x: number; y: number } };
@@ -379,6 +379,59 @@ let pressurePlateRenderTimer: number | null = null;
 const pressurePlateConfigs = new Map<string, PressurePlateConfig>();
 const plateOverlapState = new Map<string, PlateOverlapState>();
 const lastPlateTokenPositions = new Map<string, { x: number; y: number }>();
+// v0.23.17: arraste proprio de tokens sob a ferramenta Selecionar enquanto
+// existirem placas ativas. O arraste nativo do Owlbear nao expoe a posicao
+// intermediaria do token (so o commit ao soltar), entao o modo abaixo assume
+// os arrastes da camada CHARACTER (os demais itens continuam no arraste nativo)
+// e verifica as placas a cada quadro, interrompendo o gesto no primeiro toque.
+const SELECT_TOOL_ID = "rodeo.owlbear.tool/select";
+const PRESSURE_PLATE_DRAG_MODE_ID = `${EXT_ID}/pressure-plate-drag`;
+const PRESSURE_PLATE_DEFAULT_DRAG_FILTER = [
+  { key: "layer", operator: "!=" as const, value: "CHARACTER" }
+];
+type PressurePlateGridSnap = { sensitivity: number; toCorners: boolean; toCenter: boolean };
+type PressurePlateDragEntry = {
+  id: string;
+  item: Item;
+  pose: PlateTokenLike;
+  start: { x: number; y: number };
+  current: { x: number; y: number };
+  snap: PressurePlateGridSnap;
+};
+type PressurePlateDragInteraction = {
+  update: (fn: (draft: any) => void) => any;
+  stop: () => void;
+};
+type PressurePlateDragState = {
+  pointerStart: { x: number; y: number };
+  pointer: { x: number; y: number };
+  entries: Map<string, PressurePlateDragEntry>;
+  order: string[];
+  interaction: PressurePlateDragInteraction | null;
+  ready: boolean;
+  stopped: boolean;
+  endRequested: boolean;
+  tickRunning: boolean;
+  tickDirty: boolean;
+  localOverlap: Map<string, PlateOverlapState>;
+  plates: Array<{ id: string; shape: PlateShapeLike }>;
+};
+let pressurePlateDragModeStarted = false;
+let pressurePlateDragModeRegistered = false;
+let pressurePlateDragModeActive = false;
+let pressurePlateDragWanted = false;
+let pressurePlateDragActivating = false;
+let pressurePlateDragPrevMode: string | null = null;
+let pressurePlateDragSelection: string[] = [];
+let pressurePlateDragState: PressurePlateDragState | null = null;
+type PressurePlateMarqueeState = {
+  pointerStart: { x: number; y: number };
+  rectId: string | null;
+};
+let pressurePlateMarqueeState: PressurePlateMarqueeState | null = null;
+const PRESSURE_PLATE_MARQUEE_THRESHOLD_SQ = 16;
+const PRESSURE_PLATE_MOVABLE_LAYERS = new Set(["CHARACTER", "MOUNT", "PROP"]);
+const PRESSURE_PLATE_RESTORE_MODE_CANDIDATES = [`${SELECT_TOOL_ID}/default`];
 // Filtros e estados de listas abertas
 let skillSearchQuery = "";
 let skillCategoryFilter = "Todas";
@@ -2022,6 +2075,7 @@ function initOwlbearSDK() {
   OBR.onReady(async () => {
     obrReady = true;
     playerRole = await OBR.player.getRole();
+    if (!IS_AUXILIARY_WINDOW && playerRole === "GM") initPressurePlateDragMode();
     const myCharactersTab = document.querySelector<HTMLButtonElement>('[data-tab="meus-personagens"]');
     if (myCharactersTab) myCharactersTab.hidden = playerRole === "GM";
     const groupsTab = document.querySelector<HTMLButtonElement>('[data-tab="grupo"]');
@@ -2142,7 +2196,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.16", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.17", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -14121,6 +14175,7 @@ function syncPressurePlateSceneItems(items: Item[]): { shapesChanged: boolean; t
   const targetsChanged = targetSignature !== pressurePlateTargetSignature;
   pressurePlateSceneSignature = shapeSignature;
   pressurePlateTargetSignature = targetSignature;
+  syncPressurePlateDragModeAvailability();
   return { shapesChanged, targetsChanged };
 }
 
@@ -14146,6 +14201,7 @@ function primePressurePlates(items: Item[]): void {
     }
   }
   pressurePlatePrimed = true;
+  syncPressurePlateDragModeAvailability();
 }
 
 function schedulePressurePlateRender(): void {
@@ -14209,26 +14265,802 @@ async function evaluatePressurePlateMoves(
         next.triggered = true;
         plateOverlapState.set(key, next);
         const result = await triggerPressurePlateEffect(plateId, tokenId, config);
-        if (result.ok) {
-          const updated: PressurePlateConfig = {
-            ...config,
-            uses: config.uses + 1,
-            lastTriggeredAt: Date.now(),
-            active: config.reusable ? config.active : false,
-            updatedAt: Math.max(Date.now(), config.updatedAt + 1)
-          };
-          pressurePlateConfigs.set(plateId, updated);
-          try { await persistPressurePlateConfig(plateId, updated); } catch (error) { console.warn("[Cicatrizes] Falha ao salvar estado da placa:", error); }
-          announcePressurePlate(`Placa de pressão: ${config.name}`, result.message);
-          if (result.rollEntry) void triggerRoll(result.rollEntry);
-        } else {
-          showSimpleToast(`Placa de pressão: ${config.name}`, result.message || "Não foi possível acionar a placa.");
-        }
+        await applyPressurePlateTriggerResult(plateId, config, result);
       }
       if (!touching) next.triggered = false;
       plateOverlapState.set(key, next);
     }
   }
+}
+
+async function applyPressurePlateTriggerResult(plateId: string, config: PressurePlateConfig, result: PressurePlateTriggerResult): Promise<void> {
+  if (result.ok) {
+    const updated: PressurePlateConfig = {
+      ...config,
+      uses: config.uses + 1,
+      lastTriggeredAt: Date.now(),
+      active: config.reusable ? config.active : false,
+      updatedAt: Math.max(Date.now(), config.updatedAt + 1)
+    };
+    pressurePlateConfigs.set(plateId, updated);
+    try { await persistPressurePlateConfig(plateId, updated); } catch (error) { console.warn("[Cicatrizes] Falha ao salvar estado da placa:", error); }
+    announcePressurePlate(`Placa de pressão: ${config.name}`, result.message);
+    if (result.rollEntry) void triggerRoll(result.rollEntry);
+  } else {
+    showSimpleToast(`Placa de pressão: ${config.name}`, result.message || "Não foi possível acionar a placa.");
+  }
+}
+
+/* =========================================================
+   ARRASTE SEGURO DAS PLACAS DE PRESSÃO (v0.23.17)
+========================================================= */
+function canUsePressurePlateDragMode(): boolean {
+  // A página raiz da Action continua viva mesmo quando os popovers fecham;
+  // por isso o modo de ferramenta é registrado só nela, como os demais
+  // registros globais da extensão (atalhos, menus e ferramentas).
+  return Boolean(OBR.isAvailable && obrReady && playerRole === "GM" && !IS_AUXILIARY_WINDOW);
+}
+
+function pressurePlateDragHasActivePlate(): boolean {
+  for (const config of pressurePlateConfigs.values()) {
+    if (config && config.active) return true;
+  }
+  return false;
+}
+
+function initPressurePlateDragMode(): void {
+  if (!canUsePressurePlateDragMode() || pressurePlateDragModeStarted) return;
+  pressurePlateDragModeStarted = true;
+  void registerPressurePlateDragMode().catch(error => {
+    pressurePlateDragModeStarted = false;
+    pressurePlateDragModeRegistered = false;
+    console.warn("[Cicatrizes] Não foi possível registrar o modo de arraste das placas:", error);
+  });
+}
+
+async function registerPressurePlateDragMode(): Promise<void> {
+  const iconUrl = new URL("./icon.svg", window.location.href).href;
+  try { await OBR.tool.removeMode(PRESSURE_PLATE_DRAG_MODE_ID); } catch { /* modo ainda não existia */ }
+  await OBR.tool.createMode({
+    id: PRESSURE_PLATE_DRAG_MODE_ID,
+    icons: [{
+      icon: iconUrl,
+      label: "Arraste seguro (Cicatrizes)",
+      filter: { activeTools: [`${EXT_ID}/modo-oculto`] }
+    }],
+    // O filtro indica quando o arraste nativo deve ser usado. Fora da camada
+    // CHARACTER (formas, props, mapas, luzes...) o Owlbear continua arrastando
+    // normalmente; apenas os tokens passam pelo nosso acompanhamento.
+    preventDrag: { target: PRESSURE_PLATE_DEFAULT_DRAG_FILTER },
+    onActivate: () => {
+      pressurePlateDragModeActive = true;
+    },
+    onDeactivate: () => {
+      pressurePlateDragModeActive = false;
+      const state = pressurePlateDragState;
+      if (state) void cancelPressurePlateDrag(state);
+      cleanupPressurePlateMarquee(true);
+    },
+    onToolDragStart: (_context, event) => {
+      handlePressurePlateDragStart(event);
+    },
+    onToolDragMove: (_context, event) => {
+      handlePressurePlateDragMove(event);
+    },
+    onToolDragEnd: (_context, event) => {
+      handlePressurePlateDragEnd(event);
+    },
+    onToolDragCancel: () => {
+      handlePressurePlateDragCancel();
+    }
+  });
+  pressurePlateDragModeRegistered = true;
+  try {
+    pressurePlateDragSelection = (await OBR.player.getSelection()) || [];
+  } catch {
+    pressurePlateDragSelection = [];
+  }
+  try {
+    OBR.player.onChange((player) => {
+      const selection = (player as { selection?: string[] } | undefined)?.selection;
+      if (Array.isArray(selection)) pressurePlateDragSelection = selection;
+    });
+  } catch { /* opcional */ }
+  try {
+    OBR.tool.onToolChange((toolId) => {
+      if (toolId !== SELECT_TOOL_ID) {
+        const state = pressurePlateDragState;
+        if (state) void cancelPressurePlateDrag(state);
+        cleanupPressurePlateMarquee(true);
+        return;
+      }
+      if (pressurePlateDragWanted) void activatePressurePlateDragMode();
+      else if (pressurePlateDragPrevMode) void restorePressurePlateDragMode();
+    });
+  } catch { /* opcional */ }
+  try {
+    OBR.tool.onToolModeChange((modeId) => {
+      pressurePlateDragModeActive = modeId === PRESSURE_PLATE_DRAG_MODE_ID;
+      if (modeId !== PRESSURE_PLATE_DRAG_MODE_ID) {
+        const state = pressurePlateDragState;
+        if (state) void cancelPressurePlateDrag(state);
+      }
+    });
+  } catch { /* opcional */ }
+  syncPressurePlateDragModeAvailability();
+}
+
+function syncPressurePlateDragModeAvailability(): void {
+  if (!canUsePressurePlateDragMode()) return;
+  if (!pressurePlateDragModeRegistered) {
+    if (pressurePlateDragHasActivePlate()) initPressurePlateDragMode();
+    return;
+  }
+  const wanted = pressurePlateDragHasActivePlate();
+  const changed = wanted !== pressurePlateDragWanted;
+  pressurePlateDragWanted = wanted;
+  if (wanted) {
+    if (changed) void activatePressurePlateDragMode();
+  } else if (changed) {
+    void restorePressurePlateDragMode();
+  }
+}
+
+async function activatePressurePlateDragMode(): Promise<void> {
+  if (!canUsePressurePlateDragMode() || !pressurePlateDragModeRegistered || !pressurePlateDragWanted || pressurePlateDragActivating) return;
+  pressurePlateDragActivating = true;
+  try {
+    const activeTool = await OBR.tool.getActiveTool();
+    if (activeTool !== SELECT_TOOL_ID) return;
+    let currentMode: string | undefined;
+    try { currentMode = await OBR.tool.getActiveToolMode(); } catch { currentMode = undefined; }
+    if (currentMode === PRESSURE_PLATE_DRAG_MODE_ID) {
+      pressurePlateDragModeActive = true;
+      return;
+    }
+    if (currentMode) pressurePlateDragPrevMode = currentMode;
+    await OBR.tool.activateMode(SELECT_TOOL_ID, PRESSURE_PLATE_DRAG_MODE_ID);
+    pressurePlateDragModeActive = true;
+  } catch (error) {
+    console.warn("[Cicatrizes] Não foi possível ativar o modo de arraste das placas:", error);
+  } finally {
+    pressurePlateDragActivating = false;
+  }
+}
+
+async function restorePressurePlateDragMode(): Promise<void> {
+  const state = pressurePlateDragState;
+  if (state) await cancelPressurePlateDrag(state);
+  cleanupPressurePlateMarquee(true);
+  const previous = pressurePlateDragPrevMode;
+  if (previous === PRESSURE_PLATE_DRAG_MODE_ID) {
+    pressurePlateDragPrevMode = null;
+    return;
+  }
+  try {
+    const activeTool = await OBR.tool.getActiveTool();
+    // Se o Mestre trocou de ferramenta, mantém o modo anterior guardado para
+    // restaurá-lo quando ele voltar para a ferramenta Selecionar.
+    if (activeTool !== SELECT_TOOL_ID) return;
+    let current: string | undefined;
+    try { current = await OBR.tool.getActiveToolMode(); } catch { current = undefined; }
+    if (current && current !== PRESSURE_PLATE_DRAG_MODE_ID) {
+      pressurePlateDragPrevMode = null;
+      return;
+    }
+    const candidates: string[] = [];
+    if (previous) candidates.push(previous);
+    for (const candidate of PRESSURE_PLATE_RESTORE_MODE_CANDIDATES) {
+      if (!candidates.includes(candidate)) candidates.push(candidate);
+    }
+    for (const candidate of candidates) {
+      try {
+        await OBR.tool.activateMode(SELECT_TOOL_ID, candidate);
+        pressurePlateDragPrevMode = null;
+        return;
+      } catch { /* tenta o próximo modo conhecido */ }
+    }
+  } catch { /* mantém o modo atual */ }
+}
+
+function pressurePlateDragTokenAllowed(item: Item): boolean {
+  if (!item || item.layer !== "CHARACTER" || item.type !== "IMAGE") return false;
+  if (item.locked === true) return false;
+  const conditions = normalizeAppliedConditions(item.metadata?.[TOKEN_CONDITIONS_KEY]);
+  if (conditions.some(condition => conditionImmobilizes(condition))) return false;
+  if (combatTurnState.active) {
+    const activeIds = currentGroupIds(combatTurnState);
+    if (!activeIds.includes(item.id)) return false;
+    const rawSheet = item.metadata?.[TOKEN_META_KEY] as Partial<CicatrizesCharacter> | undefined;
+    const grants = Array.isArray(item.metadata?.[EDIT_ACCESS_KEY])
+      ? item.metadata?.[EDIT_ACCESS_KEY] as string[]
+      : [];
+    const accessible = Boolean(rawSheet && canAccessCharacterSheet(rawSheet as CicatrizesCharacter, item.createdUserId, grants));
+    const permission = canMoveTokenDuringCombat({
+      state: combatTurnState,
+      token: {
+        id: item.id,
+        isNpc: rawSheet?.characterType === "NPC",
+        accessible,
+        immobilized: false
+      },
+      player: { id: playerId, role: playerRole }
+    });
+    if (!permission.allowed) return false;
+  }
+  return true;
+}
+
+async function getPressurePlateGridSnap(item: Item): Promise<PressurePlateGridSnap> {
+  try {
+    const [dpi, measurement, gridType] = await Promise.all([
+      OBR.scene.grid.getDpi(),
+      OBR.scene.grid.getMeasurement(),
+      OBR.scene.grid.getType()
+    ]);
+    const sensitivity = measurement === "EUCLIDEAN" ? 0 : 1;
+    let toCorners = false;
+    let toCenter = true;
+    if (gridType === "SQUARE" && item.type === "IMAGE") {
+      const raw = item as unknown as {
+        width?: number; height?: number; scale?: { x?: number; y?: number };
+        image?: { width?: number; height?: number; dpi?: number };
+      };
+      const imageWidth = Number(raw.image?.width) || Number(raw.width) || 0;
+      const imageHeight = Number(raw.image?.height) || Number(raw.height) || 0;
+      const scaleX = Math.abs(Number(raw.scale?.x) || 1) || 1;
+      const scaleY = Math.abs(Number(raw.scale?.y) || 1) || 1;
+      const itemDpi = Number(raw.image?.dpi) || Number(dpi) || 100;
+      if (imageWidth > 0 && imageHeight > 0 && itemDpi > 0) {
+        const units = Math.max(imageWidth * scaleX, imageHeight * scaleY) / itemDpi;
+        const odd = (Math.round(units) & 1) === 1;
+        toCenter = odd;
+        toCorners = !odd;
+      }
+    }
+    return { sensitivity, toCorners, toCenter };
+  } catch {
+    return { sensitivity: 1, toCorners: false, toCenter: true };
+  }
+}
+
+function pressurePlateFirstContactT(
+  shape: PlateShapeLike,
+  pose: PlateTokenLike,
+  from: { x: number; y: number },
+  to: { x: number; y: number }
+): number {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance <= 0.01) return 1;
+  const poseAt = (t: number): PlateTokenLike => ({
+    ...pose,
+    position: { x: from.x + dx * t, y: from.y + dy * t }
+  });
+  if (tokenTouchesPressurePlate(shape, poseAt(0))) return 0;
+  const steps = Math.max(16, Math.min(400, Math.ceil(distance / 3)));
+  let lastFalse = 0;
+  let firstTrue = -1;
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    if (tokenTouchesPressurePlate(shape, poseAt(t))) {
+      firstTrue = t;
+      break;
+    }
+    lastFalse = t;
+  }
+  if (firstTrue < 0) return 1;
+  let lo = lastFalse;
+  let hi = firstTrue;
+  for (let i = 0; i < 10; i++) {
+    const mid = (lo + hi) / 2;
+    if (tokenTouchesPressurePlate(shape, poseAt(mid))) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}
+
+function pressurePlateDragPositionsAt(
+  state: PressurePlateDragState,
+  entries: PressurePlateDragEntry[],
+  positions: Map<string, { x: number; y: number }>,
+  t: number
+): Map<string, { x: number; y: number }> {
+  const result = new Map<string, { x: number; y: number }>();
+  for (const entry of entries) {
+    const to = positions.get(entry.id);
+    if (!to) continue;
+    result.set(entry.id, {
+      x: entry.current.x + (to.x - entry.current.x) * t,
+      y: entry.current.y + (to.y - entry.current.y) * t
+    });
+  }
+  return result;
+}
+
+function pressurePlateDragApplyInteractionPositions(
+  state: PressurePlateDragState,
+  positions: Map<string, { x: number; y: number }>
+): void {
+  if (!state.interaction) return;
+  try {
+    state.interaction.update((draft: any) => {
+      if (Array.isArray(draft)) {
+        for (const item of draft) {
+          const pos = positions.get(item?.id);
+          if (pos) item.position = { x: pos.x, y: pos.y };
+        }
+        return;
+      }
+      const pos = positions.get(draft?.id);
+      if (pos) draft.position = { x: pos.x, y: pos.y };
+    });
+  } catch (error) {
+    console.warn("[Cicatrizes] Falha ao atualizar a visualização do arraste:", error);
+  }
+}
+
+async function stopPressurePlateDragInteraction(
+  state: PressurePlateDragState,
+  positions: Map<string, { x: number; y: number }>
+): Promise<void> {
+  const interaction = state.interaction;
+  state.interaction = null;
+  if (interaction) {
+    try { interaction.stop(); } catch { /* interação já encerrada */ }
+  }
+  const ids = [...positions.keys()];
+  if (!ids.length) return;
+  try {
+    await OBR.scene.items.updateItems(ids, drafts => {
+      for (const draft of drafts) {
+        const pos = positions.get(draft.id);
+        if (pos) draft.position = { x: pos.x, y: pos.y };
+      }
+    });
+  } catch { /* posição final já foi confirmada pela interação */ }
+}
+
+function seedPressurePlateDragLocalStates(state: PressurePlateDragState): void {
+  state.localOverlap.clear();
+  for (const plate of state.plates) {
+    for (const id of state.order) {
+      const entry = state.entries.get(id);
+      if (!entry) continue;
+      const key = plateKey(plate.id, id);
+      const startPose = { ...entry.pose, position: { ...entry.start } };
+      const nowOn = tokenTouchesPressurePlate(plate.shape, startPose);
+      const existing = plateOverlapState.get(key);
+      state.localOverlap.set(key, {
+        overlapped: nowOn,
+        triggered: Boolean(existing?.triggered && nowOn)
+      });
+    }
+  }
+}
+
+function pressurePlateDragFindTrigger(
+  state: PressurePlateDragState,
+  positions: Map<string, { x: number; y: number }>
+): { plateId: string; tokenId: string; config: PressurePlateConfig; t: number } | null {
+  for (const plate of state.plates) {
+    const config = pressurePlateConfigs.get(plate.id);
+    if (!config || !config.active) continue;
+    for (const id of state.order) {
+      const entry = state.entries.get(id);
+      if (!entry) continue;
+      const to = positions.get(id);
+      if (!to) continue;
+      const from = entry.current;
+      const moved = Math.abs(to.x - from.x) > 0.01 || Math.abs(to.y - from.y) > 0.01;
+      if (!moved) continue;
+      const key = plateKey(plate.id, id);
+      const currentState = state.localOverlap.get(key) || {
+        overlapped: tokenTouchesPressurePlate(plate.shape, { ...entry.pose, position: from }),
+        triggered: false
+      };
+      const poseTo: PlateTokenLike = { ...entry.pose, position: to };
+      const nowOn = tokenTouchesPressurePlate(plate.shape, poseTo);
+      const touching = tokenTouchesPressurePlate(plate.shape, poseTo, from);
+      const allowedTurn = !combatTurnState.active || currentGroupIds(combatTurnState).includes(id);
+      if (config.active && moved && touching && !currentState.overlapped && !currentState.triggered && allowedTurn) {
+        return {
+          plateId: plate.id,
+          tokenId: id,
+          config,
+          t: pressurePlateFirstContactT(plate.shape, entry.pose, from, to)
+        };
+      }
+      void nowOn;
+    }
+  }
+  return null;
+}
+
+function pressurePlateDragUpdateLocalStates(
+  state: PressurePlateDragState,
+  positions: Map<string, { x: number; y: number }>
+): void {
+  for (const plate of state.plates) {
+    for (const id of state.order) {
+      const entry = state.entries.get(id);
+      if (!entry) continue;
+      const to = positions.get(id);
+      if (!to) continue;
+      const from = entry.current;
+      const key = plateKey(plate.id, id);
+      const existing = state.localOverlap.get(key) || {
+        overlapped: tokenTouchesPressurePlate(plate.shape, { ...entry.pose, position: from }),
+        triggered: false
+      };
+      const poseTo: PlateTokenLike = { ...entry.pose, position: to };
+      const nowOn = tokenTouchesPressurePlate(plate.shape, poseTo);
+      const touching = tokenTouchesPressurePlate(plate.shape, poseTo, from);
+      const next: PlateOverlapState = { overlapped: nowOn, triggered: existing.triggered };
+      if (!nowOn && !touching) next.triggered = false;
+      state.localOverlap.set(key, next);
+    }
+  }
+}
+
+async function triggerAndStopPressurePlateDrag(
+  state: PressurePlateDragState,
+  trigger: { plateId: string; tokenId: string; config: PressurePlateConfig; t: number },
+  candidatePositions: Map<string, { x: number; y: number }>
+): Promise<void> {
+  if (state.stopped) return;
+  state.stopped = true;
+  if (pressurePlateDragState === state) pressurePlateDragState = null;
+  const entries = state.order.map(id => state.entries.get(id)).filter((entry): entry is PressurePlateDragEntry => Boolean(entry));
+  const finalPositions = pressurePlateDragPositionsAt(state, entries, candidatePositions, Math.max(0, Math.min(1, trigger.t)));
+  // A condição imobilizadora é aplicada logo após o commit; registramos antes
+  // a posição final como conhecida para que a verificação de movimento não
+  // interprete o próprio ponto de contato como um deslocamento indevido.
+  for (const [id, pos] of finalPositions) lastKnownTokenPositions.set(id, { ...pos });
+  // Marca a placa antes de confirmar a posição para que o onChange do commit
+  // não dispare o mesmo efeito duas vezes.
+  plateOverlapState.set(plateKey(trigger.plateId, trigger.tokenId), { overlapped: true, triggered: true });
+  pressurePlateDragApplyInteractionPositions(state, finalPositions);
+  await stopPressurePlateDragInteraction(state, finalPositions);
+  const result = await triggerPressurePlateEffect(trigger.plateId, trigger.tokenId, trigger.config);
+  await applyPressurePlateTriggerResult(trigger.plateId, trigger.config, result);
+  try { await syncCombatTurnLocks(); } catch { /* trava já sincronizada pelo efeito */ }
+}
+
+async function applyPressurePlateDragPointer(
+  state: PressurePlateDragState,
+  pointer: { x: number; y: number }
+): Promise<"ok" | "triggered" | "stopped"> {
+  if (state.stopped) return "stopped";
+  const delta = {
+    x: pointer.x - state.pointerStart.x,
+    y: pointer.y - state.pointerStart.y
+  };
+  const positions = new Map<string, { x: number; y: number }>();
+  for (const entry of state.entries.values()) {
+    const raw = { x: entry.start.x + delta.x, y: entry.start.y + delta.y };
+    let snapped = raw;
+    try {
+      const result = await OBR.scene.grid.snapPosition(raw, entry.snap.sensitivity, entry.snap.toCorners, entry.snap.toCenter);
+      if (result && Number.isFinite(result.x) && Number.isFinite(result.y)) snapped = { x: result.x, y: result.y };
+    } catch { /* usa posição sem encaixe */ }
+    positions.set(entry.id, { x: snapped.x, y: snapped.y });
+  }
+  if (state.stopped) return "stopped";
+  const trigger = pressurePlateDragFindTrigger(state, positions);
+  if (trigger) {
+    await triggerAndStopPressurePlateDrag(state, trigger, positions);
+    return "triggered";
+  }
+  pressurePlateDragUpdateLocalStates(state, positions);
+  pressurePlateDragApplyInteractionPositions(state, positions);
+  for (const entry of state.entries.values()) {
+    const pos = positions.get(entry.id);
+    if (pos) entry.current = { x: pos.x, y: pos.y };
+  }
+  return "ok";
+}
+
+async function finishPressurePlateDrag(state: PressurePlateDragState): Promise<void> {
+  if (state.stopped) return;
+  state.stopped = true;
+  if (pressurePlateDragState === state) pressurePlateDragState = null;
+  const finalPositions = new Map<string, { x: number; y: number }>();
+  for (const entry of state.entries.values()) finalPositions.set(entry.id, { ...entry.current });
+  await stopPressurePlateDragInteraction(state, finalPositions);
+}
+
+async function cancelPressurePlateDrag(state: PressurePlateDragState): Promise<void> {
+  if (!state || state.stopped) return;
+  state.stopped = true;
+  if (pressurePlateDragState === state) pressurePlateDragState = null;
+  const startPositions = new Map<string, { x: number; y: number }>();
+  for (const entry of state.entries.values()) startPositions.set(entry.id, { ...entry.start });
+  if (state.interaction) {
+    pressurePlateDragApplyInteractionPositions(state, startPositions);
+    await stopPressurePlateDragInteraction(state, startPositions);
+  }
+}
+
+function schedulePressurePlateDragTick(state: PressurePlateDragState): void {
+  if (state.stopped || !state.ready) return;
+  if (state.tickRunning) {
+    state.tickDirty = true;
+    return;
+  }
+  void runPressurePlateDragTicks(state);
+}
+
+async function runPressurePlateDragTicks(state: PressurePlateDragState): Promise<void> {
+  if (state.tickRunning || state.stopped) return;
+  state.tickRunning = true;
+  try {
+    while (!state.stopped) {
+      state.tickDirty = false;
+      const pointer = { ...state.pointer };
+      const outcome = await applyPressurePlateDragPointer(state, pointer);
+      if (outcome !== "ok") return;
+      if (state.endRequested) {
+        if (state.tickDirty) continue;
+        await finishPressurePlateDrag(state);
+        return;
+      }
+      if (!state.tickDirty) return;
+    }
+  } catch (error) {
+    console.warn("[Cicatrizes] Falha no arraste seguro das placas de pressão:", error);
+    if (!state.stopped) {
+      state.stopped = true;
+      if (pressurePlateDragState === state) pressurePlateDragState = null;
+      const interaction = state.interaction;
+      state.interaction = null;
+      if (interaction) { try { interaction.stop(); } catch { /* ignora */ } }
+    }
+  } finally {
+    state.tickRunning = false;
+  }
+}
+
+async function preparePressurePlateDrag(
+  state: PressurePlateDragState,
+  target: Item,
+  ids: string[]
+): Promise<void> {
+  try {
+    let items: Item[] = [];
+    if (ids.length > 1) {
+      try { items = await OBR.scene.items.getItems(ids); } catch { items = []; }
+    } else {
+      items = [target];
+    }
+    const entries = new Map<string, PressurePlateDragEntry>();
+    const ordered: string[] = [];
+    for (const id of ids) {
+      const item = items.find(entry => entry.id === id) || (id === target.id ? target : null);
+      if (!item || !pressurePlateDragTokenAllowed(item)) continue;
+      const pose = plateTokenPose(item);
+      const start = { x: Number(pose.position?.x) || 0, y: Number(pose.position?.y) || 0 };
+      const snap = await getPressurePlateGridSnap(item);
+      entries.set(id, {
+        id,
+        item,
+        pose,
+        start: { ...start },
+        current: { ...start },
+        snap
+      });
+      ordered.push(id);
+    }
+    if (state.stopped) {
+      if (pressurePlateDragState === state) pressurePlateDragState = null;
+      return;
+    }
+    if (!entries.size) {
+      state.stopped = true;
+      if (pressurePlateDragState === state) pressurePlateDragState = null;
+      return;
+    }
+    state.entries = entries;
+    state.order = ordered;
+    state.plates = pressurePlateShapes.map(shape => ({ id: shape.id, shape: plateShapeSnapshot(shape) }));
+    seedPressurePlateDragLocalStates(state);
+    const baseItems = ordered.map(id => entries.get(id)!.item);
+    const manager = await OBR.interaction.startItemInteraction(baseItems);
+    if (state.stopped) {
+      try { manager[1](); } catch { /* ignora */ }
+      if (pressurePlateDragState === state) pressurePlateDragState = null;
+      return;
+    }
+    state.interaction = { update: manager[0], stop: manager[1] };
+    state.ready = true;
+    schedulePressurePlateDragTick(state);
+  } catch (error) {
+    console.warn("[Cicatrizes] Não foi possível iniciar o arraste seguro do token:", error);
+    state.stopped = true;
+    if (pressurePlateDragState === state) pressurePlateDragState = null;
+    const interaction = state.interaction;
+    state.interaction = null;
+    if (interaction) { try { interaction.stop(); } catch { /* ignora */ } }
+  }
+}
+
+function isPressurePlateMovableImage(item: Item | undefined): boolean {
+  return Boolean(item && item.type === "IMAGE" && PRESSURE_PLATE_MOVABLE_LAYERS.has(item.layer));
+}
+
+function cleanupPressurePlateMarquee(deleteRect: boolean): void {
+  const marquee = pressurePlateMarqueeState;
+  pressurePlateMarqueeState = null;
+  if (!marquee || !deleteRect || !marquee.rectId) return;
+  const rectId = marquee.rectId;
+  try {
+    const local = (OBR.scene as unknown as { local?: { deleteItems?: (ids: string[]) => Promise<void> } }).local;
+    void local?.deleteItems?.([rectId])?.catch?.(() => {});
+  } catch { /* seleção visual indisponível */ }
+}
+
+function updatePressurePlateMarquee(pointer: { x: number; y: number }): void {
+  const marquee = pressurePlateMarqueeState;
+  if (!marquee) return;
+  const start = marquee.pointerStart;
+  const dx = pointer.x - start.x;
+  const dy = pointer.y - start.y;
+  if (!marquee.rectId && dx * dx + dy * dy < PRESSURE_PLATE_MARQUEE_THRESHOLD_SQ) return;
+  const x0 = Math.min(start.x, pointer.x);
+  const y0 = Math.min(start.y, pointer.y);
+  const width = Math.abs(dx);
+  const height = Math.abs(dy);
+  try {
+    const local = (OBR.scene as unknown as {
+      local?: {
+        addItems?: (items: Item[]) => Promise<void>;
+        updateItems?: (ids: string[], updater: (drafts: any[]) => void) => Promise<void>;
+      };
+    }).local;
+    if (!local) return;
+    if (!marquee.rectId) {
+      const rect = buildShape()
+        .name("Seleção (Cicatrizes)")
+        .shapeType("RECTANGLE")
+        .position({ x: x0, y: y0 })
+        .width(width)
+        .height(height)
+        .strokeColor("#4dabf7")
+        .strokeOpacity(0.95)
+        .strokeWidth(2)
+        .fillColor("#4dabf7")
+        .fillOpacity(0.12)
+        .layer("CONTROL")
+        .locked(true)
+        .disableHit(true)
+        .visible(true)
+        .build();
+      marquee.rectId = rect.id;
+      void local.addItems?.([rect])?.catch?.(() => {});
+    } else {
+      const rectId = marquee.rectId;
+      void local.updateItems?.([rectId], drafts => {
+        const draft = drafts[0] as any;
+        if (!draft) return;
+        draft.position = { x: x0, y: y0 };
+        draft.width = width;
+        draft.height = height;
+      })?.catch?.(() => {});
+    }
+  } catch { /* seleção visual indisponível */ }
+}
+
+async function finishPressurePlateMarquee(event: ToolEvent): Promise<void> {
+  const marquee = pressurePlateMarqueeState;
+  if (!marquee) return;
+  const pointer = event?.pointerPosition || marquee.pointerStart;
+  const start = marquee.pointerStart;
+  const x0 = Math.min(start.x, pointer.x);
+  const y0 = Math.min(start.y, pointer.y);
+  const x1 = Math.max(start.x, pointer.x);
+  const y1 = Math.max(start.y, pointer.y);
+  cleanupPressurePlateMarquee(true);
+  if (x1 - x0 < 2 && y1 - y0 < 2) return;
+  try {
+    const items = await OBR.scene.items.getItems();
+    const inside: string[] = [];
+    for (const item of items) {
+      if (!isPressurePlateMovableImage(item) || item.locked === true) continue;
+      const position = item.position;
+      if (position && position.x >= x0 && position.x <= x1 && position.y >= y0 && position.y <= y1) inside.push(item.id);
+    }
+    if (inside.length) {
+      await OBR.player.select(inside, true);
+      pressurePlateDragSelection = inside;
+    } else {
+      await OBR.player.deselect();
+      pressurePlateDragSelection = [];
+    }
+  } catch { /* mantém a seleção atual */ }
+}
+
+function handlePressurePlateDragStart(event: ToolEvent): void {
+  if (pressurePlateDragState) {
+    const previous = pressurePlateDragState;
+    pressurePlateDragState = null;
+    previous.stopped = true;
+    if (previous.interaction) {
+      try { previous.interaction.stop(); } catch { /* ignora */ }
+      previous.interaction = null;
+    }
+  }
+  if (event.transformer) return;
+  const pointer = event.pointerPosition || { x: 0, y: 0 };
+  const pointerStart = { x: Number(pointer.x) || 0, y: Number(pointer.y) || 0 };
+  cleanupPressurePlateMarquee(true);
+  const target = event.target;
+  if (!target) {
+    // Arraste começando no vazio: mantém a seleção em área da ferramenta
+    // Selecionar, já que o modo personalizado assume os arrastes nesse caso.
+    pressurePlateMarqueeState = { pointerStart, rectId: null };
+    return;
+  }
+  if (target.layer !== "CHARACTER" || target.type !== "IMAGE") return;
+  if (!pressurePlateDragTokenAllowed(target)) {
+    void syncCombatTurnLocks();
+    return;
+  }
+  const ids: string[] = [];
+  if (pressurePlateDragSelection.includes(target.id)) {
+    for (const id of pressurePlateDragSelection) {
+      if (id && !ids.includes(id)) ids.push(id);
+    }
+  }
+  if (!ids.includes(target.id)) ids.push(target.id);
+  const state: PressurePlateDragState = {
+    pointerStart,
+    pointer: { ...pointerStart },
+    entries: new Map(),
+    order: ids.slice(),
+    interaction: null,
+    ready: false,
+    stopped: false,
+    endRequested: false,
+    tickRunning: false,
+    tickDirty: false,
+    localOverlap: new Map(),
+    plates: []
+  };
+  pressurePlateDragState = state;
+  void preparePressurePlateDrag(state, target, ids);
+}
+
+function handlePressurePlateDragMove(event: ToolEvent): void {
+  const pointer = event.pointerPosition || { x: 0, y: 0 };
+  const point = { x: Number(pointer.x) || 0, y: Number(pointer.y) || 0 };
+  if (pressurePlateMarqueeState) {
+    updatePressurePlateMarquee(point);
+    return;
+  }
+  const state = pressurePlateDragState;
+  if (!state || state.stopped) return;
+  state.pointer = point;
+  if (state.ready) schedulePressurePlateDragTick(state);
+}
+
+function handlePressurePlateDragEnd(event: ToolEvent): void {
+  if (pressurePlateMarqueeState) {
+    void finishPressurePlateMarquee(event);
+    return;
+  }
+  const state = pressurePlateDragState;
+  if (!state || state.stopped) return;
+  const pointer = event?.pointerPosition;
+  if (pointer) state.pointer = { x: Number(pointer.x) || 0, y: Number(pointer.y) || 0 };
+  state.endRequested = true;
+  if (state.ready) schedulePressurePlateDragTick(state);
+}
+
+function handlePressurePlateDragCancel(): void {
+  const state = pressurePlateDragState;
+  if (state) void cancelPressurePlateDrag(state);
+  cleanupPressurePlateMarquee(true);
 }
 
 async function persistPressurePlateConfig(plateId: string, config: PressurePlateConfig | null): Promise<void> {
@@ -14240,6 +15072,7 @@ async function persistPressurePlateConfig(plateId: string, config: PressurePlate
     if (config) localShape.metadata[PRESSURE_PLATE_META_KEY] = JSON.parse(JSON.stringify(config));
     else delete localShape.metadata[PRESSURE_PLATE_META_KEY];
   }
+  syncPressurePlateDragModeAvailability();
   if (!obrReady) return;
   await OBR.scene.items.updateItems([plateId], drafts => {
     for (const draft of drafts) {
@@ -14247,6 +15080,7 @@ async function persistPressurePlateConfig(plateId: string, config: PressurePlate
       else delete draft.metadata[PRESSURE_PLATE_META_KEY];
     }
   });
+  syncPressurePlateDragModeAvailability();
 }
 
 function announcePressurePlate(title: string, message: string): void {
