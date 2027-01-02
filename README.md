@@ -2,6 +2,14 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.5 — Atalho Espaço global e confiável (funciona com a ficha fechada)
+
+- **Espaço funciona com a ficha fechada**: nova página de fundo (`background_url`) registra uma ação global do Owlbear com atalho **Espaço**, então a visão vai direto ao seu token mesmo com o painel da ficha fechado e sem precisar clicar na ficha.
+- **Sem vários cliques e sem falhas de foco**: com a ficha aberta, o atalho é atendido tanto pelo painel (quando ele está em foco) quanto pela ação global do Owlbear (quando o foco está no mapa, barra de ferramentas ou outra janela), cobrindo os dois caminhos.
+- **Seleção do token**: jogadores focam o token da ficha aberta ou, com a ficha fechada, a ficha principal definida pelo Mestre, o token criado pelo jogador ou o primeiro personagem acessível; o Mestre foca o token selecionado no mapa (ou o da ficha aberta / token próprio).
+- **Proteções**: ignora digitação em campos de texto, Shift+Espaço, repetição da tecla e modais abertos; repetições rápidas do atalho global são agrupadas; quando nenhum token seu está disponível, mostra um aviso.
+- **Versão `0.23.5`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.4 — Itens do livro somente para o Mestre, ficha compacta à esquerda, spawn no centro da visão e retratos do bestiário
 
 - **Itens direto do livro bloqueados para jogadores**: a seção de itens só exibe o botão **📖 Escolher Item do Livro** e a lista do catálogo quando o usuário é o Mestre (ou está em modo local); jogadores continuam podendo adicionar itens manualmente, mas não conseguem puxar itens do livro pela interface nem pelos guardas internos.
