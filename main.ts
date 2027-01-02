@@ -202,13 +202,22 @@ const ONBOARDING_DONE_KEY = "cicatrizes_onboarding_done_v1";
 // ao ser fechada (inclusive por clique fora) os botões da extensão no Owlbear
 // ficam apontando para um iframe destruído e param de responder aos cliques.
 const PAGE_QUERY = new URLSearchParams(window.location.search);
+// A janela principal aberta pelo botão da extensão no topo (ou pelo atalho)
+// usa o mesmo popover grande da ficha do token. Ela é uma janela auxiliar para
+// não duplicar ferramentas/menus da página raiz, mas mantém o papel de janela
+// principal para atalhos, foco inicial e abertura de popovers.
+const IS_MAIN_SHEET_POPOVER = PAGE_QUERY.get("mainSheet") === "1";
 const IS_AUXILIARY_WINDOW = PAGE_QUERY.has("tokenId")
   || PAGE_QUERY.has("windowId")
   || PAGE_QUERY.has("propId")
   || PAGE_QUERY.has("tab")
   || PAGE_QUERY.get("compactLeft") === "1"
   || PAGE_QUERY.get("hpEditor") === "1"
-  || PAGE_QUERY.get("attackEditor") === "1";
+  || PAGE_QUERY.get("attackEditor") === "1"
+  || IS_MAIN_SHEET_POPOVER;
+const IS_ROOT_ACTION_WINDOW = !IS_AUXILIARY_WINDOW && !PAGE_QUERY.get("popoverId");
+const IS_MAIN_SHEET_WINDOW = IS_MAIN_SHEET_POPOVER || IS_ROOT_ACTION_WINDOW;
+const MAIN_SHEET_POPOVER_ID = `${EXT_ID}/main-sheet-popover`;
 
 type TabId =
   | "base"
@@ -452,7 +461,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Marcadores locais (mesma origem da extensão) usados pela página de fundo
   // para saber qual janela está aberta e alternar entre ficha principal e
   // ficha compacta à esquerda mesmo quando o foco do teclado está no mapa.
-  const mainSheetWindow = !IS_AUXILIARY_WINDOW && !PAGE_QUERY.get("popoverId");
+  const mainSheetWindow = IS_MAIN_SHEET_WINDOW;
   if (compactLeftMode) {
     try { localStorage.setItem(COMPACT_LEFT_STATE_KEY, "1"); } catch { /* armazenamento indisponível */ }
     window.addEventListener("pagehide", () => {
@@ -1664,6 +1673,10 @@ function initOwlbearSDK() {
       OBR.action.onOpenChange((isOpen) => {
         if (isOpen) {
           applyMainActionSizeOnOpen("abertura");
+          // O botão da extensão no topo abre a Action compacta do Owlbear.
+          // Trocamos imediatamente pela mesma janela grande usada ao abrir a
+          // ficha pelo token/botão lateral.
+          void redirectActionToMainSheetPopover("abertura");
           return;
         }
         const popoverIds = [
@@ -1683,6 +1696,15 @@ function initOwlbearSDK() {
       // efetivo do popover aberto. Aplicar aqui evita depender do tamanho padrão
       // escolhido pelo Owlbear ao carregar a extensão.
       applyMainActionSizeOnOpen("carregamento");
+      // Se a Action já estiver aberta quando a página raiz terminar de
+      // carregar, o evento de abertura pode ter ocorrido antes do listener.
+      void (async () => {
+        try {
+          if (await OBR.action.isOpen()) await redirectActionToMainSheetPopover("abertura-inicial");
+        } catch {
+          // Sem Action disponível neste ambiente.
+        }
+      })();
     }
 
     const pill = document.getElementById("obr-status-pill");
@@ -1698,7 +1720,7 @@ function initOwlbearSDK() {
       const joinRoomMetadata = await OBR.room.getMetadata();
       primarySheetAssignments = (joinRoomMetadata[ROOM_PRIMARY_SHEETS_KEY] || {}) as Record<string,string>;
       updateGmButtonVisibility();
-      if (!IS_AUXILIARY_WINDOW) await focusInitialViewOnOpen();
+      if (IS_MAIN_SHEET_WINDOW && !actionRedirectedToMainPopover) await focusInitialViewOnOpen();
       if (currentTab === "mesa" || currentTab === "mestre" || currentTab === "bestiary" || currentTab === "itens") renderTabContent();
     } catch {
       // fallback
@@ -1726,7 +1748,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.11", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.12", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -2275,12 +2297,15 @@ function initOwlbearSDK() {
     // quando o atalho é pressionado com o foco no mapa ou fora da ficha, então
     // a janela aberta (principal ou compacta) alterna em qualquer direção.
     const compactLeftWindow = PAGE_QUERY.get("compactLeft") === "1";
-    const mainSheetWindow = !IS_AUXILIARY_WINDOW && !PAGE_QUERY.get("popoverId");
+    const mainSheetWindow = IS_MAIN_SHEET_WINDOW;
     if (compactLeftWindow || mainSheetWindow) {
       OBR.broadcast.onMessage(COMPACT_LEFT_COMMAND_CHANNEL, (event) => {
         const data = event.data as { cmd?: string; target?: string; at?: number } | undefined;
         if (data?.cmd !== "toggle-compact-left") return;
         const wantsMain = data.target === "main";
+        // A página raiz redireciona o botão do topo para o popover grande e
+        // deixa de responder como janela principal enquanto estiver oculta.
+        if (!compactLeftWindow && actionRedirectedToMainPopover) return;
         // Cada janela só responde ao comando que a corresponde: a principal abre
         // a compacta; a compacta reabre a principal e se fecha. Assim uma janela
         // antiga ainda carregada não desfaz a troca.
@@ -2394,8 +2419,91 @@ const COMPACT_LEFT_STATE_KEY = "cicatrizes_compact_left_open_v1";
 const MAIN_SHEET_STATE_KEY = "cicatrizes_main_sheet_open_v1";
 const COMPACT_LEFT_COMMAND_CHANNEL = `${EXT_ID}/compact-left-command`;
 let initiativeWindowCompact = false;
+let actionRedirectInFlight = false;
+let actionRedirectedToMainPopover = false;
 let compactLeftToggleBusy = false;
 let lastCompactLeftCommandAt = 0;
+
+/**
+ * Abre a janela principal da ficha no mesmo formato de popover grande usado
+ * pela ficha do token. O botão da extensão no topo (Action) e o atalho
+ * Shift+Espaço passam por aqui para que a janela não fique reduzida ao
+ * tamanho do popover da Action.
+ */
+async function openMainSheetPopover(reason: string): Promise<boolean> {
+  if (!OBR.isAvailable) return false;
+  let viewportWidth = Math.max(0, Number(window.innerWidth) || 0);
+  let viewportHeight = Math.max(0, Number(window.innerHeight) || 0);
+  try {
+    const [vw, vh] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+    if (Number.isFinite(vw) && vw > 0) viewportWidth = vw;
+    if (Number.isFinite(vh) && vh > 0) viewportHeight = vh;
+  } catch { /* usa dimensões locais como fallback */ }
+  if (!viewportWidth) viewportWidth = 1280;
+  if (!viewportHeight) viewportHeight = 800;
+  const margin = 12;
+  const width = Math.max(320, Math.floor(Math.min(1500, Math.max(320, viewportWidth - margin * 2))));
+  const height = Math.max(480, Math.floor(Math.min(1350, Math.max(480, viewportHeight - margin * 2))));
+  const left = Math.max(margin, Math.round((viewportWidth - width) / 2));
+  const top = Math.max(margin, Math.round((viewportHeight - height) / 2));
+  const url = new URL("./index.html", window.location.href);
+  url.searchParams.set("mainSheet", "1");
+  url.searchParams.set("popoverId", MAIN_SHEET_POPOVER_ID);
+  const popover: {
+    id: string;
+    url: string;
+    width: number;
+    height: number;
+    anchorReference: "POSITION";
+    anchorPosition: { left: number; top: number };
+    anchorOrigin: { horizontal: "LEFT"; vertical: "TOP" };
+    transformOrigin: { horizontal: "LEFT"; vertical: "TOP" };
+  } = {
+    id: MAIN_SHEET_POPOVER_ID,
+    url: url.toString(),
+    width,
+    height,
+    anchorReference: "POSITION",
+    anchorPosition: { left, top },
+    anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
+    transformOrigin: { horizontal: "LEFT", vertical: "TOP" }
+  };
+  try {
+    await OBR.popover.open(popover);
+  } catch (error) {
+    // Se já existia um popover principal aberto, fecha e reabre atualizado.
+    try { await OBR.popover.close(MAIN_SHEET_POPOVER_ID); } catch { /* ainda não aberto */ }
+    try {
+      await OBR.popover.open(popover);
+    } catch (retryError) {
+      console.error("[Cicatrizes] Não foi possível abrir a janela principal da ficha:", retryError || error);
+      return false;
+    }
+  }
+  console.info(`[Cicatrizes] Janela principal aberta (${reason}):`, width, "x", height);
+  return true;
+}
+
+/** Troca o popover pequeno da Action pela janela principal grande da ficha. */
+async function redirectActionToMainSheetPopover(reason: string): Promise<void> {
+  if (actionRedirectInFlight) return;
+  actionRedirectInFlight = true;
+  try {
+    const opened = await openMainSheetPopover(reason);
+    if (!opened) {
+      actionRedirectedToMainPopover = false;
+      return;
+    }
+    actionRedirectedToMainPopover = true;
+    try {
+      await OBR.action.close();
+    } catch (error) {
+      console.warn("[Cicatrizes] Não foi possível fechar a Action após abrir a janela principal:", error);
+    }
+  } finally {
+    actionRedirectInFlight = false;
+  }
+}
 
 /** Abre uma janela compacta da ficha fixa no lado esquerdo da tela, no layout mobile. */
 async function openCompactLeftSheet() {
@@ -4582,7 +4690,7 @@ function closeOnboarding(markDone = true) {
 }
 
 function maybeShowOnboarding() {
-  if (IS_AUXILIARY_WINDOW) return;
+  if (!IS_MAIN_SHEET_WINDOW || actionRedirectedToMainPopover) return;
   let done = false;
   try { done = localStorage.getItem(ONBOARDING_DONE_KEY) === "1"; } catch { done = true; }
   if (!done) openOnboarding(0);
