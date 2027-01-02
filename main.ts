@@ -1686,7 +1686,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.7", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.8", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -6645,7 +6645,7 @@ function renderTabCombate(): string {
       </section>
     </div>
 
-    ${renderCombatActionCatalogBox()}
+    ${canUseManualCatalog() ? renderCombatActionCatalogBox() : ""}
     <section class="panel-card">
       <div class="panel-header"><div><h2 class="section-title">ATAQUES &amp; MAGIAS CADASTRADOS</h2><p class="section-sub">Defina perícia, bônus, número de ataques, vantagem/desvantagem, dano e alcance. As configurações ficam salvas nesta ficha.</p></div>${actionCards ? `<button id="btn-add-combat-action" type="button" class="btn btn-amber">+ Novo ataque / magia</button>` : ""}</div>
       ${actionCards
@@ -6896,47 +6896,53 @@ function bindTabCombateEvents() {
   bindCNum("c-armor-move", "armorMovePenalty");
   bindCNum("c-attacks-turn", "attacksPerTurn");
 
-  bindCatalogPicker({
-    rootId: "combat-catalog-picker",
-    searchId: "combat-catalog-search",
-    pillAttr: "data-combat-filter",
-    cardAttr: "data-combat-card",
-    addBtnId: "btn-add-combat-catalog",
-    onQueryChange: (value) => { combatCatalogQuery = value; },
-    onPillChange: (value) => {
-      combatCatalogFilter = value || "Todas";
-      selectedCombatCatalogId = "";
-    },
-    onSelect: (id) => { selectedCombatCatalogId = id; },
-    onAdd: () => {
-      const selected = getCombatCatalogEntries().find(entry => entry.id === selectedCombatCatalogId);
-      if (!selected) return;
-      character.combatActions ||= [];
-      if (character.combatActions.some(action => action.kind === selected.kind && action.name.trim().toLocaleLowerCase("pt-BR") === selected.name.trim().toLocaleLowerCase("pt-BR"))) {
-        showSimpleToast("Registro já cadastrado", selected.name + " já está nesta ficha.");
-        return;
+  if (canUseManualCatalog()) {
+    bindCatalogPicker({
+      rootId: "combat-catalog-picker",
+      searchId: "combat-catalog-search",
+      pillAttr: "data-combat-filter",
+      cardAttr: "data-combat-card",
+      addBtnId: "btn-add-combat-catalog",
+      onQueryChange: (value) => { combatCatalogQuery = value; },
+      onPillChange: (value) => {
+        combatCatalogFilter = value || "Todas";
+        selectedCombatCatalogId = "";
+      },
+      onSelect: (id) => { selectedCombatCatalogId = id; },
+      onAdd: () => {
+        if (!canUseManualCatalog()) {
+          showSimpleToast("Acesso restrito", "Somente o Mestre pode adicionar ataques e magias do catálogo do manual.");
+          return;
+        }
+        const selected = getCombatCatalogEntries().find(entry => entry.id === selectedCombatCatalogId);
+        if (!selected) return;
+        character.combatActions ||= [];
+        if (character.combatActions.some(action => action.kind === selected.kind && action.name.trim().toLocaleLowerCase("pt-BR") === selected.name.trim().toLocaleLowerCase("pt-BR"))) {
+          showSimpleToast("Registro já cadastrado", selected.name + " já está nesta ficha.");
+          return;
+        }
+        character.combatActions.push({
+          id: "act_catalog_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+          name: selected.name,
+          kind: selected.kind,
+          skillValue: getCombatCatalogSkillValue(selected),
+          bonus: 0,
+          attacks: 1,
+          rollMode: "normal",
+          advantageCount: 0,
+          disadvantageCount: 0,
+          damageFormula: selected.damageFormula,
+          rangeMeters: selected.rangeMeters,
+          damageType: selected.damageType,
+          description: selected.description,
+          automatic: selected.automatic === true
+        });
+        renderTabContent();
+        scheduleSave();
+        showSimpleToast("Adicionado à ficha", selected.name + " foi cadastrado. Confira perícia e alcance antes de usar.");
       }
-      character.combatActions.push({
-        id: "act_catalog_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-        name: selected.name,
-        kind: selected.kind,
-        skillValue: getCombatCatalogSkillValue(selected),
-        bonus: 0,
-        attacks: 1,
-        rollMode: "normal",
-        advantageCount: 0,
-        disadvantageCount: 0,
-        damageFormula: selected.damageFormula,
-        rangeMeters: selected.rangeMeters,
-        damageType: selected.damageType,
-        description: selected.description,
-        automatic: selected.automatic === true
-      });
-      renderTabContent();
-      scheduleSave();
-      showSimpleToast("Adicionado à ficha", selected.name + " foi cadastrado. Confira perícia e alcance antes de usar.");
-    }
-  });
+    });
+  }
 
   document.getElementById("btn-add-combat-action")?.addEventListener("click", () => {
     character.combatActions ||= [];
@@ -9851,14 +9857,25 @@ function getCatalogItemPickerEntry(it: CatalogItem): CatalogPickerEntry {
   };
 }
 
-function canUseBookItemCatalog(): boolean {
+function canUseManualCatalog(): boolean {
   // Em modo local (sem Owlbear) o editor é do próprio usuário; conectado à sala,
-  // apenas o Mestre pode trazer itens direto do livro para a ficha.
+  // apenas o Mestre pode usar os catálogos do manual e ajustar moedas manualmente.
   return !OBR.isAvailable || (obrReady && playerRole === "GM");
+}
+
+function canUseBookItemCatalog(): boolean {
+  return canUseManualCatalog();
+}
+
+function canEditSheetCoins(): boolean {
+  // Jogadores começam com o Feito de Dinheiro e só alteram moedas gastando,
+  // ganhando ou transferindo durante o jogo. Ajuste manual fica com o Mestre.
+  return canUseManualCatalog();
 }
 
 function renderTabItens(): string {
   const bookCatalogAllowed = canUseBookItemCatalog();
+  const coinsEditable = canEditSheetCoins();
   const itemPickerVisible = bookCatalogAllowed && itemPickerOpen;
   const itemPickerPills: CatalogPickerPill[] = (["Todos", "Arma", "Armadura", "Escudo", "Geral", "Notas"] as Array<"Todos" | ItemKind>).map((type) => ({
     value: type,
@@ -10026,13 +10043,13 @@ function renderTabItens(): string {
           <h2 class="section-title">MOEDAS &amp; INVENTÁRIO DO MERCENÁRIO</h2>
           <p class="section-sub">${bookCatalogAllowed
             ? "Abra a lista do livro e clique no item desejado para adicioná-lo com seus campos específicos (Arma, Armadura, Escudo ou Geral)."
-            : "Adicione itens manualmente ou peça ao Mestre para enviar equipamentos do livro."}</p>
+            : "Adicione itens manualmente ou peça ao Mestre para enviar equipamentos do livro."}${coinsEditable ? "" : " As moedas são alteradas apenas por gastos, ganhos e transferências durante o jogo."}</p>
         </div>
         <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
-          <label class="bonus-inline" title="Peça de Platina (PL)">PL ◆ <input id="coin-pl" type="number" min="0" value="${character.coins.pl ?? 0}" /></label>
-          <label class="bonus-inline" title="Peça de Ouro (PO)">PO ● <input id="coin-po" type="number" min="0" value="${character.coins.po}" /></label>
-          <label class="bonus-inline" title="Peça de Prata (PP)">PP ◐ <input id="coin-pp" type="number" min="0" value="${character.coins.pp}" /></label>
-          <label class="bonus-inline" title="Peça de Cobre (PC)">PC ○ <input id="coin-pc" type="number" min="0" value="${character.coins.pc}" /></label>
+          <label class="bonus-inline" title="${coinsEditable ? "Peça de Platina (PL)" : "Somente o Mestre pode ajustar moedas manualmente"}">PL ◆ <input id="coin-pl" type="number" min="0" value="${character.coins.pl ?? 0}" ${coinsEditable ? "" : 'disabled aria-readonly="true"'} /></label>
+          <label class="bonus-inline" title="${coinsEditable ? "Peça de Ouro (PO)" : "Somente o Mestre pode ajustar moedas manualmente"}">PO ● <input id="coin-po" type="number" min="0" value="${character.coins.po}" ${coinsEditable ? "" : 'disabled aria-readonly="true"'} /></label>
+          <label class="bonus-inline" title="${coinsEditable ? "Peça de Prata (PP)" : "Somente o Mestre pode ajustar moedas manualmente"}">PP ◐ <input id="coin-pp" type="number" min="0" value="${character.coins.pp}" ${coinsEditable ? "" : 'disabled aria-readonly="true"'} /></label>
+          <label class="bonus-inline" title="${coinsEditable ? "Peça de Cobre (PC)" : "Somente o Mestre pode ajustar moedas manualmente"}">PC ○ <input id="coin-pc" type="number" min="0" value="${character.coins.pc}" ${coinsEditable ? "" : 'disabled aria-readonly="true"'} /></label>
           <button id="btn-send-money" type="button" class="btn btn-dark" title="Enviar dinheiro para outro jogador">↗ Enviar Dinheiro</button>
           ${bookCatalogAllowed ? `<button id="btn-toggle-item-picker" type="button" class="btn btn-amber">
             ${itemPickerVisible ? "▲ Fechar Lista do Livro" : "📖 Escolher Item do Livro"}
@@ -10155,7 +10172,11 @@ function bindTabItensEvents() {
   const bindCoin = (id: string, key: TradeCoinKey) => {
     const el = document.getElementById(id) as HTMLInputElement | null;
     el?.addEventListener("input", () => {
-      character.coins[key] = parseInt(el.value, 10) || 0;
+      if (!canEditSheetCoins()) {
+        el.value = String(character.coins[key] ?? 0);
+        return;
+      }
+      character.coins[key] = Math.max(0, parseInt(el.value, 10) || 0);
       scheduleSave();
     });
   };

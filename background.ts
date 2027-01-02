@@ -3,7 +3,7 @@ import { focusOwnTokenFromOwlbear } from "./focus-token";
 
 const EXT_ID = "com.rosaalvesfabricio.cicatrizes";
 const FOCUS_ACTION_ID = `${EXT_ID}/focus-own-token`;
-const ICON_URL = new URL("./icon.svg?v=0.23.7", window.location.href).href;
+const ICON_URL = new URL("./icon.svg?v=0.23.8", window.location.href).href;
 const SHORTCUT_DEBOUNCE_MS = 180;
 
 let lastShortcutAt = 0;
