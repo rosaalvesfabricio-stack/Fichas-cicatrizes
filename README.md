@@ -2,6 +2,13 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.21 - Área da placa igual à forma desenhada e arraste seguro na ferramenta Mover
+
+- **Área de acionamento corrigida:** a área da placa agora corresponde exatamente à forma desenhada pelo Mestre. No Owlbear, a posição de um retângulo é o canto superior esquerdo (não o centro), por isso a área ficava deslocada meia largura/altura para cima e para a esquerda. A correção cobre retângulo (canto superior esquerdo, com rotação e escala), círculo e hexágono (centro), triângulo (vértice superior), curva (centro do traçado, incluindo curvas abertas) e linha. A mesma área corrigida vale para o arraste seguro e para o fallback por mudança de cena.
+- **Ferramenta Mover padrão:** o modo de arraste seguro (Cicatrizes) passa a ser ativado automaticamente ao usar a ferramenta Mover ou Selecionar do Owlbear sempre que houver placa ativa. Se o Owlbear reverter para o modo padrão da ferramenta durante a troca, a extensão verifica e reativa o modo sozinha, então o comportamento de "entrar na área e ficar preso dentro" funciona na ferramenta Mover normal, sem precisar clicar no ícone "Arraste seguro (Cicatrizes)". Ao desativar a última placa, o modo padrão da ferramenta é restaurado (incluindo o modo nativo do Owlbear).
+- **Textos de ajuda atualizados** no painel de Placas de Pressão.
+- **Versão `0.23.21`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.20 - Assistente de criação salva rascunho e ficha de verdade
 
 - **Rascunho automático do assistente:** cada escolha do assistente (identidade, raça, atributos, arquétipo, feitos, marcos, feitos normais, kit/equipamento, itens livres, perícias e o passo atual) é salva automaticamente neste navegador, uma cópia por alvo (token, ficha salva em edição ou ficha local). Fechar a janela, cancelar ou recarregar não perde mais o progresso: ao reabrir o assistente o rascunho é restaurado com o aviso "Rascunho restaurado".

@@ -25,6 +25,13 @@ import { conditionImmobilizes, normalizeAppliedConditions } from "./rules-engine
 const EXT_ID = "com.rosaalvesfabricio.cicatrizes";
 const SELECT_TOOL_ID = "rodeo.owlbear.tool/select";
 const MOVE_TOOL_ID = "rodeo.owlbear.tool/move";
+const BUILTIN_DEFAULT_MODE_BY_TOOL: Record<string, string> = {
+  [SELECT_TOOL_ID]: "rodeo.owlbear.tool-mode/select",
+  [MOVE_TOOL_ID]: "rodeo.owlbear.tool-mode/move"
+};
+// O Owlbear pode reaplicar o modo padrão logo depois de uma troca de
+// ferramenta (corrida assíncrona). Verificamos e reativamos algumas vezes.
+const MODE_VERIFY_MAX_RETRIES = 6;
 const LEGACY_MODE_ID = `${EXT_ID}/pressure-plate-drag`;
 const MODE_SELECT_ID = `${EXT_ID}/pressure-plate-drag-select`;
 const MODE_MOVE_ID = `${EXT_ID}/pressure-plate-drag-move`;
@@ -79,6 +86,8 @@ let activeTool = "";
 let activeMode: string | undefined;
 let modesRegistered = false;
 let modeQueue: Promise<void> = Promise.resolve();
+let modeVerifyTimer: ReturnType<typeof setTimeout> | null = null;
+let modeRetryCount = 0;
 const previousModeByTool = new Map<string, string>();
 let plateShapes: Array<{ id: string; shape: PlateShapeLike }> = [];
 let pressurePlateConfigs = new Map<string, PressurePlateConfig>();
@@ -130,7 +139,7 @@ function plateShapeSnapshot(shape: Item): PlateShapeLike {
     scale?: { x?: number; y?: number }; width?: number; height?: number; shapeType?: string;
     points?: Array<{ x?: number; y?: number }>; commands?: unknown; closed?: boolean;
     startPosition?: { x?: number; y?: number }; endPosition?: { x?: number; y?: number };
-    style?: { strokeWidth?: number };
+    style?: { strokeWidth?: number; closed?: boolean };
   };
   return {
     type: raw.type,
@@ -145,7 +154,7 @@ function plateShapeSnapshot(shape: Item): PlateShapeLike {
     closed: raw.closed,
     startPosition: raw.startPosition ? { x: Number(raw.startPosition.x) || 0, y: Number(raw.startPosition.y) || 0 } : undefined,
     endPosition: raw.endPosition ? { x: Number(raw.endPosition.x) || 0, y: Number(raw.endPosition.y) || 0 } : undefined,
-    style: { strokeWidth: Number(raw.style?.strokeWidth) || 0 }
+    style: { strokeWidth: Number(raw.style?.strokeWidth) || 0, closed: raw.style?.closed }
   };
 }
 
@@ -240,6 +249,45 @@ async function registerDragModes(): Promise<void> {
   modesRegistered = true;
 }
 
+function cancelModeVerification(): void {
+  if (modeVerifyTimer !== null) {
+    clearTimeout(modeVerifyTimer);
+    modeVerifyTimer = null;
+  }
+}
+
+function scheduleModeVerification(toolId: string, modeId: string): void {
+  cancelModeVerification();
+  if (modeRetryCount > MODE_VERIFY_MAX_RETRIES) return;
+  const delay = 100 + modeRetryCount * 140;
+  modeVerifyTimer = setTimeout(() => {
+    modeVerifyTimer = null;
+    void (async () => {
+      if (!obrReady || !modesRegistered) return;
+      let tool = activeTool;
+      let mode: string | undefined;
+      try { tool = await OBR.tool.getActiveTool(); } catch { /* usa a última conhecida */ }
+      try { mode = await OBR.tool.getActiveToolMode(); } catch { mode = activeMode; }
+      if (tool !== toolId) return;
+      if (!(isGM && hasActivePlate())) return;
+      if (mode === modeId) {
+        modeRetryCount = 0;
+        return;
+      }
+      // O host reverteu para o modo padrão (ex.: logo após trocar para a
+      // ferramenta Mover) ou a ativação não teve efeito: tenta de novo.
+      activeTool = tool;
+      if (mode && !isOurModeId(mode)) previousModeByTool.set(tool, mode);
+      modeRetryCount += 1;
+      if (modeRetryCount > MODE_VERIFY_MAX_RETRIES) {
+        console.warn("[Cicatrizes] O Owlbear não manteve o modo de arraste das placas ativo; usando o fluxo padrão.");
+        return;
+      }
+      queueModeSync();
+    })();
+  }, delay);
+}
+
 async function syncModesNow(): Promise<void> {
   if (!obrReady || !modesRegistered) return;
   try {
@@ -251,6 +299,8 @@ async function syncModesNow(): Promise<void> {
   } catch { activeMode = undefined; }
   const targetTool = activeTool === MOVE_TOOL_ID ? MOVE_TOOL_ID : activeTool === SELECT_TOOL_ID ? SELECT_TOOL_ID : "";
   if (!targetTool) {
+    cancelModeVerification();
+    modeRetryCount = 0;
     const state = dragState;
     if (state) void cancelDrag(state);
     cleanupMarquee(true);
@@ -259,7 +309,11 @@ async function syncModesNow(): Promise<void> {
   const wanted = isGM && hasActivePlate();
   const modeId = modeIdForTool(targetTool);
   if (wanted) {
-    if (activeMode === modeId) return;
+    if (activeMode === modeId) {
+      modeRetryCount = 0;
+      cancelModeVerification();
+      return;
+    }
     if (activeMode && !isOurModeId(activeMode)) previousModeByTool.set(targetTool, activeMode);
     try {
       await OBR.tool.activateMode(targetTool, modeId);
@@ -267,8 +321,11 @@ async function syncModesNow(): Promise<void> {
     } catch (error) {
       console.warn("[Cicatrizes] Não foi possível ativar o modo de arraste das placas:", error);
     }
+    scheduleModeVerification(targetTool, modeId);
     return;
   }
+  cancelModeVerification();
+  modeRetryCount = 0;
   if (isOurModeId(activeMode)) await restoreModeNow(targetTool);
 }
 
@@ -276,6 +333,8 @@ async function restoreModeNow(toolId: string): Promise<void> {
   const candidates: string[] = [];
   const stored = previousModeByTool.get(toolId);
   if (stored && !isOurModeId(stored)) candidates.push(stored);
+  const builtinDefault = BUILTIN_DEFAULT_MODE_BY_TOOL[toolId];
+  if (builtinDefault && !candidates.includes(builtinDefault)) candidates.push(builtinDefault);
   const fallback = `${toolId}/default`;
   if (!candidates.includes(fallback)) candidates.push(fallback);
   for (const candidate of candidates) {
@@ -905,15 +964,38 @@ export async function initPressurePlateDragController(): Promise<void> {
     });
   } catch { /* opcional */ }
   try {
-    OBR.tool.onToolChange(() => queueModeSync());
+    OBR.tool.onToolChange(toolId => {
+      if (toolId) activeTool = toolId;
+      modeRetryCount = 0;
+      queueModeSync();
+    });
   } catch { /* opcional */ }
   try {
     OBR.tool.onToolModeChange(modeId => {
       activeMode = modeId;
-      if (modeId && !isOurModeId(modeId)) {
-        const state = dragState;
-        if (state) void cancelDrag(state);
-        cleanupMarquee(true);
+      if (modeId && isOurModeId(modeId)) return;
+      const state = dragState;
+      if (state) void cancelDrag(state);
+      cleanupMarquee(true);
+      // Se o Owlbear voltou para o modo padrão da ferramenta Mover/Selecionar
+      // mesmo com placa ativa (ex.: logo após a troca de ferramenta), reassume
+      // o modo de arraste seguro para o comportamento valer na ferramenta normal.
+      if (!modeId || !obrReady || !modesRegistered || !isGM || !hasActivePlate()) return;
+      if (modeRetryCount > MODE_VERIFY_MAX_RETRIES) return;
+      const reactivateForTool = (tool: string) => {
+        if (tool !== MOVE_TOOL_ID && tool !== SELECT_TOOL_ID) return;
+        if (!isGM || !hasActivePlate()) return;
+        if (modeRetryCount > MODE_VERIFY_MAX_RETRIES) return;
+        modeRetryCount += 1;
+        queueModeSync();
+      };
+      if (activeTool === MOVE_TOOL_ID || activeTool === SELECT_TOOL_ID) {
+        reactivateForTool(activeTool);
+      } else {
+        void OBR.tool.getActiveTool().then(tool => {
+          activeTool = tool || activeTool;
+          reactivateForTool(tool);
+        }).catch(() => {});
       }
     });
   } catch { /* opcional */ }
