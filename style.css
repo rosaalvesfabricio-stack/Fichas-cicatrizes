@@ -7163,3 +7163,13 @@ body.initiative-window-compact #tab-content { padding: 10px 12px; }
 .attack-progress { padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-subtle, rgba(255,255,255,0.12)); font-size: 0.72rem; color: var(--text-muted, #cbbba3); }
 .attack-execute-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .attack-execute-row .btn { flex: 1; justify-content: center; }
+
+/* v0.23.4 - Ficha compacta fixa no lado esquerdo (layout mobile) */
+.compact-left-exit { display: none; }
+body.compact-left-mode .compact-left-exit { display: inline-flex; align-items: center; justify-content: center; }
+body.compact-left-mode .mobile-menu-row { justify-content: space-between; gap: 6px; }
+body.compact-left-mode .app-shell { max-width: min(430px, 100vw); margin-inline: 0; }
+body.compact-left-mode .sheet-layout { max-width: 100%; }
+body.compact-left-mode .sheet-tabs { flex-wrap: wrap; }
+body.compact-left-mode .topbar-actions { min-width: 0; }
+body.compact-left-mode #btn-compact-left { border-color: var(--amber-accent); color: var(--gold-bright); background: rgba(217, 119, 36, 0.16); }

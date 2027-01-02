@@ -193,6 +193,8 @@ app.post("/api/bestiary", async (req, res) => {
     }
 
     const stats = body.stats && typeof body.stats === "object" ? body.stats : {};
+    const rawPortrait = typeof character.notes?.portraitImage === "string" ? character.notes.portraitImage.trim() : "";
+    const portraitImage = rawPortrait.length <= 1200000 && /^(https:\/\/|data:image\/(?:jpeg|png|webp|gif);base64,)/i.test(rawPortrait) ? rawPortrait : "";
     const enemy = {
       id,
       name: cleanText(character.name || tokenName, tokenName, 120),
@@ -203,6 +205,7 @@ app.post("/api/bestiary", async (req, res) => {
       rd: Number(character.armorRD) || 0,
       size: cleanText(stats.porte, "Médio", 30),
       calamity: cleanText(body.calamity, "Não especificada", 60),
+      portraitImage,
       attributes: character.attributes,
       skills: Object.fromEntries((Array.isArray(character.skills) ? character.skills : []).map(skill => [String(skill.name), Number(body.skillTotals?.[skill.id] ?? skill.base) || 0])),
       crafts: (Array.isArray(character.crafts) ? character.crafts : []).map(craft => [String(craft.name), Number(body.craftTotals?.[craft.id] ?? craft.points) || 0]),
