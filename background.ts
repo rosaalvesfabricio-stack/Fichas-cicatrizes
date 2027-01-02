@@ -1,5 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { focusOwnTokenFromOwlbear } from "./focus-token";
+import { startPressurePlateDragController } from "./pressure-plate-drag";
 
 const EXT_ID = "com.rosaalvesfabricio.cicatrizes";
 const FOCUS_ACTION_ID = `${EXT_ID}/focus-own-token`;
@@ -7,7 +8,7 @@ const COMPACT_LEFT_ACTION_ID = `${EXT_ID}/toggle-compact-left`;
 const COMPACT_LEFT_COMMAND_CHANNEL = `${EXT_ID}/compact-left-command`;
 const COMPACT_LEFT_STATE_KEY = "cicatrizes_compact_left_open_v1";
 const MAIN_SHEET_STATE_KEY = "cicatrizes_main_sheet_open_v1";
-const ICON_URL = new URL("./icon.svg?v=0.23.17", window.location.href).href;
+const ICON_URL = new URL("./icon.svg?v=0.23.18", window.location.href).href;
 const SHORTCUT_DEBOUNCE_MS = 180;
 const COMPACT_SHORTCUT_DEBOUNCE_MS = 240;
 
@@ -101,6 +102,11 @@ function triggerCompactLeftShortcut(): void {
  * atendendo aos atalhos.
  */
 OBR.onReady(async () => {
+  // v0.23.18: o arraste seguro das placas de pressão vive aqui, na página de
+  // fundo persistente, para continuar ativo mesmo com a ficha fechada e
+  // atender tanto a ferramenta Mover quanto a Selecionar.
+  startPressurePlateDragController();
+
   try {
     await OBR.tool.createAction({
       id: FOCUS_ACTION_ID,
