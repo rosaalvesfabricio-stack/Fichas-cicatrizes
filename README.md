@@ -2,6 +2,12 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.8 — Moedas protegidas para jogadores e catálogo de combate restrito ao Mestre
+
+- **Moedas das fichas bloqueadas para jogadores**: os campos de PL, PO, PP e PC ficam desabilitados para jogadores, e o guard interno ignora qualquer tentativa de alteração manual. Os valores continuam mudando normalmente por gastos, ganhos, desmanche, comércio, baús e transferências durante o jogo. O Mestre (e o modo local) continua podendo ajustar moedas manualmente.
+- **Catálogo do manual no combate restrito ao Mestre**: a caixa **Catálogo do Manual • v0.9** da aba Combate deixa de aparecer para jogadores, junto com seus controles e o guard do botão de adicionar. Jogadores continuam vendo e usando os ataques e magias já cadastrados na própria ficha.
+- **Versão `0.23.8`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.7 — Atalho Shift+Espaço e tokens do bestiário com imagem por URL
 
 - **Atalho da ficha compacta à esquerda trocado para Shift+Espaço**: o antigo atalho **M** conflitava com um atalho nativo do Owlbear Rodeo. Agora **Shift+Espaço** abre/expande a ficha compacta à esquerda, sem interferir no atalho **Espaço** que foca o próprio token (o atalho global ignora Shift+Espaço). Botões, dicas, resumo de atalhos, modal de ajuda e guia rápido foram atualizados.
