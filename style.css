@@ -7117,18 +7117,18 @@ body.initiative-window-compact #tab-content { padding: 10px 12px; }
 .initiative-compact-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .initiative-compact-turn { font-size: 0.82rem; color: var(--accent-gold, #f5c451); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .initiative-window-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.initiative-window-group { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border-subtle, rgba(255,255,255,0.12)); background: rgba(255,255,255,0.03); }
+.initiative-window-group { display: grid; grid-template-columns: 24px minmax(0, 1fr) 136px; align-items: center; column-gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border-subtle, rgba(255,255,255,0.12)); background: rgba(255,255,255,0.03); }
 .initiative-window-group.is-enemy { border-color: rgba(224, 73, 47, 0.4); background: rgba(224, 73, 47, 0.08); }
 .initiative-window-group.is-active { border-color: rgba(247, 215, 116, 0.75); background: rgba(247, 215, 116, 0.12); box-shadow: 0 0 0 1px rgba(247, 215, 116, 0.3); }
 .initiative-window-index { width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.25); font-weight: 700; font-size: 0.72rem; flex: 0 0 auto; }
 .initiative-window-names { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
-.initiative-window-member { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.initiative-window-member { display: grid; grid-template-columns: minmax(0, 1fr) 64px; align-items: center; column-gap: 8px; min-width: 0; }
 .initiative-window-member strong { font-size: 0.82rem; overflow-wrap: anywhere; min-width: 0; }
-.initiative-hp-bar { flex: 0 0 64px; width: 64px; height: 7px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(0,0,0,0.32); overflow: hidden; }
+.initiative-hp-bar { width: 64px; height: 7px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(0,0,0,0.32); overflow: hidden; justify-self: end; }
 .initiative-hp-fill { display: block; height: 100%; border-radius: 999px; background: #4ade80; }
 .initiative-hp-fill.is-mid { background: #f5c451; }
 .initiative-hp-fill.is-low { background: #e0492f; }
-.initiative-window-side { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.initiative-window-side { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
 .initiative-window-init { font-size: 0.72rem; color: var(--accent-gold, #f5c451); font-weight: 700; }
 .initiative-window-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .initiative-window.is-compact .initiative-window-actions { gap: 6px; }
@@ -7173,3 +7173,19 @@ body.compact-left-mode .sheet-layout { max-width: 100%; }
 body.compact-left-mode .sheet-tabs { flex-wrap: wrap; }
 body.compact-left-mode .topbar-actions { min-width: 0; }
 body.compact-left-mode #btn-compact-left { border-color: var(--amber-accent); color: var(--gold-bright); background: rgba(217, 119, 36, 0.16); }
+
+
+/* v0.23.6 - Placas de pressão e mecanismos por forma desenhada */
+.pressure-plate-list { display: flex; flex-direction: column; gap: 10px; }
+.pressure-plate-row { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-subtle, rgba(255,255,255,0.12)); background: rgba(255,255,255,0.03); }
+.pressure-plate-row.is-unconfigured { border-style: dashed; }
+.pressure-plate-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.pressure-plate-head strong { font-size: 0.9rem; overflow-wrap: anywhere; }
+.pressure-plate-tag { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent-gold, #f5c451); background: rgba(245,196,81,0.12); border: 1px solid rgba(245,196,81,0.3); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.pressure-plate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 10px; align-items: end; }
+.pressure-plate-targets { grid-column: 1 / -1; }
+.pressure-plate-targets select { min-height: 86px; }
+.pressure-plate-flags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.pressure-plate-check { margin: 0; }
+.pressure-plate-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.72rem; opacity: 0.78; }
+.pressure-plate-actions { display: flex; flex-wrap: wrap; gap: 8px; }

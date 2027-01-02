@@ -4,6 +4,17 @@ import { focusOwnTokenFromOwlbear } from "./focus-token";
 type ItemBoundsLike = { width: number; height: number; center: { x: number; y: number } };
 import { OFFICIAL_CONDITIONS, consolidateConditions, evaluateScarTrigger, getConditionEffects, normalizeAppliedConditions, TRAUMA_TREATMENT_DAYS, type AppliedCondition, type TraumaTreatment } from "./rules-engine";
 import { normalizeMechanism, rollMechanismTest, type MechanismConfig, type MechanismAction } from "./mechanisms";
+import {
+  PRESSURE_PLATE_CONDITIONS,
+  PRESSURE_PLATE_EFFECTS,
+  normalizePressurePlate,
+  pressurePlateEffectLabel,
+  tokenTouchesPressurePlate,
+  type PlateShapeLike,
+  type PlateTokenLike,
+  type PressurePlateConfig,
+  type PressurePlateEffect
+} from "./pressure-plates";
 import { initTravelCalendar } from "./travel-calendar";
 import { initTravelRuler } from "./ruler";
 import { resolvePrimaryCharacterToken, tokensAreAdjacent } from "./proximity";
@@ -22,6 +33,7 @@ import {
   currentGroupIds,
   describeInitiativeTurn,
   nextTurnState,
+  tokenIdsToLockOutsideTurn,
   type InitiativeMember
 } from "./initiative";
 import {
@@ -138,6 +150,9 @@ const ROOM_AUDIT_KEY = `${EXT_ID}/sheet-audit-log`;
 const ROOM_HP_BAR_SETTINGS_KEY = `${EXT_ID}/hp-bar-settings`;
 const HP_BAR_META_KEY = `${EXT_ID}/hp-bar`;
 const DEATH_MARKER_META_KEY = `${EXT_ID}/death-marker`;
+const HP_BAR_REFRESH_CHANNEL = `${EXT_ID}/hp-bar-refresh`;
+const PRESSURE_PLATE_META_KEY = `${EXT_ID}/pressure-plate`;
+const PLATE_EVENT_CHANNEL = `${EXT_ID}/plate-event`;
 const COMBAT_META_KEY = `${EXT_ID}/combat`;
 const ROOM_COMBAT_TURN_KEY = `${EXT_ID}/combat-turn-state`;
 const TOKEN_CONDITIONS_KEY = `${EXT_ID}/conditions`;
@@ -250,6 +265,18 @@ let lastSceneCharacterSignature = "";
 const pendingSheetTokenIds = new Set<string>();
 // IDs recentes evitam que a rolagem do próprio Mestre seja enviada duas vezes ao Discord.
 const discordForwardedRollIds = new Set<string>();
+type PlateOverlapState = { overlapped: boolean; triggered: boolean };
+const PLATE_SHAPE_TYPES = new Set(["SHAPE", "CURVE", "PATH", "LINE"]);
+let pressurePlateShapes: Item[] = [];
+let pressurePlateTargets: Item[] = [];
+let pressurePlateSceneSignature = "";
+let pressurePlateTargetSignature = "";
+let pressurePlatePrimed = false;
+let pressurePlateQueue: Promise<void> = Promise.resolve();
+let pressurePlateRenderTimer: number | null = null;
+const pressurePlateConfigs = new Map<string, PressurePlateConfig>();
+const plateOverlapState = new Map<string, PlateOverlapState>();
+const lastPlateTokenPositions = new Map<string, { x: number; y: number }>();
 // Filtros e estados de listas abertas
 let skillSearchQuery = "";
 let skillCategoryFilter = "Todas";
@@ -978,7 +1005,7 @@ function initAttackEditor(tokenId: string | null) {
               latest.hpCurrent = targetSheet.hpCurrent; draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(latest));
               if (targetItem.metadata[TOKEN_SCAR_STATE_KEY]) draft.metadata[TOKEN_SCAR_STATE_KEY] = targetItem.metadata[TOKEN_SCAR_STATE_KEY];
             }});
-            await syncAllHpBars(); await refreshSceneTokens();
+            await syncAllHpBars(); await refreshSceneTokens(); broadcastHpBarRefresh();
             for (const scar of scarNotifications) void notifyScarTrigger(scar.name, scar.player, scar.damage, scar.hpMax, scar.reason);
           }
           attacksDone = hitNumber;
@@ -1659,7 +1686,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.5", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.6", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -1857,6 +1884,7 @@ function initOwlbearSDK() {
           });
           await syncAllHpBars();
           await refreshSceneTokens();
+          broadcastHpBarRefresh();
         }
       });
 
@@ -2073,6 +2101,12 @@ function initOwlbearSDK() {
       });
 
       void enforceTurnMovement(items);
+      void syncCombatTurnLocks();
+      if (playerRole === "GM") {
+        const plateSceneChange = syncPressurePlateSceneItems(items);
+        if ((plateSceneChange.shapesChanged || plateSceneChange.targetsChanged) && currentTab === "mestre") schedulePressurePlateRender();
+        queuePressurePlateCheck(items);
+      }
       void checkAutomaticMechanisms(items);
       void syncConditionLabels(items);
       const characterItems = items.filter((item) => item.layer === "CHARACTER");
@@ -2092,6 +2126,9 @@ function initOwlbearSDK() {
 
     // Também cobre tokens que já estavam na sala antes de abrir a extensão.
     const initialSceneItems = await OBR.scene.items.getItems();
+    if (playerRole === "GM") {
+      try { primePressurePlates(initialSceneItems); } catch (error) { console.warn("[Cicatrizes] Falha ao preparar as placas de pressão:", error); }
+    }
     const initialTokens = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
     await ensureCharacterSheets(initialTokens);
     for (const token of initialTokens) lastKnownTokenPositions.set(token.id, { ...token.position });
@@ -2106,6 +2143,7 @@ function initOwlbearSDK() {
       if (currentTab === "mesa" || currentTab === "iniciativa") renderTabContent();
       void syncActiveTurnHighlight();
     }
+    void syncCombatTurnLocks();
     await syncConditionLabels(initialTokens);
     if (Array.isArray(meta[ROOM_LOG_KEY])) {
       rollLog = meta[ROOM_LOG_KEY] as RollLogEntry[];
@@ -2189,6 +2227,16 @@ function initOwlbearSDK() {
     });
 
     // Seleção de ficha enviada pelo menu de contexto para o popover já aberto.
+    OBR.broadcast.onMessage(HP_BAR_REFRESH_CHANNEL, () => {
+      void syncAllHpBars();
+    });
+
+    OBR.broadcast.onMessage(PLATE_EVENT_CHANNEL, (event) => {
+      const data = event.data as { senderId?: string; title?: string; message?: string } | undefined;
+      if (!data || data.senderId === EXTENSION_INSTANCE_ID) return;
+      showSimpleToast(data.title || "Placa de pressão", data.message || "Placa acionada.");
+    });
+
     OBR.broadcast.onMessage(SHEET_SELECT_CHANNEL, (event) => {
       const data = event.data as { tokenId?: string } | undefined;
       if (data?.tokenId) void activateTokenFromContext(data.tokenId);
@@ -2244,6 +2292,22 @@ function initiativeMembers(): InitiativeMember[] {
     ownerId: t.ownerId,
     editAccessIds: t.editAccessIds
   }));
+}
+
+/** Visão de iniciativa com nomes legíveis (texto do token/ficha), nunca UUID. */
+function buildCombatInitiativeView() {
+  const members = initiativeMembers();
+  return buildInitiativeView({
+    state: combatTurnState,
+    members,
+    nameOf: (id: string) => {
+      const member = members.find(entry => entry.id === id);
+      if (member?.name) return member.name;
+      const token = sceneTokens.find(entry => entry.id === id);
+      if (token?.name) return token.name;
+      return "Token fora da cena";
+    }
+  });
 }
 
 function buildTurnGroups(): string[][] {
@@ -2482,6 +2546,7 @@ async function persistCombatTurnState(next: CombatTurnState) {
   }
   if (currentTab === "mesa" || currentTab === "iniciativa") renderTabContent();
   void syncActiveTurnHighlight();
+  void syncCombatTurnLocks();
 }
 
 async function startCombatTurns() {
@@ -2494,7 +2559,7 @@ async function startCombatTurns() {
   await persistCombatTurnState({ active: true, round: 1, groupIndex: 0, groups, updatedAt: Date.now() });
   const items = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
   for (const item of items) lastKnownTokenPositions.set(item.id, { ...item.position });
-  const view = buildInitiativeView({ state: combatTurnState, members: initiativeMembers() });
+  const view = buildCombatInitiativeView();
   showSimpleToast("Combate iniciado", describeInitiativeTurn(view));
   openInitiativeWindow();
   void syncActiveTurnHighlight();
@@ -2526,7 +2591,7 @@ async function advanceCombatTurn() {
   for (const tokenId of ending) await decrementConditionsAtTurnEnd(tokenId);
   const next = nextTurnState(combatTurnState);
   await persistCombatTurnState({ ...combatTurnState, groupIndex: next.groupIndex, round: next.round });
-  const view = buildInitiativeView({ state: combatTurnState, members: initiativeMembers() });
+  const view = buildCombatInitiativeView();
   showSimpleToast("Turno avançado", describeInitiativeTurn(view));
   void syncActiveTurnHighlight();
 }
@@ -2743,6 +2808,47 @@ async function enforceTurnMovementInternal(items: Array<{ id: string; layer?: st
   }
 }
 
+// v0.23.6: além do rollback de segurança, tokens fora do turno ficam
+// realmente travados (item.locked) durante o combate. O estado original de
+// trava é preservado em metadata e restaurado quando o token entra no turno
+// ativo ou quando o combate termina.
+const TURN_LOCK_META_KEY = `${EXT_ID}/combat-turn-lock`;
+let combatLockQueue: Promise<void> = Promise.resolve();
+function syncCombatTurnLocks(): Promise<void> {
+  const next = combatLockQueue.then(() => syncCombatTurnLocksInternal());
+  combatLockQueue = next.catch(() => {});
+  return next;
+}
+async function syncCombatTurnLocksInternal() {
+  if (!obrReady || playerRole !== "GM" || !OBR.scene?.items) return;
+  try {
+    const active = Boolean(combatTurnState.active);
+    const tokens = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER");
+    const shouldLockIds = new Set(tokenIdsToLockOutsideTurn(combatTurnState, tokens.map(token => token.id)));
+    const changes = tokens.filter((token) => {
+      const marker = token.metadata[TURN_LOCK_META_KEY] as { originalLocked?: boolean } | undefined;
+      if (shouldLockIds.has(token.id)) return !token.locked || !marker;
+      return Boolean(marker);
+    });
+    if (!changes.length) return;
+    await OBR.scene.items.updateItems(changes.map(token => token.id), (drafts) => {
+      for (const draft of drafts) {
+        const marker = draft.metadata[TURN_LOCK_META_KEY] as { originalLocked?: boolean; lockedAt?: number } | undefined;
+        const shouldLock = active && shouldLockIds.has(draft.id);
+        if (shouldLock) {
+          if (!marker) draft.metadata[TURN_LOCK_META_KEY] = { originalLocked: Boolean(draft.locked), lockedAt: Date.now() };
+          draft.locked = true;
+        } else if (marker) {
+          draft.locked = Boolean(marker.originalLocked);
+          delete draft.metadata[TURN_LOCK_META_KEY];
+        }
+      }
+    });
+  } catch (error) {
+    console.warn("[Cicatrizes] Não foi possível travar os tokens fora do turno:", error);
+  }
+}
+
 async function updateTokenHp(tokenId: string, current: number, maximum: number) {
   await OBR.scene.items.updateItems([tokenId], (items) => {
     for (const item of items) {
@@ -2754,6 +2860,11 @@ async function updateTokenHp(tokenId: string, current: number, maximum: number) 
     }
   });
   await refreshSceneTokens();
+}
+
+function broadcastHpBarRefresh() {
+  if (!obrReady) return;
+  try { void OBR.broadcast.sendMessage(HP_BAR_REFRESH_CHANNEL, { at: Date.now() }, { destination: "LOCAL" }).catch(() => {}); } catch { /* opcional */ }
 }
 
 let hpBarSyncQueue: Promise<void> = Promise.resolve();
@@ -2915,7 +3026,6 @@ function createHpBarPoints(width: number, height: number): Array<{ x: number; y:
   }
   return points;
 }
-
 async function upsertHpBarParts(
   local: boolean,
   tokenId: string,
@@ -2929,11 +3039,37 @@ async function upsertHpBarParts(
   const getItems = local ? OBR.scene.local.getItems.bind(OBR.scene.local) : OBR.scene.items.getItems.bind(OBR.scene.items);
   const updateItems = local ? OBR.scene.local.updateItems.bind(OBR.scene.local) : OBR.scene.items.updateItems.bind(OBR.scene.items);
   const addItems = local ? OBR.scene.local.addItems.bind(OBR.scene.local) : OBR.scene.items.addItems.bind(OBR.scene.items);
+  const deleteItems = local ? OBR.scene.local.deleteItems.bind(OBR.scene.local) : OBR.scene.items.deleteItems.bind(OBR.scene.items);
   const existing = await getItems((item: Item) => {
     const data = item.metadata[HP_BAR_META_KEY] as { tokenId?: string } | undefined;
     return data?.tokenId === tokenId;
   });
   const toAdd: Item[] = [];
+  const toDelete: string[] = [];
+  const sizeKey = (width: number, barHeight: number) => `${(Math.round(width * 100) / 100).toFixed(2)}x${(Math.round(barHeight * 100) / 100).toFixed(2)}`;
+  const createBarItem = (part: { part: string; width: number; x: number; color: string; zIndex: number }): Item => {
+    const width = Math.max(0.01, part.width);
+    const points = createHpBarPoints(width, height);
+    const curve = buildCurve()
+      .fillColor(part.color)
+      .fillOpacity(part.part === "background" ? 0.96 : 1)
+      .position({ x: part.x, y })
+      .attachedTo(tokenId)
+      .layer("ATTACHMENT")
+      .locked(true)
+      .disableAttachmentBehavior(["ROTATION", "COPY"])
+      .disableHit(true)
+      .disableAutoZIndex(true)
+      .strokeWidth(0)
+      .tension(0)
+      .closed(true)
+      .points(points)
+      .visible(visible)
+      .metadata({ [HP_BAR_META_KEY]: { tokenId, part: part.part, width, height, shapeKey: sizeKey(width, height) } })
+      .build();
+    curve.zIndex = part.zIndex;
+    return curve;
+  };
 
   for (const part of parts) {
     const found = existing.find((item) => {
@@ -2941,8 +3077,24 @@ async function upsertHpBarParts(
       return data?.part === part.part;
     });
     const position = { x: part.x, y };
-    const points = createHpBarPoints(Math.max(0.01, part.width), height);
+    const width = Math.max(0.01, part.width);
+    const points = createHpBarPoints(width, height);
+    const shapeKey = sizeKey(width, height);
     if (found) {
+      const meta = (found.metadata[HP_BAR_META_KEY] || {}) as { width?: number; height?: number; shapeKey?: string };
+      const storedWidth = Number(meta.width);
+      const storedHeight = Number(meta.height);
+      const geometryChanged = meta.shapeKey !== shapeKey
+        || !Number.isFinite(storedWidth) || Math.abs(storedWidth - width) >= 0.1
+        || !Number.isFinite(storedHeight) || Math.abs(storedHeight - height) >= 0.1;
+      if (geometryChanged) {
+        // v0.23.6: quando a largura/altura da barra muda (ex.: dano em área),
+        // recria a curva local em vez de depender apenas de mudar os pontos.
+        // Isso garante a atualização visual imediata em qualquer cliente.
+        toDelete.push(found.id);
+        toAdd.push(createBarItem(part));
+        continue;
+      }
       const current = found as unknown as {
         position: { x: number; y: number };
         points: Array<{ x: number; y: number }>;
@@ -2972,38 +3124,26 @@ async function upsertHpBarParts(
               style: { fillColor: string };
               visible: boolean;
               zIndex: number;
+              metadata: Record<string, unknown>;
             };
             curve.position = position;
             curve.points = points;
+            if (!curve.style || typeof curve.style !== "object") {
+              (curve as unknown as { style: { fillColor?: string } }).style = {};
+            }
             curve.style.fillColor = part.color;
             curve.zIndex = part.zIndex;
             curve.visible = visible;
+            if (curve.metadata) curve.metadata[HP_BAR_META_KEY] = { tokenId, part: part.part, width, height, shapeKey };
           }
         });
       }
     } else {
-      const curve = buildCurve()
-        .fillColor(part.color)
-        .fillOpacity(part.part === "background" ? 0.96 : 1)
-        .position(position)
-        .attachedTo(tokenId)
-        .layer("ATTACHMENT")
-        .locked(true)
-        .disableAttachmentBehavior(["ROTATION", "COPY"])
-        .disableHit(true)
-        .disableAutoZIndex(true)
-        .strokeWidth(0)
-        .tension(0)
-        .closed(true)
-        .points(points)
-        .visible(visible)
-        .metadata({ [HP_BAR_META_KEY]: { tokenId, part: part.part } })
-        .build();
-      curve.zIndex = part.zIndex;
-      toAdd.push(curve);
+      toAdd.push(createBarItem(part));
     }
   }
 
+  if (toDelete.length) await deleteItems(toDelete);
   if (toAdd.length) await addItems(toAdd);
 }
 async function activateTokenFromContext(tokenId: string) {
@@ -3106,7 +3246,7 @@ async function refreshSceneTokens() {
       const sheet = rawSheet ? hydrateCharacter(rawSheet) : undefined;
       return {
         id: item.id,
-        name: sheet?.name || item.name || "Token sem nome",
+        name: getTokenText(item) || sheet?.name || item.name || "Token sem nome",
         hasSheet: Boolean(sheet),
         inBattle: item.metadata[COMBAT_META_KEY] !== undefined,
         inGroup: item.metadata[TOKEN_GROUP_KEY] === true,
@@ -3894,9 +4034,10 @@ function acquireDiscordRelay(): boolean {
     return false;
   }
 }
-
 type PendingDiscordRoll = { id: string; payload: unknown; attempts: number };
 let discordQueueWorkerRunning = false;
+let discordQueueRetryTimer: number | null = null;
+const DISCORD_QUEUE_WORKER_KEY = `${EXT_ID}/discord-queue-worker`;
 const discordQueueSleep = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
 function readDiscordQueue(): PendingDiscordRoll[] { try { const value = JSON.parse(localStorage.getItem(STORAGE_DISCORD_QUEUE) || "[]"); return Array.isArray(value) ? value.filter(item => item && typeof item.id === "string" && item.payload && Number.isFinite(Number(item.attempts))).slice(0, 500) : []; } catch { return []; } }
 function writeDiscordQueue(queue: PendingDiscordRoll[]) { localStorage.setItem(STORAGE_DISCORD_QUEUE, JSON.stringify(queue.slice(0, 500))); }
@@ -3904,30 +4045,98 @@ function buildDiscordPayload(entry: RollLogEntry) {
   const outcome = String(entry.outcome || ""); let color = 0xd97724; if (outcome === "CRÍTICO") color = 0x22c55e; else if (outcome === "ÓTIMO") color = 0x3b82f6; else if (outcome === "FALHA" || outcome === "ERRO CRÍTICO") color = 0xef4444;
   return { embeds: [{ title: (entry.characterName || "Mercenário") + " — " + (entry.label || "Rolagem"), color, fields: [{ name: "Jogador", value: "**" + (entry.playerName || "Jogador") + "**", inline: true }, { name: "Resultado", value: "**" + entry.total + "**", inline: true }, { name: "Fórmula", value: entry.formula || "1d100", inline: true }, ...(outcome ? [{ name: "Grau", value: "**" + outcome + "**", inline: true }] : []), ...(entry.rolls?.length ? [{ name: "Dados", value: "[" + entry.rolls.join(", ") + "]", inline: false }] : [])], footer: { text: "Cicatrizes v0.9" }, timestamp: new Date().toISOString() }], allowed_mentions: { parse: [] } };
 }
+function acquireDiscordQueueWorker(): boolean {
+  try {
+    const now = Date.now();
+    const raw = localStorage.getItem(DISCORD_QUEUE_WORKER_KEY);
+    const lock = raw ? JSON.parse(raw) as { owner?: string; expiresAt?: number } : null;
+    if (lock?.owner && lock.owner !== EXTENSION_INSTANCE_ID && Number(lock.expiresAt) > now) return false;
+    localStorage.setItem(DISCORD_QUEUE_WORKER_KEY, JSON.stringify({ owner: EXTENSION_INSTANCE_ID, expiresAt: now + 15000 }));
+    const confirmed = JSON.parse(localStorage.getItem(DISCORD_QUEUE_WORKER_KEY) || "null") as { owner?: string } | null;
+    return confirmed?.owner === EXTENSION_INSTANCE_ID;
+  } catch { return true; }
+}
+function renewDiscordQueueWorker() {
+  try {
+    const raw = localStorage.getItem(DISCORD_QUEUE_WORKER_KEY);
+    const lock = raw ? JSON.parse(raw) as { owner?: string } : null;
+    if (lock?.owner === EXTENSION_INSTANCE_ID) localStorage.setItem(DISCORD_QUEUE_WORKER_KEY, JSON.stringify({ owner: EXTENSION_INSTANCE_ID, expiresAt: Date.now() + 15000 }));
+  } catch { /* sem armazenamento compartilhado */ }
+}
+function releaseDiscordQueueWorker() {
+  try {
+    const raw = localStorage.getItem(DISCORD_QUEUE_WORKER_KEY);
+    const lock = raw ? JSON.parse(raw) as { owner?: string } : null;
+    if (lock?.owner === EXTENSION_INSTANCE_ID) localStorage.removeItem(DISCORD_QUEUE_WORKER_KEY);
+  } catch { /* ignora */ }
+}
+function scheduleDiscordQueueRetry(delay: number) {
+  if (discordQueueRetryTimer !== null) return;
+  discordQueueRetryTimer = window.setTimeout(() => {
+    discordQueueRetryTimer = null;
+    void processDirectDiscordQueue();
+  }, Math.max(150, delay));
+}
+/** Enfileira sem nunca sobrescrever itens que outro envio acabou de gravar. */
+function enqueueDiscordRoll(entry: RollLogEntry): boolean {
+  try {
+    const queue = readDiscordQueue();
+    if (queue.some(item => item.id === entry.id)) return true;
+    if (queue.length >= 500) return false;
+    queue.push({ id: entry.id, payload: buildDiscordPayload(entry), attempts: 0 });
+    writeDiscordQueue(queue);
+    return true;
+  } catch (error) {
+    console.error("[Cicatrizes] Não foi possível guardar a rolagem pendente:", error);
+    return false;
+  }
+}
 async function processDirectDiscordQueue() {
-  if (discordQueueWorkerRunning) return; discordQueueWorkerRunning = true;
-  try { while (true) { const queue = readDiscordQueue(); if (!queue.length) break; const webhook = (localStorage.getItem(STORAGE_DISCORD_WEBHOOK) || "").trim(); if (!webhook) break; const item = queue[0];
-    try {
-      // FormData + no-cors evita preflight CORS. O navegador não expõe a resposta
-      // do Discord neste modo; por isso enviamos com intervalo conservador.
-      const form = new FormData();
-      form.append("payload_json", JSON.stringify(item.payload));
-      await fetch(webhook, { method: "POST", mode: "no-cors", body: form });
-      queue.shift(); writeDiscordQueue(queue);
-      await discordQueueSleep(1200);
-    } catch (error) {
-      item.attempts += 1; writeDiscordQueue(queue);
-      console.warn("[Cicatrizes] Falha de rede no Discord; rolagem mantida na fila.", error);
-      await discordQueueSleep(Math.min(60000, 2000 * (2 ** Math.min(item.attempts, 5))));
+  if (discordQueueWorkerRunning) return;
+  if (!readDiscordQueue().length) return;
+  if (!acquireDiscordQueueWorker()) { scheduleDiscordQueueRetry(1200); return; }
+  discordQueueWorkerRunning = true;
+  try {
+    while (true) {
+      const queue = readDiscordQueue();
+      const webhook = (localStorage.getItem(STORAGE_DISCORD_WEBHOOK) || "").trim();
+      if (!queue.length || !webhook) break;
+      renewDiscordQueueWorker();
+      const item = queue[0];
+      try {
+        // FormData + no-cors evita preflight CORS. O navegador não expõe a resposta
+        // do Discord neste modo; por isso enviamos com intervalo conservador.
+        const form = new FormData();
+        form.append("payload_json", JSON.stringify(item.payload));
+        await fetch(webhook, { method: "POST", mode: "no-cors", body: form });
+        // v0.23.6: relê a fila depois do fetch e remove somente este item. Antes,
+        // writeDiscordQueue(queue.shift()) sobrescrevia a fila com a cópia lida
+        // antes do fetch, apagando rolagens rápidas (ex.: testes em área) que
+        // entraram enquanto o envio estava em andamento.
+        writeDiscordQueue(readDiscordQueue().filter(entry => entry.id !== item.id));
+        await discordQueueSleep(1200);
+      } catch (error) {
+        const fresh = readDiscordQueue();
+        const target = fresh.find(entry => entry.id === item.id);
+        if (target) target.attempts = Math.max(0, Number(target.attempts) || 0) + 1;
+        try { writeDiscordQueue(fresh); } catch { /* fila indisponível */ }
+        console.warn("[Cicatrizes] Falha de rede no Discord; rolagem mantida na fila.", error);
+        await discordQueueSleep(Math.min(60000, 2000 * (2 ** Math.min(target?.attempts || 1, 5))));
+      }
     }
-  } } finally { discordQueueWorkerRunning = false; if (readDiscordQueue().length && (localStorage.getItem(STORAGE_DISCORD_WEBHOOK) || "").trim()) void processDirectDiscordQueue(); }
+  } finally {
+    discordQueueWorkerRunning = false;
+    releaseDiscordQueueWorker();
+    if (readDiscordQueue().length && (localStorage.getItem(STORAGE_DISCORD_WEBHOOK) || "").trim()) scheduleDiscordQueueRetry(300);
+  }
 }
 async function sendRollToDiscord(entry: RollLogEntry): Promise<boolean> {
   const webhook = (localStorage.getItem(STORAGE_DISCORD_WEBHOOK) || "").trim();
   if (!/^https:\/\/discord\.com\/api\/webhooks\/\d+\/[A-Za-z0-9._-]+(?:\?.*)?$/.test(webhook)) { showSimpleToast("Discord não configurado", "Informe um webhook válido do Discord nas configurações do Mestre."); return false; }
-  const queue = readDiscordQueue(); if (queue.length >= 500) { showSimpleToast("Fila do Discord cheia", "A rolagem foi registrada na mesa, mas a fila local atingiu 500 mensagens."); return false; }
-  queue.push({ id: entry.id, payload: buildDiscordPayload(entry), attempts: 0 });
-  try { writeDiscordQueue(queue); } catch (error) { console.error("[Cicatrizes] Não foi possível guardar a rolagem pendente:", error); showSimpleToast("Fila indisponível", "A rolagem ocorreu na mesa, mas não foi possível salvar o envio pendente."); return false; }
+  const queue = readDiscordQueue();
+  const alreadyQueued = queue.some(item => item.id === entry.id);
+  if (!alreadyQueued && queue.length >= 500) { showSimpleToast("Fila do Discord cheia", "A rolagem foi registrada na mesa, mas a fila local atingiu 500 mensagens."); return false; }
+  if (!alreadyQueued && !enqueueDiscordRoll(entry)) { showSimpleToast("Fila indisponível", "A rolagem ocorreu na mesa, mas não foi possível salvar o envio pendente."); return false; }
   void processDirectDiscordQueue(); return true;
 }
 
@@ -6652,6 +6861,7 @@ function bindTabCombateEvents() {
         });
         await syncAllHpBars();
         await refreshSceneTokens();
+        broadcastHpBarRefresh();
         for (const scar of scarNotifications) void notifyScarTrigger(scar.name, scar.player, scar.damage, scar.hpMax, scar.reason);
       }
     }
@@ -11336,6 +11546,7 @@ async function handleAreaRollDamage(rawFormula?: string): Promise<void> {
       });
       await syncAllHpBars();
       await refreshSceneTokens();
+      broadcastHpBarRefresh();
       for (const scar of scarNotifications) void notifyScarTrigger(scar.name, scar.player, scar.damage, scar.hpMax, scar.reason);
     } catch (error) {
       console.error("[Cicatrizes] Falha ao aplicar dano em área:", error);
@@ -11637,7 +11848,7 @@ function renderInitiativeHpBar(tokenId: string): string {
 }
 
 function renderInitiativeWindow(): string {
-  const view = buildInitiativeView({ state: combatTurnState, members: initiativeMembers() });
+  const view = buildCombatInitiativeView();
   const activeIds = view.active ? currentGroupIds(combatTurnState) : [];
   const canPass = playerRole !== "GM" && canPlayerPassTurn(combatTurnState, accessibleTokenIdsForCurrentPlayer());
   const compactButton = `<button type="button" class="btn-icon" data-initiative-compact title="${initiativeWindowCompact ? "Expandir janela" : "Deixar compacta"}" aria-label="${initiativeWindowCompact ? "Expandir janela" : "Deixar compacta"}" aria-pressed="${initiativeWindowCompact ? "true" : "false"}">${initiativeWindowCompact ? "⤢" : "▭"}</button>`;
@@ -11741,7 +11952,7 @@ function renderTabMesa(): string {
     const active = activeGroup.includes(t.id);
     return { initiative:st.iniciativa, html:`
       <div class="derived-row initiative-row ${combatTurnState.active && active ? "initiative-active-turn" : ""}">
-        <div class="initiative-info"><span class="derived-title">${escapeHtml(s.name || t.name)} <span class="panel-tag">${npc ? "NPC" : "JOGADOR"}</span>${combatTurnState.active && active ? '<span class="turn-active-tag">TURNO ATIVO</span>' : ""}</span>
+        <div class="initiative-info"><span class="derived-title">${escapeHtml(t.name || s.name)} <span class="panel-tag">${npc ? "NPC" : "JOGADOR"}</span>${combatTurnState.active && active ? '<span class="turn-active-tag">TURNO ATIVO</span>' : ""}</span>
         <span class="derived-formula">Iniciativa: <strong>${st.iniciativa}</strong>${canSee ? ` | ${hpControl} | Defesa: ${st.defesaTotal} | RD: ${st.rdTotal || 0}${s.rdDamageType ? ` (${escapeHtml(s.rdDamageType)})` : ""}` : " | Dados vitais ocultos"}</span>
         ${conditionHtml ? `<div class="condition-list">${conditionHtml}</div>` : ""}${conditionControl}</div>
         ${playerRole === "GM" || !npc ? `<button type="button" class="mini-d100" data-open-party-token="${escapeHtml(t.id)}">Abrir Ficha</button>` : ""}
@@ -11764,7 +11975,7 @@ function renderTabMesa(): string {
     <div style="display:flex;flex-wrap:wrap;gap:6px">${["1d4","1d6","1d8","1d10","1d12","2d6","1d100"].map(d=>`<button type="button" class="mini-d100" data-quick-dice="${d}">${d}</button>`).join("")}</div></section>
     <section class="panel-card"><div class="panel-header"><div><h2 class="section-title">HISTÓRICO DE ROLAGENS DA SALA</h2><p class="section-sub">Últimas 25 rolagens sincronizadas entre participantes.</p></div>${playerRole === "GM" ? '<button id="btn-clear-log" type="button" class="btn btn-dark">Limpar Histórico</button>' : ""}</div>
     ${logRows ? `<div class="derived-list">${logRows}</div>` : renderEmptyState({ icon: "🎲", title: "Nenhuma rolagem registrada", description: "As rolagens desta sessão aparecerão aqui automaticamente.", className: "empty-state-compact" })}</section>
-    ${playerRole === "GM" ? renderGmGeneratorSections() : ""}`;
+    ${playerRole === "GM" ? `${renderPressurePlateSection()}${renderGmGeneratorSections()}` : ""}`;
 }
 
 
@@ -12706,6 +12917,615 @@ function renderGmGeneratorSections(): string {
   </section>`;
 }
 
+/* =========================================================
+   PLACAS DE PRESSÃO / MECANISMOS POR FORMA DESENHADA (v0.23.6)
+   ========================================================= */
+const plateKey = (plateId: string, tokenId: string) => `${plateId}|${tokenId}`;
+
+function isPlateShapeItem(item: Item): boolean {
+  if (!item || item.layer !== "DRAWING") return false;
+  if (!PLATE_SHAPE_TYPES.has(String(item.type || "").toUpperCase())) return false;
+  const meta = item.metadata || {};
+  return !meta[AREA_TEMPLATE_PREVIEW_KEY] && !meta[HP_BAR_META_KEY] && !meta[CONDITION_LABEL_META_KEY];
+}
+
+function isPressurePlateTargetItem(item: Item): boolean {
+  if (!item) return false;
+  if (!["CHARACTER", "PROP", "DRAWING", "MOUNT"].includes(String(item.layer || ""))) return false;
+  const meta = item.metadata || {};
+  return !meta[HP_BAR_META_KEY] && !meta[CONDITION_LABEL_META_KEY] && !meta[DEATH_MARKER_META_KEY]
+    && !meta[AREA_TEMPLATE_PREVIEW_KEY] && !meta[INITIATIVE_HIGHLIGHT_KEY];
+}
+
+function plateTokenPose(token: Item): PlateTokenLike {
+  const raw = token as unknown as {
+    id?: string; type?: string; layer?: string; position?: { x?: number; y?: number };
+    rotation?: number; scale?: { x?: number; y?: number }; width?: number; height?: number;
+    image?: { width?: number; height?: number };
+  };
+  return {
+    id: raw.id,
+    type: raw.type,
+    layer: raw.layer,
+    position: { x: Number(raw.position?.x) || 0, y: Number(raw.position?.y) || 0 },
+    rotation: Number(raw.rotation) || 0,
+    scale: { x: Number(raw.scale?.x) || 1, y: Number(raw.scale?.y) || 1 },
+    width: Number(raw.width) || Number(raw.image?.width) || 100,
+    height: Number(raw.height) || Number(raw.image?.height) || 100
+  };
+}
+
+function plateShapeSnapshot(shape: Item): PlateShapeLike {
+  const raw = shape as unknown as {
+    type?: string; position?: { x?: number; y?: number }; rotation?: number;
+    scale?: { x?: number; y?: number }; width?: number; height?: number; shapeType?: string;
+    points?: Array<{ x?: number; y?: number }>; commands?: unknown; closed?: boolean;
+    startPosition?: { x?: number; y?: number }; endPosition?: { x?: number; y?: number };
+    style?: { strokeWidth?: number };
+  };
+  return {
+    type: raw.type,
+    position: { x: Number(raw.position?.x) || 0, y: Number(raw.position?.y) || 0 },
+    rotation: Number(raw.rotation) || 0,
+    scale: { x: Number(raw.scale?.x) || 1, y: Number(raw.scale?.y) || 1 },
+    width: Number(raw.width) || undefined,
+    height: Number(raw.height) || undefined,
+    shapeType: raw.shapeType,
+    points: Array.isArray(raw.points) ? raw.points.map(point => ({ x: Number(point?.x) || 0, y: Number(point?.y) || 0 })) : undefined,
+    commands: raw.commands,
+    closed: raw.closed,
+    startPosition: raw.startPosition ? { x: Number(raw.startPosition.x) || 0, y: Number(raw.startPosition.y) || 0 } : undefined,
+    endPosition: raw.endPosition ? { x: Number(raw.endPosition.x) || 0, y: Number(raw.endPosition.y) || 0 } : undefined,
+    style: { strokeWidth: Number(raw.style?.strokeWidth) || 0 }
+  };
+}
+
+function syncPressurePlateSceneItems(items: Item[]): { shapesChanged: boolean; targetsChanged: boolean } {
+  const shapes = items.filter(isPlateShapeItem);
+  const targets = items.filter(isPressurePlateTargetItem);
+  const shapeIds = new Set(shapes.map(shape => shape.id));
+  for (const id of [...pressurePlateConfigs.keys()]) {
+    if (!shapeIds.has(id)) pressurePlateConfigs.delete(id);
+  }
+  for (const shape of shapes) {
+    const parsed = normalizePressurePlate(shape.metadata[PRESSURE_PLATE_META_KEY]);
+    if (!parsed) continue;
+    const cached = pressurePlateConfigs.get(shape.id);
+    if (!cached || (parsed.updatedAt || 0) >= (cached.updatedAt || 0)) pressurePlateConfigs.set(shape.id, parsed);
+  }
+  pressurePlateShapes = shapes;
+  pressurePlateTargets = targets;
+
+  // Garante estado inicial para formas ou tokens novos sem disparar efeitos.
+  const tokens = items.filter(item => item.layer === "CHARACTER");
+  const tokenIds = new Set(tokens.map(token => token.id));
+  for (const key of [...plateOverlapState.keys()]) {
+    const [shapeId, tokenId] = key.split("|");
+    if (!shapeIds.has(shapeId) || !tokenIds.has(tokenId)) plateOverlapState.delete(key);
+  }
+  for (const shape of shapes) {
+    const snapshot = plateShapeSnapshot(shape);
+    for (const token of tokens) {
+      const key = plateKey(shape.id, token.id);
+      if (!plateOverlapState.has(key)) {
+        plateOverlapState.set(key, { overlapped: tokenTouchesPressurePlate(snapshot, plateTokenPose(token)), triggered: false });
+      }
+    }
+  }
+
+  const shapeSignature = shapes.map(shape => {
+    const raw = shape as unknown as { shapeType?: string; name?: string; visible?: boolean };
+    return [shape.id, shape.type, raw.shapeType || "", raw.name || "", getTokenText(shape), raw.visible === false ? 0 : 1].join("~");
+  }).sort().join("|");
+  const targetSignature = targets.map(item => [item.id, item.name || "", getTokenText(item), item.visible === false ? 0 : 1].join("~")).sort().join("|");
+  const shapesChanged = shapeSignature !== pressurePlateSceneSignature;
+  const targetsChanged = targetSignature !== pressurePlateTargetSignature;
+  pressurePlateSceneSignature = shapeSignature;
+  pressurePlateTargetSignature = targetSignature;
+  return { shapesChanged, targetsChanged };
+}
+
+function primePressurePlates(items: Item[]): void {
+  lastPlateTokenPositions.clear();
+  plateOverlapState.clear();
+  pressurePlateConfigs.clear();
+  pressurePlateSceneSignature = "";
+  pressurePlateTargetSignature = "";
+  syncPressurePlateSceneItems(items);
+  const tokens = items.filter(item => item.layer === "CHARACTER");
+  for (const token of tokens) {
+    const pose = plateTokenPose(token);
+    lastPlateTokenPositions.set(token.id, { x: pose.position!.x, y: pose.position!.y });
+  }
+  for (const shape of pressurePlateShapes) {
+    const snapshot = plateShapeSnapshot(shape);
+    for (const token of tokens) {
+      plateOverlapState.set(plateKey(shape.id, token.id), {
+        overlapped: tokenTouchesPressurePlate(snapshot, plateTokenPose(token)),
+        triggered: false
+      });
+    }
+  }
+  pressurePlatePrimed = true;
+}
+
+function schedulePressurePlateRender(): void {
+  if (pressurePlateRenderTimer !== null) return;
+  pressurePlateRenderTimer = window.setTimeout(() => {
+    pressurePlateRenderTimer = null;
+    if (obrReady && playerRole === "GM" && currentTab === "mestre") renderTabContent();
+  }, 120);
+}
+
+function queuePressurePlateCheck(items: Item[]): void {
+  if (!obrReady || playerRole !== "GM" || !pressurePlatePrimed) return;
+  const tokens = items.filter(item => item.layer === "CHARACTER");
+  const moves: Array<{ token: PlateTokenLike; previous?: { x: number; y: number } }> = [];
+  const seen = new Set<string>();
+  for (const token of tokens) {
+    const pose = plateTokenPose(token);
+    if (!pose.id) continue;
+    seen.add(pose.id);
+    const current = { x: pose.position!.x, y: pose.position!.y };
+    const previous = lastPlateTokenPositions.get(pose.id);
+    lastPlateTokenPositions.set(pose.id, { ...current });
+    moves.push({ token: pose, previous });
+  }
+  for (const id of [...lastPlateTokenPositions.keys()]) {
+    if (!seen.has(id)) lastPlateTokenPositions.delete(id);
+  }
+  const plates = pressurePlateShapes.map(shape => ({ id: shape.id, shape: plateShapeSnapshot(shape) }));
+  if (!plates.length) return;
+  pressurePlateQueue = pressurePlateQueue
+    .then(() => evaluatePressurePlateMoves(plates, moves))
+    .catch(error => console.warn("[Cicatrizes] Falha ao verificar placas de pressão:", error));
+}
+
+async function evaluatePressurePlateMoves(
+  plates: Array<{ id: string; shape: PlateShapeLike }>,
+  moves: Array<{ token: PlateTokenLike; previous?: { x: number; y: number } }>
+): Promise<void> {
+  if (!pressurePlatePrimed) return;
+  for (const { id: plateId, shape } of plates) {
+    for (const move of moves) {
+      const tokenId = move.token.id;
+      if (!tokenId) continue;
+      const key = plateKey(plateId, tokenId);
+      const current = move.token.position!;
+      const nowOn = tokenTouchesPressurePlate(shape, move.token);
+      let state = plateOverlapState.get(key);
+      if (!state) {
+        state = { overlapped: nowOn, triggered: false };
+        plateOverlapState.set(key, state);
+        if (!move.previous) continue;
+      }
+      const moved = Boolean(move.previous && (Math.abs(move.previous.x - current.x) > 0.01 || Math.abs(move.previous.y - current.y) > 0.01));
+      const touched = moved && move.previous ? tokenTouchesPressurePlate(shape, move.token, move.previous) : nowOn;
+      const touching = nowOn || touched;
+      const next: PlateOverlapState = { overlapped: nowOn, triggered: state.triggered };
+      const config = pressurePlateConfigs.get(plateId) || null;
+      const allowedTurn = !combatTurnState.active || currentGroupIds(combatTurnState).includes(tokenId);
+      const shouldTrigger = Boolean(config && config.active && moved && touching && !state.overlapped && !state.triggered && allowedTurn);
+      if (shouldTrigger && config) {
+        next.triggered = true;
+        plateOverlapState.set(key, next);
+        const result = await triggerPressurePlateEffect(plateId, tokenId, config);
+        if (result.ok) {
+          const updated: PressurePlateConfig = {
+            ...config,
+            uses: config.uses + 1,
+            lastTriggeredAt: Date.now(),
+            active: config.reusable ? config.active : false,
+            updatedAt: Math.max(Date.now(), config.updatedAt + 1)
+          };
+          pressurePlateConfigs.set(plateId, updated);
+          try { await persistPressurePlateConfig(plateId, updated); } catch (error) { console.warn("[Cicatrizes] Falha ao salvar estado da placa:", error); }
+          announcePressurePlate(`Placa de pressão: ${config.name}`, result.message);
+          if (result.rollEntry) void triggerRoll(result.rollEntry);
+        } else {
+          showSimpleToast(`Placa de pressão: ${config.name}`, result.message || "Não foi possível acionar a placa.");
+        }
+      }
+      if (!touching) next.triggered = false;
+      plateOverlapState.set(key, next);
+    }
+  }
+}
+
+async function persistPressurePlateConfig(plateId: string, config: PressurePlateConfig | null): Promise<void> {
+  if (!plateId) return;
+  if (config) pressurePlateConfigs.set(plateId, config);
+  else pressurePlateConfigs.delete(plateId);
+  const localShape = pressurePlateShapes.find(shape => shape.id === plateId);
+  if (localShape) {
+    if (config) localShape.metadata[PRESSURE_PLATE_META_KEY] = JSON.parse(JSON.stringify(config));
+    else delete localShape.metadata[PRESSURE_PLATE_META_KEY];
+  }
+  if (!obrReady) return;
+  await OBR.scene.items.updateItems([plateId], drafts => {
+    for (const draft of drafts) {
+      if (config) draft.metadata[PRESSURE_PLATE_META_KEY] = JSON.parse(JSON.stringify(config));
+      else delete draft.metadata[PRESSURE_PLATE_META_KEY];
+    }
+  });
+}
+
+function announcePressurePlate(title: string, message: string): void {
+  showSimpleToast(title, message);
+  if (!obrReady) return;
+  try {
+    void OBR.broadcast.sendMessage(PLATE_EVENT_CHANNEL, {
+      senderId: EXTENSION_INSTANCE_ID,
+      title,
+      message
+    }).catch(() => {});
+  } catch { /* broadcast opcional */ }
+}
+
+type PressurePlateRoll = {
+  label: string;
+  formula: string;
+  rolls: number[];
+  total: number;
+  characterName?: string;
+  playerName?: string;
+  outcome?: RollLogEntry["outcome"];
+};
+
+type PressurePlateTriggerResult = {
+  ok: boolean;
+  message: string;
+  rollEntry?: PressurePlateRoll;
+};
+
+async function triggerPressurePlateEffect(plateId: string, tokenId: string, config: PressurePlateConfig): Promise<PressurePlateTriggerResult> {
+  if (!obrReady) return { ok: false, message: "A cena não está pronta." };
+  if (config.effect === "show" || config.effect === "hide" || config.effect === "toggle") {
+    if (!config.targetItemIds.length) return { ok: false, message: "Nenhum alvo configurado para mostrar/esconder." };
+    let targetItems: Item[] = [];
+    try { targetItems = await OBR.scene.items.getItems(config.targetItemIds); } catch { targetItems = []; }
+    if (!targetItems.length) return { ok: false, message: "Os alvos configurados não estão mais na cena." };
+    const labels = targetItems.map(plateItemLabel).join(", ");
+    await OBR.scene.items.updateItems(targetItems.map(item => item.id), drafts => {
+      for (const draft of drafts) {
+        if (config.effect === "show") draft.visible = true;
+        else if (config.effect === "hide") draft.visible = false;
+        else draft.visible = draft.visible === false;
+      }
+    });
+    const verb = config.effect === "show" ? "revelado(s)" : config.effect === "hide" ? "ocultado(s)" : "alternado(s)";
+    return { ok: true, message: `Alvo(s) ${verb}: ${labels}.` };
+  }
+
+  let tokenItem: Item | undefined;
+  try { const found = await OBR.scene.items.getItems([tokenId]); tokenItem = found[0]; } catch { tokenItem = undefined; }
+  if (!tokenItem) return { ok: false, message: "O token que acionou a placa não está mais na cena." };
+  const rawSheet = tokenItem.metadata[TOKEN_META_KEY] as Partial<CicatrizesCharacter> | undefined;
+  const tokenName = (rawSheet && rawSheet.name) || getTokenText(tokenItem) || tokenItem.name || "Token";
+
+  if (config.effect === "none") {
+    return { ok: true, message: `${tokenName} acionou a placa.` };
+  }
+
+  if (config.effect === "damage") {
+    if (!rawSheet) return { ok: false, message: `${tokenName} não possui ficha para receber dano.` };
+    const rolled = rollWeaponDamage(config.damageFormula, character) || (() => {
+      const simple = parseAndRollDice(config.damageFormula);
+      return simple ? { total: simple.total, rolls: simple.rolls, formula: simple.clean } : null;
+    })();
+    if (!rolled) return { ok: false, message: `Fórmula de dano inválida: ${config.damageFormula}.` };
+    const sheet = hydrateCharacter(rawSheet);
+    const rd = config.ignoreRD ? 0 : Math.max(0, calculateDerivedStats(sheet).rdTotal || 0);
+    const applied = Math.max(0, rolled.total - rd);
+    const scar = evaluateAndMarkScarTrigger(tokenItem, sheet, applied);
+    sheet.hpCurrent -= applied;
+    try {
+      await OBR.scene.items.updateItems([tokenId], drafts => {
+        for (const draft of drafts) {
+          draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(sheet));
+          if (tokenItem?.metadata[TOKEN_SCAR_STATE_KEY]) draft.metadata[TOKEN_SCAR_STATE_KEY] = tokenItem.metadata[TOKEN_SCAR_STATE_KEY];
+        }
+      });
+      await syncAllHpBars();
+      await refreshSceneTokens();
+      broadcastHpBarRefresh();
+    } catch (error) {
+      console.warn("[Cicatrizes] Falha ao aplicar dano da placa de pressão:", error);
+      return { ok: false, message: "Não foi possível aplicar o dano da placa." };
+    }
+    if (scar) void notifyScarTrigger(tokenName, sheet.player || "Jogador", applied, scar.hpMax, scar.reason);
+    const scarNote = scar ? " ⚠ CICATRIZ" : "";
+    return {
+      ok: true,
+      message: `${tokenName} sofreu ${applied} de dano (${rolled.formula} = ${rolled.total}${rd ? `, RD ${rd}` : ""})${scar ? " — gatilho de cicatriz!" : ""}.`,
+      rollEntry: {
+        label: `Placa de pressão: ${config.name}`,
+        formula: `${rolled.formula} = ${rolled.total}${rd ? ` | RD ${rd}` : ""} | ${tokenName}: ${applied} dano${scarNote}`,
+        rolls: rolled.rolls,
+        total: rolled.total,
+        characterName: tokenName,
+        playerName: sheet.player || "Jogador"
+      }
+    };
+  }
+
+  if (config.effect === "restrain") {
+    const definition = OFFICIAL_CONDITIONS.find(condition => condition.id === config.restrainCondition)
+      || OFFICIAL_CONDITIONS.find(condition => condition.id === "agarrado");
+    if (!definition) return { ok: false, message: "Condição de imobilização não encontrada." };
+    const current = Array.isArray(tokenItem.metadata[TOKEN_CONDITIONS_KEY])
+      ? tokenItem.metadata[TOKEN_CONDITIONS_KEY] as CombatCondition[]
+      : [];
+    const condition: CombatCondition = {
+      id: `cond_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      definitionId: definition.id,
+      name: definition.name,
+      emoji: definition.emoji,
+      level: 1,
+      remainingTurns: config.restrainTurns > 0 ? config.restrainTurns : null,
+      createdAt: Date.now()
+    };
+    const conditions = consolidateConditions([...current, condition]);
+    try {
+      await OBR.scene.items.updateItems([tokenId], drafts => {
+        for (const draft of drafts) draft.metadata[TOKEN_CONDITIONS_KEY] = JSON.parse(JSON.stringify(conditions));
+      });
+      await refreshSceneTokens();
+      const updated = await OBR.scene.items.getItems([tokenId]);
+      await syncConditionLabels(updated);
+    } catch (error) {
+      console.warn("[Cicatrizes] Falha ao prender token pela placa de pressão:", error);
+      return { ok: false, message: "Não foi possível aplicar a condição de imobilização." };
+    }
+    const durationText = config.restrainTurns > 0 ? ` por ${config.restrainTurns} turno(s)` : " (duração manual)";
+    return { ok: true, message: `${tokenName} ficou ${String(definition.name).toLowerCase()}${durationText}.` };
+  }
+
+  return { ok: false, message: "Efeito de placa inválido." };
+}
+
+function pressurePlateShapeLabel(shape: Item): string {
+  const text = getTokenText(shape);
+  if (text) return text;
+  const rawName = String(shape.name || "").trim();
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawName);
+  if (rawName && !isUuid) return rawName;
+  const shapeType = String((shape as unknown as { shapeType?: string }).shapeType || shape.type || "forma").toLowerCase();
+  return `${shapeType} ${shape.id.slice(0, 6)}`;
+}
+
+function plateItemLabel(item: Item): string {
+  const sheet = item.metadata[TOKEN_META_KEY] as Partial<CicatrizesCharacter> | undefined;
+  const text = getTokenText(item);
+  const rawName = String(item.name || "").trim();
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawName);
+  const friendly = text || (sheet && sheet.name) || (!isUuid ? rawName : "");
+  const kind = item.layer === "CHARACTER" ? "Token" : item.layer === "PROP" ? "Prop" : item.layer === "DRAWING" ? "Forma" : "Item";
+  const hidden = item.visible === false ? " — oculto" : "";
+  return `${friendly ? `${friendly} (${kind})` : `${kind} ${item.id.slice(0, 6)}`}${hidden}`;
+}
+
+function plateTargetOptions(shapeId: string, selectedIds: string[]): string {
+  const selected = new Set(selectedIds);
+  const items = pressurePlateTargets
+    .filter(item => item.id !== shapeId)
+    .slice()
+    .sort((a, b) => {
+      const order = (layer?: string) => layer === "CHARACTER" ? 0 : layer === "PROP" ? 1 : layer === "DRAWING" ? 2 : 3;
+      return order(a.layer) - order(b.layer) || plateItemLabel(a).localeCompare(plateItemLabel(b), "pt-BR");
+    });
+  return items.map(item => `<option value="${escapeHtml(item.id)}" ${selected.has(item.id) ? "selected" : ""}>${escapeHtml(plateItemLabel(item))}</option>`).join("");
+}
+
+function renderPressurePlateSection(): string {
+  const rows = pressurePlateShapes.map(shape => {
+    const shapeLabel = pressurePlateShapeLabel(shape);
+    const config = pressurePlateConfigs.get(shape.id);
+    if (!config) {
+      return `<div class="pressure-plate-row is-unconfigured" data-plate-row="${escapeHtml(shape.id)}">
+        <div class="pressure-plate-head">
+          <strong>${escapeHtml(shapeLabel)}</strong>
+          <span class="pressure-plate-tag">Sem placa</span>
+        </div>
+        <p class="section-sub">Transforme esta forma desenhada em uma placa de pressão.</p>
+        <div class="pressure-plate-actions">
+          <button type="button" class="btn btn-amber" data-plate-create="${escapeHtml(shape.id)}">Criar placa</button>
+        </div>
+      </div>`;
+    }
+    const effectOptions = PRESSURE_PLATE_EFFECTS.map(effect =>
+      `<option value="${effect}" ${config.effect === effect ? "selected" : ""}>${escapeHtml(pressurePlateEffectLabel(effect))}</option>`
+    ).join("");
+    const conditionOptions = PRESSURE_PLATE_CONDITIONS.map(conditionId => {
+      const label = conditionId === "restrito" ? "Restrito (TM 0)" : "Agarrado (TM 0)";
+      return `<option value="${conditionId}" ${config.restrainCondition === conditionId ? "selected" : ""}>${label}</option>`;
+    }).join("");
+    const extraFields: string[] = [];
+    if (config.effect === "damage") {
+      extraFields.push(`<label class="field-group"><span>FÓRMULA DE DANO</span><input type="text" maxlength="120" value="${escapeHtml(config.damageFormula)}" data-plate-field="damageFormula" data-plate-id="${escapeHtml(shape.id)}" placeholder="Ex.: 1d6, 2d6+2"/></label>`);
+      extraFields.push(`<label class="hp-bar-setting pressure-plate-check"><input type="checkbox" ${config.ignoreRD ? "checked" : ""} data-plate-field="ignoreRD" data-plate-id="${escapeHtml(shape.id)}"/><span><strong>Ignorar RD</strong><small>O dano atravessa a redução de dano</small></span></label>`);
+    } else if (config.effect === "restrain") {
+      extraFields.push(`<label class="field-group"><span>CONDIÇÃO</span><select data-plate-field="restrainCondition" data-plate-id="${escapeHtml(shape.id)}">${conditionOptions}</select></label>`);
+      extraFields.push(`<label class="field-group"><span>TURNOS (0 = MANUAL)</span><input type="number" min="0" max="99" value="${config.restrainTurns}" data-plate-field="restrainTurns" data-plate-id="${escapeHtml(shape.id)}"/></label>`);
+    } else if (config.effect === "show" || config.effect === "hide" || config.effect === "toggle") {
+      const options = plateTargetOptions(shape.id, config.targetItemIds);
+      extraFields.push(`<label class="field-group pressure-plate-targets"><span>ALVOS (CTRL/⌘ PARA MARCAR VÁRIOS)</span><select multiple size="4" data-plate-field="targets" data-plate-id="${escapeHtml(shape.id)}">${options || '<option value="" disabled>Nenhum item disponível na cena</option>'}</select></label>`);
+    }
+    const lastTrigger = config.lastTriggeredAt ? new Date(config.lastTriggeredAt).toLocaleString("pt-BR") : "nunca";
+    return `<div class="pressure-plate-row" data-plate-row="${escapeHtml(shape.id)}">
+      <div class="pressure-plate-head">
+        <strong>${escapeHtml(shapeLabel)}</strong>
+        <span class="pressure-plate-tag">${escapeHtml(pressurePlateEffectLabel(config.effect))}${config.active ? "" : " · inativa"}</span>
+      </div>
+      <div class="pressure-plate-grid">
+        <label class="field-group"><span>NOME DA PLACA</span><input type="text" maxlength="100" value="${escapeHtml(config.name)}" data-plate-field="name" data-plate-id="${escapeHtml(shape.id)}"/></label>
+        <label class="field-group"><span>EFEITO AO PASSAR</span><select data-plate-field="effect" data-plate-id="${escapeHtml(shape.id)}">${effectOptions}</select></label>
+        ${extraFields.join("")}
+      </div>
+      <div class="pressure-plate-flags">
+        <label class="hp-bar-setting pressure-plate-check"><input type="checkbox" ${config.active ? "checked" : ""} data-plate-field="active" data-plate-id="${escapeHtml(shape.id)}"/><span><strong>Ativa</strong><small>Desligue para desarmar</small></span></label>
+        <label class="hp-bar-setting pressure-plate-check"><input type="checkbox" ${config.reusable ? "checked" : ""} data-plate-field="reusable" data-plate-id="${escapeHtml(shape.id)}"/><span><strong>Reutilizável</strong><small>Desmarque para uso único</small></span></label>
+      </div>
+      <div class="pressure-plate-meta"><span>Usos: ${config.uses}</span><span>Último acionamento: ${escapeHtml(lastTrigger)}</span></div>
+      <div class="pressure-plate-actions">
+        <button type="button" class="btn btn-dark" data-plate-test="${escapeHtml(shape.id)}">Testar na ficha ativa</button>
+        <button type="button" class="btn btn-dark" data-plate-remove="${escapeHtml(shape.id)}">Remover placa</button>
+      </div>
+    </div>`;
+  }).join("");
+  return `<section class="panel-card pressure-plate-card" style="border-color:var(--border-gold)">
+    <div class="panel-header">
+      <div>
+        <h2 class="section-title">PLACAS DE PRESSÃO E MECANISMOS</h2>
+        <p class="section-sub">Desenhe uma forma no mapa (retângulo, círculo, curva, caminho ou linha) e transforme-a em uma placa. O efeito dispara quando um token passa por cima — inclusive durante o arraste, sem precisar parar.</p>
+      </div>
+      <button id="btn-refresh-pressure-plates" type="button" class="btn btn-dark">Atualizar formas</button>
+    </div>
+    <div class="pressure-plate-list">
+      ${rows || '<p class="section-sub">Nenhuma forma desenhada encontrada. Use as ferramentas de desenho do Owlbear na camada Desenho e clique em “Atualizar formas”.</p>'}
+    </div>
+  </section>`;
+}
+
+async function refreshPressurePlateData(): Promise<void> {
+  if (!obrReady) return;
+  try {
+    const items = await OBR.scene.items.getItems();
+    syncPressurePlateSceneItems(items);
+  } catch (error) {
+    console.warn("[Cicatrizes] Não foi possível atualizar as formas das placas:", error);
+  }
+}
+
+async function manualTriggerPressurePlate(plateId: string, tokenId: string): Promise<void> {
+  const config = pressurePlateConfigs.get(plateId);
+  if (!config) return;
+  const result = await triggerPressurePlateEffect(plateId, tokenId, config);
+  if (!result.ok) {
+    showSimpleToast(`Placa de pressão: ${config.name}`, result.message || "Não foi possível acionar a placa.");
+    return;
+  }
+  const updated: PressurePlateConfig = {
+    ...config,
+    uses: config.uses + 1,
+    lastTriggeredAt: Date.now(),
+    active: config.reusable ? config.active : false,
+    updatedAt: Math.max(Date.now(), config.updatedAt + 1)
+  };
+  try { await persistPressurePlateConfig(plateId, updated); } catch (error) { console.warn("[Cicatrizes] Falha ao salvar placa:", error); }
+  announcePressurePlate(`Placa de pressão: ${config.name}`, result.message);
+  if (result.rollEntry) void triggerRoll(result.rollEntry);
+  if (currentTab === "mestre") renderTabContent();
+}
+
+function bindPressurePlateEvents(): void {
+  if (playerRole !== "GM") return;
+  document.getElementById("btn-refresh-pressure-plates")?.addEventListener("click", async () => {
+    await refreshPressurePlateData();
+    renderTabContent();
+  });
+  document.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-plate-field]").forEach(control => {
+    control.addEventListener("change", async () => {
+      const plateId = control.dataset.plateId || "";
+      const field = control.dataset.plateField || "";
+      const current = pressurePlateConfigs.get(plateId);
+      if (!current) return;
+      const next: PressurePlateConfig = { ...current, updatedAt: Math.max(Date.now(), current.updatedAt + 1) };
+      if (field === "name") {
+        next.name = String((control as HTMLInputElement).value || "").trim().slice(0, 100) || "Placa de pressão";
+      } else if (field === "effect") {
+        next.effect = (PRESSURE_PLATE_EFFECTS.includes(control.value as PressurePlateEffect) ? control.value : "none") as PressurePlateEffect;
+      } else if (field === "damageFormula") {
+        next.damageFormula = String((control as HTMLInputElement).value || "").trim().slice(0, 120) || "1d6";
+      } else if (field === "ignoreRD") {
+        next.ignoreRD = (control as HTMLInputElement).checked;
+      } else if (field === "restrainCondition") {
+        next.restrainCondition = control.value === "restrito" ? "restrito" : "agarrado";
+      } else if (field === "restrainTurns") {
+        next.restrainTurns = Math.max(0, Math.min(99, Math.floor(Number((control as HTMLInputElement).value) || 0)));
+      } else if (field === "targets") {
+        next.targetItemIds = Array.from((control as HTMLSelectElement).selectedOptions)
+          .map(option => option.value)
+          .filter(value => Boolean(value));
+      } else if (field === "reusable") {
+        next.reusable = (control as HTMLInputElement).checked;
+      } else if (field === "active") {
+        next.active = (control as HTMLInputElement).checked;
+      }
+      const normalized = normalizePressurePlate(next);
+      if (!normalized) return;
+      try {
+        await persistPressurePlateConfig(plateId, normalized);
+        if (field === "effect") renderTabContent();
+      } catch (error) {
+        console.error("[Cicatrizes] Falha ao salvar configuração da placa:", error);
+        showSimpleToast("Erro ao salvar placa", "Não foi possível gravar a configuração na forma desenhada.");
+      }
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-plate-create]").forEach(button => button.addEventListener("click", async () => {
+    const plateId = button.dataset.plateCreate || "";
+    const shape = pressurePlateShapes.find(item => item.id === plateId);
+    if (!shape) return;
+    const shapeLabel = pressurePlateShapeLabel(shape);
+    const now = Date.now();
+    const config = normalizePressurePlate({
+      schemaVersion: 1,
+      id: `plate_${now}_${Math.random().toString(36).slice(2, 7)}`,
+      name: `Placa — ${shapeLabel}`,
+      shapeId: plateId,
+      effect: "damage",
+      damageFormula: "1d6",
+      ignoreRD: false,
+      restrainCondition: "agarrado",
+      restrainTurns: 0,
+      targetItemIds: [],
+      reusable: true,
+      active: true,
+      uses: 0,
+      lastTriggeredAt: 0,
+      createdAt: now,
+      updatedAt: now
+    });
+    if (!config) return;
+    try {
+      await persistPressurePlateConfig(plateId, config);
+      renderTabContent();
+      showSimpleToast("Placa de pressão criada", "Escolha o efeito e passe um token por cima para acionar.");
+    } catch (error) {
+      console.error("[Cicatrizes] Falha ao criar placa de pressão:", error);
+      showSimpleToast("Erro ao criar placa", "Não foi possível gravar a placa na forma desenhada.");
+    }
+  }));
+  document.querySelectorAll<HTMLButtonElement>("[data-plate-remove]").forEach(button => button.addEventListener("click", async () => {
+    const plateId = button.dataset.plateRemove || "";
+    if (!plateId) return;
+    try {
+      await persistPressurePlateConfig(plateId, null);
+      for (const key of [...plateOverlapState.keys()]) {
+        if (key.startsWith(`${plateId}|`)) plateOverlapState.delete(key);
+      }
+      renderTabContent();
+      showSimpleToast("Placa removida", "A forma desenhada foi mantida no mapa.");
+    } catch (error) {
+      console.error("[Cicatrizes] Falha ao remover placa de pressão:", error);
+      showSimpleToast("Erro ao remover placa", "Não foi possível remover a placa da forma desenhada.");
+    }
+  }));
+  document.querySelectorAll<HTMLButtonElement>("[data-plate-test]").forEach(button => button.addEventListener("click", async () => {
+    const plateId = button.dataset.plateTest || "";
+    if (!plateId) return;
+    const targetId = activeTokenId && sceneTokens.some(token => token.id === activeTokenId)
+      ? activeTokenId
+      : sceneTokens.find(token => token.hasSheet)?.id;
+    if (!targetId) {
+      showSimpleToast("Sem alvo para testar", "Abra uma ficha/token ativo ou tenha um token com ficha na cena.");
+      return;
+    }
+    await manualTriggerPressurePlate(plateId, targetId);
+  }));
+}
+
 function renderTabMestre(): string {
   if (obrReady && playerRole!=="GM") return '<section class="panel-card"><p class="section-sub">Acesso exclusivo do Mestre.</p></section>';
   if (!bestiaryCatalogLoaded && !bestiaryCatalogLoading) void loadDynamicBestiaryOptions();
@@ -12743,6 +13563,7 @@ function renderTabMestre(): string {
       <div class="derived-list">${sceneTokens.flatMap(t=>(t.treatments||[]).map(tr=>'<div class="derived-row"><div style="flex:1"><strong>'+escapeHtml(t.name)+' — '+escapeHtml(tr.name)+'</strong><small class="derived-formula">'+tr.daysElapsed+'/'+tr.daysRequired+' dias · '+tr.successes+' sucesso(s) em Medicina · '+(tr.active?'Em tratamento':'Encerrado')+'</small></div><button type="button" class="btn btn-dark" data-trauma-day="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">+1 dia</button><button type="button" class="btn btn-dark" data-trauma-success="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">Registrar sucesso</button><button type="button" class="btn btn-dark" data-trauma-finish="'+escapeHtml(t.id)+':'+escapeHtml(tr.id)+'">Encerrar</button></div>')).join("") || '<p class="section-sub">Nenhum tratamento registrado.</p>'}</div>
       <p class="section-sub">A CD e a quantidade de sucessos necessários não estão claramente definidas no manual. O painel registra dias e sucessos confirmados pelo Mestre; não remove automaticamente efeitos permanentes nem altera atributos-base.</p>
     </section>
+    ${renderPressurePlateSection()}
     ${renderGmGeneratorSections()}
     `;
 }
@@ -12808,6 +13629,7 @@ function bindTabMestreEvents() {
   document.getElementById("btn-clear-audit")?.addEventListener("click",async()=>{auditLog=[];saveLocalAudit([]);if(obrReady)await OBR.room.setMetadata({[ROOM_AUDIT_KEY]:[]}).catch(()=>{});renderTabContent();});
 
   bindGmGeneratorEvents();
+  bindPressurePlateEvents();
 }
 
 function bindGmGeneratorEvents() {
@@ -12939,7 +13761,7 @@ function bindTabMesaEvents() {
     document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",(b as HTMLElement).dataset.tab==="base"));renderAll();
   }));
   document.getElementById("btn-clear-log")?.addEventListener("click",async()=>{if(playerRole!=="GM")return;rollLog=[];updateLogBadge();renderTabContent();if(obrReady)await OBR.room.setMetadata({[ROOM_LOG_KEY]:[]}).catch(()=>{});});
-  if (playerRole === "GM") bindGmGeneratorEvents();
+  if (playerRole === "GM") { bindGmGeneratorEvents(); bindPressurePlateEvents(); }
 }
 
 

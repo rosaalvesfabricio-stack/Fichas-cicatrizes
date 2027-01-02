@@ -2,6 +2,17 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.6 — Correções de Discord, barras de vida, iniciativa, calendário, travamento de turno e placas de pressão
+
+- **Discord com todos os alvos**: a fila de envio de rolagens agora relê e remove apenas o item enviado, evita duplicidades por id, usa trava de worker no armazenamento local, tenta novamente em caso de falha e é retomada automaticamente pelo Mestre. Assim, o botão **Forçar teste** e o **Rolar dano em área** registram no Discord **todos** os alvos, e não apenas um.
+- **Barras de vida após dano em área**: as curvas locais das barras de vida são recriadas quando qualquer propriedade visual muda (geometria, posição, cor ou visibilidade) e um broadcast de atualização sincroniza todos os clientes após dano/teste em área.
+- **Barras de vida alinhadas na iniciativa**: a janela de iniciativa usa grade com coluna fixa de 64 px para a barra de vida, mantendo todas as barras alinhadas independentemente do nome.
+- **Nomes legíveis na iniciativa**: tokens sem membro na iniciativa (como os criados pelo bestiário) usam o texto do token ou o nome da ficha, nunca o UUID.
+- **Calendário confiável**: salvar e avançar o relógio é otimista (atualiza a tela na hora), tenta gravar na sala até 3 vezes e não desfaz o avanço quando a leitura da metadata chega defasada, eliminando o erro “não foi possível salvar o avanço do relógio”.
+- **Tokens travados fora do turno**: durante o combate, tokens participantes fora do grupo ativo ficam realmente travados (`locked`), com o estado original preservado e restaurado ao entrar no turno ou ao encerrar o combate; o rollback de movimento continua como salvaguarda.
+- **Placas de pressão e mecanismos por forma desenhada**: na aba Mesa / Painel do Mestre, qualquer forma da camada Desenho (retângulo, círculo, curva, caminho ou linha) pode virar uma placa de pressão configurável com efeito de **dano** (fórmula configurável, com opção de ignorar RD e gatilho de cicatriz), **prender** (condição Agarrado/Restrito com turnos configuráveis), **mostrar**, **esconder** ou **alternar visibilidade** de alvos, além de **somente aviso**. O efeito dispara quando um token passa por cima — inclusive durante o arraste, sem parar —, pode ser testado pelo Mestre, tem contagem de usos/último acionamento, opção de uso único e é anunciado para todos os clientes.
+- **Versão `0.23.6`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.5 — Atalho Espaço global e confiável (funciona com a ficha fechada)
 
 - **Espaço funciona com a ficha fechada**: nova página de fundo (`background_url`) registra uma ação global do Owlbear com atalho **Espaço**, então a visão vai direto ao seu token mesmo com o painel da ficha fechado e sem precisar clicar na ficha.
