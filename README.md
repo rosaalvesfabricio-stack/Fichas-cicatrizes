@@ -2,6 +2,14 @@
 
 Extensão completa da **Ficha do Mercenário** para o sistema de RPG **Cicatrizes (v0.9)** no Owlbear Rodeo 2.
 
+## Versão 0.23.19 - Placa de pressão: entra na área e fica preso dentro
+
+- **Entrar na área e travar dentro:** o critério de acionamento da placa passou a ser o **centro do token entrando na área** (ou cruzando a forma). A borda/corpo do token pode encostar ou sobrepor a borda da placa sem acionar; o token continua sendo arrastado, atravessa a borda, e assim que o centro entra na área a placa é acionada e o token fica travado **ali dentro** (com o efeito **Prender**, condição Agarrado ou Restrito). Continuar mexendo o ponteiro não tira o token do lugar, e como ele fica travado/imobilizado não é possível arrastá-lo para fora até que a condição seja removida (ou expire pelos turnos).
+- **Formas de linha/curva:** em placas configuradas como linha, curva aberta ou caminho aberto, consideramos "entrar" quando o centro do token cruza a linha.
+- **Mesmo critério no modo de arraste e no fallback:** tanto o arraste seguro da página de fundo (ferramentas Mover e Selecionar) quanto a verificação por mudança de cena usam o centro do token; sair da área e entrar de novo volta a acionar a placa (se ela estiver ativa e reutilizável).
+- **Textos de ajuda atualizados** no painel de Placas de Pressão.
+- **Versão `0.23.19`** em manifestos, package, README, HTMLs e URLs de cache.
+
 ## Versão 0.23.18 - Placas de pressão travam durante o arraste de verdade
 
 - **Arraste seguro na página de fundo:** o modo de ferramenta que acompanha o arraste dos tokens agora vive na página de fundo persistente da extensão, que continua ativa mesmo com a ficha fechada. A versão anterior registrava o modo na página da Action, que é fechada quando a ficha abre no popover grande, então o Owlbear arrastava os tokens nativamente e a condição só era aplicada ao soltar.
