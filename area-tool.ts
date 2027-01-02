@@ -10,7 +10,25 @@ interface AreaPanelResult {
   gridMeters: number;
   totalAffected: number;
   totalTokens: number;
-  affected: Array<{ name: string; distanceMeters: number }>;
+  affected: Array<{ id?: string; name: string; distanceMeters: number }>;
+}
+
+interface AreaPanelFeedback {
+  title: string;
+  lines: string[];
+  tone?: "ok" | "warn" | "danger";
+}
+
+interface AreaSavedItem {
+  id: string;
+  name: string;
+  summary: string;
+  kind: string;
+  size: number;
+  direction: number;
+  angle: number;
+  width: number;
+  originName: string;
 }
 
 interface AreaPanelState {
@@ -24,6 +42,10 @@ interface AreaPanelState {
   pointOrigin: { x: number; y: number } | null;
   tokens: Array<{ id: string; name: string }>;
   result: AreaPanelResult | null;
+  skills?: string[];
+  skill?: string;
+  feedback?: AreaPanelFeedback | null;
+  savedAreas?: AreaSavedItem[];
 }
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
@@ -57,6 +79,52 @@ function renderResult(result: AreaPanelResult | null) {
     ${victims ? `<ul class="area-victims">${victims}</ul>` : '<p class="area-hint">Nenhum token dentro da área.</p>'}`;
 }
 
+function renderFeedback(feedback: AreaPanelFeedback | null | undefined) {
+  const el = byId("area-action-result");
+  if (!el) return;
+  if (!feedback || !feedback.lines?.length) {
+    el.hidden = true;
+    el.innerHTML = "";
+    return;
+  }
+  const tone = feedback.tone || "ok";
+  const lines = feedback.lines.map(line => `<li>${esc(line)}</li>`).join("");
+  el.hidden = false;
+  el.className = `area-action-result is-${tone}`;
+  el.innerHTML = `<strong>${esc(feedback.title || "Resultado")}</strong><ul>${lines}</ul>`;
+}
+
+function renderSkills(state: AreaPanelState) {
+  const sel = byId<HTMLSelectElement>("area-force-skill");
+  if (!sel) return;
+  const skills = Array.isArray(state.skills) && state.skills.length ? state.skills : ["Visão", "Ouvir", "Atletismo"];
+  const selected = state.skill || skills[0];
+  const signature = skills.join("|") + "||" + selected;
+  if (sel.dataset.signature !== signature) {
+    sel.innerHTML = skills.map(skill => `<option value="${esc(skill)}">${esc(skill)}</option>`).join("");
+    sel.dataset.signature = signature;
+  }
+  if (document.activeElement !== sel) sel.value = selected;
+}
+
+function renderSavedAreas(list: AreaSavedItem[] | undefined) {
+  const root = byId("area-saved-list");
+  if (!root) return;
+  const items = Array.isArray(list) ? list : [];
+  if (!items.length) {
+    root.innerHTML = '<li class="area-saved-empty">Nenhuma área salva ainda.</li>';
+    return;
+  }
+  root.innerHTML = items.map(item => `
+    <li class="area-saved-item" data-area-saved-id="${esc(item.id)}">
+      <div class="area-saved-info"><strong>${esc(item.name)}</strong><small>${esc(item.summary || item.originName || "")}</small></div>
+      <div class="area-saved-actions">
+        <button type="button" class="area-mini-btn" data-area-apply="${esc(item.id)}" title="Carregar e aplicar este template">Aplicar</button>
+        <button type="button" class="area-mini-btn is-danger" data-area-delete="${esc(item.id)}" title="Remover área salva">Excluir</button>
+      </div>
+    </li>`).join("");
+}
+
 function renderState(state: AreaPanelState) {
   if (!state || typeof state !== "object") return;
   const kindSel = byId<HTMLSelectElement>("area-template-kind");
@@ -81,6 +149,14 @@ function renderState(state: AreaPanelState) {
     originSel.value = state.originTokenId || "";
   }
   renderResult(state.result || null);
+  renderSkills(state);
+  renderSavedAreas(state.savedAreas);
+  renderFeedback(state.feedback);
+  const hasTargets = Boolean(state.result && state.result.totalAffected > 0);
+  const forceBtn = byId<HTMLButtonElement>("btn-area-force-test");
+  const damageBtn = byId<HTMLButtonElement>("btn-area-roll-damage");
+  if (forceBtn) forceBtn.disabled = !hasTargets;
+  if (damageBtn) damageBtn.disabled = !hasTargets;
   const status = byId("area-tool-status");
   if (status) {
     status.textContent = state.result
@@ -110,8 +186,33 @@ export function initAreaToolWindow(): void {
     byId<HTMLSelectElement>("area-template-origin")?.addEventListener("change", event => {
       void send("update", { patch: { originTokenId: (event.target as HTMLSelectElement).value || "" } });
     });
+    byId<HTMLSelectElement>("area-force-skill")?.addEventListener("change", event => {
+      const skill = (event.target as HTMLSelectElement).value;
+      void send("update", { patch: { skill } });
+    });
     byId("btn-area-template-apply")?.addEventListener("click", () => { void send("apply"); });
     byId("btn-area-template-clear")?.addEventListener("click", () => { void send("clear"); });
+    byId("btn-area-force-test")?.addEventListener("click", () => {
+      const skill = byId<HTMLSelectElement>("area-force-skill")?.value || "";
+      void send("force-test", { skill });
+    });
+    byId("btn-area-roll-damage")?.addEventListener("click", () => {
+      const formula = byId<HTMLInputElement>("area-damage-formula")?.value || "1d6";
+      void send("roll-damage", { formula });
+    });
+    byId("btn-area-save")?.addEventListener("click", () => {
+      const nameInput = byId<HTMLInputElement>("area-save-name");
+      const name = nameInput?.value || "";
+      void send("save-area", { name }).then(() => { if (nameInput) nameInput.value = ""; });
+    });
+    byId("area-saved-list")?.addEventListener("click", event => {
+      const target = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>("[data-area-apply],[data-area-delete]");
+      if (!target) return;
+      const applyId = target.dataset.areaApply;
+      const deleteId = target.dataset.areaDelete;
+      if (applyId) void send("apply-saved", { id: applyId });
+      else if (deleteId) void send("delete-saved", { id: deleteId });
+    });
     byId("area-tool-close")?.addEventListener("click", () => {
       const popoverId = new URLSearchParams(window.location.search).get("popoverId") || `${EXT_ID}/area-template-panel`;
       void OBR.popover.close(popoverId).catch(() => {});

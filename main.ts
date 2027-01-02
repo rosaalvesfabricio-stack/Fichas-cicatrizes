@@ -25,6 +25,7 @@ import {
 } from "./initiative";
 import {
   areaTemplateKindLabel,
+  areaTemplateLabel,
   evaluateAreaTemplate,
   templateOutlineWorld,
   type AreaTemplateKind,
@@ -105,6 +106,7 @@ import {
   calculateDerivedStats,
   computeEquippedBonuses,
   createBlankCharacter,
+  createDefaultSkills,
   enforceRaceMinimums,
   getEquippedShield,
   evaluateD100,
@@ -1634,7 +1636,7 @@ function initOwlbearSDK() {
   OBR.broadcast.onMessage(CARAVAN_TRANSFER_CHANNEL, (event) => void receiveCaravanTransfer(event.data));
 
     if (!IS_AUXILIARY_WINDOW) {
-      const iconUrl = new URL("./icon.svg?v=0.23.1", window.location.href).href;
+      const iconUrl = new URL("./icon.svg?v=0.23.2", window.location.href).href;
 
       // Atalho da Mesa permanece separado da navegação da ficha.
       // A aba GRUPOS voltou a integrar a própria ficha; não há mais popover exclusivo.
@@ -2231,11 +2233,19 @@ function accessibleTokenIdsForCurrentPlayer(): string[] {
     .map(t => t.id);
 }
 
+const INITIATIVE_POPOVER_WIDTH = 440;
+const INITIATIVE_POPOVER_HEIGHT = 640;
+const INITIATIVE_POPOVER_COMPACT_WIDTH = 440;
+const INITIATIVE_POPOVER_COMPACT_HEIGHT = 160;
+/** Recuo extra à direita para a janela não cobrir as ferramentas laterais do Owlbear. */
+const INITIATIVE_POPOVER_RIGHT_MARGIN = 72;
+let initiativeWindowCompact = false;
+
 async function openInitiativeWindow() {
   if (!obrReady) return;
   // Popup fixo à direita do mapa (não é um modal central): fica aberto sobre a
   // cena, acompanha a altura da tela e pode ser fechado pelo ✕ da própria janela.
-  const width = 440;
+  const width = INITIATIVE_POPOVER_WIDTH;
   let viewportWidth = window.innerWidth;
   let viewportHeight = window.innerHeight;
   try {
@@ -2244,10 +2254,12 @@ async function openInitiativeWindow() {
     if (Number.isFinite(vw) && vw > 0) viewportWidth = vw;
     if (Number.isFinite(vh) && vh > 0) viewportHeight = vh;
   } catch { /* usa dimensões locais como fallback */ }
-  const height = Math.max(360, Math.min(640, viewportHeight - 96));
+  const height = Math.max(360, Math.min(INITIATIVE_POPOVER_HEIGHT, viewportHeight - 96));
   const margin = 16;
-  const left = Math.max(margin, viewportWidth - width - margin);
+  const left = Math.max(margin, viewportWidth - width - INITIATIVE_POPOVER_RIGHT_MARGIN);
   const top = Math.max(margin, Math.min(72, viewportHeight - height - margin));
+  initiativeWindowCompact = false;
+  document.body.classList.remove("initiative-window-compact");
   const popoverId = `${EXT_ID}/initiative-popover`;
   const url = new URL("./index.html", window.location.href);
   url.searchParams.set("tab", "iniciativa");
@@ -2571,32 +2583,47 @@ async function syncConditionLabels(tokens: Item[]) {
   if (additions.length) await OBR.scene.items.addItems(additions);
 }
 
-async function enforceTurnMovement(items: Item[]) {
+let enforceTurnMovementQueue: Promise<void> = Promise.resolve();
+function enforceTurnMovement(items: Item[]): Promise<void> {
+  const snapshot = items.map(item => ({ id: item.id, layer: item.layer, position: { ...item.position }, metadata: { ...item.metadata } }));
+  const next = enforceTurnMovementQueue.then(() => enforceTurnMovementInternal(snapshot));
+  enforceTurnMovementQueue = next.catch(() => {});
+  return next;
+}
+
+async function enforceTurnMovementInternal(items: Array<{ id: string; layer?: string; position: { x: number; y: number }; metadata: Record<string, unknown> }>) {
   if (!combatTurnState.active) {
     for (const item of items) if (item.layer === "CHARACTER") lastKnownTokenPositions.set(item.id, { ...item.position });
     return;
   }
+  const activeIds = currentGroupIds(combatTurnState);
   const corrections: Array<{ id: string; position: { x: number; y: number } }> = [];
   for (const item of items) {
     if (item.layer !== "CHARACTER") continue;
     const previous = lastKnownTokenPositions.get(item.id);
     const current = { ...item.position };
     if (!previous) { lastKnownTokenPositions.set(item.id, current); continue; }
-    const moved = Math.abs(previous.x-current.x) > 0.01 || Math.abs(previous.y-current.y) > 0.01;
+    const moved = Math.abs(previous.x - current.x) > 0.01 || Math.abs(previous.y - current.y) > 0.01;
     if (!moved) continue;
     const token = sceneTokens.find(t => t.id === item.id);
     const immobilized = Boolean(token?.conditions?.some(condition => (getConditionEffects(condition)?.effects || []).some(effect => effect.includes("TM 0"))));
     const accessible = Boolean(token && canAccessCharacterSheet(token.sheet, token.ownerId, token.editAccessIds));
+    const inActiveTurn = activeIds.includes(item.id);
     const permission = canMoveTokenDuringCombat({
       state: combatTurnState,
       token: { id: item.id, isNpc: token?.sheet?.characterType === "NPC", accessible, immobilized },
       player: { id: playerId, role: playerRole }
     });
-    const allowed = permission.allowed;
-    if (playerRole !== "GM" && !allowed && !movementRollbackIds.has(item.id)) {
+    const allowed = inActiveTurn && permission.allowed;
+    if (!allowed && !movementRollbackIds.has(item.id)) {
+      // v0.23.2: tokens fora do turno voltam à posição anterior para todos os
+      // papéis (inclusive o Mestre). A trava evita que o próprio rollback
+      // dispare outro rollback em loop.
       corrections.push({ id: item.id, position: previous });
       movementRollbackIds.add(item.id);
-    } else lastKnownTokenPositions.set(item.id, current);
+    } else if (allowed) {
+      lastKnownTokenPositions.set(item.id, current);
+    }
   }
   for (const correction of corrections) {
     lastKnownTokenPositions.set(correction.id, { ...correction.position });
@@ -3700,12 +3727,14 @@ async function triggerRoll(params: {
   total: number;
   target?: number;
   outcome?: RollLogEntry["outcome"];
+  characterName?: string;
+  playerName?: string;
 }) {
   const entry: RollLogEntry = {
     id: `roll_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     timestamp: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
-    characterName: character.name || "Mercenário",
-    playerName: playerName || "Jogador",
+    characterName: params.characterName || character.name || "Mercenário",
+    playerName: params.playerName || playerName || "Jogador",
     label: params.label,
     formula: params.formula,
     total: params.total,
@@ -10730,6 +10759,8 @@ function parseHpAdjustment(expression: string): { delta: number; formula: string
 }
 
 const AREA_TEMPLATE_PREVIEW_KEY = `${EXT_ID}/area-template-preview`;
+const AREA_SAVED_KEY = `${EXT_ID}/area-template-saved`;
+const AREA_TEMPLATE_SAVED_LIMIT = 40;
 const DRAW_TOOL_ID = "rodeo.owlbear.tool/drawing";
 const AREA_TEMPLATE_MODE_ID = `${EXT_ID}/area-template/draw`;
 const AREA_TEMPLATE_PANEL_ID = `${EXT_ID}/area-template-panel`;
@@ -10742,8 +10773,32 @@ let areaTemplateAngle = 90;
 let areaTemplateWidth = 1.5;
 let areaTemplateOriginTokenId = "";
 let areaTemplatePointOrigin: { x: number; y: number } | null = null;
+let areaTemplateSkill = "Visão";
 let areaToolActive = false;
 let lastAreaTemplateResult: { result: AreaTemplateResult; originName: string; gridMeters: number; totalTokens: number } | null = null;
+let lastAreaTemplateFeedback: AreaToolFeedbackPayload | null = null;
+let savedAreaTemplates: SavedAreaTemplate[] = [];
+
+interface SavedAreaTemplate {
+  id: string;
+  name: string;
+  kind: AreaTemplateKind;
+  size: number;
+  direction: number;
+  angle: number;
+  width: number;
+  originTokenId: string;
+  pointOrigin: { x: number; y: number } | null;
+  originName: string;
+  summary: string;
+  createdAt: number;
+}
+
+interface AreaToolFeedbackPayload {
+  title: string;
+  lines: string[];
+  tone?: "ok" | "warn" | "danger";
+}
 
 interface AreaToolResultPayload {
   label: string;
@@ -10751,7 +10806,7 @@ interface AreaToolResultPayload {
   gridMeters: number;
   totalAffected: number;
   totalTokens: number;
-  affected: Array<{ name: string; distanceMeters: number }>;
+  affected: Array<{ id: string; name: string; distanceMeters: number }>;
 }
 
 interface AreaToolStatePayload {
@@ -10765,6 +10820,10 @@ interface AreaToolStatePayload {
   pointOrigin: { x: number; y: number } | null;
   tokens: Array<{ id: string; name: string }>;
   result: AreaToolResultPayload | null;
+  skills: string[];
+  skill: string;
+  feedback: AreaToolFeedbackPayload | null;
+  savedAreas: Array<{ id: string; name: string; summary: string; kind: AreaTemplateKind; size: number; direction: number; angle: number; width: number; originName: string }>;
   updatedAt: number;
 }
 
@@ -10824,7 +10883,17 @@ async function readAreaTemplateTokens(): Promise<Array<{ id: string; name: strin
 async function sendAreaTemplateState(tokens?: Array<{ id: string; name: string }>): Promise<void> {
   if (!OBR.isAvailable) return;
   try {
-    const list = tokens || await readAreaTemplateTokens();
+    let items: Item[] = [];
+    try { items = await OBR.scene.items.getItems((item: Item) => item.layer === "CHARACTER"); } catch { items = []; }
+    const list = tokens || (items.length
+      ? items.map(item => {
+          const sheet = item.metadata[TOKEN_META_KEY] as CicatrizesCharacter | undefined;
+          return { id: item.id, name: sheet?.name || item.name || item.id };
+        })
+      : await readAreaTemplateTokens());
+    const skills = areaSkillNames(items);
+    if (!skills.length) skills.push(areaTemplateSkill || "Visão");
+    if (!skills.some(name => areaNorm(name) === areaNorm(areaTemplateSkill))) areaTemplateSkill = skills[0];
     const payload: AreaToolStatePayload = {
       active: areaToolActive,
       kind: areaTemplateKind,
@@ -10841,12 +10910,308 @@ async function sendAreaTemplateState(tokens?: Array<{ id: string; name: string }
         gridMeters: lastAreaTemplateResult.gridMeters,
         totalAffected: lastAreaTemplateResult.result.totalAffected,
         totalTokens: lastAreaTemplateResult.totalTokens,
-        affected: lastAreaTemplateResult.result.affected.map(t => ({ name: t.name, distanceMeters: t.distanceMeters }))
+        affected: lastAreaTemplateResult.result.affected.map(t => ({ id: t.id, name: t.name, distanceMeters: t.distanceMeters }))
       } : null,
+      skills,
+      skill: areaTemplateSkill,
+      feedback: lastAreaTemplateFeedback ? { ...lastAreaTemplateFeedback, lines: [...lastAreaTemplateFeedback.lines] } : null,
+      savedAreas: savedAreaTemplates.map(template => ({
+        id: template.id,
+        name: template.name,
+        summary: template.summary,
+        kind: template.kind,
+        size: template.size,
+        direction: template.direction,
+        angle: template.angle,
+        width: template.width,
+        originName: template.originName
+      })),
       updatedAt: Date.now()
     };
     await OBR.broadcast.sendMessage(AREA_TEMPLATE_STATE_CHANNEL, payload, { destination: "LOCAL" });
   } catch { /* painel pode estar fechado */ }
+}
+
+const areaNorm = (value: unknown) => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+function areaSkillNames(items: Item[] = []): string[] {
+  const seen = new Set<string>();
+  const names: string[] = [];
+  const add = (value: unknown) => {
+    const clean = String(value ?? "").trim();
+    if (!clean) return;
+    const key = areaNorm(clean);
+    if (seen.has(key)) return;
+    seen.add(key);
+    names.push(clean);
+  };
+  for (const skill of createDefaultSkills()) add(skill.name);
+  for (const item of items) {
+    const raw = item.metadata?.[TOKEN_META_KEY] as Partial<CicatrizesCharacter> | undefined;
+    if (!raw) continue;
+    const sheet = hydrateCharacter(raw);
+    for (const skill of sheet.skills || []) add(skill.name);
+    for (const craft of sheet.crafts || []) add(craft.name);
+  }
+  return names;
+}
+
+function normalizeSavedAreaTemplates(raw: unknown): SavedAreaTemplate[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap(entry => {
+    if (!entry || typeof entry !== "object") return [];
+    const value = entry as Record<string, unknown>;
+    const kind = (["cone", "circle", "line", "cube"] as AreaTemplateKind[]).find(k => k === value.kind);
+    if (!kind) return [];
+    const name = String(value.name ?? "").trim().slice(0, 60);
+    if (!name) return [];
+    const rawPoint = value.pointOrigin as { x?: unknown; y?: unknown } | null | undefined;
+    const pointOrigin = rawPoint && Number.isFinite(Number(rawPoint.x)) && Number.isFinite(Number(rawPoint.y))
+      ? { x: Number(rawPoint.x), y: Number(rawPoint.y) } : null;
+    const size = Math.max(0.5, Number(value.size) || 6);
+    const direction = Number.isFinite(Number(value.direction)) ? Number(value.direction) : 0;
+    const angle = Math.max(1, Math.min(360, Number(value.angle) || 90));
+    const width = Math.max(0, Number(value.width) || 1.5);
+    const originName = String(value.originName ?? "").trim();
+    const label = areaTemplateLabel({ kind, sizeMeters: size, angleDeg: angle, widthMeters: width, gridMeters: 1.5 });
+    return [{
+      id: String(value.id || `area_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`),
+      name,
+      kind,
+      size,
+      direction,
+      angle,
+      width,
+      originTokenId: String(value.originTokenId || ""),
+      pointOrigin,
+      originName,
+      summary: String(value.summary || `${label}${originName ? ` • ${originName}` : ""}`),
+      createdAt: Number(value.createdAt) || Date.now()
+    }];
+  }).slice(0, AREA_TEMPLATE_SAVED_LIMIT);
+}
+
+async function loadSavedAreaTemplates(): Promise<void> {
+  if (!OBR.isAvailable) return;
+  try {
+    const meta = await OBR.room.getMetadata();
+    savedAreaTemplates = normalizeSavedAreaTemplates(meta[AREA_SAVED_KEY]);
+  } catch { /* mantém lista local */ }
+}
+
+async function persistSavedAreaTemplates(list: SavedAreaTemplate[]): Promise<void> {
+  savedAreaTemplates = list.slice(0, AREA_TEMPLATE_SAVED_LIMIT);
+  if (!OBR.isAvailable) return;
+  await OBR.room.setMetadata({ [AREA_SAVED_KEY]: savedAreaTemplates });
+}
+
+function setAreaFeedback(title: string, lines: string[], tone: AreaToolFeedbackPayload["tone"] = "ok") {
+  lastAreaTemplateFeedback = { title, lines, tone };
+}
+
+async function ensureAreaTemplateResult(): Promise<AreaTemplateResult | null> {
+  if (!lastAreaTemplateResult) {
+    const pointOrigin = areaTemplatePointOrigin && !areaTemplateOriginTokenId ? { ...areaTemplatePointOrigin } : undefined;
+    await previewAreaTemplate(pointOrigin);
+  }
+  return lastAreaTemplateResult?.result || null;
+}
+
+async function handleAreaSaveTemplate(rawName: string, originName: string): Promise<void> {
+  const label = areaTemplateLabel({ kind: areaTemplateKind, sizeMeters: areaTemplateSize, angleDeg: areaTemplateAngle, widthMeters: areaTemplateWidth, gridMeters: lastAreaTemplateResult?.gridMeters || 1.5 });
+  const fallbackName = `${label}${originName ? ` — ${originName}` : ""}`;
+  const name = String(rawName || "").trim().slice(0, 60) || fallbackName.slice(0, 60);
+  const cleanOrigin = String(originName || "").trim();
+  const entry: SavedAreaTemplate = {
+    id: `area_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    name,
+    kind: areaTemplateKind,
+    size: areaTemplateSize,
+    direction: areaTemplateDirection,
+    angle: areaTemplateAngle,
+    width: areaTemplateWidth,
+    originTokenId: areaTemplateOriginTokenId || "",
+    pointOrigin: areaTemplatePointOrigin ? { ...areaTemplatePointOrigin } : null,
+    originName: cleanOrigin,
+    summary: `${label}${cleanOrigin ? ` • ${cleanOrigin}` : ""}`,
+    createdAt: Date.now()
+  };
+  try {
+    await loadSavedAreaTemplates();
+    const next = [entry, ...savedAreaTemplates.filter(template => areaNorm(template.name) !== areaNorm(name))].slice(0, AREA_TEMPLATE_SAVED_LIMIT);
+    await persistSavedAreaTemplates(next);
+    setAreaFeedback("Área salva", [`"${name}" está disponível para reaplicar.`], "ok");
+    showSimpleToast("Área salva", `${name} foi guardada nos metadados da sala.`);
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao salvar template de área:", error);
+    setAreaFeedback("Salvar área", ["Não foi possível salvar a área na sala. Verifique se você é o Mestre."], "danger");
+  }
+  await sendAreaTemplateState();
+}
+
+async function handleAreaApplySaved(id: string): Promise<void> {
+  await loadSavedAreaTemplates();
+  const template = savedAreaTemplates.find(entry => entry.id === id);
+  if (!template) {
+    setAreaFeedback("Abrir área salva", ["Área salva não encontrada."], "warn");
+    await sendAreaTemplateState();
+    return;
+  }
+  areaTemplateKind = template.kind;
+  areaTemplateSize = template.size;
+  areaTemplateDirection = template.direction;
+  areaTemplateAngle = template.angle;
+  areaTemplateWidth = template.width;
+  let originTokenId = template.originTokenId || "";
+  if (originTokenId) {
+    try {
+      const found = await OBR.scene.items.getItems([originTokenId]);
+      if (!found.length) originTokenId = "";
+    } catch { originTokenId = ""; }
+  }
+  areaTemplateOriginTokenId = originTokenId;
+  areaTemplatePointOrigin = !originTokenId && template.pointOrigin ? { ...template.pointOrigin } : null;
+  lastAreaTemplateFeedback = null;
+  await previewAreaTemplate(areaTemplatePointOrigin ? { ...areaTemplatePointOrigin } : undefined);
+  setAreaFeedback("Área carregada", [`"${template.name}" aplicada ao template atual.`], "ok");
+  await sendAreaTemplateState();
+}
+
+async function handleAreaDeleteSaved(id: string): Promise<void> {
+  try {
+    await loadSavedAreaTemplates();
+    const next = savedAreaTemplates.filter(entry => entry.id !== id);
+    await persistSavedAreaTemplates(next);
+    setAreaFeedback("Área removida", ["O template salvo foi removido da sala."], "ok");
+  } catch (error) {
+    console.error("[Cicatrizes] Falha ao remover área salva:", error);
+    setAreaFeedback("Remover área", ["Não foi possível remover a área salva."], "danger");
+  }
+  await sendAreaTemplateState();
+}
+
+async function handleAreaForceTest(rawSkill?: string): Promise<void> {
+  const requested = String(rawSkill || areaTemplateSkill || "Visão").trim();
+  areaTemplateSkill = requested;
+  const result = await ensureAreaTemplateResult();
+  if (!result || !result.affected.length) {
+    setAreaFeedback(`Forçar teste — ${requested}`, ["Nenhum token dentro da área. Posicione o template sobre os alvos."], "warn");
+    await sendAreaTemplateState();
+    return;
+  }
+  const affectedIds = [...new Set(result.affected.map(token => token.id))];
+  let targetItems: Item[] = [];
+  try { targetItems = await OBR.scene.items.getItems(affectedIds); } catch { targetItems = []; }
+  const lines: string[] = [];
+  let rolled = 0;
+  const orderedItems = result.affected
+    .map(affected => targetItems.find(item => item.id === affected.id))
+    .filter((item): item is Item => Boolean(item));
+  for (const item of orderedItems) {
+    const raw = item.metadata[TOKEN_META_KEY] as Partial<CicatrizesCharacter> | undefined;
+    if (!raw) { lines.push(`${item.name || item.id}: sem ficha`); continue; }
+    const sheet = hydrateCharacter(raw);
+    const displayName = sheet.name || item.name || "Personagem";
+    const skill = (sheet.skills || []).find(entry => areaNorm(entry.name) === areaNorm(requested));
+    const craft = (sheet.crafts || []).find(entry => areaNorm(entry.name) === areaNorm(requested));
+    let targetValue: number | null = null;
+    if (skill) targetValue = getSkillTotal(skill, sheet);
+    else if (craft) targetValue = getCraftTotal(craft, sheet);
+    if (targetValue === null) { lines.push(`${displayName}: sem ${requested} na ficha`); continue; }
+    const clamped = Math.max(1, Math.min(100, targetValue));
+    const roll = Math.floor(Math.random() * 100) + 1;
+    const outcome = evaluateD100(roll, clamped);
+    lines.push(`${displayName}: ${roll} (Alvo ${clamped}%) — ${outcome}`);
+    rolled++;
+    await triggerRoll({
+      characterName: displayName,
+      playerName: sheet.player || playerName || "Mestre",
+      label: `Teste em área: ${requested}`,
+      formula: `1d100 (Alvo ${clamped})`,
+      rolls: [roll],
+      total: roll,
+      target: clamped,
+      outcome
+    });
+  }
+  if (!lines.length) lines.push("Nenhum alvo com ficha para rolar o teste.");
+  setAreaFeedback(`Forçar teste — ${requested} (${rolled} rolagem(ns))`, lines, rolled ? "ok" : "warn");
+  await sendAreaTemplateState();
+}
+
+async function handleAreaRollDamage(rawFormula?: string): Promise<void> {
+  const formula = String(rawFormula || "").trim() || "1d6";
+  const result = await ensureAreaTemplateResult();
+  if (!result || !result.affected.length) {
+    setAreaFeedback("Rolar dano", ["Nenhum token dentro da área. Posicione o template sobre os alvos."], "warn");
+    await sendAreaTemplateState();
+    return;
+  }
+  const rolledDamage = rollWeaponDamage(formula, character) || (() => {
+    const simple = parseAndRollDice(formula);
+    return simple ? { total: simple.total, rolls: simple.rolls, formula: simple.clean } : null;
+  })();
+  if (!rolledDamage) {
+    setAreaFeedback("Rolar dano", [`Fórmula inválida: ${formula}. Use algo como 1d6, 2d6+2 ou 1d8 BD.`], "danger");
+    await sendAreaTemplateState();
+    return;
+  }
+  const affectedIds = [...new Set(result.affected.map(token => token.id))];
+  let targetItems: Item[] = [];
+  try { targetItems = await OBR.scene.items.getItems(affectedIds); } catch { targetItems = []; }
+  const lines: string[] = [];
+  const updates = new Map<string, CicatrizesCharacter>();
+  const scarNotifications: Array<{ name: string; player: string; damage: number; hpMax: number; reason: string }> = [];
+  const orderedItems = result.affected
+    .map(affected => targetItems.find(item => item.id === affected.id))
+    .filter((item): item is Item => Boolean(item));
+  for (const targetItem of orderedItems) {
+    const raw = targetItem.metadata[TOKEN_META_KEY] as Partial<CicatrizesCharacter> | undefined;
+    if (!raw) { lines.push(`${targetItem.name || targetItem.id}: ficha não encontrada`); continue; }
+    const targetSheet = hydrateCharacter(raw);
+    const rd = Math.max(0, calculateDerivedStats(targetSheet).rdTotal || 0);
+    const appliedDamage = Math.max(0, rolledDamage.total - rd);
+    const scar = evaluateAndMarkScarTrigger(targetItem, targetSheet, appliedDamage);
+    if (scar) scarNotifications.push({ name: targetSheet.name || targetItem.name || "Personagem", player: targetSheet.player || "Jogador", damage: appliedDamage, hpMax: scar.hpMax, reason: scar.reason });
+    targetSheet.hpCurrent -= appliedDamage;
+    updates.set(targetItem.id, targetSheet);
+    const hpMax = calculateDerivedStats(targetSheet).hpMax;
+    lines.push(`${targetSheet.name || targetItem.name || "Alvo"}: ${appliedDamage} dano (RD ${rd}) → PV ${targetSheet.hpCurrent}/${hpMax}${scar ? " ⚠ CICATRIZ" : ""}`);
+  }
+  if (updates.size) {
+    try {
+      await OBR.scene.items.updateItems([...updates.keys()], (drafts) => {
+        for (const draft of drafts) {
+          const updated = updates.get(draft.id);
+          if (!updated) continue;
+          draft.metadata[TOKEN_META_KEY] = JSON.parse(JSON.stringify(updated));
+          const source = targetItems.find(item => item.id === draft.id);
+          if (source?.metadata[TOKEN_SCAR_STATE_KEY]) draft.metadata[TOKEN_SCAR_STATE_KEY] = source.metadata[TOKEN_SCAR_STATE_KEY];
+        }
+      });
+      await syncAllHpBars();
+      await refreshSceneTokens();
+      for (const scar of scarNotifications) void notifyScarTrigger(scar.name, scar.player, scar.damage, scar.hpMax, scar.reason);
+    } catch (error) {
+      console.error("[Cicatrizes] Falha ao aplicar dano em área:", error);
+      lines.push("Não foi possível atualizar os tokens da cena.");
+    }
+  }
+  if (!lines.length) lines.push("Nenhum alvo com ficha para receber o dano.");
+  const scarMessage = scarNotifications.length
+    ? ` | ⚠ GATILHO DE CICATRIZ: ${scarNotifications.map(s => `${s.name} sofreu ${s.damage} PV (limiar ${Math.ceil(s.hpMax * 2 / 3)} PV)`).join("; ")}`
+    : "";
+  await triggerRoll({
+    characterName: character.name || "Mestre",
+    playerName: playerName || "Mestre",
+    label: `Dano em área (${result.affected.length} alvo(s))${scarNotifications.length ? " ⚠ CICATRIZ" : ""}`,
+    formula: `${rolledDamage.formula} = ${rolledDamage.total}${lines.length ? ` | ${lines.join("; ")}` : ""}${scarMessage}`,
+    rolls: rolledDamage.rolls,
+    total: rolledDamage.total
+  });
+  if (scarNotifications.length) showSimpleToast("Gatilho de Cicatriz", `${scarNotifications.map(s => s.name).join(", ")} sofreu dano suficiente para gerar cicatriz. O Mestre deve conduzir o restante.`);
+  setAreaFeedback(`Rolar dano — ${rolledDamage.formula} = ${rolledDamage.total}`, lines, scarNotifications.length ? "danger" : "ok");
+  await sendAreaTemplateState();
 }
 
 async function clearAreaTemplatePreview() {
@@ -10859,6 +11224,7 @@ async function clearAreaTemplatePreview() {
 
 async function clearAreaTemplateState(): Promise<void> {
   lastAreaTemplateResult = null;
+  lastAreaTemplateFeedback = null;
   areaTemplatePointOrigin = null;
   await clearAreaTemplatePreview();
   await sendAreaTemplateState();
@@ -10900,6 +11266,7 @@ async function previewAreaTemplate(originOverride?: { x: number; y: number }): P
   });
   const result = evaluateAreaTemplate(spec, tokens);
   lastAreaTemplateResult = { result, originName, gridMeters: grid.gridMeters, totalTokens: tokens.length };
+  lastAreaTemplateFeedback = null;
   await sendAreaTemplateState(tokens.map(t => ({ id: t.id, name: t.name })));
   if (!OBR.scene?.local) return true;
   try {
@@ -11049,11 +11416,18 @@ function initAreaTemplateTool(): void {
     void registerAreaTemplateTool().catch(error => {
       console.error("[Cicatrizes] Falha ao registrar o modo Template de Área:", error);
     });
+    void loadSavedAreaTemplates().then(() => sendAreaTemplateState()).catch(() => {});
+    try {
+      OBR.room.onMetadataChange(() => {
+        if (!areaToolActive) return;
+        void loadSavedAreaTemplates().then(() => sendAreaTemplateState()).catch(() => {});
+      });
+    } catch { /* opcional */ }
     OBR.broadcast.onMessage(AREA_TEMPLATE_COMMAND_CHANNEL, (event) => {
-      const data = (event?.data || {}) as { cmd?: string; patch?: Record<string, unknown> };
+      const data = (event?.data || {}) as { cmd?: string; patch?: Record<string, unknown>; skill?: string; formula?: string; name?: string; id?: string };
       const cmd = data.cmd;
       if (cmd === "ready" || cmd === "refresh") {
-        void sendAreaTemplateState();
+        void loadSavedAreaTemplates().then(() => sendAreaTemplateState()).catch(() => sendAreaTemplateState());
       } else if (cmd === "update") {
         const patch = data.patch || {};
         const kind = (["cone", "circle", "line", "cube"] as AreaTemplateKind[]).find(k => k === patch.kind);
@@ -11070,6 +11444,11 @@ function initAreaTemplateTool(): void {
           areaTemplateOriginTokenId = patch.originTokenId;
           if (areaTemplateOriginTokenId) areaTemplatePointOrigin = null;
         }
+        if (typeof patch.skill === "string" && patch.skill.trim()) {
+          areaTemplateSkill = patch.skill.trim();
+          void sendAreaTemplateState();
+          return;
+        }
         const pointOrigin = areaTemplatePointOrigin && !areaTemplateOriginTokenId ? { ...areaTemplatePointOrigin } : undefined;
         if (pointOrigin || areaTemplateOriginTokenId || lastAreaTemplateResult) void previewAreaTemplate(pointOrigin);
         else void sendAreaTemplateState();
@@ -11077,6 +11456,17 @@ function initAreaTemplateTool(): void {
         void previewAreaTemplate(areaTemplatePointOrigin && !areaTemplateOriginTokenId ? { ...areaTemplatePointOrigin } : undefined);
       } else if (cmd === "clear") {
         void clearAreaTemplateState();
+      } else if (cmd === "force-test") {
+        void handleAreaForceTest(typeof data.skill === "string" ? data.skill : undefined);
+      } else if (cmd === "roll-damage") {
+        void handleAreaRollDamage(typeof data.formula === "string" ? data.formula : undefined);
+      } else if (cmd === "save-area") {
+        const originName = lastAreaTemplateResult?.originName || "";
+        void handleAreaSaveTemplate(typeof data.name === "string" ? data.name : "", originName);
+      } else if (cmd === "apply-saved") {
+        if (typeof data.id === "string" && data.id) void handleAreaApplySaved(data.id);
+      } else if (cmd === "delete-saved") {
+        if (typeof data.id === "string" && data.id) void handleAreaDeleteSaved(data.id);
       } else if (cmd === "activate") {
         void activateAreaTemplateMode();
       }
@@ -11084,18 +11474,65 @@ function initAreaTemplateTool(): void {
   });
 }
 
+function initiativeHpPercent(tokenId: string): number {
+  const token = sceneTokens.find(entry => entry.id === tokenId);
+  if (!token?.sheet) return -1;
+  const sheet = hydrateCharacter(token.sheet);
+  const stats = calculateDerivedStats(sheet);
+  if (!Number.isFinite(stats.hpMax) || stats.hpMax <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.round((Number(sheet.hpCurrent) || 0) / stats.hpMax * 100)));
+}
+
+/** Barra de vida compacta ao lado do nome na janela de iniciativa (sem exibir o valor). */
+function renderInitiativeHpBar(tokenId: string): string {
+  const pct = initiativeHpPercent(tokenId);
+  if (pct < 0) return "";
+  const tone = pct <= 25 ? "is-low" : pct <= 50 ? "is-mid" : "is-high";
+  return `<span class="initiative-hp-bar" role="img" aria-label="Barra de vida"><span class="initiative-hp-fill ${tone}" style="width:${pct}%"></span></span>`;
+}
+
 function renderInitiativeWindow(): string {
   const view = buildInitiativeView({ state: combatTurnState, members: initiativeMembers() });
   const activeIds = view.active ? currentGroupIds(combatTurnState) : [];
   const canPass = playerRole !== "GM" && canPlayerPassTurn(combatTurnState, accessibleTokenIdsForCurrentPlayer());
+  const compactButton = `<button type="button" class="btn-icon" data-initiative-compact title="${initiativeWindowCompact ? "Expandir janela" : "Deixar compacta"}" aria-label="${initiativeWindowCompact ? "Expandir janela" : "Deixar compacta"}" aria-pressed="${initiativeWindowCompact ? "true" : "false"}">${initiativeWindowCompact ? "⤢" : "▭"}</button>`;
+  const closeButton = `<button type="button" class="btn-icon" data-initiative-close title="Fechar janela" aria-label="Fechar janela">✕</button>`;
   const groupsHtml = view.groups.map(group => `
     <li class="initiative-window-group${group.active ? " is-active" : ""}${group.enemyGroup ? " is-enemy" : ""}">
       <span class="initiative-window-index">${group.index + 1}</span>
       <div class="initiative-window-names">
-        ${group.names.map((name, idx) => `<strong>${escapeHtml(name || "Sem nome")}${group.active && playerRole !== "GM" && activeIds.includes(group.ids[idx]) ? ' <span class="panel-tag">VOCÊ</span>' : ""}</strong>`).join("")}
+        ${group.ids.map((id, idx) => {
+          const name = group.names[idx] || "Sem nome";
+          const youTag = group.active && playerRole !== "GM" && activeIds.includes(id) ? ' <span class="panel-tag">VOCÊ</span>' : "";
+          return `<div class="initiative-window-member"><strong>${escapeHtml(name)}${youTag}</strong>${renderInitiativeHpBar(id)}</div>`;
+        }).join("")}
       </div>
       <span class="initiative-window-side"><span class="panel-tag">${group.enemyGroup ? "INIMIGOS" : "JOGADORES"}</span><span class="initiative-window-init" title="Iniciativa">⚡ ${group.initiative}</span>${group.active ? '<span class="turn-active-tag">VEZ</span>' : ""}</span>
     </li>`).join("");
+  const actionsHtml = view.active
+    ? playerRole === "GM"
+      ? '<button type="button" class="btn btn-amber" data-initiative-next>Encerrar turno / Próximo</button><button type="button" class="btn btn-dark" data-initiative-stop>Encerrar combate</button>'
+      : `<button type="button" class="btn btn-amber" data-initiative-next ${canPass ? "" : "disabled"}>Passar meu turno</button>${initiativeWindowCompact ? "" : `<span class="section-hint">${canPass ? "Você está no grupo ativo e pode encerrar o próprio turno." : "Aguarde a sua vez para agir."}</span>`}`
+    : playerRole === "GM"
+      ? `<button type="button" class="btn btn-amber" data-initiative-start>Iniciar combate</button>${initiativeWindowCompact ? "" : '<span class="section-hint">Somente o Mestre inicia e encerra os turnos.</span>'}`
+      : '<p class="section-sub">Aguardando o Mestre iniciar o combate.</p>';
+  if (initiativeWindowCompact) {
+    const activeNames = view.active && view.activeGroup ? view.activeGroup.names.filter(Boolean).join(", ") : "";
+    const summary = view.active
+      ? `Rodada ${view.round} · ${activeNames || "sem combatentes"}`
+      : "Combate não iniciado";
+    return `
+      <div class="initiative-window is-compact">
+        <header class="initiative-window-header">
+          <div class="initiative-compact-title" title="${escapeHtml(describeInitiativeTurn(view))}">
+            <span class="bestiary-kicker">CICATRIZES • COMBATE</span>
+            <strong class="initiative-compact-turn">${escapeHtml(summary)}</strong>
+          </div>
+          <div class="initiative-window-head-actions">${compactButton}${closeButton}</div>
+        </header>
+        <footer class="initiative-window-actions">${actionsHtml}</footer>
+      </div>`;
+  }
   return `
     <div class="initiative-window">
       <header class="initiative-window-header">
@@ -11104,18 +11541,10 @@ function renderInitiativeWindow(): string {
           <h2 class="section-title">ORDEM DE INICIATIVA</h2>
           <p class="section-sub">${escapeHtml(describeInitiativeTurn(view))}</p>
         </div>
-        <button type="button" class="btn-icon" data-initiative-close title="Fechar janela" aria-label="Fechar janela">✕</button>
+        <div class="initiative-window-head-actions">${compactButton}${closeButton}</div>
       </header>
       ${view.groups.length ? `<ol class="initiative-window-list">${groupsHtml}</ol>` : '<p class="section-sub">Nenhum combatente na iniciativa. O Mestre deve adicionar tokens à batalha.</p>'}
-      <footer class="initiative-window-actions">
-        ${view.active
-          ? playerRole === "GM"
-            ? '<button type="button" class="btn btn-amber" data-initiative-next>Encerrar turno / Próximo</button><button type="button" class="btn btn-dark" data-initiative-stop>Encerrar combate</button>'
-            : `<button type="button" class="btn btn-amber" data-initiative-next ${canPass ? "" : "disabled"}>Passar meu turno</button><span class="section-hint">${canPass ? "Você está no grupo ativo e pode encerrar o próprio turno." : "Aguarde a sua vez para agir."}</span>`
-          : playerRole === "GM"
-            ? '<button type="button" class="btn btn-amber" data-initiative-start>Iniciar combate</button><span class="section-hint">Somente o Mestre inicia e encerra os turnos.</span>'
-            : '<p class="section-sub">Aguardando o Mestre iniciar o combate.</p>'}
-      </footer>
+      <footer class="initiative-window-actions">${actionsHtml}</footer>
     </div>`;
 }
 
@@ -11127,6 +11556,20 @@ function bindInitiativeWindowEvents() {
       currentTab = "mesa";
       document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach(tab => tab.classList.toggle("active", tab.dataset.tab === "mesa"));
       renderAll();
+    }
+  });
+  document.querySelector("[data-initiative-compact]")?.addEventListener("click", async () => {
+    initiativeWindowCompact = !initiativeWindowCompact;
+    document.body.classList.toggle("initiative-window-compact", initiativeWindowCompact);
+    const popoverId = PAGE_QUERY.get("popoverId");
+    renderTabContent();
+    if (popoverId && obrReady) {
+      const width = initiativeWindowCompact ? INITIATIVE_POPOVER_COMPACT_WIDTH : INITIATIVE_POPOVER_WIDTH;
+      const height = initiativeWindowCompact ? INITIATIVE_POPOVER_COMPACT_HEIGHT : INITIATIVE_POPOVER_HEIGHT;
+      try {
+        await OBR.popover.setWidth(popoverId, width);
+        await OBR.popover.setHeight(popoverId, height);
+      } catch { /* a janela pode estar aberta fora de um popover do Owlbear */ }
     }
   });
   document.querySelector("[data-initiative-start]")?.addEventListener("click", () => void startCombatTurns());

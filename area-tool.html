@@ -23,7 +23,10 @@
     .area-header p { margin: 0; font-size: 0.74rem; line-height: 1.35; color: #b9a990; }
     .area-icon-btn { width: 32px; height: 32px; flex: 0 0 32px; display: inline-grid; place-items: center; border: 1px solid rgba(184, 137, 61, 0.5); border-radius: 8px; background: #2a2018; color: #f3e6d0; cursor: pointer; font-size: 0.85rem; }
     .area-icon-btn:hover { border-color: #f7d774; color: #f7d774; }
-    .area-card { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid rgba(184, 137, 61, 0.32); border-radius: 12px; background: linear-gradient(145deg, rgba(37, 26, 19, 0.98), rgba(15, 11, 9, 0.99)); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35); }
+    .area-card { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid rgba(184, 137, 61, 0.32); border-radius: 12px; background: linear-gradient(145deg, rgba(37, 26, 19, 0.98), rgba(15, 11, 9, 0.99)); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35); }
+    .area-subhead { display: flex; flex-direction: column; gap: 2px; }
+    .area-subhead strong { font-size: 0.7rem; letter-spacing: 0.08em; color: #f7d774; }
+    .area-subhead small { font-size: 0.66rem; color: #9c8c75; }
     .area-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .area-controls label { display: flex; flex-direction: column; gap: 4px; font-size: 0.64rem; font-weight: 700; letter-spacing: 0.06em; color: #b9a990; }
     .area-controls label[hidden] { display: none; }
@@ -31,9 +34,15 @@
     .area-controls select, .area-controls input { width: 100%; padding: 7px 8px; border: 1px solid rgba(184, 137, 61, 0.35); border-radius: 7px; background: #1b1410; color: #f3e6d0; font: inherit; font-size: 0.82rem; }
     .area-controls select:focus, .area-controls input:focus { outline: 1px solid #f5c451; border-color: #f5c451; }
     .area-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    .area-btn { padding: 8px 12px; border: 1px solid rgba(184, 137, 61, 0.45); border-radius: 8px; background: linear-gradient(180deg, #2a2018, #17110d); color: #f3e6d0; font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
-    .area-btn:hover { border-color: #f7d774; color: #f7d774; }
+    .area-inline { display: flex; gap: 6px; align-items: stretch; }
+    .area-inline > select, .area-inline > input { flex: 1 1 auto; min-width: 0; }
+    .area-inline > button { flex: 0 0 auto; white-space: nowrap; }
+    .area-btn { padding: 8px 10px; border: 1px solid rgba(184, 137, 61, 0.45); border-radius: 8px; background: linear-gradient(180deg, #2a2018, #17110d); color: #f3e6d0; font: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer; }
+    .area-btn:hover:not(:disabled) { border-color: #f7d774; color: #f7d774; }
+    .area-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .area-btn-primary { background: linear-gradient(180deg, #9c6c27, #6e4a17); border-color: #f5c451; color: #fff6df; }
+    .area-btn-gold { background: linear-gradient(180deg, #7c5a20, #4a3512); border-color: #f5c451; color: #f7d774; }
+    .area-btn-danger { background: linear-gradient(180deg, #7a2b20, #451710); border-color: #e0492f; color: #ffd9d0; }
     .area-result { padding: 10px; border: 1px solid rgba(184, 137, 61, 0.28); border-radius: 10px; background: rgba(0, 0, 0, 0.22); font-size: 0.78rem; line-height: 1.4; min-height: 54px; }
     .area-result-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
     .area-result-head strong { color: #f7d774; }
@@ -43,6 +52,22 @@
     .area-tag { display: inline-block; padding: 2px 6px; border-radius: 999px; background: rgba(245, 196, 81, 0.14); color: #f5c451; font-size: 0.68rem; font-weight: 700; white-space: nowrap; }
     .area-hint { color: #b9a990; font-size: 0.74rem; }
     .area-footnote { margin: 0; font-size: 0.68rem; line-height: 1.4; color: #9c8c75; }
+    .area-action-result { margin: 0; padding: 8px 10px; border-radius: 9px; border: 1px solid rgba(245, 196, 81, 0.4); background: rgba(245, 196, 81, 0.08); font-size: 0.74rem; line-height: 1.4; }
+    .area-action-result strong { display: block; margin-bottom: 4px; color: #f7d774; }
+    .area-action-result ul { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 2px; }
+    .area-action-result.is-warn { border-color: rgba(245, 196, 81, 0.75); color: #f3d9a4; }
+    .area-action-result.is-danger { border-color: rgba(224, 73, 47, 0.75); background: rgba(224, 73, 47, 0.12); color: #ffc0b2; }
+    .area-action-result.is-danger strong { color: #ff9c86; }
+    .area-saved-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; }
+    .area-saved-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(184, 137, 61, 0.25); background: rgba(0, 0, 0, 0.18); }
+    .area-saved-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .area-saved-info strong { font-size: 0.76rem; color: #f3e6d0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .area-saved-info small { font-size: 0.64rem; color: #9c8c75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .area-saved-actions { display: flex; gap: 5px; flex: 0 0 auto; }
+    .area-mini-btn { padding: 5px 7px; border: 1px solid rgba(184, 137, 61, 0.45); border-radius: 6px; background: #241a13; color: #f3e6d0; font: inherit; font-size: 0.68rem; font-weight: 600; cursor: pointer; }
+    .area-mini-btn:hover { border-color: #f7d774; color: #f7d774; }
+    .area-mini-btn.is-danger:hover { border-color: #e0492f; color: #ff9c86; }
+    .area-saved-empty { font-size: 0.72rem; color: #9c8c75; }
   </style>
 </head>
 <body>
@@ -78,8 +103,34 @@
         <button type="button" id="btn-area-template-clear" class="area-btn">Limpar pré-visualização</button>
       </div>
       <div id="area-template-result" class="area-result"><span class="area-hint">Clique no mapa para posicionar a origem do template ou escolha um token de origem acima.</span></div>
-      <p class="area-footnote">O contorno é desenhado na grade da cena e os tokens atingidos são destacados. Esc limpa a pré-visualização; sair do modo na ferramenta de desenho fecha este painel.</p>
     </section>
+    <section class="area-card">
+      <div class="area-subhead"><strong>ROLAGENS EM ÁREA</strong><small>Usa os tokens atingidos pelo template atual.</small></div>
+      <div class="area-controls">
+        <label class="area-full"><span>PERÍCIA DO TESTE</span>
+          <div class="area-inline">
+            <select id="area-force-skill"><option value="Visão">Visão</option></select>
+            <button type="button" id="btn-area-force-test" class="area-btn area-btn-gold">🎲 Forçar teste</button>
+          </div>
+        </label>
+        <label class="area-full"><span>FÓRMULA DE DANO</span>
+          <div class="area-inline">
+            <input id="area-damage-formula" type="text" value="1d6" placeholder="Ex.: 2d6+2 ou 1d8 BD" />
+            <button type="button" id="btn-area-roll-damage" class="area-btn area-btn-danger">💥 Rolar dano</button>
+          </div>
+        </label>
+      </div>
+      <p id="area-action-result" class="area-action-result" role="status" aria-live="polite" hidden></p>
+    </section>
+    <section class="area-card">
+      <div class="area-subhead"><strong>SALVAR ÁREA</strong><small>Guarda o template na sala para reaplicar depois.</small></div>
+      <div class="area-inline">
+        <input id="area-save-name" type="text" maxlength="60" placeholder="Nome da área (ex.: Cubo do MOMO)" aria-label="Nome da área" />
+        <button type="button" id="btn-area-save" class="area-btn">💾 Salvar área</button>
+      </div>
+      <ul id="area-saved-list" class="area-saved-list"><li class="area-saved-empty">Nenhuma área salva ainda.</li></ul>
+    </section>
+    <p class="area-footnote">O contorno é desenhado na grade da cena e os tokens atingidos são destacados. Esc limpa a pré-visualização; sair do modo na ferramenta de desenho fecha este painel.</p>
   </main>
   <script type="module">
     import { initAreaToolWindow } from "./area-tool";

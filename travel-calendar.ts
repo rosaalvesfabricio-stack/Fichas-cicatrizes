@@ -133,6 +133,8 @@ export const DEFAULT_DATE: CampaignDate = { year: 418, month: 0, day: 1, hour: 8
 let cachedCalendar: { config: CalendarConfig; date: CampaignDate } | null = null;
 let cachedTravel: RoomTravelState = { trips: [] };
 let cachedPaces: CustomPace[] = [];
+/** Maior `updatedAt` gravado localmente para o calendário; leituras antigas da sala são ignoradas. */
+let lastCalendarSavedAt = 0;
 let calendarGridView: { year: number; month: number } | null = null;
 let calendarGridDateKey = "";
 let currentRole: "GM" | "PLAYER" = "PLAYER";
@@ -425,17 +427,48 @@ async function readRoom() {
     ? (legacyConfig ? migrateLegacyDate({ ...rawCalendar.date, daysPerMonth: rawCalendar.config?.daysPerMonth, months: rawCalendar.config?.months }, config) : normalizeDate(rawCalendar.date, config))
     : { ...DEFAULT_DATE };
   const rawTravel = metadata[ROOM_TRAVEL_KEY] as any;
-  cachedCalendar = { config, date };
+  // v0.23.2: leituras assíncronas disparadas antes da gravação podem chegar
+  // depois de um avanço local e trazer a data antiga. Só aceita a data remota
+  // quando ela é mais nova que a última gravação confirmada neste cliente.
+  const remoteStamp = Number(rawCalendar?.updatedAt) || 0;
+  const keepLocalCalendar = Boolean(cachedCalendar && lastCalendarSavedAt && remoteStamp < lastCalendarSavedAt);
+  if (!keepLocalCalendar) cachedCalendar = { config, date };
   cachedPaces = normalizeCustomPaces(metadata[PACES_KEY]);
   cachedTravel = rawTravel && Array.isArray(rawTravel.trips) ? rawTravel as RoomTravelState : { trips: [] };
-  return { config, date, travel: cachedTravel, paces: cachedPaces };
+  return { config: cachedCalendar!.config, date: cachedCalendar!.date, travel: cachedTravel, paces: cachedPaces };
 }
 async function saveCalendar(config: CalendarConfig, date: CampaignDate) {
   const safeDate = normalizeDate(date, config);
+  const stamp = Math.max(Date.now(), lastCalendarSavedAt + 1);
+  lastCalendarSavedAt = stamp;
   cachedCalendar = { config, date: safeDate };
-  await OBR.room.setMetadata({ [ROOM_CALENDAR_KEY]: { config, date: safeDate, updatedAt: Date.now() } });
+  await OBR.room.setMetadata({ [ROOM_CALENDAR_KEY]: { config, date: safeDate, updatedAt: stamp } });
   renderCalendarStrip();
   return safeDate;
+}
+/** Relê a sala algumas vezes até o calendário gravado aparecer (eventos do SDK podem chegar com atraso). */
+async function waitForSavedCalendar(expectedDate: CampaignDate, expectedConfig?: CalendarConfig): Promise<{ config: CalendarConfig; date: CampaignDate } | null> {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt > 0) await new Promise(resolve => window.setTimeout(resolve, 150 * attempt));
+    try {
+      const verify = await OBR.room.getMetadata();
+      const saved = verify[ROOM_CALENDAR_KEY] as any;
+      if (!saved?.date) continue;
+      const savedConfig = normalizeConfig(saved.config);
+      const savedDate = normalizeDate(saved.date, savedConfig);
+      const dateOk = savedDate.year === expectedDate.year
+        && savedDate.month === expectedDate.month
+        && savedDate.day === expectedDate.day
+        && savedDate.hour === expectedDate.hour
+        && savedDate.minute === expectedDate.minute;
+      const configOk = !expectedConfig
+        || (savedConfig.months.length === expectedConfig.months.length
+          && savedConfig.months.every((month, index) => month.name === expectedConfig.months[index].name && month.days === expectedConfig.months[index].days)
+          && savedConfig.weekdays.join("|") === expectedConfig.weekdays.join("|"));
+      if (dateOk && configOk) return { config: savedConfig, date: savedDate };
+    } catch { /* tenta novamente */ }
+  }
+  return null;
 }
 async function saveTravel(state: RoomTravelState) {
   cachedTravel = state;
@@ -593,6 +626,13 @@ export function initTravelCalendar(options: { registerContextMenus?: boolean } =
 }
 
 function setStatus(message: string) { const el = byId("travel-status"); if (el) el.textContent = message; }
+function setCalendarFeedback(message: string, isError = false) {
+  const el = byId("calendar-feedback");
+  if (!el) return;
+  el.textContent = message;
+  el.hidden = !message;
+  el.classList.toggle("is-error", Boolean(isError));
+}
 function formatDuration(days: number) {
   if (days <= 0) return "hoje";
   if (days === 1) return "amanhã";
@@ -1076,15 +1116,15 @@ function bindWindowEvents(tokenId: string | null, tokenName: string) {
     }, config);
     try {
       const savedDate = await saveCalendar(config, date);
-      const verify = await OBR.room.getMetadata();
-      const saved = verify[ROOM_CALENDAR_KEY] as any;
-      if (!saved?.config || !saved?.date || saved.config.months?.length !== config.months.length || saved.config.months?.some((month: CalendarMonth, index: number) => month.name !== config.months[index].name || month.days !== config.months[index].days) || saved.date.year !== savedDate.year || saved.date.month !== savedDate.month || saved.date.day !== savedDate.day) throw new Error("A sala não confirmou os dados gravados.");
-      cachedCalendar = { config: normalizeConfig(saved.config), date: normalizeDate(saved.date, normalizeConfig(saved.config)) };
+      const confirmed = await waitForSavedCalendar(savedDate, config);
+      if (!confirmed) throw new Error("A sala não confirmou os dados gravados.");
+      cachedCalendar = confirmed;
       renderWindowHeader(cachedCalendar.config, cachedCalendar.date);
       renderTripList();
       showCalendarEditor();
+      setCalendarFeedback(`Calendário salvo: ${formatDate(cachedCalendar.config, cachedCalendar.date).full}`);
       setStatus("Calendário Onairad salvo e confirmado na sala.");
-    } catch (error) { console.error("[Cicatrizes] Falha ao salvar calendário:", error); setStatus("ERRO: não foi possível salvar o calendário na sala. Verifique se você é Mestre e tente novamente."); }
+    } catch (error) { console.error("[Cicatrizes] Falha ao salvar calendário:", error); setStatus("ERRO: não foi possível salvar o calendário na sala. Verifique se você é Mestre e tente novamente."); setCalendarFeedback("ERRO: não foi possível salvar o calendário na sala. Verifique se você é Mestre e tente novamente.", true); }
   });
   byId<HTMLButtonElement>("calendar-set-today")?.addEventListener("click", () => {
     if (currentRole !== "GM" || !cachedCalendar) return;
@@ -1094,22 +1134,46 @@ function bindWindowEvents(tokenId: string | null, tokenName: string) {
     byId<HTMLButtonElement>("calendar-save")?.focus();
     setStatus("Editor posicionado na data atual. Ajuste os campos e clique em Salvar.");
   });
-  byId<HTMLButtonElement>("calendar-advance")?.addEventListener("click", async () => {
+  const advanceCalendarByMinutes = async (minutes: number, hoursLabel: string) => {
     if (currentRole !== "GM" || !cachedCalendar) return;
-    const hours = Math.max(0, Math.floor(safeNumber(byId<HTMLInputElement>("calendar-advance-hours")?.value, 8)));
-    const next = advanceDate(cachedCalendar.config, cachedCalendar.date, hours * cachedCalendar.config.minutesPerHour);
+    const baseCalendar = cachedCalendar;
+    const next = advanceDate(baseCalendar.config, baseCalendar.date, minutes);
+    const advanceBtn = byId<HTMLButtonElement>("calendar-advance");
+    const dayBtn = byId<HTMLButtonElement>("calendar-advance-day");
+    if (advanceBtn) advanceBtn.disabled = true;
+    if (dayBtn) dayBtn.disabled = true;
     try {
-      await saveCalendar(cachedCalendar.config, next);
-      const verify = await OBR.room.getMetadata();
-      const saved = (verify[ROOM_CALENDAR_KEY] as any)?.date;
-      if (!saved || saved.year !== next.year || saved.month !== next.month || saved.day !== next.day || saved.hour !== next.hour || saved.minute !== next.minute) throw new Error("Gravação não confirmada.");
-      cachedCalendar.date = normalizeDate(next, cachedCalendar.config);
+      const savedDate = await saveCalendar(baseCalendar.config, next);
+      const confirmed = await waitForSavedCalendar(savedDate);
+      if (!confirmed) throw new Error("Gravação não confirmada.");
+      cachedCalendar = confirmed;
+      // A grade volta a exibir o mês do novo dia atual e o destaque "Hoje" muda na hora.
+      calendarGridView = null;
       renderWindowHeader(cachedCalendar.config, cachedCalendar.date);
       renderTripList();
       const editor = byId("calendar-editor");
       if (editor && !editor.hidden) showCalendarEditor();
-      setStatus(`Tempo avançado em ${hours} hora(s) e confirmado na sala.`);
-    } catch (error) { console.error("[Cicatrizes] Falha ao avançar calendário:", error); setStatus("ERRO: não foi possível salvar o avanço do relógio."); }
+      const formatted = formatDate(cachedCalendar.config, cachedCalendar.date);
+      setCalendarFeedback(`Relógio avançado em ${hoursLabel}: ${formatted.full}`);
+      setStatus(`Tempo avançado em ${hoursLabel} e confirmado na sala.`);
+    } catch (error) {
+      console.error("[Cicatrizes] Falha ao avançar calendário:", error);
+      setStatus("ERRO: não foi possível salvar o avanço do relógio.");
+      setCalendarFeedback("ERRO: não foi possível salvar o avanço do relógio.", true);
+    } finally {
+      if (advanceBtn) advanceBtn.disabled = false;
+      if (dayBtn) dayBtn.disabled = false;
+    }
+  };
+  byId<HTMLButtonElement>("calendar-advance")?.addEventListener("click", async () => {
+    if (currentRole !== "GM" || !cachedCalendar) return;
+    const hours = Math.max(0, Math.floor(safeNumber(byId<HTMLInputElement>("calendar-advance-hours")?.value, 8)));
+    await advanceCalendarByMinutes(hours * cachedCalendar.config.minutesPerHour, `${hours} hora(s)`);
+  });
+  byId<HTMLButtonElement>("calendar-advance-day")?.addEventListener("click", async () => {
+    if (currentRole !== "GM" || !cachedCalendar) return;
+    const minutesPerDay = cachedCalendar.config.hoursPerDay * cachedCalendar.config.minutesPerHour;
+    await advanceCalendarByMinutes(minutesPerDay, "1 dia");
   });
   byId<HTMLButtonElement>("travel-create")?.addEventListener("click", async () => {
     if (currentRole !== "GM" || !tokenId) return;
@@ -1231,9 +1295,11 @@ export async function advanceRoomCalendar(minutes: number): Promise<{ config: Ca
   const loaded = await loadCalendarForRuler();
   const safeMinutes = Math.max(0, Math.round(Number.isFinite(minutes) ? minutes : 0));
   const nextDate = normalizeDate(advanceDate(loaded.config, loaded.date, safeMinutes), loaded.config);
+  const stamp = Math.max(Date.now(), lastCalendarSavedAt + 1);
+  lastCalendarSavedAt = stamp;
   if (OBR.isAvailable) {
     await OBR.room.setMetadata({
-      [ROOM_CALENDAR_KEY]: { config: loaded.config, date: nextDate, updatedAt: Date.now() }
+      [ROOM_CALENDAR_KEY]: { config: loaded.config, date: nextDate, updatedAt: stamp }
     });
   }
   cachedCalendar = { config: loaded.config, date: nextDate };
